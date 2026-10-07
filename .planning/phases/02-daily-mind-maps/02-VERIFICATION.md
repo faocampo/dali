@@ -1,5 +1,349 @@
 ---
 phase: 02-daily-mind-maps
+verified: 2026-10-07T19:15:05.214Z
+status: passed
+refresh_status: passed
+candidate_source_head: ef2879c5dcc84eb60729894ccdb0190771e75f8f
+review_head: 6dcf55564fa0ddd990e64647e845ffc2c29dc2b7
+score: 35/35 must-haves verified through bounded fresh evidence and retained behavioral and user acceptance evidence
+requirements_verified: 4/4
+behavior_unverified: 0
+overrides_applied: 0
+human_verification: []
+behavior_unverified_items: []
+unverified_prohibitions: []
+decision_coverage:
+  honored: 0
+  total: 0
+  not_honored: []
+  skipped: "No CONTEXT.md - nothing to check."
+re_verification:
+  previous_status: passed
+  previous_score: 4/4
+  reason: "Refresh stale evidence after shared runtime changes; no application or test source changes in this refresh."
+  gaps_closed: []
+  gaps_remaining: []
+  regressions: []
+human_acceptance:
+  date: 2026-09-15
+  source: "Phase 2 tested and approved."
+  scope: "All nine plans and corrective work; native environment details were not separately reported."
+refresh_browser_passed: 39
+refresh_browser_scope: "27 production Chromium, 6 Firefox, 6 WebKit; orchestrator execution"
+refresh_units_passed: 16
+verifier_named_units_passed: 2
+post_verification_hooks:
+  review: clean
+  security: secured
+  nyquist: validated
+  ui: existing_report_reused
+covered_files:
+  - ".planning/REQUIREMENTS.md"
+  - ".planning/ROADMAP.md"
+  - ".planning/phases/01-editable-canvas-and-image-portability/01-VERIFICATION.md"
+  - ".planning/phases/02-daily-mind-maps/02-01-PLAN.md"
+  - ".planning/phases/02-daily-mind-maps/02-01-SUMMARY.md"
+  - ".planning/phases/02-daily-mind-maps/02-02-PLAN.md"
+  - ".planning/phases/02-daily-mind-maps/02-02-SUMMARY.md"
+  - ".planning/phases/02-daily-mind-maps/02-03-PLAN.md"
+  - ".planning/phases/02-daily-mind-maps/02-03-SUMMARY.md"
+  - ".planning/phases/02-daily-mind-maps/02-04-PLAN.md"
+  - ".planning/phases/02-daily-mind-maps/02-04-SUMMARY.md"
+  - ".planning/phases/02-daily-mind-maps/02-05-PLAN.md"
+  - ".planning/phases/02-daily-mind-maps/02-05-SUMMARY.md"
+  - ".planning/phases/02-daily-mind-maps/02-06-PLAN.md"
+  - ".planning/phases/02-daily-mind-maps/02-06-SUMMARY.md"
+  - ".planning/phases/02-daily-mind-maps/02-07-PLAN.md"
+  - ".planning/phases/02-daily-mind-maps/02-07-SUMMARY.md"
+  - ".planning/phases/02-daily-mind-maps/02-08-PLAN.md"
+  - ".planning/phases/02-daily-mind-maps/02-08-SUMMARY.md"
+  - ".planning/phases/02-daily-mind-maps/02-09-PLAN.md"
+  - ".planning/phases/02-daily-mind-maps/02-09-SUMMARY.md"
+  - ".planning/phases/02-daily-mind-maps/02-REFRESH-2026-10-07.md"
+  - ".planning/phases/02-daily-mind-maps/02-REVIEW-DISPOSITION.md"
+  - ".planning/phases/02-daily-mind-maps/02-REVIEW.md"
+  - ".planning/phases/02-daily-mind-maps/02-SECURITY.md"
+  - ".planning/phases/02-daily-mind-maps/02-UAT.md"
+  - ".planning/phases/02-daily-mind-maps/02-UI-REVIEW.md"
+  - ".planning/phases/02-daily-mind-maps/02-UI-SPEC.md"
+  - ".planning/phases/02-daily-mind-maps/02-VALIDATION.md"
+  - ".planning/quick/260915-canvas-interactions/SUMMARY.md"
+  - ".planning/quick/260915-topic-editing-new-board/SUMMARY.md"
+  - "package-lock.json"
+  - "package.json"
+  - "playwright.config.ts"
+  - "server/boards/actions.ts"
+  - "server/boards/routes.ts"
+  - "src/boards/operations.ts"
+  - "src/canvas/BlockSuiteCanvas.tsx"
+  - "src/canvas/LayersInspector.tsx"
+  - "src/canvas/MindMapInspector.tsx"
+  - "src/canvas/ObjectContextMenu.tsx"
+  - "src/canvas/SelectionInspector.tsx"
+  - "src/canvas/ViewportControls.tsx"
+  - "src/canvas/account/acknowledged-update.ts"
+  - "src/canvas/account/blob-source.ts"
+  - "src/canvas/account/board-workspace.ts"
+  - "src/canvas/account/doc-source.ts"
+  - "src/canvas/account/outbox.ts"
+  - "src/canvas/account/recovery.ts"
+  - "src/canvas/account/title-intent.ts"
+  - "src/canvas/arrangement.ts"
+  - "src/canvas/blocksuite-editor.ts"
+  - "src/canvas/canvas-affordances.ts"
+  - "src/canvas/export-board.ts"
+  - "src/canvas/export-plan.test.ts"
+  - "src/canvas/export-plan.ts"
+  - "src/canvas/extensions.ts"
+  - "src/canvas/insertion-placement.ts"
+  - "src/canvas/mindmap-compatibility.ts"
+  - "src/canvas/mindmap-export.test.ts"
+  - "src/canvas/mindmap-export.ts"
+  - "src/canvas/mindmap-keyboard.ts"
+  - "src/canvas/mindmap-node-copy.ts"
+  - "src/canvas/mindmap-state.test.ts"
+  - "src/canvas/mindmap-state.ts"
+  - "src/canvas/mindmap.ts"
+  - "src/canvas/object-actions-toolbar.ts"
+  - "src/canvas/presentation-export.ts"
+  - "src/canvas/runtime.ts"
+  - "src/canvas/selection-summary.ts"
+  - "src/canvas/shape-text-editor.ts"
+  - "src/header/DaliMenu.tsx"
+  - "src/header/ExportDialog.tsx"
+  - "src/index.css"
+  - "tests/app-menu.ts"
+  - "tests/board-roles.spec.ts"
+  - "tests/browser-fixtures.ts"
+  - "tests/canvas-arrangement.spec.ts"
+  - "tests/canvas-editing.spec.ts"
+  - "tests/canvas-feedback.spec.ts"
+  - "tests/clipboard-route.ts"
+  - "tests/fixtures.ts"
+  - "tests/image-visual-edits.spec.ts"
+  - "tests/mindmap-accessibility.spec.ts"
+  - "tests/mindmap-collapse.spec.ts"
+  - "tests/mindmap-compatibility.spec.ts"
+  - "tests/mindmap-copy.spec.ts"
+  - "tests/mindmap-edit-format.spec.ts"
+  - "tests/mindmap-export.spec.ts"
+  - "tests/mindmap-formatting.spec.ts"
+  - "tests/mindmap-keyboard.spec.ts"
+  - "tests/mindmap-layout.spec.ts"
+  - "tests/mindmap-lock.spec.ts"
+  - "tests/mindmap-node-copy.spec.ts"
+  - "tests/mindmap-properties.spec.ts"
+  - "tests/mindmap-properties.ts"
+  - "tests/mindmap-visibility.spec.ts"
+  - "tests/mindmap-workflow.spec.ts"
+  - "tests/mindmap.spec.ts"
+  - "tests/object-actions-submenu.spec.ts"
+  - "tests/object-actions.ts"
+  - "tests/restored-viewer.spec.ts"
+  - "tests/save-status.spec.ts"
+  - "tests/session-recovery.spec.ts"
+  - "tests/shape-text-lifecycle.spec.ts"
+  - "tests/test-ports.ts"
+  - "tests/topic-focus-new-board.spec.ts"
+  - "vite.config.ts"
+covered_digest: v2:sha256:d65e16666de6f5367f9b4908ab617bf710a22984842a6e9de0850f45e5eb0d8c
+---
+
+# Phase 2: Daily Mind Maps — Verification Refresh
+
+**Phase goal:** As a canvas user, I want to develop and reorganize mind maps through rapid keyboard editing and automatic hierarchical layout, so that I can keep my ideas readable and organized.
+
+**Status:** passed. **Verified:** 2026-10-07T19:15:05.214Z. **Re-verification:** current-source refresh of the previously accepted phase.
+
+The goal holds for the existing authenticated non-live board route. This independent verifier inspected the implementation, native integration, requirement-linked assertions and current gate reports, and executed two named pure checks. The execution lane supplied fresh production browser results: **39/39** across Chromium, Firefox and WebKit, and **16/16** state/export units. These are bounded current checks; historical broad-suite results keep their original revision scope. The application revision is `ef2879c`; repository revision before metadata refresh is `6dcf555`.
+
+The roadmap goal was normalized by the orchestrator to user-story syntax without changing MIND-01–04 or their four success criteria. The canonical `user-story.validate --pick valid` check returned `true`. Existing phase-wide user approval supplies the already-completed human flow acceptance.
+
+## User Flow Coverage
+
+| Step | Expected | Implementation and behavioral evidence | Status |
+|---|---|---|---|
+| Open an editable board | Authenticated member opens a private non-live board | Actual session and board creation in tests/fixtures.ts (authenticated fixture); server/boards/actions.ts (new-board descriptor) returns liveEnabled:false; descriptor follows stored mode | VERIFIED |
+| Add and develop ideas | One native central topic; Tab creates child and Enter creates sibling after editing | Rail → insertMindmap/addTopic; fresh native creation and keyboard hierarchy cases assert exact IDs, parents, text, selection and reload | VERIFIED |
+| Reorganize visible branches | Collapse preserves content; expansion and automatic layout keep the hierarchy readable | Native collapse/history wrapper, validated visibility and measured layout; fresh exact snapshots and 7/50-topic geometry cases | VERIFIED |
+| Format ideas | Topic text and branch style change while hierarchy stays editable | Shared inspector commands update native fields; fresh four-style, international-label and editing cases | VERIFIED |
+| Continue and share | Copy remains independent, reopen preserves content, PNG contains selected visible hierarchy | Fresh mixed-content daily workflow in three engines; decoded visible/selected PNG and source-isolation assertions | VERIFIED |
+| Outcome | Readable, organized ideas through rapid keyboard hierarchy editing and automatic layout | All four roadmap criteria below, current production behavior and retained user approval | VERIFIED |
+
+## Goal Achievement
+
+### Observable Truths
+
+The four roadmap success criteria are preserved verbatim. Thirty-one plan truths add exact command, history, copy, export and interaction predicates; none subtracts roadmap scope. Plans 02-08/09 add corrective acceptance covered below. The larger score records these predicates explicitly and is not a claim that 35 independent requirements exist.
+
+| # | Truth | Status | Evidence |
+|---|---|---|---|
+| 1 | A user can create and edit a hierarchical mind map and add child and sibling nodes using the agreed keyboard shortcuts. (MIND-01) | VERIFIED | mindmap.ts native addTopic/insertMindmap; mindmap-keyboard.ts scoped routing; fresh creation and child/sibling/root-key behavioral cases |
+| 2 | A user can collapse a branch and later expand it with every descendant and its content preserved. (MIND-02) | VERIFIED | mindmap-state.ts validates topology; compatibility/hierarchy wrappers retain details and native fields; fresh full serialized Undo/Redo and reload comparison |
+| 3 | The visible mind-map layout adapts automatically when the user changes nodes or expands and collapses branches. (MIND-03) | VERIFIED | Synchronous native fitContent/layout with root anchoring; fresh 7/50-topic geometry, direction, collapse and failure/retry assertions |
+| 4 | A user can format node text and style branches while continuing to edit the mind map as a hierarchy. (MIND-04) | VERIFIED | Validated native formatting commands and four presets; fresh text/delta/style/hierarchy/edit/copy/reload assertions |
+| 5 | 01/1: Add mind map creates one editable native root at the current viewport center; two deliberate invocations create independent maps. | VERIFIED | Fresh tracer: selected Central topic, three exact IDs/parents/texts, reload equality, decoded topic/connector PNG and second independent map; insertMindmap uses native CRUD. |
+| 6 | 01/2: A root, child and sibling render with native connectors, reopen in the same browser and appear in a real whole-board PNG. | VERIFIED | Fresh tracer checks exact root/child/sibling hierarchy, awaited Saved/reload and decoded PNG ink. |
+| 7 | 01/3: Compatibility evidence proves explicit font formatting survives layout and collapse plus queued layout is one undoable action before expansion begins. | VERIFIED | Fresh nested collapse and four-preset cases; retained named compatibility history test checks exact one-action snapshots; layout preserves native typography then fits geometry. |
+| 8 | 02/1: Native object duplicate and clipboard paste preserve complete hidden descendants and remap canvas IDs independently within the destination document. | VERIFIED | Retained copy tests exercise native duplicate and serialized clipboard conversion; fresh topic shortcut duplicate and daily workflow verify remapped descendants. Canonical conversion validation is present. |
+| 9 | 02/2: Board copy retains the native snapshot route and creates a distinct document; reused document-local surface IDs do not share mutable state. | VERIFIED | Retained board-copy behavioral test checks independent document IDs, edits and reopening; current operations uses native snapshot conversion and validates copied stores. |
+| 10 | 02/3: Editing, styling or expanding any copy leaves source content, hierarchy and collapsed state unchanged. | VERIFIED | Fresh daily workflow compares the entire source after changing the copy; retained clipboard/board cases assert source preservation after expansion and formatting. |
+| 11 | 03/1: One creation key gesture adds exactly one intended child or sibling; held keys and duplicate listeners do not create additional topics. | VERIFIED | Fresh child/sibling/root-key case asserts counts and parent IDs; retained held-key/remount tests assert no extras. Installer replaces prior listener set and disposes all handlers. |
+| 12 | 03/2: Text editing, composed IME input, external controls, multi-selection and Shift+Tab retain their own focus behavior and create zero unintended topics. | VERIFIED — retained UAT scope | Fresh composition routing case and retained Shift+Tab/external controls tests; native OS composition remains covered only by the existing phase-wide user acceptance. |
+| 13 | 03/3: Interrupted or superseded local commands cannot mutate a detached, readonly or locked map; deliberate sequential commands create distinct valid topics. | VERIFIED | Retained detached/readonly/locked selected-topic and disposed-callback tests; current command preflight checks connected host/store, membership and descendant locks. |
+| 14 | 03/4: Collapse/expand retains every descendant ID, text, style, parent/order and nested collapsed flag; one Undo/Redo restores the complete prior/next state. | VERIFIED | Fresh nested collapse case compares complete serialized before/Undo and collapsed/Redo states, nested hidden flags and Saved/reload equality. |
+| 15 | 04/1: Hidden descendants cannot be hit, marquee-selected, keyboard-selected or selected through Layers. | VERIFIED | Fresh Layers test plus retained actual pointer/marquee/arrow cases. Grid search and selection wrappers filter effective visibility through selection-summary. |
+| 16 | 04/2: Collapsing redirects affected focus to the visible ancestor; expansion preserves that selection. | VERIFIED | Fresh nested-collapse case retains ancestor selection; retained native-collapse relocation case checks selected descendant becomes ancestor. |
+| 17 | 04/3: Whole-map movement and native hierarchy-safe deletion retain all hidden content; Undo restores the complete subtree. | VERIFIED | Fresh native branch/root deletion cases compare complete hidden state after Undo; retained whole-map movement checks hidden hierarchy. |
+| 18 | 04/4: Grouping and alignment cannot orphan topic shapes; ordinary canvas operations retain their accepted behavior. | VERIFIED | Retained partial grouping/alignment rejection and ordinary grouping tests; source checks native command and application action paths. |
+| 19 | 05/1: Additions, text growth, deletions and collapse/expand automatically rearrange visible topics with correct parent connectors and no sibling text overlap. | VERIFIED | Fresh 7/50-topic layout and failure/retry cases plus retained multiline/add/delete measured geometry; native fitContent/layout drives actual bounds. |
+| 20 | 05/2: Right, Left and Balanced layouts retain the root anchor and unrelated object positions, including after reload and undo/redo. | VERIFIED | Fresh 7/50-topic cases assert all directions, stable root within 0.5 model unit, unrelated bounds, Saved/reload and post-hydration addition. |
+| 21 | 05/3: Selected-topic font size, weight and text color survive later edits, relayout, presets, collapse, copying and reload. | VERIFIED | Fresh four-preset test asserts explicit 31/700/#234567 values through collapse, direction, edit, duplicate and reload. |
+| 22 | 05/4: Four native map presets style connecting branches while preserving hierarchy, collapse flags and explicit topic overrides. | VERIFIED | Fresh four-preset test asserts map style, branch values and four distinct full presentations, with retained hierarchy and text values. |
+| 23 | 05/5: Formatting without a selected topic is disabled; root-only maps and empty labels remain editable and can be formatted. | VERIFIED | Fresh empty-label formatting case; retained absent/multiple/readonly/locked selection case checks no control or disabled control; command input allowlists are wired. |
+| 24 | 05/6: Emoji, combining marks, CJK and RTL labels retain their exact native text sequence through formatting and layout; measured geometry, rather than byte length, determines fitting. | VERIFIED | Fresh exact native international/empty/inert-markup cases compare text and delta before and after fitting and reload, plus positive measured geometry. |
+| 25 | 05/7: Keyboard focus and all mind-map controls remain reachable on narrow or magnified views with readable labels and actionable errors. | VERIFIED — retained UAT scope | Retained accessibility browser matrix and accepted native magnification UAT; fresh Properties case checks explicit shell access. Per-environment OS/browser zoom details remain unreported. |
+| 26 | 06/1: Board and frame PNGs contain current visible topics and branches, with collapsed descendants excluded from counts, bounds, allocations and pixels. | VERIFIED | Fresh board PNG case decodes visible branch ink and excluded collapsed tails; retained frame/crossing-edge and hidden-distant bounds cases inspect actual decoded output. |
+| 27 | 06/2: Selected-map PNG includes its visible hierarchy; selected-topic PNG includes only selected visible topics and native branch edges whose two endpoints are included. | VERIFIED | Fresh selected parent/child PNG tests endpoint-authorized edge and overlapping sibling exclusion; verifier's named endpoint-authorization unit passes. |
+| 28 | 06/3: Unselected sibling topics/branches, hidden descendants and interaction badges cannot appear in selected-topic output, including overlapping geometry. | VERIFIED | Fresh selected parent/child case excludes overlapping sibling pixels; snapshot membership rejects descendants and badges are never export elements. |
+| 29 | 06/4: Existing ordinary selected-connector/group rules, exact frame clipping, 1x/2x/4x scale and white/transparent backgrounds remain intact. | VERIFIED | Unchanged Phase 1 refresh checks scale/background/clipping/ordinary rules; retained mindmap frame/settings cases inspect PNG dimensions and pixels. |
+| 30 | 06/5: A stale export or resource-limit failure creates no successful download, preserves map state and offers the existing explicit retry/lower-scale path. | VERIFIED | Fresh stale-map export rejection/retry and retained visible-oversized failure tests; current Phase 1 final revision/cancellation checks protect download dispatch. |
+| 31 | 06/6: Users can complete create, edit, style, collapse, copy, reopen and export in the existing canvas while the Phase 1 regression gate passes. | VERIFIED | Fresh daily workflow in all three production engines uses actual drawing, image picker, mind-map controls, independent copy, Saved/reload and selected PNG. Phase 1 evidence reused at unchanged source. |
+| 32 | 07/1: Creating or selecting a topic, including Tab child creation, never opens Properties automatically. | VERIFIED | Fresh Properties closed-by-default test checks create, Tab, commit and reselection without a panel. |
+| 33 | 07/2: The selected topic context menu exposes Properties; activating it opens the existing right-side inspector shell. | VERIFIED | Fresh explicit context-menu Properties case opens shared selection-inspector shell; current-host event listener and selected-topic guard are traced. |
+| 34 | 07/3: Closing Properties persists through keyboard editing and selection changes until another explicit Properties action. | VERIFIED | Fresh entering-edit case verifies close/commit/new child lifecycle; retained menu Escape/stale selection cases protect focus and opening. |
+| 35 | 07/4: Formatting and hierarchy actions remain available and preserve existing node content and history. | VERIFIED | Fresh four-preset, nested-collapse and Properties cases exercise the same guarded commands and exact state/history; no alternate panel-only model. |
+
+**Score:** 35/35 predicates verified; four of four requirements satisfied; zero present-but-behavior-unverified truths. Retained tests are prior behavioral evidence plus current source/assertion regression inspection, rather than newly executed browser cases.
+
+### Corrective plan coverage
+
+| Plan | Accepted corrective behavior | Current evidence |
+|---|---|---|
+| 02-08 | Native More menu exposes Object actions; alignment requires multiple selected objects | object-actions-toolbar.ts (native More registration), ObjectContextMenu.tsx (selection-aware actions), extensions.ts (mounted registration); retained object-actions-submenu behavioral assertions and accepted UAT |
+| 02-09 | New topics retain presentation; copy/paste preserves complete branches; deselected locks can be recovered | addTopic copies explicit presentation and supported marks; convertMindmapBranch remaps IDs and checks source/destination revisions; arrangement/context unlock resolves effective lock; fresh branch duplicate, rejected delayed conversion and malformed copy cases plus retained lock cases |
+| Later focus correction | Inline font and created-topic centering remain consistent | shape-text-editor.ts (native editor lifecycle) and addTopic final geometry before mount; retained topic-focus-new-board cases and phase-wide acceptance |
+
+### Required Artifacts
+
+The canonical artifact helper passed **18/18 declared entries** across plans 02-01–07. Manual inspection then checked substantive behavior and actual use. Repeated files remain separate declared entries.
+
+| Artifact | Expected | Status | Details |
+|---|---|---|---|
+| src/canvas/mindmap.ts | Native creation, hierarchy mutation and formatting | VERIFIED | Guarded CRUD, validated native tree, snapshots/restoration, actual text-editor mount and measured layout |
+| src/canvas/mindmap-state.ts | Bounded topology and visibility | VERIFIED | Three-pass validation, distinct order keys, connected tree and effective hidden ancestors; pure named check passes |
+| src/canvas/mindmap-compatibility.ts | Layout/history/copy lifecycle | VERIFIED | Installed per host/model; synchronous layout, native font preservation, copy preflight, hidden selection filtering and disposal |
+| src/canvas/mindmap-keyboard.ts | Scoped creation and edit exits | VERIFIED | Composed-path ownership, repeat/composition state, replacement installation and complete cleanup |
+| src/canvas/mindmap-node-copy.ts | Independent branch conversion | VERIFIED | Remapped native detail, delayed revision checks and operation-owned rollback preserve intervening edits |
+| src/canvas/MindMapInspector.tsx | Explicit Properties and live native controls | VERIFIED | Native selection drives controls; host event opens shared shell; editing closes it; history/readonly/model subscriptions clean up |
+| src/canvas/arrangement.ts | Hierarchy-safe operations | VERIFIED | Invocation-time duplicate capture, visibility/ownership guards and current native mutation boundaries |
+| src/canvas/mindmap-export.ts; src/canvas/presentation-export.ts | Visible membership and real raster | VERIFIED | Frozen identity/edge snapshots precede allocation; native connector drawing is filtered by allowed endpoints |
+| tests/mindmap-compatibility.spec.ts; tests/mindmap-copy.spec.ts; tests/mindmap-visibility.spec.ts; tests/mindmap-formatting.spec.ts; tests/mindmap-export.spec.ts; tests/mindmap-accessibility.spec.ts | Declared behavior evidence | VERIFIED | Active exact-state, native-input routing, geometry and decoded-pixel assertions; historical/fresh scope distinguished |
+
+### Key Link Verification
+
+The literal key-link helper reported 0/17 because root-relative target paths are not literal import strings and several links use an event or native intermediary. All 17 planned connections were manually resolved. These helper misses do not represent missing implementation.
+
+| From | To | Actual connection | Status |
+|---|---|---|---|
+| extensions.ts | blocksuite-editor.ts/runtime store | MindmapStoreExtension and MindmapViewExtension included in mounted extension arrays | WIRED |
+| BlockSuiteCanvas.tsx | mindmap.ts / compatibility / keyboard | Rail calls insertMindmap; mount installs compatibility; effect installs keyboard; teardown disposes | WIRED |
+| MindMapInspector.tsx | mindmap.ts | Child/sibling/toggle/layout/style/format actions invoke shared native commands | WIRED |
+| arrangement.ts | mindmap-state.ts | selection-summary.ts delegates nativeMindmapState to validateMindmapState; command eligibility consumes result | WIRED |
+| LayersInspector.tsx | arrangement.ts | Layer model filtering and selection actions share effective visibility and command guards | WIRED |
+| arrangement.ts / operations.ts | mindmap-compatibility.ts | Captured duplicate invokes withNativeCopySources; native snapshot routes call validateMindmapDocument; mounted copied model gains adapter | WIRED |
+| compatibility | native mutations / mindmap.ts | Native model layout/requestLayout/toggleCollapse methods are wrapped before controls use them | WIRED |
+| index.css | MindMapInspector.tsx | Shared selection-inspector and mindmap-panel classes apply responsive bounds and focus styling | WIRED |
+| ObjectContextMenu.tsx / native More | MindMapInspector.tsx | Current host dispatches dali:mindmap-properties; guarded listener opens selected-topic shell | WIRED |
+| ExportDialog.tsx | presentation-export.ts | Preview/download consumes actual immutable export plan and visible-content hint | WIRED |
+| presentation-export.ts | mindmap-export.ts → mindmap-state.ts | Native child details/bounds produce validated visible IDs and allowed edges used in bounds/rendering | WIRED |
+
+### Data-Flow Trace (Level 4)
+
+| Rendered value | Source | Flow | Status |
+|---|---|---|---|
+| Topic text, hierarchy and selected context | Native Yjs text, shape fields and map.children | Native store/view → canvas rendering; native selection → inspector | FLOWING |
+| Visible branches and collapsed counts | Validated child details and ancestor collapse flags | readMindmapState/nativeMindmapState → visibility, native grid/selection, inspector count | FLOWING |
+| Topic geometry and connector layout | Native measured text bounds and layout engine | fitContent → native layout → preserved root anchor → renderer | FLOWING |
+| Reopened map | Authenticated board document source / native hydrated store | Saved checkpoint → reload → same native IDs/text/parent records in tracer | FLOWING |
+| PNG pixels | Native shapes and allowed native connectors | Immutable visibleScope → allocation plan → filtered native raster → actual downloaded PNG decode | FLOWING |
+
+No rendered phase value terminates in a synthetic static fallback. Test data is synthetic input to the real production document path. The authenticated fixture supplies an ordinary member and creates the board through the actual API; it does not override live admission or route responses.
+
+### Behavioral Spot-Checks
+
+| Behavior / executor | Command or selection | Result | Status |
+|---|---|---|---|
+| Verifier: nested visibility without input mutation | npx vitest run src/canvas/mindmap-state.test.ts -t 'derives visibility through collapsed ancestors without changing nested flags' | 1 passed; 175ms; 12 unrelated cases deselected by name | PASS |
+| Verifier: selected endpoint authorization | npx vitest run src/canvas/mindmap-export.test.ts -t 'authorizes only selected visible endpoints with no implicit descendants' | 1 passed; 165ms; 2 unrelated cases deselected by name | PASS |
+| Execution lane: state/export units | npm test -- src/canvas/mindmap-state.test.ts src/canvas/mindmap-export.test.ts | 16/16 passed | PASS |
+| Execution lane: production tracer and focused requirement matrix | Exact selections in 02-REFRESH-2026-10-07.md (current execution provenance) | 27/27 Chromium | PASS |
+| Execution lane: representative production cross-engine matrix | Native creation, collapse/history, formatting, Properties, selected PNG, daily workflow | 6/6 Firefox; 6/6 WebKit | PASS |
+| Execution lane: static checks | Frontend typecheck and fixture-server compilation | Both passed | PASS |
+| Reused Phase 1 at unchanged application source | 01-VERIFICATION.md (bounded shared-canvas/export regression evidence) | 50 browser cases, 14 integrated exporter units, 8 selected units, build/static | PASS — reused |
+
+The two verifier spot-checks are a subset of the 16 state/export tests, not extra unique coverage. Vitest reports name-filtered cases as skipped; the source scan found no disabled requirement test. The fresh browser run has zero failures, skips or retries. No service or build was started by this verifier.
+
+### Probe Execution
+
+No executable shell probe is declared by this phase and no conventional probe script was found. The planning references to native probes denote the named browser compatibility and failure tests, whose behavioral evidence is identified above. No missing executable probe was substituted with summary narration.
+
+### Requirements Coverage
+
+| Requirement | Source plans | Description | Status | Evidence |
+|---|---|---|---|---|
+| MIND-01 | 01,02,03,04,05,06,07,09 | Hierarchical creation/editing and child/sibling shortcuts | SATISFIED | Native creation, scoped keyboard, exact hierarchy and accepted focus/copy corrections |
+| MIND-02 | 01,02,03,04,05,06,09 | Collapse/expand retains descendants | SATISFIED | Complete state/history/copy checks and validated effective visibility |
+| MIND-03 | 01,03,04,05,06 | Automatic layout responds to nodes and branches | SATISFIED | Native measured geometry, direction/root anchors and reload/failure checks |
+| MIND-04 | 01,02,05,06,07,08,09 | Topic formatting and branch styling | SATISFIED | Persistent typography, four preset presentations, native hierarchy and corrective UAT |
+
+All four requirements allocated to Phase 2 are claimed by plans and supported by behavior. **Orphaned requirements: 0.** MIND-05 is explicitly allocated to Phase 5, including concurrent editing and live structural admission in 05-08; no Phase 2 truth is deferred to conceal a failure.
+
+### Decision Coverage
+
+No CONTEXT.md - nothing to check. Canonical decision gate returned skipped, 0/0, non-blocking. Approved requirements, UI specification and UAT corrections provide the phase contract. No must_haves.prohibitions block or verification:backstop truth exists. The historical unclassified MIND-02/03 probe entries are explicitly classified as preservation/reversibility and geometry/lifecycle in 02-VALIDATION.md (accepted coverage ledger).
+
+### Test Quality Audit
+
+| Test family | Linked requirements | Active / disabled | Circular expected output | Strongest assertions | Verdict |
+|---|---|---|---|---|---|
+| Creation/keyboard/properties/copy | MIND-01,02,04 | Active / 0 | None | Real gestures, exact identities/parent/text, independent state, rejected stale action | Adequate |
+| Collapse/state/visibility/layout | MIND-02,03 | Active / 0 | None | Exact full snapshots, Undo/Redo, bounds/anchor/selection invariants, failure restoration | Adequate |
+| Formatting/accessibility | MIND-01,04 | Active / 0 | No generated expected fixture | Explicit values, exact text/delta, focus/contrast; native branch oracle complemented by distinct presets and decoded pixels | Adequate within accepted native-environment limits |
+| Export/workflow | MIND-01–04 | Active / 0 | None | Decoded pixels, geometry, member IDs, complete real edit/copy/reopen/export | Adequate |
+
+PNG writeFileSync calls save observed artifacts for inspection, not generated expectations. Preset expected connector values from the pinned native style getter are a consistency oracle; independent explicit typography, hierarchy, four distinct presentations and PNG membership assertions support the product claim. Native model setup in bounded layout tests supplies ordinary input rather than establishing an undeclared production precondition. **Coincidental reliance items: none.**
+
+Disconfirmation checks: the native OS clipboard/IME and actual browser zoom matrix is not independently established by automation; its retained human acceptance is explicit. The preset connector comparison alone would be insufficient as an external rendering oracle, so it was assessed with the independent assertions above. Failure paths inspected include incomplete native insertion, native layout failure, stale export and delayed branch conversion with intervening edits; exact unchanged-state assertions cover them.
+
+### Anti-Patterns Found
+
+No unresolved TBD/FIXME/XXX debt marker, disabled requirement test, user-visible placeholder, hollow data prop or confirmed new functional blocker was found in the scanned phase implementation and tests. Existing empty returns are validation/absence guards or lifecycle disposal, with real native data paths traced above.
+
+### Advisory (New Scope, Unevidenced)
+
+None.
+
+### Human Verification Required
+
+None outstanding. The 2026-09-15 statement **“Phase 2 tested and approved.”** remains the explicit acceptance of all nine plans and six corrected gaps. Deferred human-check blocks in plans 02-05 and 02-06 (native input/magnification and synthetic PNG readability) are covered by that accepted UAT and prior visual evidence; they are not silently omitted.
+
+Native OS IME, actual 200% browser magnification, and Firefox/WebKit OS clipboard environment details remain individually unreported. Constructed composition events and serialized clipboard payloads prove routing only. The existing UI audit remains **22/24**, reused under the autonomous rule; this report claims no new visual audit, native-input matrix or deployment acceptance.
+
+### Gaps Summary
+
+No current Phase 2 blockers or unresolved human decisions remain. The independent current review is clean; all 25 uniquely registered L1 threats have recorded mitigations; the Nyquist refresh has no missing requirement/task target. The authenticated non-live creation path remains available in current source and fresh browser evidence. MIND-05/live concurrency stays in its approved Phase 5 allocation.
+
+The covered-input fingerprint below was produced by the canonical verification.fingerprint command after source/assertion inspection and behavioral evidence assessment. It covers all nine PLAN/SUMMARY pairs, actual implementation/test inputs and current supporting reports. No application, test, state, roadmap, milestone lock or commit was changed by this verifier.
+
+---
+
+## Historical verification archive — preserved verbatim
+
+The following frontmatter and narrative are the previous report, retained with their original dates, failed attempts, passing runs and user dispositions. Historical pending/stale statements describe their own time; the current verdict above supersedes them for this bounded refresh.
+
+```yaml
+phase: 02-daily-mind-maps
 verified: 2026-09-28T14:47:14.607147+00:00
 status: passed
 refresh_status: passed
@@ -107,7 +451,8 @@ human_acceptance:
   scope: Phase-wide user acceptance; per-environment details not separately reported
 refresh_source_head: 5aefe81d00ca618c2985c8a4801131cdcb6044e6
 refresh_browser_passed: 1960
----
+```
+
 
 ## Current prerequisite verification refresh — 2026-09-28
 

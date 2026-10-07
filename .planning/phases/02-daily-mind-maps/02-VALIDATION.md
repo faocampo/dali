@@ -1,7 +1,7 @@
 ---
 phase: "02"
 slug: "daily-mind-maps"
-status: complete
+status: validated
 nyquist_compliant: true
 wave_0_complete: true
 created: "2026-09-12"
@@ -10,6 +10,25 @@ created: "2026-09-12"
 # Phase 2 — Validation Strategy
 
 Derived from 02-RESEARCH.md (native seams and validation architecture) and 02-UI-SPEC.md (proposed interaction contract). All planned suites are implemented. Original implementation evidence at e52dab1: 67 unit tests, typecheck, production build and 604 browser cases passed; browser elapsed time 13.6 minutes. See 02-06-SUMMARY.md for decoded PNG inspection, regression repairs and explicit native input limits.
+
+## Validation Audit 2026-10-07
+
+State A audit retains the full task map and approved manual-evidence dispositions. Fresh checks pass **39/39 browser cases** (27 Chromium, six Firefox, six WebKit) and **16/16 units**, plus current TypeScript and fixture server compilation. Product source remains `ef2879c`; all commands and the bounded regression-reuse scope are in [02-REFRESH-2026-10-07.md](02-REFRESH-2026-10-07.md) (current behavior and provenance).
+
+| Requirement | Current behavior evidence | Status |
+|---|---|---|
+| MIND-01 | Native root/child/sibling creation, exact keyboard/composition routing, branch copy and explicit Properties | COVERED |
+| MIND-02 | Nested collapse with exact Undo/Redo, hidden membership, whole-subtree deletion and restoration | COVERED |
+| MIND-03 | Seven/50-topic anchored layout, all directions, same-board reload and hierarchy-preserving workflow | COVERED |
+| MIND-04 | Typography/presets, international labels, independent copy, current visible/selected PNG pixels | COVERED |
+
+| Metric | Count |
+|---|---:|
+| Missing automated task commands | 0 |
+| Newly uncovered phase requirements | 0 |
+| Gaps resolved / escalated | 0 / 0 |
+
+No gap-filling auditor is required by the no-gap branch. The original full-matrix rule and earlier full runs below retain their historical implementation scope; this authorized stale-source refresh uses bounded fresh checks and unchanged prior-phase regression evidence. The tested authenticated non-live route remains distinct from MIND-05 live admission and concurrency in Phase 5.
 
 ## Test Infrastructure
 

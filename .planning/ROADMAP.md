@@ -71,7 +71,7 @@ Parallel browser checks and production builds share an exclusive execution slot;
 
 ### Phase 2: Daily Mind Maps
 
-**Goal**: Users can develop and reorganize readable mind maps through rapid keyboard editing and automatic hierarchical layout.
+**Goal**: As a canvas user, I want to develop and reorganize mind maps through rapid keyboard editing and automatic hierarchical layout, so that I can keep my ideas readable and organized.
 **Mode:** mvp
 **Depends on**: Phase 1
 **Requirements**: MIND-01, MIND-02, MIND-03, MIND-04

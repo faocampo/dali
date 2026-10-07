@@ -79,3 +79,16 @@ Plan 02-08 carries forward T-02-23: the native More adapter dispatches to the cu
 | 02-09 / T-02-25 | Tampering | Lock and unlock targets | medium | mitigate | CLOSED | ObjectContextMenu checks current connected host, captured selection identity and visibility; arrangement.ts resolves effective lock owner; the native override retains readonly/current-host guards. mindmap-lock.spec.ts covers stale retained actions and both lock/unlock routes after deselection. |
 
 Orchestrator and reused-executor review corrected intermediate rollback and stale-selection findings. Final validation provenance is recorded in 02-09-SUMMARY.md. Authentication and multi-user authorization remain allocated to later phases.
+
+## Security Audit 2026-10-07
+
+| Metric | Count |
+|---|---:|
+| Plan-qualified registered threats | 25 |
+| Distinct IDs after authorized reconciliation | 25 |
+| Mitigations found / closed | 25 |
+| Open | 0 |
+
+Current-source L1 presence audit retained every approved disposition. Canonical state validation, bounded native depth, current-host/store/readonly/lock guards, composition/repeat routing, operation-owned branch rollback, effective-visibility export membership, both-endpoint edge selection, export allocation limits and captured Properties selection checks remain present in the named implementation. The independent seven-file review in 02-REVIEW.md found no new confirmed issue. Under the secure-phase L1 short-circuit, no security subagent was required. T-02-26/27 retain the keyboard/hierarchy meanings formerly duplicated by the plan-02-03 register.
+
+Current fresh behavioral checks and exact revision scope are recorded in 02-REFRESH-2026-10-07.md. Historical broad-run counts and failed attempts retain their original scope. MIND-05 live structural admission remains assigned to Phase 5; no concurrency or actual-provider acceptance is added. Public audit artifacts use synthetic data and repository-relative references.
