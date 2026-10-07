@@ -129,14 +129,14 @@ const A4_LANDSCAPE: [number, number] = [841.89, 595.28];
 const PDF_MARGIN = 24;
 const PDF_POINTS_PER_CSS_PIXEL = 72 / 96;
 
-async function canvasPdf(canvas: HTMLCanvasElement): Promise<{ blob: Blob; pages: number }> {
+export async function canvasPdf(canvas: HTMLCanvasElement, sourceScale: ExportScale): Promise<{ blob: Blob; pages: number }> {
   const { PDFDocument } = await import('pdf-lib');
   const pdfDocument = await PDFDocument.create();
-  const dpr = window.devicePixelRatio || 1;
   const contentWidth = A4_LANDSCAPE[0] - PDF_MARGIN * 2;
   const contentHeight = A4_LANDSCAPE[1] - PDF_MARGIN * 2;
-  const tileWidth = Math.max(1, Math.floor((contentWidth / PDF_POINTS_PER_CSS_PIXEL) * dpr));
-  const tileHeight = Math.max(1, Math.floor((contentHeight / PDF_POINTS_PER_CSS_PIXEL) * dpr));
+  // Round world-unit tiles once so pagination is stable at every raster scale.
+  const tileWidth = Math.max(1, Math.floor(contentWidth / PDF_POINTS_PER_CSS_PIXEL)) * sourceScale;
+  const tileHeight = Math.max(1, Math.floor(contentHeight / PDF_POINTS_PER_CSS_PIXEL)) * sourceScale;
   const columns = Math.ceil(canvas.width / tileWidth);
   const rows = Math.ceil(canvas.height / tileHeight);
 
@@ -157,8 +157,8 @@ async function canvasPdf(canvas: HTMLCanvasElement): Promise<{ blob: Blob; pages
       const png = new Uint8Array(await (await canvasBlob(tile)).arrayBuffer());
       const embedded = await pdfDocument.embedPng(png);
       const page = pdfDocument.addPage(A4_LANDSCAPE);
-      const drawWidth = (width / dpr) * PDF_POINTS_PER_CSS_PIXEL;
-      const drawHeight = (height / dpr) * PDF_POINTS_PER_CSS_PIXEL;
+      const drawWidth = (width / sourceScale) * PDF_POINTS_PER_CSS_PIXEL;
+      const drawHeight = (height / sourceScale) * PDF_POINTS_PER_CSS_PIXEL;
       page.drawImage(embedded, {
         x: PDF_MARGIN,
         y: A4_LANDSCAPE[1] - PDF_MARGIN - drawHeight,
@@ -223,8 +223,8 @@ export async function exportBoardFile(
   const render = await renderBoardPresentation({
     scope: options.scope,
     transparent: format === 'png' && options.transparent,
-    scale: options.scale,
-    plan: options.plan,
+    scale: format === 'pdf' ? 1 : options.scale,
+    plan: format === 'png' ? options.plan : undefined,
   });
   try {
     const title = safeFilename(catalog?.title ?? 'Untitled board');
@@ -245,7 +245,7 @@ export async function exportBoardFile(
       };
     }
 
-    const pdf = await canvasPdf(render.canvas);
+    const pdf = await canvasPdf(render.canvas, render.scale);
     render.assertCurrent();
     await confirm();
     render.assertCurrent();

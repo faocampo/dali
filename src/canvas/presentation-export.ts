@@ -20,6 +20,7 @@ export type PresentationRenderOptions = { scope: PresentationScope; transparent?
 
 export type PresentationRender = {
   assertCurrent: () => void;
+  scale: 1 | 2 | 4;
   canvas: HTMLCanvasElement;
   contentBound: Bound;
   objectCount: number;
@@ -353,7 +354,7 @@ export async function renderBoardPresentation(options: PresentationRenderOptions
     assertCurrent();
     // Verify origin-clean pixels before encoding, so taint remains an actionable error.
     ctx.getImageData(0, 0, 1, 1);
-    return { canvas, assertCurrent, contentBound: bound, objectCount: included.size, durationMs: performance.now() - startedAt, estimatedBytes: canvas.width * canvas.height * 4 };
+    return { canvas, assertCurrent, scale: plan.scale, contentBound: bound, objectCount: included.size, durationMs: performance.now() - startedAt, estimatedBytes: canvas.width * canvas.height * 4 };
   } catch (cause) {
     canvas.width = 0; canvas.height = 0;
     throw cause;
