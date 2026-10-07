@@ -10,7 +10,7 @@ Product and engineering teams can collaboratively turn ideas into clear product 
 
 ## Current prerequisite refresh
 
-Phase 01 and Phase 02 current prerequisite checks passed on 2026-10-07. Phase 03 refresh repaired unreadable mutation-response reconciliation (`d90fe68`) and uncertain-dialog dismissal (`8e0221c`), preserving one operation and one destination through retries. Current code/security/UI gates are recorded in [03-PREREQUISITE-REFRESH.md](phases/03-okta-and-board-access/03-PREREQUISITE-REFRESH.md) (bounded execution evidence and retained acceptance limits). Canonical Phase 03 verification passed (five requirements, 16 decisions); Phase 04 prerequisite refresh follows before partial Phase 05 implementation resumes. Actual-provider and spoken assistive-technology deferrals remain unchanged.
+Canonical prerequisite verification passed for Phases 01–04 on 2026-10-07. Phase 03 repairs preserve one operation and destination through unreadable responses and uncertain dialogs. Phase 04 independent review found and corrected volatile production SQLite configuration in c0da28a; production requires an absolute persistent database path. Fresh evidence includes 273 server tests, 135 client tests, 24 Chromium cases and 14 Firefox/WebKit cases, both static checks and a production build. [04-PREREQUISITE-REFRESH.md](phases/04-durable-boards-and-recovery/04-PREREQUISITE-REFRESH.md) (current bounded evidence and retained exceptions) records the scope. The independent verifier confirmed four requirements and 15 decisions within the existing acceptance. Partial Phase 05 plan 05-06 resumes next. Independent storage/capacity 999.6, historical WebKit 999.7, actual-provider 999.4 and spoken assistive-technology 999.3 remain deferred.
 
 ## Requirements
 
@@ -185,7 +185,7 @@ After each milestone:
 4. Update context with actual usage and feedback.
 
 ---
-*Last updated: 2026-10-07 after Phase 03 prerequisite refresh*
+*Last updated: 2026-10-07 after Phase 04 prerequisite refresh*
 
 Phase 3 accepted on 2026-09-25 with its approved scope and explicit deferred follow-ups. Phase 4 discussion is next.
 

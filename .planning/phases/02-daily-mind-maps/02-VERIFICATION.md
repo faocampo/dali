@@ -152,7 +152,7 @@ covered_files:
   - "tests/test-ports.ts"
   - "tests/topic-focus-new-board.spec.ts"
   - "vite.config.ts"
-covered_digest: "v2:sha256:ab1f248937b57d2a08ca02ef53e8d334a3924526ec238ceac55959477f79eb6b"
+covered_digest: "v2:sha256:a06ee7988b53804092dc10ec9d40995991d2dabafdbed36bcbd8bf0fc3351ba1"
 ---
 
 # Phase 2: Daily Mind Maps — Verification Refresh
@@ -675,3 +675,5 @@ The three changed files contain no unresolved debt markers or skipped/todo tests
 Independent review of c0da28a confirms the two-file production-path correction in server/app.ts and server/preflight.test.ts preserves this phase's accepted capability. Canvas/export and mind-map implementations are unchanged; valid absolute-path identity/session/authorization paths are unchanged. Production now rejects volatile, relative or whitespace-padded database paths before storage opens. Non-production fixtures and explicit injected test databases remain supported.
 
 The correction has six observed fail-first assertions and 97 passing preflight/OIDC/scheduler tests; both static checks pass. Separate current-source Phase 4 durability/backup/restore/write-admission/recovery tests pass 176 cases and save/recovery client tests pass 135. The independent prior-phase impact assessment is in 04-REVIEW.md (resolved CR-01 and bounded source-delta review). Earlier same-day phase runtime evidence remains applicable to unchanged implementation; no complete-suite rerun or new provider acceptance is claimed. Existing coverage is retained and extended by these two files.
+
+Administrative reconciliation: the covered Phase 01 verification artifact was normalized to multiline covered-file formatting after the independent source-delta assessment. The source and runtime evidence above are unchanged; the dependent Phase 02 fingerprint is recomputed after that metadata finalization.
