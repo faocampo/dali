@@ -8,6 +8,10 @@ Dali is an open-source collaborative canvas for product and engineering teams, e
 
 Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
 
+## Current prerequisite refresh
+
+Phase 01 and Phase 02 current prerequisite checks passed on 2026-10-07. Phase 03 refresh repaired unreadable mutation-response reconciliation (`d90fe68`) and uncertain-dialog dismissal (`8e0221c`), preserving one operation and one destination through retries. Current code/security/UI gates are recorded in [03-PREREQUISITE-REFRESH.md](phases/03-okta-and-board-access/03-PREREQUISITE-REFRESH.md) (bounded execution evidence and retained acceptance limits). Canonical Phase 03 verification passed (five requirements, 16 decisions); Phase 04 prerequisite refresh follows before partial Phase 05 implementation resumes. Actual-provider and spoken assistive-technology deferrals remain unchanged.
+
 ## Requirements
 
 ### Validated
@@ -181,7 +185,7 @@ After each milestone:
 4. Update context with actual usage and feedback.
 
 ---
-*Last updated: 2026-09-25 after Phase 3 acceptance within approved scope.*
+*Last updated: 2026-10-07 after Phase 03 prerequisite refresh*
 
 Phase 3 accepted on 2026-09-25 with its approved scope and explicit deferred follow-ups. Phase 4 discussion is next.
 

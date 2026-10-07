@@ -1,5 +1,106 @@
 # Phase 3 — UI Review
 
+## Current independent closure — `8e0221c` — 23/24
+
+**Audited:** 2026-10-07. **Open:** 0 blockers, 1 spacing warning. **UI-R26-X1 closed.** This section supersedes the immediately following 20/24 assessment while preserving its original reproduction and visual evidence.
+
+**Baseline:** [03-UI-SPEC.md](03-UI-SPEC.md) (access behavior), [DESIGN.md](../../../DESIGN.md) (approved visual-system refinement), and the bounded refresh below. **Screenshots:** two fresh uncertainty captures at 490px and 1404px independently inspected in ignored `.gsd/phase3-ui-closure-results/`; the earlier twelve inspected images retain their original `d90fe68` visual scope. **Interaction captures:** optional workflow remains off; the bounded Playwright CLI reproduction supplied the two named captures.
+
+| Pillar | Score | Current evidence |
+| --- | --- | --- |
+| Copywriting | 4/4 | Specific uncertainty guidance explains why confirmation is required before closing. |
+| Visuals | 4/4 | New guidance wraps clearly and both actions remain visible at both inspected widths. |
+| Color | 4/4 | Earlier palette/contrast evidence retained; this delta changes no styles. |
+| Typography | 4/4 | New paragraph inherits the verified dialog type system; no typography rules changed. |
+| Spacing | 3/4 | UI-R26-S1 remains an explicit minor advisory; no spacing redesign was authorized or performed. |
+| Experience Design | 4/4 | Original duplicate-dismissal reproduction now preserves one operation, one commit and one destination. |
+
+**Overall: 23/24.** The spacing score is retained independently of the blocker closure.
+
+### Exact change and independent reproduction
+
+The exact two-file diff at `8e0221c` was read. [BoardActionDialog.tsx](../../../src/boards/BoardActionDialog.tsx#L33) (shared pending dismissal guard) now guards Keep and native cancel with `busy || uncertain` plus the immediate submitting ref. The Keep control is disabled during uncertainty; a status paragraph explains “This change may already be saved. Choose Check again to confirm the result before closing this dialog.” The dialog associates that guidance with `aria-describedby`. Application styles and other surfaces are unchanged.
+
+Repeated the original browser-local malformed-body reproduction against the updated parent-owned production/synthetic services. A real duplicate committed, but its successful response and receipt bodies were made unreadable in that browser. At **490px and 1404px**, physically clicking the disabled Keep control and pressing Escape both left the same dialog open with Check again enabled. The fresh guidance and both actions were visually inspected at each width. Another failed receipt check retained the lock. Restoring ordinary fetch and choosing Check again completed recovery and closed the dialog.
+
+Independent assertions passed: **one commit request**, **one operation ID across receipt requests**, **one visible destination link**, and an account-scoped library API read returning **200 with exactly one matching title**. Thus the original dismissal/retry duplication path is closed in this tested scenario. The existing two synthetic copies from the earlier failing reproduction remain in the disposable fixture and were excluded using a fresh unique title.
+
+The parent separately reports **21/21 cross-browser cases**, production build and both static checks passing. Their revised [board-actions.spec.ts](../../../tests/board-actions.spec.ts#L255) (six rename/duplicate/delete uncertainty cases) was inspected: it covers normal Keep/Escape before mutation, physical disabled-Keep clicks and Escape after each receipt failure, and one operation/commit/result. Those 21 passes are attributed execution evidence; this auditor independently ran only the bounded duplicate reproduction above.
+
+### Remaining priority and limits
+
+Only **UI-R26-S1** remains: use documented spacing tokens for the 6px creation/menu spacing, 10px menu insets and 20px sharing-row padding, or document a deliberate compact-control exception. It is a minor consistency warning; no layout or target failure was observed. No additional priority findings were invented to fill three slots.
+
+Actual-provider acceptance remains **999.4** and spoken screen-reader acceptance remains **999.3**. The new accessible association was asserted in DOM; no speech acceptance is claimed. Registry gate remains inapplicable. The screenshot safety gate was rechecked and ignore protection confirmed before report completion. No source changes, parent-service restarts, broad suites or commits were performed by this auditor; only this report was updated.
+
+**Recommendation count:** 0 blocking fixes, 1 minor spacing recommendation. Historical findings, failing evidence and earlier acceptance limits remain below.
+
+---
+
+## Current bounded refresh — `d90fe68` — 20/24
+
+**Audited:** 2026-10-07. **Open:** 1 blocker, 1 warning. This section supersedes earlier current-score language for the inspected Phase 3 surfaces; all historical evidence below is preserved.
+
+**Baseline:** [03-UI-SPEC.md](03-UI-SPEC.md) (authentication/access behavior and approved library refinements), [DESIGN.md](../../../DESIGN.md) (later logo-derived visual system), and [260924-l0p-SUMMARY.md](../../quick/260924-l0p-logo-derived-design-system-and-whole-ui-/260924-l0p-SUMMARY.md) (approved palette/type/component refinement). The later Inter/violet system is authoritative over the original warm accent and four-size typography contract.
+
+**Screenshots:** captured and independently inspected at 490px and 1404px: library, sharing with long titles, rename, session-expiry recovery, delete confirmation, and duplicate uncertainty. Twelve inspected paired images, plus a captured post-reproduction library. Two additional import screenshots were produced by the existing test but are outside the independent image-inspection claim. Synthetic assets remain ignored under `.gsd/phase3-ui-refresh-results/`.
+
+**Interaction captures:** off (`workflow.ui_interaction_capture` absent/false). Separately, authorized Playwright CLI tests and short-lived browser scripts captured the explicitly named states above; the optional chrome-devtools workflow was not run.
+
+### Pillar scores
+
+| Pillar | Score | Evidence finding |
+| --- | --- | --- |
+| Copywriting | 4/4 | Consequential deletion copy, recovery instructions and honest unknown-outcome message appear in inspected states. |
+| Visuals | 4/4 | Clear heading/create hierarchy; five-column desktop and one-column narrow library; readable modal actions and persistent sharing footer. |
+| Color | 4/4 | Current semantic plum/violet/danger palette, visible focus and measured sharing text contrast pass. |
+| Typography | 4/4 | Updated Inter/body/control/heading hierarchy matches the later visual system; long titles wrap without hiding actions. |
+| Spacing | 3/4 | Responsive target/geometry checks pass; a small set of off-scale component spacing remains. |
+| Experience Design | 1/4 | **BLOCKER UI-R26-X1:** dismissing an uncertain duplicate loses its receipt identity and permits another copy. |
+
+**Overall: 20/24.** Scores reflect this bounded source/runtime audit, rather than an average with historical passes.
+
+### Top 3 priority fixes
+
+1. **Preserve uncertain board-action identity across dismissal.** Block Keep/Escape while uncertain, or lift account/board-scoped operation state above the dialog and restore its Check again flow on reopening. A new mutation must wait for reconciliation of the original receipt.
+2. **Add dismissal regression coverage to the existing uncertainty matrix.** Exercise Keep and Escape after committed rename/duplicate/delete responses become unreadable; reopen and prove the original operation ID remains in use, only one logical mutation exists, and its final outcome is shown. This is validation for UI-R26-X1, not a separate finding.
+3. **Normalize the remaining off-scale spacing.** Replace 6px creation-label gaps/menu padding and 20px sharing-row padding with documented spacing tokens, then recheck the two responsive views. This addresses warning UI-R26-S1.
+
+### Detailed findings
+
+**Copywriting — 4/4.** [BoardActionDialog.tsx](../../../src/boards/BoardActionDialog.tsx#L35) (named delete confirmation and action labels) includes the affected board, everyone, irreversibility, Keep board and Delete board. Fresh confirmation captures show that copy at both widths. [AuthBoundary.tsx](../../../src/auth/AuthBoundary.tsx#L45) (session expiry, preservation and deliberate sign-in) matches the inspected recovery panel. [ShareBoardDialog.tsx](../../../src/boards/ShareBoardDialog.tsx#L133) (owner/link explanation, pending activation, success and copy-link fallback) retains specific access guidance. The uncertainty capture says “We couldn't confirm this change. Check again before retrying.” The contradictory dismissal behavior is scored under Experience Design.
+
+**Visuals — 4/4.** Fresh library images include the top bar and heading: Import/account remain subordinate to New board; filters precede cards; narrow cards have a single action disclosure. Sharing keeps its heading/footer visible around a scrolling body with the 200-grapheme title. Rename and recovery keep their actions within the viewport. Icon-only card/close controls retain accessible names in [BoardLibrary.tsx](../../../src/boards/BoardLibrary.tsx) (card disclosure and library hierarchy) and [ShareBoardDialog.tsx](../../../src/boards/ShareBoardDialog.tsx#L133) (named Close button). No additional visual defect found in these states.
+
+**Color — 4/4.** [tokens.css](../../../src/styles/tokens.css#L12) (semantic colors) supplies plum text, violet primary/focus, muted text, field borders and danger ink. The fresh [accessibility-access.spec.ts](../../../tests/accessibility-access.spec.ts#L53) (rendered geometry/type/contrast test) passes all sampled enabled sharing heading/paragraph/label/button text at 4.5:1 or above and asserts card actions use current neutral/danger colors. Inspected captures show restrained accent and distinguish disabled actions from errors. Sampling does not measure every pixel or establish a numeric 60/30/10 ratio; native board content is excluded.
+
+**Typography — 4/4.** [tokens.css](../../../src/styles/tokens.css#L39) (Inter and 12/13/14/16/20/28px roles) implements the newer design contract. Fresh assertions confirm card metadata at 12px/500, timestamps 12px/400, action labels 13px/600, and dialog headings 20px/600; dialog body is 14px. The older four-size/two-weight limit was superseded by the approved visual-system refinement. Long Unicode titles remain readable in wrapped dialog content and bounded card previews.
+
+**Spacing — 3/4. WARNING UI-R26-S1:** [index.css](../../../src/index.css#L1811) (sharing rows) uses 20px block padding; [index.css](../../../src/index.css#L1881) (creation label) uses a 6px gap; [index.css](../../../src/index.css#L1888) (card menu) uses 6px padding and 10px button insets. These remain outside the current 4/8/12/16/24/32/48px scale. Use the nearest documented tokens or explicitly document an approved compact-menu exception. Impact is visual consistency, with no observed clipping or target failure. Fresh tests validate sharing width `min(640px, viewport − 32px)`, desktop/narrow 24/16px insets, no page overflow and at least 44px measured interactive controls.
+
+**Experience Design — 1/4. BLOCKER UI-R26-X1:** [BoardActionDialog.tsx](../../../src/boards/BoardActionDialog.tsx#L11) (component-local action reference), [BoardActionDialog.tsx](../../../src/boards/BoardActionDialog.tsx#L33) (Escape guard) and [BoardActionDialog.tsx](../../../src/boards/BoardActionDialog.tsx#L39) (Keep action) retain the operation only while mounted and block dismissal only while `busy`. After a failed receipt check, `uncertain` is true but `busy` becomes false. Keep/Escape can unmount the dialog, discarding the original [AccountBoardAction](../../../src/boards/operations.ts#L160) (random operation identity and receipt reconciliation). Reopening instantiates a new action and permits a second logical duplicate before the original outcome is reconciled.
+
+**Fresh runtime reproduction:** On a synthetic blank board, Duplicate board used the title “Synthetic uncertainty dismissal audit.” A page-local fetch wrapper allowed the server commit, replaced its successful body with malformed JSON, and replaced subsequent receipt bodies with malformed JSON. The dialog displayed Check again and a disabled title input, while Keep board remained enabled. Both widths were captured and inspected. Clicking Keep board dismissed it. After restoring ordinary fetch and reopening Duplicate board, the Check again count was **0**. Submitting the same title completed a second duplicate. A new authenticated library read showed **2 distinct visible Open links** with that exact title, and an account-scoped `GET /api/boards` returned **200** with **2 matching titles**. This establishes duplicate creation following discarded receipt recovery. The earlier readback omitted the required account header and is excluded from the count evidence. Escape shares the faulty source guard but was not separately reproduced. No private data or source mutation was involved; synthetic duplicates remain in the disposable service.
+
+Positive interaction evidence remains valid: the fresh recovery test contains Tab/Shift+Tab, Escape denial and visible sign-in actions at both widths; the sharing/action test validates keyboard focus, modal focus return and control geometry. [ShareBoardDialog.tsx](../../../src/boards/ShareBoardDialog.tsx#L123) (pending operation dismissal lock) already guards both active and uncertain operations. Existing CR-10 malformed/interrupted body tests in [board-actions.spec.ts](../../../tests/board-actions.spec.ts#L293) (same-operation Check again loop) keep the dialog open; they do not cover the reproduced dismissal path.
+
+### Validation, provenance and limits
+
+- Verified source HEAD `d90fe68`. Ran the two existing Chromium accessibility cases for recovery and fifty long library/sharing rows: **2/2 passed in 8.2s**, zero retries. Source/tests were unchanged. Command: `npx playwright test tests/accessibility-access.spec.ts --config=.gsd/phase3-refresh.config.ts --project=refresh-chromium --grep 'recovery dialog|rendered contrast' --output=.gsd/phase3-ui-refresh-results`, with the isolated fixture port offset and installed browser cache selected by environment variables.
+- Initial sandbox attempt failed before browser startup because the browser could not obtain its OS launch port. The authorized rerun above passed. Default dev-port probes were attempted; the existing parent-owned production/synthetic services were used successfully by the browser. No parent-owned service was started or stopped.
+- Screenshot ignore gate ran before capture; `interaction/` was appended to the existing review ignore file and ignored output was verified. Read/Write-named filesystem tools were unavailable; shell reads and the structured patch tool were used.
+- Parent-reported 59 Chromium Phase 3 passes and 21 CR-10 cross-browser passes remain attributed evidence. They were not rerun or folded into the independent 2-case count. The fresh duplicate reproduction is additional evidence uncovered by this audit.
+- Registry gate: no `components.json`; the contract introduces no third-party registry assets. No registry penalty applies.
+- Scope is Phase 3 authentication, library, sharing and board-action surfaces. Native spoken screen-reader acceptance stays deferred to **999.3**; actual-provider acceptance stays deferred to **999.4**. Earlier user-approved native checks remain historical. This refresh supplies no new native zoom, OS IME, persisted BFCache or provider acceptance claim.
+
+### Files audited
+
+Project instructions, scope/requirements/roadmap/configuration; Phase 3 context, approved UI contract, historical review and auth/library/actions summaries; later logo-system summary and design contract; `src/styles/tokens.css`, `src/index.css`, `src/auth/AuthBoundary.tsx`, `src/boards/{BoardLibrary,BoardActionDialog,ShareBoardDialog}.tsx`, `src/boards/operations.ts`, `src/header/BoardTitleMenu.tsx`; `tests/{accessibility-access,board-actions}.spec.ts`, access fixtures and the isolated runner configuration.
+
+**Recommendation count:** 1 blocking fix, 1 minor warning; the regression-coverage work item validates the blocking fix. Re-review after remediation; no source changes or commits were made by this auditor.
+
+---
+
 ## Current independent closure — `6d6dade` — 24/24
 
 **Audited:** 2026-09-16. **Current overall: 24/24. Open: 0 blockers, 0 warnings.** UI-X5 is resolved; all thirteen original findings remain closed. This section supersedes the historical 23/24 assessment immediately below while preserving its two reproduced WebKit failures.

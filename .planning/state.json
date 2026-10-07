@@ -21,7 +21,7 @@
     {
       "number": "4",
       "name": "Durable Boards and Recovery",
-      "status": "complete"
+      "status": "pending"
     },
     {
       "number": "5",
@@ -70,9 +70,9 @@
     }
   ],
   "next": {
-    "command": "",
-    "label": "Manual maintainer handoff",
-    "reason": "Branch consolidation and manual handoff complete. Automated development stopped by the user on 2026-10-07. Phase 5 remains incomplete; see HANDOFF.md."
+    "command": "/gsd:execute-phase 04 --no-transition",
+    "label": "Refresh Phase 04 prerequisite verification",
+    "reason": "Phase 03 canonical verification passed; reconcile new Phase 01/02 covered board-action delta, then refresh Phase 04 before partial Phase 05"
   },
-  "updated_at": "2026-10-07T16:36:57Z"
+  "updated_at": "2026-10-07T20:07:46.531Z"
 }

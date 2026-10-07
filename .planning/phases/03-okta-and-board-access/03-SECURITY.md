@@ -8,13 +8,36 @@ threats_closed: 31
 asvs_level: 1
 block_on: high
 created: "2026-09-16"
-source_head: 73416723411ca2c5b98de090f6d5327ed9e076c7
-application_head: 6d6dade1ea574e41123c252f36499e465adf5811
+source_head: 8e0221c
+application_head: 8e0221c
 baseline_audit_head: 8320dd1eae58b28444237f464b8cb7a1d4d19156
 previous_style_delta_head: f2769dc
 ---
 
 # Phase 3 — Security
+
+## Current security refresh — 2026-10-07
+
+The independent typed security auditor verified all **31/31 declared mitigations CLOSED**, **0 open**, ASVS level 1, at `d90fe68`. The subsequent `8e0221c` delta is the independently reviewed uncertain-dismissal guard and its tests. It strengthens T-03-19 by retaining the same pending action through Keep/Escape. All threats retain mitigate disposition: 30 high, one medium. No new accepted risk was introduced.
+
+| Threats | Current mitigation evidence |
+|---|---|
+| T-03-SC | Exact dependency pins and unchanged lockfile integrity; `server/preflight.test.ts:94` actual module/SQLite smoke. Historical pre-install timing remains unattested. |
+| T-03-01–04 | `server/app.ts:53`; `server/auth/oidc.ts:29`; `server/auth/identity-policy.ts:5`; `server/auth/session-store.ts:49`: signed code/PKCE, browser-bound state/nonce, stable trusted identity, expiry and exact Origin/account guards. |
+| T-03-05–09 | `server/boards/routes.ts:136`; `server/boards/documents.ts:25`; `server/boards/blobs.ts:95`: authorized catalog/resource binding, transaction-time capability checks, bounded decoding and raster validation. |
+| T-03-10–13 | `src/canvas/account/board-workspace.ts:58`; `src/App.tsx:87`; `src/header/Header.tsx:83`: account/board/generation scope, read-only hydration, authorization before mount and distinct new-tab operation identity. |
+| T-03-14–16 | `server/boards/grants.ts:23,50,68`: verified issuer-scoped identities, owner-only search and transaction/revision/fingerprint guards. |
+| T-03-17–19 | `server/boards/actions.ts:53`; `server/boards/imports.ts:76`; `src/boards/operations.ts:183`; `src/boards/BoardActionDialog.tsx:33`: final role checks, fresh native identities and stable uncertain-operation reconciliation. CR-10 and CR-11 are closed. |
+| T-03-20–24 | `src/canvas/account/mutation-guard.ts:12`; `src/canvas/export-board.ts:183`; `src/canvas/account/outbox.ts:669`; `src/auth/session.ts:132`: native final-write guard, export authorization, account-scoped quarantine/replay and revalidation of delayed/cross-tab responses. |
+| T-03-25–27 | `src/boards/BoardImportDialog.tsx:25`; `src/boards/import-local.ts:88`; `server/boards/imports.ts:129`: eligible current account, explicitly selected archive, isolated in-memory reader, source retention and atomic idempotent publication. This is the approved archive-import replacement for the waived optional local-copy UI. Historical local-copy evidence remains below. |
+| T-03-28–30 | `server/app.ts:57`; `docs/access-acceptance.md:95`; `tests/access-boundaries.spec.ts:7`: logging disabled/controlled errors, separate provider/native acceptance, direct resource and receipt-denial canaries. |
+
+The fresh thumbnail-PUT flag remains covered by T-03-05/07/08/09 through route mutation, raster and transaction guards. The audit was source inspection; runtime evidence is separately attributed in [03-PREREQUISITE-REFRESH.md](03-PREREQUISITE-REFRESH.md) (bounded access, recovery and authorization results). Actual-provider acceptance remains **999.4**; spoken screen-reader acceptance remains **999.3**.
+
+## Historical security evidence
+
+All evidence below retains its original pinned revisions and scope.
+
 
 The independent typed security auditor verified all 31 declared mitigation boundaries, then reviewed the affected implementation and fixtures through source `73416723411ca2c5b98de090f6d5327ed9e076c7` (application unchanged from `6d6dade`). All 31 threats remain CLOSED with zero open threats. This ASVS level 1 result establishes mitigation presence. Full browser execution, actual-provider acceptance and native observations have separate gates in `03-12-CHECKPOINT.md` and `docs/access-acceptance.md`. Earlier evidence references below retain their original pinned revisions; the final delta section records current evidence.
 

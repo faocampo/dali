@@ -1,15 +1,69 @@
 ---
 phase: 03-okta-and-board-access
-fixed_at: 2026-09-16T20:30:37Z
+fixed_at: 2026-10-07T19:55:00Z
 review_path: .planning/phases/03-okta-and-board-access/03-REVIEW.md
-iteration: 1
-findings_in_scope: 7
-fixed: 7
+iteration: 3
+findings_in_scope: 1
+fixed: 1
 skipped: 0
 status: all_fixed
 ---
 
 # Phase 3: Code Review Fix Report
+
+**Source review:** [03-REVIEW.md](03-REVIEW.md) (CR-11 dismissal lifecycle finding), independently reproduced as UI-R26-X1 in [03-UI-REVIEW.md](03-UI-REVIEW.md) (uncertain duplicate dismissal and second-copy evidence).
+**Implementation/test commit:** `8e0221c`
+**Summary:** One current finding fixed, zero skipped. Earlier CR-10 and original phase fixes remain below with their original evidence.
+
+## Current fixed issue
+
+### CR-11: Preserve unresolved board actions during dismissal attempts
+
+**Status:** fixed: requires human verification (logic-fix classification; automated semantic evidence below). Independent rereview remains a separate gate.
+
+**Files modified:** `src/boards/BoardActionDialog.tsx` (pending dismissal guard and accessible recovery guidance); `tests/board-actions.spec.ts` (existing six recovery cases extended with dismissal assertions). No new source or test files.
+
+**Applied fix:** Keep and Escape share a close guard that blocks dismissal while busy or uncertain, including a synchronous submission check. The existing action reference stays mounted for receipt reconciliation. A status message explains that the change may already be saved and asks the user to confirm its result with Check again before closing; the dialog references that guidance with `aria-describedby`. Normal dismissal remains available before submission and after conclusive failure.
+
+## Current verification
+
+- Before commit, reread both changed sections and passed `tsc --noEmit --baseUrl ../../..` in the isolated worktree using main-checkout dependencies. Reviewed the staged source/test diff for scope, whitespace and public-repository privacy before the atomic commit.
+- After integration into main, rebuilt the production frontend with `npm run build` (including frontend typecheck) and passed `npm run typecheck:server`.
+- From main, ran `playwright test tests/board-actions.spec.ts --config=.gsd/phase3-refresh.config.ts --grep '@CR-10' --output=.gsd/phase3-dismissal-refresh-results`: **21/21 passed in 1.1m**, across Chromium, Firefox and WebKit, with zero failures or skips. Dedicated output preserves prior refresh artifacts.
+- The six mutation cases now exercise Keep and Escape before submission, assert unchanged source state and zero mutations, then submit once. After a real server commit and failed response body, they physically click the disabled Keep control and press Escape, repeating both attempts after receipt failures. The dialog remains mounted with accessible guidance, Check again resolves the original receipt, and network/database assertions require one submitted logical mutation, one operation ID, and exactly one duplicate destination. Rename and delete assert their exact persisted outcomes. The seventh case retains conclusive HTTP 403 rejection and corrected-intent coverage.
+- This reproduces the independently reported UI-R26-X1 commit/body-failure/dismissal mechanism in the regression harness and verifies the new dismissal guard. Native spoken assistive-technology and real-provider acceptance remain outside these synthetic-browser checks.
+
+The isolated worktree, temporary branch and recovery sentinel were removed after integration. Parent-owned services remain running; this report is left uncommitted for the orchestrator.
+
+## Prior CR-10 fix — iteration 2, 2026-10-07T19:36:00Z
+
+**Source review:** [03-REVIEW.md](03-REVIEW.md) (current bounded access review and CR-10 evidence).
+**Implementation/test commit:** `d90fe68`
+**Summary:** One current finding fixed, zero skipped. Historical remediation evidence is retained below.
+
+## Prior fixed issue
+
+### CR-10: Preserve operation identity through incomplete action and receipt responses
+
+**Status:** fixed: requires human verification (logic-fix classification; automated semantic evidence below). Independent rereview remains a separate gate.
+
+**Files modified:** `src/boards/operations.ts` (account action response decoding and identity validation); `tests/board-actions.spec.ts` (seven focused browser regressions). No new source or test files.
+
+**Applied fix:** Successful mutation and receipt bodies now pass through decoding and result validation that classify interruption, invalid JSON, and invalid result shapes as uncertain. Rename/delete and duplicate publication reconcile using the retained operation ID. Receipt errors preserve the dialog's existing Check again behavior. Results must match the action's account, source or reserved destination, and captured recovery epoch; delete receipts must acknowledge the source board. Duplicate reservation reuses its captured request payload. Authoritative HTTP rejections remain conclusive under the existing request policy.
+
+## Prior verification
+
+- Before commit, reread both modified sections and passed `tsc --noEmit --baseUrl ../../..` in the isolated review-fix worktree, resolving dependencies from the main checkout. Staged diff, whitespace, and privacy review passed; source/test changes were committed atomically.
+- After fast-forward to the main checkout, `npm run build` passed (including frontend typecheck), and `npm run typecheck:server` passed. The synthetic production preview served the rebuilt frontend.
+- From the main checkout, `playwright test tests/board-actions.spec.ts --config=.gsd/phase3-refresh.config.ts --grep '@CR-10' --project=refresh-chromium` passed **7/7 in 12.3s**. The same selection with `--project=refresh-firefox --project=refresh-webkit` passed **14/14 in 44.8s**. Total: **21/21** focused cases, zero application failures or skips.
+- Each mutation regression lets the real synthetic server commit, then injects either a truncated JSON stream or a response-body stream error after successful headers. It also fails two receipt body reads and supplies a malformed completed receipt before successful reconciliation. Database and network assertions establish exactly one committed operation, one retained operation ID, one submission, and exactly one destination for duplication. Rename/delete assert the corresponding persisted result. The rejection regression checks unchanged source state, an editable draft, and a fresh operation ID for a corrected intent after HTTP 403.
+- The initial sandboxed Chromium invocation failed all seven cases at browser launch because macOS denied its process registration. The elevated rerun produced the passing Chromium evidence above; the failed launch exercised no application assertions.
+
+These are focused synthetic-browser results. Full milestone acceptance and independent source rereview are owned by the parent workflow.
+
+## Historical fix report retained
+
+The following report describes iteration 1, fixed at 2026-09-16T20:30:37Z: seven findings in scope, seven fixed, zero skipped, status all_fixed. Its pending statements retain their historical meaning.
 
 **Source review:** `03-REVIEW.md`
 **Baseline:** `43bd9c5`

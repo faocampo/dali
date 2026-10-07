@@ -5,9 +5,37 @@ status: validated
 nyquist_compliant: true
 wave_0_complete: true
 created: "2026-09-16"
+updated: "2026-10-07"
+refresh_source_head: 8e0221c
 ---
 
 # Phase 3 — Validation Strategy
+
+## Current bounded validation audit — 2026-10-07
+
+All five approved requirements retain assertion-bearing automated coverage. Existing per-task and threat maps below were reconciled with current test files and the preserved approved user acceptance. The current refresh reran **114 server tests**, **59 Chromium access cases**, **2 Chromium visual/accessibility cases**, and the **21-case cross-browser repair matrix** (7 per browser). The matrix first passed for CR-10 at `d90fe68`, then the same cases were extended and passed at `8e0221c` for CR-11; these are two successive revisions of seven scenarios, not 42 independent scenarios. The independent UI auditor also reran its confirmed dismissal reproduction and verified one operation, one commit and one destination.
+
+| Requirement | Current execution evidence | Status |
+|---|---|---|
+| AUTH-01 | Signed OIDC negative/positive/session server tests and authentication browser suite | COVERED |
+| BOARD-01 | Private creation/reopen/new-tab browser tests; actual duplicate commit followed by unreadable bodies and receipt retries/dismissal | COVERED |
+| BOARD-02 | Server authorized library/ordering tests; browser long-row library, role/privacy and action ordering evidence | COVERED |
+| BOARD-03 | Grant server suite and complete selected sharing browser suite with pending, stale and uncertainty cases | COVERED |
+| BOARD-04 | Server role/resource denials; independent browser receipt/staging/canary boundary tests and role-aware action denials | COVERED |
+
+CR-10 exposed a response-body uncertainty coverage gap and CR-11 exposed dismissal-lifetime coverage. Both now have focused regression assertions in `tests/board-actions.spec.ts` and independent clean re-review. No remaining automated requirement coverage gap was identified; a new Nyquist test authoring dispatch is unnecessary under the no-gaps route. The current repair delta changes only board-action response decoding and dialog dismissal; prior native canvas/mind-map and remaining accepted Phase 3 matrices retain their original revisions. No full historical matrix rerun is claimed.
+
+Wave 0 infrastructure remains available. Frontend/server static checks and production build passed at `8e0221c`. Actual-provider and spoken assistive-technology acceptance remain approved deferred items **999.4** and **999.3**. The original sampling/acceptance records below remain historical; [03-PREREQUISITE-REFRESH.md](03-PREREQUISITE-REFRESH.md) (current commands, results and evidence limits) defines this bounded refresh.
+
+| Audit metric | Count |
+|---|---|
+| Current requirement coverage | 5/5 |
+| Newly exposed behavior gaps | 2 |
+| Resolved with focused regressions | 2 |
+| Remaining automated gaps | 0 |
+
+## Historical validation record
+
 
 This execution and coverage record derives from [03-RESEARCH.md](03-RESEARCH.md) (OIDC, board-scoped storage and authorization) and [03-UI-SPEC.md](03-UI-SPEC.md) (approved interface states). Plans 03-01 through 03-11 have recorded focused verification. The final source and fixture revision is `73416723411ca2c5b98de090f6d5327ed9e076c7`, with application code unchanged from `6d6dade`. Its guarded complete browser matrix passed all **1,533 cases in 57.1m**, with zero failures, timeouts, skips, interruptions or unrun cases. Automated coverage and Wave 0 are complete. Actual-provider, native-observation and flagged-prohibition acceptance retain their separate pending status.
 

@@ -1,5 +1,122 @@
 ---
 phase: 03-okta-and-board-access
+reviewed: 2026-10-07T19:55:53Z
+depth: standard
+source_head: 8e0221c0f3b0c1894a1f7b91b7383fca00f4cb66
+diff_base: 6966e6ba8b8153e5f8310b1bf17b33f4317a817f
+review_method: bounded_phase03_boundary_refresh_with_preserved_historical_report
+prior_refresh_files_reviewed: 25
+rereview_files:
+  - src/boards/BoardActionDialog.tsx
+  - tests/board-actions.spec.ts
+files_reviewed: 26
+files_reviewed_list:
+  - server/app.ts
+  - server/auth/identity-policy.ts
+  - server/auth/oidc.ts
+  - server/auth/session-store.ts
+  - server/boards/actions.ts
+  - server/boards/blobs.ts
+  - server/boards/documents.ts
+  - server/boards/grants.ts
+  - server/boards/imports.ts
+  - server/boards/routes.ts
+  - server/storage/database.ts
+  - server/storage/recovery-state.ts
+  - server/storage/write-admission.ts
+  - src/App.tsx
+  - src/auth/AuthBoundary.tsx
+  - src/auth/session.ts
+  - src/boards/BoardActionDialog.tsx
+  - src/boards/BoardImportDialog.tsx
+  - src/boards/BoardLibrary.tsx
+  - src/boards/ShareBoardDialog.tsx
+  - src/boards/import-local.ts
+  - src/boards/operations.ts
+  - src/canvas/account/board-workspace.ts
+  - src/canvas/account/doc-source.ts
+  - src/canvas/account/import-identities.ts
+  - tests/board-actions.spec.ts
+findings:
+  critical: 0
+  warning: 0
+  info: 0
+  total: 0
+status: clean
+runtime_validation: isolated_original_reproduction_and_executor_attributed_fix_regressions
+prior_resolved_total_findings: 10
+resolved_total_findings: 12
+---
+
+# Phase 3: Code Review Report
+
+**Current result:** clean within the bounded refresh and remediation scope; zero open BLOCKERs and zero WARNINGs. CR-10 remains resolved at `d90fe68`; CR-11 is resolved at `8e0221c`. Both original findings and earlier historical evidence remain retained below.
+
+## Narrative Findings (AI reviewer)
+
+### CR-11: original BLOCKER — uncertain action dismissal loses the recovery operation — resolved
+
+**Independent remediation review — 2026-10-07T19:55:53Z:** Inspected exactly the two-file `8e0221c` delta and [03-REVIEW-FIX.md](03-REVIEW-FIX.md) (dismissal repair and executor validation). In `src/boards/BoardActionDialog.tsx:34-44`, both the Keep button and native cancel event now use `requestClose`, which permits dismissal only when neither busy nor uncertain and no synchronous submission is running. Native cancel always prevents default closure; the disabled Keep control adds a physical interaction guard. Pending guidance is visibly rendered and associated with the dialog through `aria-describedby`. The existing action ref therefore survives these dismissal attempts and continues CR-10's receipt reconciliation. Successful completion and conclusive failure retain their existing paths. No new defect was proved in this changed dismissal path.
+
+**Regression-oracle inspection:** The six duplicate/rename/delete × truncated/interrupted-body cases now test Keep and Escape before submission, requiring unchanged source state and zero mutations. After commit and every injected receipt failure, they physically click the disabled Keep button and press Escape, require the same dialog to remain visible with pending guidance, and then reconcile. Existing one-submission, one-operation-ID, database-receipt and exact-destination-count assertions remain. The seventh conclusive-rejection test remains unchanged. These checks directly cover the UI auditor's demonstrated dismissal mechanism while preserving ordinary pre-submission cancellation.
+
+**Executor-attributed validation:** The repair report records **21/21 updated cases** across Chromium, Firefox and WebKit, plus a successful build and both typechecks. This independent source/test review did not rerun those commands. The original 25-file review and previous CR-10 re-review retain their separate scope and provenance; this latest pass is confined to the two-file dismissal delta. Approved deferrals 999.4 and 999.3 remain unchanged.
+
+**Original finding at `d90fe68`, retained:**
+
+The current UI auditor reproduced this at `d90fe68`: a duplicate committed, its response body failed, and receipt reads remained unavailable. `BoardActionDialog.tsx` (component-local action ref and dismissal guards) leaves Keep board and Escape enabled while uncertain. Dismissing unmounts the action; reopening presents a fresh Duplicate action. Retrying the same title produced two visible destination links, confirmed by an authenticated catalog response. The closure carries no explicit abandonment warning.
+
+This violates the operation identity and reconciliation contract in [03-08-PLAN.md](03-08-PLAN.md) (acknowledged board actions and retry identity). [03-UI-REVIEW.md](03-UI-REVIEW.md) (UI-R26-X1 runtime reproduction and screenshots) preserves independent evidence. Preserve the pending action during uncertain dismissal attempts or lift its lifecycle so reopening resumes reconciliation. Cover button, Escape and other dialog dismissal affordances, retaining a single operation ID and destination. Keep conclusive cancellation/rejection behavior available.
+
+Original disposition: open, confirmed by the independent UI auditor. The subsequent `8e0221c` repair is independently closed above. Earlier CR-10 closure remains valid for response decoding with the dialog mounted.
+
+### CR-10: original BLOCKER — incomplete mutation responses discard duplicate operation identity — resolved
+
+**Independent remediation review — 2026-10-07T19:36:49Z:** Inspected the complete `d90fe68` diff, reread the current `AccountBoardAction` response path, and examined all seven added regression cases. `readResult` now converts JSON decoding, body-stream failure and invalid result shapes into an uncertain `BoardActionError`; `readReceipt` uses that same boundary. Mutation and receipt failures therefore preserve the dialog's action object and Check again state. Rename/delete publication and duplicate commit reconcile the retained ID. The duplicate reservation retains its immutable payload, records its destination ID and validates subsequent results against that destination. Current account, recovery epoch and source-board checks remain enforced; authoritative HTTP rejections retain the existing conclusive-failure path. No new defect was proved in this changed response path.
+
+**Regression-oracle inspection:** Six cases cover duplicate/rename/delete crossed with truncated/interrupted bodies after the real synthetic service commits. They fail two receipt body reads and then return a malformed completed receipt before successful reconciliation. Assertions require one submission, one operation ID matching the database receipt, one committed operation and the exact resulting board count/title. The seventh case checks that HTTP 403 leaves source state unchanged, retains an editable rename draft and allows a corrected intent with a new ID. These assertions address both retention during uncertainty and release after conclusive rejection.
+
+**Executor-attributed validation:** [03-REVIEW-FIX.md](03-REVIEW-FIX.md) (CR-10 implementation and regression evidence) records 7/7 Chromium and 14/14 Firefox/WebKit cases, totaling **21/21**, plus a successful production build and both typechecks. The initial sandbox browser-launch failure remains recorded there. This reviewer inspected the tests and source; these browser/static results were supplied by the repair executor and were not independently rerun.
+
+**Original finding at `c5856d2`, retained:**
+
+**File:** `src/boards/operations.ts:242-243` (duplicate publication and reconciliation), with `src/boards/operations.ts:195-196` (rename/delete response handling) and `src/boards/BoardActionDialog.tsx:27-29` (failure classification and operation reset).
+
+**Issue:** A successful mutation response is decoded with `response.json()` outside the transport-error classification. If the server commits a duplicate and sends HTTP 200 headers but the response body is interrupted or invalid JSON, decoding throws an ordinary error. The catch reconciles only `BoardActionError` instances marked uncertain, so it skips the durable receipt. The dialog then sets uncertainty to false and clears `action.current`. The next Duplicate submission creates a fresh operation ID and can publish a second private board. The same classification gap applies when reading a receipt after a previously uncertain commit: a receipt body-read failure can clear the identity that still needs reconciliation.
+
+This violates the explicit BOARD-01 idempotency and uncertain-outcome requirements in [03-08-PLAN.md](03-08-PLAN.md) (acknowledged board actions and retry identity). The server receipt implementation remains idempotent for a retained ID; the client abandons that ID.
+
+**Evidence:** A read-only Node probe transpiled the actual current `AccountBoardAction` class in memory, stubbed only transport/workspace dependencies, and simulated the server committing before returning a truncated HTTP 200 JSON body. Two attempts with the dialog's actual reset rule produced:
+
+```json
+{"attempt":1,"error":"SyntaxError","uncertain":false}
+{"attempt":2,"error":"SyntaxError","uncertain":false}
+{"commits":2,"distinctOperationIds":2}
+```
+
+The probe exercises the actual class control flow and demonstrates the classification failure; its service/workspace stubs are an isolated reproduction, not an end-to-end browser or database acceptance result. Source inspection independently confirms that server publication occurs transactionally before its result is serialized (`server/boards/imports.ts`, commit handler), and that the dialog allocates a new action after this failure.
+
+**Fix:** Keep the original action and immutable request identity whenever a submitted mutation lacks a validated response. Include response-body reading and validation in the uncertain-outcome boundary, reconcile with the original ID, and preserve uncertainty if receipt transport or decoding fails. Clear the operation only after a conclusive authoritative result or a confirmed rejection that could not commit. Apply the same rule to rename/delete and receipt checks. Add a focused regression that commits a duplicate, interrupts its response body after headers, retries receipt checking through a body-read failure, and asserts one destination board and one operation ID.
+
+## Scope and evidence limits
+
+The parent requested a bounded prerequisite refresh of changed Phase 03 access boundaries, then explicitly prioritized auth, roles, session, library/import and their immediate call chains. The initial summary-file intersection with changes since the last review commit yielded 60 existing paths. The initial refresh directly inspected 25 source files. The narrower remediation review covers the changed operation response path and all seven added cases in `tests/board-actions.spec.ts`, making the cumulative inventory 26 paths. Unchanged tests and the original 25-file pass retain their earlier provenance. This does not claim a fresh full review of all 60 paths, historical 98 paths, the entire test file, or all later Phase 4/5 capabilities. New import-dialog and identity-remapping modules and recovery-admission helpers were inspected as immediate dependencies.
+
+Current inspection covered verified identity eligibility, session/account checks, system-Viewer versus board-Owner precedence, commit-time board authorization, board/library receipts, pending grant activation, import staging/publication, private-copy retry identity, session suspension/revalidation and account-bound document sources. No additional proven issue was recorded in this bounded pass. Later collaboration internals, recovery-journal algorithms and broad native-editor/UI regressions remain outside this refresh.
+
+The initial refresh revision was `c5856d2397b341a53a8cfbc50a1f51e3fc6471c9`; CR-10 remediation is `d90fe68a2ee42444667b134d15f105e28e0f4592`; CR-11 remediation is `8e0221c0f3b0c1894a1f7b91b7383fca00f4cb66`; the prior report commit is `6966e6ba8b8153e5f8310b1bf17b33f4317a817f`. Concurrent planning changes were preserved. Only this report was changed by the reviewer. No source/test edits, service listeners, browser runs, builds or commits were performed. The isolated original reproduction above is the only execution evidence produced by this reviewer.
+
+[03-12-SUMMARY.md](03-12-SUMMARY.md) (Phase 03 acceptance and approved deferrals) retains the September 25 acceptance and its revision-specific 1,658-case matrix. Real-provider acceptance remains deferred to backlog **999.4**, and spoken assistive-technology acceptance remains deferred to **999.3**. Neither is represented as newly tested. CR-10 and CR-11 focused remediation reviews are complete; broader prerequisite execution and acceptance remain owned by the parent workflow.
+
+## Historical report retained verbatim
+
+The following report preserves its original timestamp, findings, closures, cumulative inventory and executor-attributed runs. Statements of clean status or pending acceptance below describe their historical snapshots; the current disposition is the one above.
+
+<details>
+<summary>September 17 cumulative review and execution evidence</summary>
+
+```yaml
+phase: 03-okta-and-board-access
 reviewed: 2026-09-17T01:48:19Z
 depth: standard
 source_head: 73416723411ca2c5b98de090f6d5327ed9e076c7
@@ -139,7 +256,8 @@ findings:
   info: 0
   total: 0
 status: clean
----
+```
+
 
 # Phase 3: Code Review Report
 
@@ -355,3 +473,5 @@ _Reviewed: 2026-09-17T01:48:19Z_
 ## Final execution evidence, recorded separately from source review
 
 The acceptance executor completed the unchanged source/test candidate `73416723411ca2c5b98de090f6d5327ed9e076c7` on 2026-09-17. Both type checks, 105 unit tests, 112 server tests and the production build passed. The full browser matrix passed **1,533/1,533 cases in 57.1m**, with zero failures, timeouts, skips, interruptions or unrun cases. The orchestrator reconciled every result against the completed event record. These are execution results supplied by the executor; the independent reviewer performed source review. Historical pending statements retain their audit-time meaning. See `03-12-CHECKPOINT.md` for distinct runs and remaining acceptance obligations.
+
+</details>

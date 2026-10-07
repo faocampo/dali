@@ -1,18 +1,29 @@
 ---
 phase: 03-okta-and-board-access
-verified: 2026-09-28T14:47:14.607147+00:00
+verified: 2026-10-07T20:07:06Z
 status: passed
 refresh_status: passed
-candidate_worktree_changes: true
-candidate_source_head: 5aefe81d00ca618c2985c8a4801131cdcb6044e6
+candidate_worktree_changes: false
+candidate_source_head: 8e0221c0f3b0c1894a1f7b91b7383fca00f4cb66
 score: "5/5 approved Phase 3 requirements verified"
 historical_score: "99/104 at the original independent verification revision"
 behavior_unverified: 0
 behavior_unverified_items: []
 overrides_applied: 0
-source_head: 63f352b7a955bff176143d51bd64431b04777d81
+source_head: 8e0221c0f3b0c1894a1f7b91b7383fca00f4cb66
 full_gate_source_head: 63f352b7a955bff176143d51bd64431b04777d81
-application_head: 63f352b7a955bff176143d51bd64431b04777d81
+application_head: 8e0221c0f3b0c1894a1f7b91b7383fca00f4cb66
+re_verification:
+  previous_status: passed
+  previous_canonical_status: stale
+  previous_score: "5/5 approved Phase 3 requirements verified"
+  gaps_closed: [CR-10, CR-11]
+  gaps_remaining: []
+  regressions: []
+decision_coverage:
+  honored: 16
+  total: 16
+  not_honored: []
 flagged_prohibitions: 1
 waived_human_prohibitions: 1
 active_pending_prohibitions: 0
@@ -58,8 +69,10 @@ covered_files:
   - ".planning/phases/03-okta-and-board-access/03-PATTERNS.md"
   - ".planning/phases/03-okta-and-board-access/03-PLAN-CHECK.md"
   - ".planning/phases/03-okta-and-board-access/03-PLAN-INDEX.md"
+  - ".planning/phases/03-okta-and-board-access/03-PREREQUISITE-REFRESH.md"
   - ".planning/phases/03-okta-and-board-access/03-REGRESSION-FIX.md"
   - ".planning/phases/03-okta-and-board-access/03-RESEARCH.md"
+  - ".planning/phases/03-okta-and-board-access/03-REVIEW-DISPOSITION.md"
   - ".planning/phases/03-okta-and-board-access/03-REVIEW-FIX.md"
   - ".planning/phases/03-okta-and-board-access/03-REVIEW.md"
   - ".planning/phases/03-okta-and-board-access/03-SECURITY.md"
@@ -273,7 +286,7 @@ covered_files:
   - "tsconfig.server.json"
   - "vite.config.ts"
   - "vitest.server.config.ts"
-covered_digest: v1:sha256:6c44a40a2723d62170f6e711a9d59edcbfaf55549b4ab284914ae6576b021d81
+covered_digest: v2:sha256:5b1a036666590d2609203ac57ff1f6f274db6eacb5a710862823aba24f5f0f81
 prohibitions:
   - statement: "Explicit Dali sign-out MUST NOT silently sign the member back in or terminate their provider-wide session."
     verification: test
@@ -300,9 +313,75 @@ prohibitions:
     flagged: false
     enforcement_evidence: []
     disposition: Scoped UAT privacy review and subsequent staged-content delta reviews; publication recheck remains required.
-refresh_source_head: 5aefe81d00ca618c2985c8a4801131cdcb6044e6
-refresh_browser_passed: 1960
+refresh_source_head: 8e0221c0f3b0c1894a1f7b91b7383fca00f4cb66
+refresh_browser_passed: 59
+refresh_repair_matrix_passed: 21
+refresh_independent_spot_checks_passed: 1
 ---
+
+## Current canonical verification refresh — 2026-10-07
+
+**Status: passed. Score: 5/5 approved Phase 3 requirements verified.** The canonical stale prerequisite has been reverified at application revision `8e0221c`. This is a bounded refresh of the accepted phase, preserving the original detailed must-have matrix and its subsequent human dispositions below. The current source/test delta closes CR-10 and CR-11; no implementation gap remains in the approved scope. Later durability and simultaneous-collaboration acceptance remain governed by their own phases.
+
+**Phase goal:** As a member of the internal team, I want to sign in through Okta, find my authorized boards and work within owner-controlled permissions, so that board content and images are available only to their owners and members granted access.
+
+### User Flow Coverage
+
+| Step | Expected | Current implementation and behavioral evidence | Status |
+|---|---|---|---|
+| Sign in and sign out | Configured trusted identity opens protected entry; explicit logout remains signed out | `server/auth/oidc.ts` (single-use state/nonce/PKCE and local logout), `server/app.ts` (registered SQL session store), `src/auth/AuthBoundary.tsx` (entry gating). Independent named browser case passed at current revision. | VERIFIED — AUTH-01, approved synthetic scope |
+| Create and reopen | Eligible member creates a private named board and reopens its native content | `server/boards/routes.ts:175` (transactional creation), `src/App.tsx:87` (descriptor before runtime), `src/boards/BoardLibrary.tsx:87` (authoritative refresh). Fresh 59-case slice includes named creation, cold reopen and native map/image duplicate. | VERIFIED — BOARD-01 |
+| Find authorized boards | Home shows private/shared status and the current role | `server/boards/routes.ts:132` (member-filtered SQL and stable ordering) feeds `src/boards/BoardLibrary.tsx` (validated rows and cards). Current library server tests and independent narrow/wide UI inspection verify rendered labels and layout. | VERIFIED — BOARD-02 |
+| Manage access | Owner grants Viewer/Editor and revokes access | `src/boards/ShareBoardDialog.tsx` (revision-bound requests), `server/boards/grants.ts:68` (commit-time owner check), `server/auth/oidc.ts:61` (trusted pending activation). Current grants and sharing suites cover role changes, stale forms and reconciliation. | VERIFIED — BOARD-03 |
+| Work within permissions | Editors edit; Viewers read; unauthorized identities cannot retrieve content or images | `server/boards/documents.ts:70` and `server/boards/blobs.ts` (board-bound capability checks), native mutation guard and scoped account workspace. Current direct resource, receipt, staging and canary checks pass; prior native-input evidence remains revision-scoped below. | VERIFIED — BOARD-04 |
+
+### Required Artifacts, Wiring and Data Flow
+
+All twelve plan artifact queries were rerun: **42/43 declared artifacts present**. The sole absent artifact is the intentionally removed optional `LocalBoardCopyDialog.tsx` (legacy browser-copy UI); its approved replacement is `BoardImportDialog.tsx` (explicit archive import). The removal and waived acceptance remain recorded in [03-UAT.md](03-UAT.md) (seven accepted checks and three approved skips). No missing active artifact was found.
+
+The key-link helper uses textual target references and cannot establish HTTP links or TypeScript extension resolution. Its reported misses were checked against actual imports, registered routes and call sites: `server/app.ts` registers OIDC and board routes; OIDC imports session guards and pending-grant activation; the library fetches `/api/boards`; `App` fetches the selected descriptor before constructing its account runtime; `BoardWorkspace` constructs the real document/blob sources. Protected bytes flow from SQLite through authorized resource routes into the scoped native workspace. The library's initial empty array is populated by the validated SQL-backed response, and failures clear cards. The action dialog mounts from the library, invokes `AccountBoardAction`, and refetches authoritative rows after completion. The existing detailed link/artifact tables below remain the plan-by-plan evidence map, with the approved local-copy replacement applied.
+
+| Rendered value | Real source and path | Result |
+|---|---|---|
+| Card title, role, access and ordering | Member-filtered SQL → `/api/boards` → validated `setBoards` → card rendering | FLOWING |
+| Board content and images | Capability-bound document/blob rows → HTTP sources → account workspace → native canvas | FLOWING |
+| Sharing role and pending state | Grant tables → owner-only grant route → sharing state and rows | FLOWING |
+| Action completion | Transaction/operation receipt → validated result → dialog completion and authoritative library refresh | FLOWING |
+
+### Repair Verification and Behavioral Spot-Checks
+
+CR-10 is closed by `AccountBoardAction.readResult/readReceipt`: successful headers with unreadable or invalid bodies retain uncertainty, the original operation ID and immutable duplicate payload. CR-11 is closed by the shared Keep/Escape guard and immediate submission ref in `BoardActionDialog.tsx:16`: busy/uncertain actions remain mounted until reconciliation. The regression at `tests/board-actions.spec.ts:255` allows the real service to commit, then injects truncated/interrupted bodies and malformed receipts. Assertions count one operation, one submission and the exact final database rows after repeated dismissal attempts. This proves the state transitions rather than only symbol presence.
+
+| Check | Result and provenance |
+|---|---|
+| Independent named browser check: ordinary entry signs in through OIDC and explicit logout stays signed out | **1/1 passed, 2.0s**, current revision, existing synthetic runtime. Command: `npx playwright test tests/authentication.spec.ts --config=.gsd/phase3-refresh.config.ts --project=refresh-chromium --grep='ordinary entry signs in through OIDC and explicit logout stays signed out' --output=.gsd/phase3-verifier-results`. No server was started. Initial sandbox launch denial exercised no application assertions; authorized rerun passed. |
+| Current signed auth/access/actions/grants/library/receipt server evidence | Raw execution log inspected: **114/114**, six files, 17.25s, at `d90fe68`; server source unchanged by CR-11. |
+| Current Chromium access evidence | Raw execution log inspected: **59/59**, 2.0m, at `d90fe68`; focused current delta covered by the repair matrix. |
+| CR-10/CR-11 repair matrix | **21/21** at `8e0221c`, seven scenarios in each engine, attributed to the repair executor. Earlier 21/21 is the preceding revision of the same scenarios. |
+| Independent original UI reproduction | Current source verified; auditor reproduced one operation/commit/destination after Keep/Escape attempts at both widths. **Closed**, UI **23/24**, one spacing advisory. |
+| Static/build and security gates | Both static checks and production build passed at `8e0221c`, attributed to repair executor. Independent declared threat audit **31/31 closed**, with subsequent dismissal guard reviewed. |
+
+Commands, exact revision attribution and independent review links are recorded in [03-PREREQUISITE-REFRESH.md](03-PREREQUISITE-REFRESH.md) (current execution record). No full historical browser matrix rerun is claimed. No phase-declared shell probe requires execution for this access slice.
+
+### Test Quality, Requirements and Decisions
+
+The current action regressions assert persisted values and multi-step recovery; their expected outcomes are independent counts/IDs, not snapshots generated by the implementation. Scanning the repaired files and six requirement-linked server suites found no disabled tests, TODO test placeholders, or unresolved `TBD`/`FIXME`/`XXX` markers. The current browser fixture automatically rejects unexpected console/page errors. All five roadmap criteria map to requirements AUTH-01 and BOARD-01–04, each claimed by the phase plans; no orphaned Phase 3 requirement was found. `user-story.validate` accepts the roadmap goal. The decision-coverage gate reports **16/16 honored**, zero unhonored decisions.
+
+### Human Acceptance, Deferrals and Prohibitions
+
+There are **zero active human-verification items**. The seven recorded human dispositions remain accepted with their original evidence limits. Actual-provider acceptance is explicitly deferred to **999.4**, spoken assistive-technology acceptance to **999.3**, and optional browser-local copying remains waived and replaced by archive import. The flagged local-copy prohibition remains visible in frontmatter as waived, with zero active pending prohibitions. This refresh does not convert deferred, waived or historical unobserved checks into new runtime passes.
+
+### Advisory (New Scope, Unevidenced)
+
+No new blocking finding. The independent UI spacing recommendation UI-R26-S1 remains advisory; no demonstrated requirement failure accompanies it. No source changes or commits were made by this verifier.
+
+### Fingerprint and Historical Evidence Boundary
+
+The canonical `verification.fingerprint` command generated the v2 digest over the retained phase/source coverage plus the current refresh and disposition reports. All twelve PLAN/SUMMARY pairs are included. Shared planning-root documents are inert under canonical v2 rules; ongoing STATE changes are outside the coverage set. Earlier dated evidence below is preserved verbatim and retains its original revision, failures, pending statements and scope. This current section and frontmatter govern the accepted Phase 3 prerequisite disposition.
+
+---
+
+## Historical verification record (through 2026-09-28)
 
 ## Current prerequisite verification refresh — 2026-09-28
 
