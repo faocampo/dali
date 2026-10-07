@@ -31,13 +31,16 @@ export function BoardActionDialog({ board, kind, onClose, onComplete }: {
     } finally { submitting.current = false; setBusy(false); }
   };
   const heading = kind === 'delete' ? 'Delete board' : kind === 'rename' ? 'Rename board' : 'Duplicate board';
-  return createPortal(<dialog ref={panel} className="board-action-dialog" aria-labelledby="board-action-heading" onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
+  const pending = busy || uncertain;
+  const requestClose = () => { if (!pending && !submitting.current) onClose(); };
+  return createPortal(<dialog ref={panel} className="board-action-dialog" aria-labelledby="board-action-heading" aria-describedby={uncertain ? 'board-action-pending' : undefined} onCancel={event => { event.preventDefault(); requestClose(); }}>
     <form onSubmit={event => { event.preventDefault(); void submit(); }}>
       <h2 id="board-action-heading">{heading}</h2><p>{board.title}</p>
       {kind === 'delete' ? <p>Delete “{board.title}”? This removes the board and its access grants for everyone. This cannot be undone.</p> : <label>Board name<input aria-label="Board name" aria-describedby={error ? 'board-action-error' : undefined} value={draft} disabled={busy || uncertain} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.nativeEvent.isComposing && event.key === 'Enter') event.preventDefault(); }} /></label>}
       {busy && <p role="status">{kind === 'rename' ? 'Saving name…' : kind === 'delete' ? 'Deleting board…' : 'Copying board…'}</p>}
       {error && <p id="board-action-error" role="alert">{error}</p>}
-      <div className="board-action-dialog__actions"><button ref={initial} type="button" disabled={busy} onClick={onClose}>{kind === 'rename' ? 'Keep name' : 'Keep board'}</button>
+      {uncertain && <p id="board-action-pending" role="status">This change may already be saved. Choose Check again to confirm the result before closing this dialog.</p>}
+      <div className="board-action-dialog__actions"><button ref={initial} type="button" disabled={pending} onClick={requestClose}>{kind === 'rename' ? 'Keep name' : 'Keep board'}</button>
         <button className={kind === 'delete' ? 'access-destructive' : 'djai-primary'} aria-describedby={error ? 'board-action-error' : undefined} type="submit" disabled={busy}>{uncertain ? 'Check again' : kind === 'rename' ? 'Save name' : heading}</button></div>
     </form>
   </dialog>, document.body);

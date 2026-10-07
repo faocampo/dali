@@ -252,11 +252,20 @@ test('@CR-10 authoritative rename rejection permits a corrected new intent', asy
 });
 
 for (const kind of ['duplicate', 'rename', 'delete'] as const) for (const bodyFailure of ['truncated', 'interrupted'] as const) {
-  test(`@CR-10 ${kind} retains one operation through ${bodyFailure} mutation and receipt bodies`, async ({ page }) => {
+  test(`@CR-10 @CR-11 ${kind} retains one operation through ${bodyFailure} bodies and dismissal attempts`, async ({ page }) => {
     const board = await create(page, 'Receipt source'); await page.reload();
     const label = kind === 'duplicate' ? 'Duplicate board' : kind === 'rename' ? 'Rename board' : 'Delete board';
     await boardAction(card(page, board.summary.id), label);
     const dialog = page.getByRole('dialog', { name: label, exact: true });
+    const keep = dialog.getByRole('button', { name: kind === 'rename' ? 'Keep name' : 'Keep board', exact: true });
+    // Both normal dismissal paths remain available before submitting an intent.
+    const before = sourceState(board.summary.id);
+    await keep.click(); await expect(dialog).not.toBeVisible();
+    await boardAction(card(page, board.summary.id), label);
+    await page.keyboard.press('Escape'); await expect(dialog).not.toBeVisible();
+    expect(sourceState(board.summary.id)).toEqual(before);
+    expect(database.prepare('SELECT count(*) AS n FROM operations WHERE kind=?').get(kind)).toEqual({ n: 0 });
+    await boardAction(card(page, board.summary.id), label);
     if (kind !== 'delete') await dialog.getByRole('textbox').fill('Receipt result');
     // Let the real service commit, then fail only the browser's body consumption
     // after successful headers. Receipt retries exercise the same failure boundary.
@@ -292,9 +301,22 @@ for (const kind of ['duplicate', 'rename', 'delete'] as const) for (const bodyFa
     await dialog.getByRole('button', { name: kind === 'rename' ? 'Save name' : label, exact: true }).click();
     const check = dialog.getByRole('button', { name: 'Check again', exact: true });
     await expect(check).toBeVisible();
+    const tryDismiss = async () => {
+      await expect(keep).toBeDisabled();
+      await expect(dialog).toHaveAttribute('aria-describedby', 'board-action-pending');
+      await expect(dialog.getByRole('status')).toContainText('Choose Check again to confirm the result before closing');
+      // A physical click on the disabled safe-action button must keep the ref mounted.
+      const bounds = await keep.boundingBox(); expect(bounds).not.toBeNull();
+      await page.mouse.click(bounds!.x + bounds!.width / 2, bounds!.y + bounds!.height / 2);
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press('Escape'); await expect(dialog).toBeVisible();
+      await expect(check).toBeEnabled();
+    };
+    await tryDismiss();
     for (let attempt = 0; attempt < 2; attempt++) {
       await check.click(); await expect(check).toBeEnabled(); await expect(check).toBeVisible();
       if (kind !== 'delete') await expect(dialog.getByRole('textbox')).toBeDisabled();
+      await tryDismiss();
     }
     expect(database.prepare('SELECT count(*) AS n FROM operations WHERE kind=?').get(kind)).toEqual({ n: 1 });
     await check.click(); await expect(dialog).not.toBeVisible();
