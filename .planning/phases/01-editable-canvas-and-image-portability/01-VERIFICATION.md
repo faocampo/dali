@@ -1,6 +1,8 @@
 ---
 phase: 01-editable-canvas-and-image-portability
-verified: 2026-10-07T18:48:26Z
+verified: 2026-10-07T20:11:42Z
+delta_verified_head: bdd840c9c26478b17c078fc559ae7d143a14bb79
+delta_scope: "CR-10/CR-11 shared board-action regression refresh; earlier runtime provenance retained"
 status: passed
 refresh_status: passed
 candidate_worktree_changes: true
@@ -59,6 +61,7 @@ covered_files:
   - "scripts/gen-blocksuite-paths.mjs"
   - "src/App.tsx"
   - "src/assets/djai-design-logo.png"
+  - "src/boards/BoardActionDialog.tsx"
   - "src/boards/BoardLibrary.tsx"
   - "src/boards/catalog.ts"
   - "src/boards/operations.ts"
@@ -109,6 +112,7 @@ covered_files:
   - "src/main.tsx"
   - "src/vite-env.d.ts"
   - "tests/board-roles.spec.ts"
+  - "tests/board-actions.spec.ts"
   - "tests/browser-fixtures.ts"
   - "tests/canvas-arrangement.spec.ts"
   - "tests/canvas-editing.spec.ts"
@@ -127,7 +131,7 @@ covered_files:
   - "tsconfig.blocksuite-paths.json"
   - "tsconfig.json"
   - "vite.config.ts"
-covered_digest: v2:sha256:e40c94e65ba7cf4101f56ef67d23b9bee7c680ea765f21a314391219369f570c
+covered_digest: v2:sha256:7c3953e234f41a2d160bbd18b98db0e7a47cf72eeda412466d7fd9e9d12093c3
 refresh_source_head: ef2879c5dcc84eb60729894ccdb0190771e75f8f
 refresh_browser_passed: 50
 refresh_browser_scope: "38 Chromium including allocation probe; 6 Firefox; 6 WebKit"
@@ -555,3 +559,20 @@ The complete-matrix attempt stopped after **1,810 passed, two failed and 136 not
 The complete browser run on `5388e7b` finished with **1,958 passed, two failed and zero skipped** across 1,960 selected cases. Both failures were synthetic account-transition fixture races in Firefox. Corrections in `348de18` pass **20 focused cases across four projects** plus **10 repeated Firefox cases**, with both TypeScript checks passing. Client units (233/233) and serialized server tests (311/311) passed on the unchanged application source. The restored Viewer regression passed in all three production engines.
 
 The autonomous retry ceiling is reached: **needs_human**. A passing full gate on the corrected test revision remains outstanding, so the historical acceptance and old covered digest are retained and canonical freshness remains stale. See [04-PREREQUISITE-REFRESH.md](../04-durable-boards-and-recovery/04-PREREQUISITE-REFRESH.md) (complete counts, corrections, failed attempts and resume boundary). Approved UAT dispositions and deferrals are unchanged.
+
+
+## Independent shared-action delta verification — 2026-10-07
+
+**Current disposition: passed.** This bounded refresh at `bdd840c` supersedes the historical stale statements above. It retains the earlier same-day 32/32 truths, 50 browser cases and Phase 1 user acceptance with their original execution revisions. No new runtime execution is claimed here.
+
+The source diff from the preceding Phase 2 closure `c5856d2` contains exactly `src/boards/operations.ts` (action response validation), `src/boards/BoardActionDialog.tsx` (pending-action dismissal), and `tests/board-actions.spec.ts` (behavioral regression assertions). Native canvas, image, export and mind-map implementation/tests are unchanged. Earlier evidence therefore remains applicable to their unchanged truths.
+
+| Affected prior evidence | Independent source and assertion assessment | Verdict |
+|---|---|---|
+| Native canvas/image preservation through shared board actions | The copy still reads captured document bytes, validates mind-map topology, regenerates identities, transfers SHA-256-checked blobs, validates the copied store and publishes through the real import endpoint. The native map/image duplicate case asserts exact source snapshots and database state, independent document/surface identities, equivalent hierarchy/style/collapse/connector references, and copied blob hash after reopening. Its passing named result was independently read in the current 59-case execution log. | VERIFIED |
+| Reconciliation preserves one action and destination | `readResult/readReceipt` classify unreadable or malformed successful bodies as uncertain and retain the action's operation ID and duplicate payload. The six failure scenarios let the real service commit before breaking body consumption, then assert one request/operation and exact final database rows. The seventh scenario verifies a definitively rejected rename permits a corrected new intent. | VERIFIED through reused Phase 3 behavioral evidence |
+| Dialog lifetime keeps reconciliation reachable | Library mounts the dialog; completion refreshes authoritative rows. Keep and Escape share the busy/uncertain guard plus synchronous submission ref. The extended regression physically clicks Keep and presses Escape across repeated receipt failures before successful reconciliation, with one destination. | VERIFIED through reused Phase 3 behavioral evidence |
+
+Execution provenance: [03-PREREQUISITE-REFRESH.md](../03-okta-and-board-access/03-PREREQUISITE-REFRESH.md) (59-case integration slice, 21-case cross-engine repair matrix, independent UI reproduction and precise revisions) and [03-VERIFICATION.md](../03-okta-and-board-access/03-VERIFICATION.md) (independent source, test-quality and runtime-evidence assessment). This verifier read the raw 59-case log, including the named native map/image duplicate and pending-edit duplicate passes. The ignored `.gsd/phase3-refresh-runtime-results/.last-run.json` and `.gsd/phase3-dismissal-refresh-results/.last-run.json` both report passed with no failed tests; those markers alone establish no test count. The 21-case count remains explicitly attributed to the repair executor and Phase 3 independent verifier. No services were started and no broad tests were repeated.
+
+The three changed files contain no unresolved debt markers or skipped/todo tests. No failed prior truth, new advisory or additional human item was identified. All earlier UAT approvals, prohibition dispositions and deferrals remain intact; MIND-05 and live structural admission remain Phase 5 scope. Coverage retains every earlier file and adds the action dialog and its behavioral test; the canonical digest is generated by `verification.fingerprint`.
