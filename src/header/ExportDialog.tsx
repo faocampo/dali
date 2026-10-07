@@ -28,30 +28,42 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [previewVersion, refreshPreview] = useState(0);
   const plan = useMemo(() => boardExportPlan({ ...DEFAULT_EXPORT_OPTIONS, scope, scale, padding: scope === 'selection' ? (padding.trim() ? Number(padding) : NaN) : 0, background: transparent ? 'transparent' : 'white' }), [scope, scale, padding, transparent, previewVersion]);
   const downloadButtonRef = useRef<HTMLButtonElement>(null);
+  const operationRef = useRef<AbortController | null>(null);
+  useEffect(() => () => operationRef.current?.abort(), []);
+  const close = useCallback(() => {
+    operationRef.current?.abort();
+    onClose();
+  }, [onClose]);
 
   useEffect(() => {
     if (error && !exporting) downloadButtonRef.current?.focus();
   }, [error, exporting]);
 
   const performDownload = useCallback(async () => {
+    if (operationRef.current) return;
+    const operation = new AbortController();
+    operationRef.current = operation;
     setError(null);
     setExporting(true);
     try {
-      await exportBoardFile(format, { scope, transparent, scale, plan: format === 'png' ? plan : undefined });
+      await exportBoardFile(format, { scope, transparent, scale, plan: format === 'png' ? plan : undefined, signal: operation.signal });
       // Show success only after the export has actually started.
-      setDownloaded(true);
+      if (!operation.signal.aborted) setDownloaded(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-      refreshPreview(value => value + 1);
+      if (!operation.signal.aborted) {
+        setError(cause instanceof Error ? cause.message : String(cause));
+        refreshPreview(value => value + 1);
+      }
     } finally {
-      setExporting(false);
+      if (operationRef.current === operation) operationRef.current = null;
+      if (!operation.signal.aborted) setExporting(false);
     }
   }, [format, scope, transparent, scale, plan]);
 
   const download = useCallback(() => void performDownload(), [performDownload]);
 
   return (
-    <Panel title={downloaded ? 'Download started' : 'Export board'} onClose={onClose}>
+    <Panel title={downloaded ? 'Download started' : 'Export board'} onClose={close}>
       {downloaded ? <>
         <div className="export-settings" role="status">
           <p className="export-artifact">{EXPORT_FORMATS.find(item => item.id === format)?.label}</p>
@@ -59,7 +71,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         </div>
         <footer className="export-footer">
           <button type="button" className="djai-chip" onClick={() => setDownloaded(false)}>Export again</button>
-          <button type="button" className="djai-primary" autoFocus onClick={onClose}>Done</button>
+          <button type="button" className="djai-primary" autoFocus onClick={close}>Done</button>
         </footer>
       </> : <>
       <div className="export-settings">

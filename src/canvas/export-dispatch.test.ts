@@ -87,3 +87,49 @@ describe('final export snapshot checks', () => {
     expect(click).not.toHaveBeenCalled();
   });
 });
+
+describe('authorization lifetime', () => {
+  it.each([[1, 'headers'], [1, 'body'], [2, 'headers'], [2, 'body']] as const)('bounds authorization %s pending %s and allows retry', async (requestNumber, stage) => {
+    vi.useFakeTimers();
+    let release: (() => void) | undefined;
+    if (requestNumber === 2) vi.mocked(fetch).mockResolvedValueOnce(access() as Response);
+    if (stage === 'headers') vi.mocked(fetch).mockImplementationOnce(() => new Promise(resolve => { release = () => resolve(access() as Response); }));
+    else vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: () => new Promise(resolve => { release = () => resolve({ summary: { id: 'board', accountId: 'account', title: 'Synthetic board' } }); }) } as Response);
+    const result = exportBoardFile('png');
+    const rejected = expect(result).rejects.toThrow('confirmation took too long');
+    if (requestNumber === 2) {
+      await vi.advanceTimersByTimeAsync(0);
+      encode!(new Blob(['synthetic']));
+    }
+    await vi.advanceTimersByTimeAsync(10_001); await rejected;
+    expect(click).not.toHaveBeenCalled();
+    expect((vi.mocked(fetch).mock.calls[requestNumber - 1]?.[1]?.signal as AbortSignal).aborted).toBe(true);
+    release!(); await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.render).toHaveBeenCalledTimes(requestNumber - 1);
+    vi.useRealTimers();
+    encode = undefined;
+    const retry = exportBoardFile('png'); await finishEncoding(); await retry;
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+  it.each([1, 2])('aborts pending authorization %s without late downloads', async requestNumber => {
+    let release: (() => void) | undefined;
+    const controller = new AbortController();
+    if (requestNumber === 2) vi.mocked(fetch).mockResolvedValueOnce(access() as Response);
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise(resolve => { release = () => resolve(access() as Response); }));
+    const result = exportBoardFile('png', { scope: 'board', signal: controller.signal });
+    const rejected = expect(result).rejects.toMatchObject({ name: 'AbortError' });
+    if (requestNumber === 2) await finishEncoding();
+    await vi.waitFor(() => expect(release).toBeDefined());
+    controller.abort(); await rejected;
+    release!(); await Promise.resolve(); await Promise.resolve();
+    expect(click).not.toHaveBeenCalled();
+  });
+  it('checks cancellation after encoding even if authorization already completed', async () => {
+    const controller = new AbortController();
+    const result = exportBoardFile('png', { scope: 'board', signal: controller.signal });
+    const rejected = expect(result).rejects.toMatchObject({ name: 'AbortError' });
+    await vi.waitFor(() => expect(encode).toBeDefined());
+    controller.abort(); await finishEncoding(); await rejected;
+    expect(click).not.toHaveBeenCalled();
+  });
+});

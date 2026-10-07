@@ -49,6 +49,7 @@ export type PresentationExportOptions = {
   transparent?: boolean;
   scale?: ExportScale;
   plan?: ExportPlan;
+  signal?: AbortSignal;
 };
 
 export type PresentationExportResult = {
@@ -180,19 +181,41 @@ export async function exportBoardFile(
 ): Promise<PresentationExportResult | void> {
   const { store, scope } = await getCanvasRuntime();
   const assertCurrent = () => {
+    options.signal?.throwIfAborted();
     if (!(format === 'board' ? canExportRecoveryScope(scope) : accessScopeCurrent(scope))) throw new Error(format === 'board' ? 'Editable download requires current Owner or Editor access.' : 'Board access changed. Reopen the board before exporting.');
   };
   const authorize = async () => {
     assertCurrent();
-    const response = await fetch(`/api/boards/${encodeURIComponent(scope.boardId)}${format === 'board' ? '/editable-export' : ''}`, {
-      credentials: 'same-origin', cache: 'no-store', headers: { 'X-Dali-Account': scope.accountId },
-    });
-    assertCurrent();
-    if (!response.ok) throw new Error('Export access could not be confirmed. Reopen the board and try again.');
-    const body = await response.json(); assertCurrent();
-    const summary = (format === 'board' ? body.descriptor : body)?.summary;
-    if (summary?.id !== scope.boardId || summary.accountId !== scope.accountId || typeof summary.title !== 'string') throw new Error('Export access changed. Reopen the board and try again.');
-    return summary.title as string;
+    const controller = new AbortController();
+    const cancel = () => controller.abort(options.signal?.reason);
+    options.signal?.addEventListener('abort', cancel, { once: true });
+    const timer = setTimeout(() => controller.abort(new Error('Export access confirmation took too long. Retry the download.')), 10_000);
+    let abort: () => void = () => {};
+    try {
+      // Race through body consumption as well as headers. Even an uncooperative
+      // transport cannot leave the dialog waiting after the deadline or close.
+      const canceled = new Promise<never>((_resolve, reject) => {
+        abort = () => reject(controller.signal.reason);
+        controller.signal.addEventListener('abort', abort, { once: true });
+      });
+      const request = (async () => {
+        const response = await fetch(`/api/boards/${encodeURIComponent(scope.boardId)}${format === 'board' ? '/editable-export' : ''}`, {
+          credentials: 'same-origin', cache: 'no-store', headers: { 'X-Dali-Account': scope.accountId }, signal: controller.signal,
+        });
+        controller.signal.throwIfAborted(); assertCurrent();
+        if (!response.ok) throw new Error('Export access could not be confirmed. Reopen the board and try again.');
+        const body = await response.json();
+        controller.signal.throwIfAborted(); assertCurrent();
+        const summary = (format === 'board' ? body.descriptor : body)?.summary;
+        if (summary?.id !== scope.boardId || summary.accountId !== scope.accountId || typeof summary.title !== 'string') throw new Error('Export access changed. Reopen the board and try again.');
+        return summary.title as string;
+      })();
+      return await Promise.race([request, canceled]);
+    } finally {
+      clearTimeout(timer);
+      options.signal?.removeEventListener('abort', cancel);
+      controller.signal.removeEventListener('abort', abort);
+    }
   };
   const catalog = { title: await authorize() };
   const confirm = async () => {
@@ -215,6 +238,7 @@ export async function exportBoardFile(
       }
       const blob = await buildSnapshotArchive(snapshot, job.assets, ids.map((id, index) => ({ id, label: `Image ${index + 1}` })));
       await confirm();
+      assertCurrent();
       downloadBlob(blob, `${safeFilename(catalog.title)}.bs.zip`);
     } finally { job[Symbol.dispose](); }
     return;
@@ -234,6 +258,7 @@ export async function exportBoardFile(
       render.assertCurrent();
       await confirm();
       render.assertCurrent();
+      assertCurrent();
       downloadBlob(blob, `${title}.png`);
       return {
         format,
@@ -249,6 +274,7 @@ export async function exportBoardFile(
     render.assertCurrent();
     await confirm();
     render.assertCurrent();
+    assertCurrent();
     downloadBlob(pdf.blob, `${title}.pdf`);
     return {
       format,
