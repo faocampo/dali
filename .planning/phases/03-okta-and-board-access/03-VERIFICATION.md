@@ -1,6 +1,6 @@
 ---
 phase: 03-okta-and-board-access
-verified: 2026-10-07T20:07:06Z
+verified: 2026-10-07T20:34:44.642Z
 status: passed
 refresh_status: passed
 candidate_worktree_changes: false
@@ -286,7 +286,7 @@ covered_files:
   - "tsconfig.server.json"
   - "vite.config.ts"
   - "vitest.server.config.ts"
-covered_digest: v2:sha256:5b1a036666590d2609203ac57ff1f6f274db6eacb5a710862823aba24f5f0f81
+covered_digest: "v2:sha256:7fa39aaaeebb6e36be0e9dbec7099c5b2f429a3cf1c4e27d0a96f637fba1aca6"
 prohibitions:
   - statement: "Explicit Dali sign-out MUST NOT silently sign the member back in or terminate their provider-wide session."
     verification: test
@@ -927,3 +927,10 @@ The complete-matrix attempt stopped after **1,810 passed, two failed and 136 not
 The complete browser run on `5388e7b` finished with **1,958 passed, two failed and zero skipped** across 1,960 selected cases. Both failures were synthetic account-transition fixture races in Firefox. Corrections in `348de18` pass **20 focused cases across four projects** plus **10 repeated Firefox cases**, with both TypeScript checks passing. Client units (233/233) and serialized server tests (311/311) passed on the unchanged application source. The restored Viewer regression passed in all three production engines.
 
 The autonomous retry ceiling is reached: **needs_human**. A passing full gate on the corrected test revision remains outstanding, so the historical acceptance and old covered digest are retained and canonical freshness remains stale. See [04-PREREQUISITE-REFRESH.md](../04-durable-boards-and-recovery/04-PREREQUISITE-REFRESH.md) (complete counts, corrections, failed attempts and resume boundary). Approved UAT dispositions and deferrals are unchanged.
+
+
+## Production configuration delta verification — 2026-10-07
+
+Independent review of c0da28a confirms the two-file production-path correction in server/app.ts and server/preflight.test.ts preserves this phase's accepted capability. Canvas/export and mind-map implementations are unchanged; valid absolute-path identity/session/authorization paths are unchanged. Production now rejects volatile, relative or whitespace-padded database paths before storage opens. Non-production fixtures and explicit injected test databases remain supported.
+
+The correction has six observed fail-first assertions and 97 passing preflight/OIDC/scheduler tests; both static checks pass. Separate current-source Phase 4 durability/backup/restore/write-admission/recovery tests pass 176 cases and save/recovery client tests pass 135. The independent prior-phase impact assessment is in 04-REVIEW.md (resolved CR-01 and bounded source-delta review). Earlier same-day phase runtime evidence remains applicable to unchanged implementation; no complete-suite rerun or new provider acceptance is claimed. Existing coverage is retained and extended by these two files.

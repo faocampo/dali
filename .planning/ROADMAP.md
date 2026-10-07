@@ -184,7 +184,7 @@ Plans:
 
 ### Phase 4: Durable Boards and Recovery
 
-**Goal**: Members can rely on saved boards and images across browsers and service interruptions, and deployment operators can deploy and recover the service.
+**Goal**: As a member or deployment operator, I want to preserve saved boards and images across browsers and service interruptions and deploy and recover the service, so that work remains available and recoverable.
 **Mode:** mvp
 **Depends on**: Phase 3
 **Requirements**: SAVE-01, SAVE-02, OPS-01, OPS-02

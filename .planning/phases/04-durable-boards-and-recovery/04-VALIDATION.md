@@ -1,7 +1,7 @@
 ---
 phase: "04"
 slug: "durable-boards-and-recovery"
-status: partial
+status: validated
 nyquist_compliant: false
 wave_0_complete: true
 created: "2026-09-25"
@@ -124,3 +124,19 @@ Both typechecks and 236 client tests pass after the lifecycle correction. The un
 ## Superseding acceptance disposition — 2026-09-29
 
 User accepted Phase 4 as validated on 2026-09-29 and explicitly deferred the remaining WebKit Save Details runtime-error fix to backlog 999.7. The observed full run remains 2,051/2,052 passed, one failed, zero skips/retries; this is acceptance with an explicit exception. Earlier blocking statements preserve their historical test scope. No further Phase 4 acceptance work is required; the unresolved fix remains tracked in 999.7.
+
+
+## Validation audit — 2026-10-07 prerequisite refresh
+
+All 17 plans and summaries remain dispositioned. SAVE-01 maps to native restart/cold reopen and durability tests; SAVE-02 to save-status, exact acknowledgment, outbox/recovery, navigation and details tests; OPS-01 to production preflight and manifest validation; OPS-02 to backup, restore, scheduler, admission and the representative local I/O drill. No newly missing automated requirement coverage was found. CR-01 adds production-configuration regressions with six observed fail-first assertions and passing validation after c0da28a.
+
+Fresh execution: 135 client tests in nine files; 97 focused preflight/OIDC/scheduler server tests; 176 durability/backup/restore/write-admission/recovery/local-drill tests in six files; both TypeScript checks; production build; server fixture compile; static MANIFEST_CHECK_PASS. Runtime browser counts are recorded in 04-PREREQUISITE-REFRESH.md.
+
+| Metric | Count |
+|---|---|
+| New uncovered requirement gaps | 0 |
+| Confirmed source defect resolved | 1 (CR-01) |
+| Retained accepted infrastructure follow-up | 999.6 |
+| Retained accepted WebKit follow-up | 999.7 |
+
+Nyquist compliance remains false because the explicitly accepted complete-matrix exception remains unresolved. Historical 2,051/2,052 evidence is preserved as historical; this bounded refresh does not manufacture a complete-matrix pass. UI review --auto reuses the existing accepted artifact under its workflow reuse rule. Native and seven scoped acceptance judgments retain their prior user acceptance.

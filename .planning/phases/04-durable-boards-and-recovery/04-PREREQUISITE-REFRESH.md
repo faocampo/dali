@@ -75,3 +75,56 @@ Corrections committed in `5aefe81`. A fresh complete one-worker `npm run test:br
 `5aefe81d00ca618c2985c8a4801131cdcb6044e6`: `npm run test:browser` passed **1,960 selected / 1,960 passed / zero failed / zero skipped**, approximately 1.8 hours. Development Chromium: 463; production Chromium: 457; Firefox: 457; WebKit: 457; access Chromium: 126. The command built production assets and ran one worker. The original cold Viewer regression passes in every production engine, including both board scenarios per engine.
 
 `npm run test:access`: **126/126** earlier in this resumed run. Both TypeScript checks passed after the final fixture edits. The unchanged application retains the recorded 233/233 client-unit and 311/311 serialized-server results at `5388e7b`. The final fixture corrections separately passed 20 image-retry and 36 account-transition cases. The prior retry halt and stale canonical prerequisite statuses are resolved by this complete gate. Phase 4 final UI/native acceptance remains pending.
+
+
+## Autonomous prerequisite refresh — 2026-10-07
+
+Candidate source: c0da28a (production database-path correction after independent review). Phase 04 retains 17 plans, 17 completion summaries and zero duplicate threat IDs. This is the stale-verification tail route; no executed plans are re-planned.
+
+### Current source correction and review
+
+Independent standard review found CR-01: a production configuration using volatile SQLite could report healthy backup coverage and readiness. c0da28a rejects volatile, relative and whitespace-padded database paths when production is selected, retaining explicit test injection and non-production fixtures. Six intended assertions reproduced before the correction. Independent re-review confirms the issue resolved with zero open findings across 44 cumulative reviewed files. 04-REVIEW-FIX.md and 04-REVIEW-DISPOSITION.md record exact disposition.
+
+### Fresh bounded evidence
+
+| Gate | Result |
+|---|---|
+| Preflight, OIDC and backup scheduler | 97/97 passed, three files |
+| Durability, backup, selected restore, write admission, recovery epoch, representative local I/O | 176/176 passed, six files |
+| Save-state, exact acknowledgment, outbox/recovery, document/image sources, archive, details, library marker client behavior | 135/135 passed, nine files |
+| Frontend and server static checks | Passed |
+| Production build and server fixture compile | Passed |
+| Deployment manifest checker | MANIFEST_CHECK_PASS; static configuration only |
+
+The representative local I/O drill restored 50 boards and 50 images (143,329,267 bytes) from the selected backup after loss of owned synthetic live storage. Its measured backup duration was approximately 5.09 seconds and restore duration 42.88 seconds in this local run. The directories share a host; independent failure-domain and capacity validation remain 999.6.
+
+Commands: `npm run test:server -- server/preflight.test.ts server/auth/oidc.test.ts server/storage/backup-scheduler.test.ts`; `npm run test:server -- server/storage/durability.test.ts server/storage/backup.test.ts server/storage/restore.test.ts server/storage/write-admission.test.ts server/storage/operations-drill.test.ts server/boards/recovery.test.ts --maxWorkers=1`; `npm test -- src/canvas/save-status.test.ts src/canvas/account/acknowledged-update.test.ts src/canvas/account/outbox.test.ts src/canvas/account/recovery.test.ts src/canvas/account/doc-source.test.ts src/canvas/account/blob-source.test.ts src/canvas/recovery-archive.test.ts src/header/SaveDetails.test.ts src/boards/pending-recovery.test.ts`; `npm run typecheck`; `npm run typecheck:server`; `npm run build:production`; `npm run server:build`; `node scripts/deployment-smoke.mjs --check-manifests`.
+
+Initial sandboxed server execution failed with localhost listen EPERM (173 failures, three non-socket passes); the identical authorized localhost rerun passed all 176. An initial browser invocation selected no cases because variadic project arguments consumed the positional files; corrected argument placement ran the intended suite. These tooling failures are retained separately from product evidence.
+
+### Required tail hooks and prior-phase regression
+
+- Code review: independent source review, authorized correction and independent re-review completed.
+- Security: all 18 plan-authored mitigations rechecked at configured L1; zero open threats, permitted L1 short-circuit; 04-SECURITY.md updated.
+- Nyquist: requirement/task mapping audited; no new missing automated coverage. 04-VALIDATION.md remains nyquist_compliant false for the user-accepted 999.7 exception.
+- UI review: `--auto` workflow reuses the existing accepted artifact. No new visual-score claim or removal of the accepted WebKit exception.
+- Regression: same-day Phase 01/02/03 evidence retained for unchanged implementation, plus independent bounded c0da28a impact review and current 97-case configuration/OIDC/scheduler gate. Earlier phase covered-file lists were preserved and extended; canonical status queries pass for all three.
+- The roadmap goal was normalized to the validator's user-story syntax while preserving the existing member/operator capability and recoverability value. `user-story validate` returns valid. No executed phase scope or approved requirement changed.
+
+Historical acceptance on 2026-09-29, the 2,051/2,052 complete-run result, seven scoped judgments, native acceptance and explicit 999.6/999.7 exceptions remain intact. The retained Kubernetes deployment evidence keeps its original revision; no new deployment, real provider, production storage or real backup operation was performed.
+
+
+### Native Chromium result
+
+24/24 passed in 3.2 minutes, zero retries/skips. Scope: backup freshness fencing; SIGKILL and planned restart with cold authentication; operational safety contracts; all seven navigation/title/leave cases; representative restored native canvas; selected restore and old-work quarantine; cold Viewer-first restore without writes/runtime errors; all nine current save-status cases. Fresh fixture databases were created in owned temporary directories. A dedicated Phase 4 browser config and output directory kept prior phase artifacts intact.
+
+Command: `DALI_TEST_PORT_OFFSET=1100 PLAYWRIGHT_BROWSERS_PATH=<browser-cache> npx playwright test tests/durable-restart.spec.ts tests/save-status.spec.ts tests/restored-board.spec.ts tests/restored-viewer.spec.ts tests/recovery-navigation.spec.ts tests/backup-fence.spec.ts tests/operational-recovery.spec.ts --config .gsd/phase4-refresh.config.ts --project=refresh-chromium`.
+
+
+### Firefox/WebKit and final pre-verification checks
+
+14/14 passed (seven each), zero retries/skips, 53 seconds. Selected behaviors: Saved-to-library creates no pending records; Stay/Escape retain pending work; empty Save Details keyboard focus/time; fifty failed-image labels fit narrow/short viewports; individual-image retry; older acknowledgment cannot save newer edits; initial empty-board document waiting. This bounded sample preserves the independently tracked 999.7 full-matrix exception.
+
+Command: `DALI_TEST_PORT_OFFSET=1100 PLAYWRIGHT_BROWSERS_PATH=<browser-cache> npx playwright test tests/save-status.spec.ts tests/recovery-navigation.spec.ts tests/save-details.spec.ts --config .gsd/phase4-refresh.config.ts --project=refresh-firefox --project=refresh-webkit --grep 'manual retry confirms|older document acknowledgment|valid empty board|returning to the library after Saved|Stay and Escape|saved empty board opens|fifty failed images' --output=.gsd/phase4-crossbrowser-results`.
+
+Decision coverage reports 15/15 honored. The active API-coverage pre-verification gate passes: the phase coverage matrix declares no new external API integration. Global learnings are disabled by default; no phase LEARNINGS artifacts qualify for graduation. No Phase 04-resolving pending todo was identified. Final goal verification follows these observed gates.

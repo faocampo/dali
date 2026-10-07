@@ -5,8 +5,9 @@ status: verified
 threats_open: 0
 asvs_level: 1
 created: "2026-09-28"
+updated: "2026-10-07"
 review_mode: inline
-source_head: e93b933
+source_head: c0da28a
 ---
 
 # Phase 4 — Threat mitigation verification
@@ -53,3 +54,10 @@ Actual-provider configuration and speech-based assistive technology remain appro
 | 2026-09-28 | 18 | 18 | 0 | Inline L1 source-boundary verification, named tests and retained scoped operational evidence |
 
 Frontend/server typechecks, 236 client tests and 311 serialized server tests pass at the current source. The complete browser run is still a mandatory, separate acceptance gate; this L1 report does not declare it complete.
+
+
+## Prerequisite refresh — 2026-10-07
+
+The active security hook was evaluated at ASVS L1. All 18 plan-authored threat mitigations remain present in the current source; no declared threat is open. The standard independent 44-file review traced the acknowledgment, current-authority, journal, backup, restore and deployment boundaries. Its CR-01 startup gap is fixed and independently re-reviewed at c0da28a: production rejects volatile or relative database configuration before opening SQLite. The focused preflight/OIDC/scheduler gate passes 97 tests; the separate durability/backup/restore/write-admission/recovery/local-drill gate passes 176 tests. Both static checks pass.
+
+L1 short-circuit applies: the register was authored in plans, threats_open is zero, and deeper ASVS verification is not configured. The original independent-storage attestation exception R1 stays within user-approved 999.6. The actual-provider and speech deferrals remain unchanged. This audit does not claim a new cluster deployment or independent storage-domain verification.

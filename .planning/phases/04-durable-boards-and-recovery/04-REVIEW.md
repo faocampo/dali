@@ -1,11 +1,11 @@
 ---
 phase: 04-durable-boards-and-recovery
-reviewed: 2026-10-07T20:23:30Z
+reviewed: 2026-10-07T20:30:05Z
 depth: standard
 review_mode: independent
-source_head: 740e12ee3873b7fcc75d826cc3a12908f7e94c1b
-implementation_source_head: 8e0221c
-files_reviewed: 43
+source_head: c0da28ab70a2fde4009ad31f9ad69abceee5659f
+implementation_source_head: c0da28ab70a2fde4009ad31f9ad69abceee5659f
+files_reviewed: 44
 files_reviewed_list:
   - server/storage/database.ts
   - server/storage/lifecycle.ts
@@ -17,6 +17,7 @@ files_reviewed_list:
   - server/storage/restore.ts
   - server/operator.ts
   - server/app.ts
+  - server/preflight.test.ts
   - server/boards/documents.ts
   - server/boards/blobs.ts
   - server/boards/routes.ts
@@ -51,11 +52,11 @@ files_reviewed_list:
   - scripts/deployment-smoke.mjs
   - scripts/recovery-drill.mjs
 findings:
-  critical: 1
+  critical: 0
   warning: 0
   info: 0
-  total: 1
-status: issues_found
+  total: 0
+status: clean
 ---
 
 # Phase 4: Code review
@@ -66,11 +67,27 @@ status: issues_found
 
 Independent standard review read the 43 source files listed above and traced their relevant direct call paths against SAVE-01/SAVE-02 and OPS-01/OPS-02. Scope covered server transactions and save acknowledgments, pending journal capture and retirement, recovery epochs, restart durability, backup publication and restoration, write admission, production configuration, recovery UI and evidence accounting. Existing Phase 5 call paths were inspected only where they affect these Phase 4 boundaries.
 
-### Critical issues
+The bounded independent re-review at `c0da28a` additionally read `server/preflight.test.ts` (production configuration, injected test database and file persistence regressions), taking the cumulative source scope to 44 files. The fix delta contains only that test file and `server/app.ts` (production database-path validation). **CR-01 is resolved; no open findings remain in this bounded review.**
+
+The guard at `server/app.ts:25-27` requires a nonempty absolute path without surrounding whitespace whenever either the supplied environment or the process environment selects production. It runs before database construction, rejects the demonstrated `:memory:` configuration, and returns the validated path unchanged. The production executable calls this validation before building/listening. Non-production `:memory:` fixtures remain allowed, and explicit database injection remains available to tests. Existing file-backed WAL/FULL enforcement is unchanged.
+
+The reviewer independently read the actual fix and test assertions. The [fix report](04-REVIEW-FIX.md) (fail-first and post-fix execution evidence) records six intended failing assertions before the fix, 97 passing preflight/OIDC/scheduler cases afterward, and both static checks passing after integration. These are fixer/orchestrator execution results; this re-review did not rerun those suites. The new persistence case proves absolute-path application initialization, WAL/FULL and committed synthetic SQL data surviving close/reopen. Its backup directory is not created and it adds a probe table, so this case does not establish healthy backup publication or end-to-end board save admission; the separately executed scheduler and Phase 4 gates retain those responsibilities.
+
+### Bounded prior-phase impact assessment
+
+- **Phase 01:** The two-file delta changes server startup configuration and regression coverage. Canvas primitives, images, export implementation and their client dependencies are unchanged. No direct change to their runtime behavior was identified; all production capability use now requires the documented absolute database path.
+- **Phase 02:** Mind-map hierarchy, layout, formatting and native editing sources are unchanged. The same startup prerequisite applies; no additional mind-map behavior impact was identified from this delta.
+- **Phase 03:** The shared configuration reader is affected: production memory/relative/padded database paths are now rejected before OIDC/session/board routes initialize. Valid absolute-path deployments and non-production injected fixtures retain their previous paths. Identity, session, authorization, operation reconciliation and board-action code are unchanged. The 97-case focused gate includes OIDC and preflight compatibility coverage.
+
+This is an independently reviewed impact assessment of the exact two-file delta. Earlier browser runs retain their tested source identity; updated prerequisite fingerprints must reference this assessment and the fresh focused evidence rather than relabel earlier runs as executed at `c0da28a`.
+
+### Resolved finding history
 
 #### CR-01: Production configuration permits volatile SQLite storage
 
 **Classification:** BLOCKER
+
+**Current status:** RESOLVED by `c0da28a`; the issue and line references below describe the pre-fix source at `740e12e` and are retained as historical evidence.
 
 **File:** `server/app.ts:44`
 
@@ -84,9 +101,9 @@ Independent standard review read the 43 source files listed above and traced the
 
 ### Current evidence and disposition
 
-The probe above establishes one current blocker. No additional actionable defect was established in this bounded source review. Fresh automated regression results belong in the prerequisite refresh/verification artifacts; this review does not claim a new full browser or deployment pass. No source file was modified by this review.
+The original probe established CR-01; the bounded independent re-review confirms that its production configuration path is now rejected. No additional actionable defect was established in the reviewed fix. Fresh automated regression results belong in the prerequisite refresh/verification artifacts; this review does not claim a new full browser or deployment pass. No source file was modified by this review.
 
-The user's **2026-09-29 Phase 4 acceptance remains the historical disposition**, with independent storage failure-domain and retention-capacity validation deferred to **999.6** and the unresolved WebKit Save Details request-lifecycle failure deferred to **999.7**. The preserved full gate remains **2,051/2,052 passed, one failed, zero skips and zero retries**. CR-01 is a separately reproduced current defect, outside those accepted exceptions.
+The user's **2026-09-29 Phase 4 acceptance remains the historical disposition**, with independent storage failure-domain and retention-capacity validation deferred to **999.6** and the unresolved WebKit Save Details request-lifecycle failure deferred to **999.7**. The preserved full gate remains **2,051/2,052 passed, one failed, zero skips and zero retries**. CR-01 was separately reproduced and repaired outside those accepted exceptions.
 
 Sources: [requirements](../../REQUIREMENTS.md) (SAVE-01/SAVE-02 and OPS-01/OPS-02 acceptance scope), [Phase 4 context](04-CONTEXT.md) (ordinary restart and disaster recovery boundaries), [deployment documentation](../../../docs/deployment.md) (absolute persistent database path contract), [roadmap](../../ROADMAP.md) (accepted backlog 999.6 and 999.7).
 
