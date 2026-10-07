@@ -1,9 +1,10 @@
 ---
 phase: 04-durable-boards-and-recovery
-reviewed: 2026-09-28
+reviewed: 2026-10-07T20:23:30Z
 depth: standard
-review_mode: inline
-source_head: 0b9f05af88b5459587c5cb808af030acbddc02ba
+review_mode: independent
+source_head: 740e12ee3873b7fcc75d826cc3a12908f7e94c1b
+implementation_source_head: 8e0221c
 files_reviewed: 43
 files_reviewed_list:
   - server/storage/database.ts
@@ -50,16 +51,48 @@ files_reviewed_list:
   - scripts/deployment-smoke.mjs
   - scripts/recovery-drill.mjs
 findings:
-  critical: 0
+  critical: 1
   warning: 0
   info: 0
-  total: 0
-status: clean
+  total: 1
+status: issues_found
 ---
 
 # Phase 4: Code review
 
 ## Narrative Findings (AI reviewer)
+
+### Current bounded review — 2026-10-07
+
+Independent standard review read the 43 source files listed above and traced their relevant direct call paths against SAVE-01/SAVE-02 and OPS-01/OPS-02. Scope covered server transactions and save acknowledgments, pending journal capture and retirement, recovery epochs, restart durability, backup publication and restoration, write admission, production configuration, recovery UI and evidence accounting. Existing Phase 5 call paths were inspected only where they affect these Phase 4 boundaries.
+
+### Critical issues
+
+#### CR-01: Production configuration permits volatile SQLite storage
+
+**Classification:** BLOCKER
+
+**File:** `server/app.ts:44`
+
+**Related call path:** `server/app.ts:77`, `server/storage/database.ts:41-43`, `server/storage/backup.ts:24`, `server/storage/write-admission.ts:7-11`.
+
+**Issue:** `readConfig` accepts `DALI_DATABASE_PATH=:memory:` even with `NODE_ENV=production`. Startup passes that value into `openDatabase`, which deliberately exempts the in-memory database from WAL/FULL enforcement. The normal backup scheduler can publish and verify a snapshot of this volatile connection and then enable write admission. Consequently the service advertises readiness and can acknowledge board saves whose live database disappears on an ordinary restart. This violates SAVE-01; the one-hour disaster restore allowance does not permit loss of acknowledged work during an ordinary restart.
+
+**Reproduction:** Load the current TypeScript server modules through an in-memory TypeScript transpilation hook; supply synthetic HTTPS identity/origin configuration, `NODE_ENV=production`, `DALI_DATABASE_PATH=:memory:`, and a fresh mode-0700 backup directory. Open the configured database, pass that connection into `buildApp`, and allow its normal scheduler to initialize without any fixture storage policy. The observed results were `acceptedPath=":memory:"`, SQLite `journal_mode="memory"`, backup `state="healthy"`, `durableWritesAvailable=true`, and `GET /health/ready` returning **200**. The supplied connection was opened from the exact accepted configuration using the same `openDatabase` call as ordinary startup. No network listener, provider login, deployment or production operation was used. Temporary synthetic backup data was removed. An earlier probe against stale generated output was excluded; the finding is based on the repeated current-source probe.
+
+**Fix:** Validate the production database path before startup and reject SQLite's volatile modes. Require an absolute persistent filesystem path in production, matching the documented deployment contract, and preserve in-memory databases only through the explicit non-production/test configuration boundary. Add a focused regression showing that production configuration rejects `:memory:` and relative paths while an absolute file-backed database still starts and retains its existing restart guarantees.
+
+### Current evidence and disposition
+
+The probe above establishes one current blocker. No additional actionable defect was established in this bounded source review. Fresh automated regression results belong in the prerequisite refresh/verification artifacts; this review does not claim a new full browser or deployment pass. No source file was modified by this review.
+
+The user's **2026-09-29 Phase 4 acceptance remains the historical disposition**, with independent storage failure-domain and retention-capacity validation deferred to **999.6** and the unresolved WebKit Save Details request-lifecycle failure deferred to **999.7**. The preserved full gate remains **2,051/2,052 passed, one failed, zero skips and zero retries**. CR-01 is a separately reproduced current defect, outside those accepted exceptions.
+
+Sources: [requirements](../../REQUIREMENTS.md) (SAVE-01/SAVE-02 and OPS-01/OPS-02 acceptance scope), [Phase 4 context](04-CONTEXT.md) (ordinary restart and disaster recovery boundaries), [deployment documentation](../../../docs/deployment.md) (absolute persistent database path contract), [roadmap](../../ROADMAP.md) (accepted backlog 999.6 and 999.7).
+
+## Historical inline review and evidence
+
+The following record retains its original source and acceptance context. Its earlier clean findings and open-gate wording are historical; the current findings and superseding user acceptance above govern the refreshed disposition.
 
 No additional actionable defect was established in the reviewed Phase 4 changes. Review was performed inline by the implementing agent; an independent reviewer was not used. Scope includes the listed implementation files and their relevant changed call paths, with supporting test and deployment-document inspection. This is a scoped review rather than a claim that every repository file was exhaustively audited.
 
