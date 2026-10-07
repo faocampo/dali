@@ -21,7 +21,7 @@ Audited implementation revisions: `e52dab1`, with copy-boundary remediation `a5c
 
 ## Threat register
 
-The register contains 25 plan-qualified rows and 23 distinct IDs across the nine implementation/correction plans. T-02-05 and T-02-06 are reused across plans for different components; plan-qualified rows preserve all original obligations.
+The register contains 25 plan-qualified rows and 25 distinct IDs across the nine implementation/correction plans. On 2026-10-07, the user authorized identifier reconciliation: plan 02-03 keyboard routing was renamed from T-02-05 to T-02-26, and hierarchy commands from T-02-06 to T-02-27. Plan 02-01 retains T-02-05 and T-02-06. Threat meanings, mitigations, severity and prior evidence are unchanged.
 
 | Plan / ID | Category | Component | Severity | Disposition | Status | Source and test evidence |
 |---|---|---|---|---|---|---|
@@ -32,8 +32,8 @@ The register contains 25 plan-qualified rows and 23 distinct IDs across the nine
 | 02-02 / T-02-18 | Tampering | native clipboard and board-copy routes | high | mitigate | CLOSED | Native copy converter retains ID remapping; document transformer independent scope; copy complete-child-record and independent-edit tests. |
 | 02-02 / T-02-19 | Tampering / E | queued duplicate mutation | high | mitigate | CLOSED | Invocation-time source capture, withNativeCopySources and final CRUD guard; removed/detached/readonly/locked source cancellation tests. |
 | 02-02 / T-02-20 | Denial of service | copied hierarchy | high | mitigate | CLOSED | validateMindmapCopyData rejects invalid identities/parents/cycles/geometry before converter writes; malformed clipboard cases. |
-| 02-03 / T-02-05 | Tampering | keyboard routing | medium | mitigate | CLOSED | Copy: `withNativeCopySources` and final CRUD current guard; copy stale-source cases. Keyboard: `mindmap-keyboard.ts` composed-path/composition/repeat guards; keyboard exact-count cases. |
-| 02-03 / T-02-06 | Tampering | hierarchy commands | high | mitigate | CLOSED | `validateMindmapCopyData`, `validateMindmapState`, assertMutableMap preflight; malformed copy/collapse cases, unchanged serialized content. |
+| 02-03 / T-02-26 | Tampering | keyboard routing | medium | mitigate | CLOSED | Copy: `withNativeCopySources` and final CRUD current guard; copy stale-source cases. Keyboard: `mindmap-keyboard.ts` composed-path/composition/repeat guards; keyboard exact-count cases. |
+| 02-03 / T-02-27 | Tampering | hierarchy commands | high | mitigate | CLOSED | `validateMindmapCopyData`, `validateMindmapState`, assertMutableMap preflight; malformed copy/collapse cases, unchanged serialized content. |
 | 02-03 / T-02-07 | Denial of service | derived visibility and native observers | high | mitigate | CLOSED | Iterative visited traversal with 3N budget and depth guard before native recursion; state 12000-node chain and collapse repeated-toggle cases. |
 | 02-03 / T-02-08 | Tampering / E | deferred command lifecycle | high | mitigate | CLOSED | assertMutableMap plus connected/current-store/read-only/descendant-lock checks; keyboard guards and disposed callback cases. |
 | 02-03 / T-02-09 | Information disclosure | hidden selection/layers | medium | mitigate | CLOSED | `selection-summary.ts` effective visibility and compatibility grid/selection guards; visibility Layers, pointer, marquee and navigation cases. |

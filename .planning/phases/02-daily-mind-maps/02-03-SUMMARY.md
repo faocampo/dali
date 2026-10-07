@@ -117,8 +117,8 @@ The implementation-time corrections for blur reentrancy, omitted serialized defa
 
 ## Threat Coverage and Remaining Scope
 
-- T-02-05: composed path, composition termination, repeat/keyup and single-handler tests cover local keyboard routing.
-- T-02-06: native snapshot validation, descendant locks and full-state rejection/fault assertions protect hierarchy mutation.
+- T-02-26: composed path, composition termination, repeat/keyup and single-handler tests cover local keyboard routing.
+- T-02-27: native snapshot validation, descendant locks and full-state rejection/fault assertions protect hierarchy mutation.
 - T-02-07: iterative visited traversal and bounded native-layout entry protect these commands from invalid or excessive recursive topology. Repeated toggle and deep pure fixtures terminate.
 - T-02-08: synchronous commands, host/store identity guards, readonly/lock checks and disposal protect local command lifetime. Phase 5 retains multi-user durability and concurrency guarantees.
 - T-02-09: ancestor selection relocation is implemented here; Layers, hit testing, marquee and other existing selection surfaces remain assigned to 02-04.

@@ -105,7 +105,7 @@ Source discovery is complete for the installed native contracts; their runtime h
 | RESEARCH | Board/frame/selected-topic export membership and derived connectors | 02-06-01, 02-06-02 | COVERED |
 | RESEARCH | Frame clipping, allocation limits, stale export and PNG fidelity | 02-06-01, 02-06-03 | COVERED |
 | RESEARCH | Seven-node nested and bounded 50-node fixtures; fail-closed tests | 02-01-02; 02-03-02; 02-05-01; every task verification | COVERED |
-| RESEARCH | ASVS1 label encoding, malformed mutation, bounds, stale writes, export privacy | T-02-01 through T-02-17 across all plans | COVERED |
+| RESEARCH | ASVS1 label encoding, malformed mutation, bounds, stale writes, export privacy | T-02-01, T-02-03, T-02-05 through T-02-25, T-02-26 and T-02-27 across all plans | COVERED |
 | CONTEXT | No phase context or locked D-NN decisions | Explicit absence recorded; no fabricated citations | NOT APPLICABLE |
 | UI-SPEC | Proposed root-only RIGHT/ONE creation and direct-child collapsed counts | 02-01-01; 02-03-02 | COVERED |
 | UI-SPEC | Native-focus commands, selection retention, hidden selection/Layers and safe deletion | 02-03-01, 02-03-02, 02-04-01 | COVERED |
