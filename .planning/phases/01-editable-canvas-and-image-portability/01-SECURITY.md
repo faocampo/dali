@@ -2,13 +2,51 @@
 phase: 01-editable-canvas-and-image-portability
 status: secured
 verdict: SECURED
-audited_revision: 010a276
+audited_revision: ef2879c5dcc84eb60729894ccdb0190771e75f8f
+audited: 2026-10-07
+register_authored_at_plan_time: true
+verification_depth: ASVS-L1-existing-register
 asvs_level: 1
 block_on: high
 threats_total: 17
 threats_closed: 17
 threats_open: 0
 ---
+
+## Security Audit 2026-10-07
+
+**Current disposition:** SECURED for the existing Phase 1 plan-authored register, ASVS level 1, blocking threshold high. All 17 mitigation entries were checked against current source and the relevant fresh evidence at `ef2879c`. The secure-phase workflow's `threats_open: 0`, plan-authored-register, ASVS-1 short circuit applies; no additional auditor or risk acceptance is required.
+
+| Threat | Current mitigation evidence | Disposition |
+|---|---|---|
+| T-01-SC | Pinned BlockSuite 0.22.4 and existing dependency provenance retained; current lockfile has integrity for all 28 direct packages, registry-only resolutions and no URL credentials. The refresh adds no dependency/install action. | CLOSED |
+| T-01-PRIV | AGENTS privacy boundary, retained notices and approved history remediation; changed export source/tests use generic messages and synthetic shapes. No publication action occurred. | CLOSED |
+| T-01-LIFE | Canvas mount AbortController, canceled-handle destruction and scoped runtime; fresh sticky reload, repeated reopen and rapid switching pass. | CLOSED |
+| T-02-INPUT | `arrangement.ts` checks connected/writable host, rich-text focus, composition, locks, selected IDs and finite geometry before guarded native mutations; six fresh arrangement cases pass. | CLOSED |
+| T-02-TEXT | Registered native paragraph/inline extensions retain HTML AST-to-delta conversion rather than raw markup insertion; existing inert-script/event-attribute regression remains active. Fresh exact Unicode/bold reload passes. Inert-HTML case was source-inspected and retains prior runtime evidence; it was not rerun in this bounded refresh. | CLOSED |
+| T-02-PRIV | Drawing/arrangement fixtures use synthetic text and shapes; generated browser output remains ignored. | CLOSED |
+| T-03-SIZE | `image-input.ts` validates byte count, PNG/JPEG headers and decoded dimensions; 16 MiB, 16 million pixels, 8192-side limits, 15-second decode deadline and URL cleanup. Replacement reuses validation. Fresh size/input-failure retry passes. | CLOSED |
+| T-03-ACTIVE | MIME/header/raster decoder validation and plain-text SVG interception before native insertion; active-content drop rejection and raster retry pass. | CLOSED |
+| T-03-RACE | Account/board/generation/store/host guards surround decode/storage and final `addBlocks`; replacement rechecks target/source immediately before mutation. Fresh stale-storage/input recovery passes. | CLOSED |
+| T-03-PRIV | Synthetic image bytes and generic numbered input errors omit file paths/content; new export tests use synthetic red geometry only. | CLOSED |
+| T-04-MEM | `computeExportPlan` validates finite/safe dimensions, bounded padding, side/pixel ceilings and intermediate rasters before allocation; renderer releases layers/canvas. Fresh unsafe-geometry units and bounded two-layer probe pass. | CLOSED |
+| T-04-ASSET | Bounded fonts/blob decode, missing-asset rejection, origin-clean read, encoder failure handling and cleanup; actual mixed landmarks plus encoder-null/missing-blob retry pass. | CLOSED |
+| T-04-STALE | Captured host/document/selection assertion returns with raster and executes after encoding and final authorization. Real held-encoding and held-authorization races reject stale pixels and refresh preview/retry in all three engines. | CLOSED |
+| T-04-PRIV | New downloads are generated from synthetic fixtures; reports use repository-relative paths, preserve history disposition and authorize no publication. | CLOSED |
+| T-05-SCOPE | Recursive selected identity, native ordering, included-ID filtering and authoritative frame clip; fresh group/connector exclusion and four-edge pixel checks pass. | CLOSED |
+| T-05-GEOM | Safe finite geometry and integer padding 0–256; invalid frame and oversized intermediate preflight before allocation; fresh limits/intersection checks pass. | CLOSED |
+| T-05-RACE | Same frozen plan and full document/selection revision guard through final synchronous dispatch; preview/download parity and real stale retry pass. | CLOSED |
+
+WR-01 additionally bounds authorization headers/body by ten seconds and carries dialog cancellation through final dispatch. Real close and parent unmount tests release delayed responses and observe zero late downloads, then successful fresh retry in Chromium, Firefox and WebKit. CR-05's serialized PDF geometry checks also pass at DPR 1/2. See [01-VERIFICATION.md](01-VERIFICATION.md) (50 passing bounded browser cases, eight named units and evidence limits) and [01-REVIEW-FIX.md](01-REVIEW-FIX.md) (independent closure of the three refresh findings).
+
+| Metric | Count |
+|---|---|
+| Existing plan-authored threats | 17 |
+| Mitigations verified / closed | 17 |
+| Open threats | 0 |
+| Newly accepted risks | 0 |
+
+The resolved personal-authorship concern remains resolved under the user's clarified organization-neutral privacy boundary. Earlier historical publication-blocker wording below records the prior state; it does not reopen that disposition. This L1 existing-register check makes no new live-registry/advisory, full-history privacy sweep, actual-provider or production security claim. Native OS evidence limits and later-phase deferrals remain unchanged. No source changes, additional runtime tests, risk waivers, commits or publication occurred during hook reconciliation.
 
 > Current disposition (2026-09-11): The approved 15-commit metadata rewrite is complete and verified. The user clarified that personal Git authorship is permitted. The authorship-based publication concern below is resolved; historical audit wording is retained for traceability. Private organizational information remains prohibited. See [01-HISTORY-REMEDIATION.md](01-HISTORY-REMEDIATION.md). Image import and copy/paste feature acceptance is recorded in 01-UAT.md.
 

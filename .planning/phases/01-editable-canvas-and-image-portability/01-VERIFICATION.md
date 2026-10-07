@@ -1,11 +1,11 @@
 ---
 phase: 01-editable-canvas-and-image-portability
-verified: 2026-09-28T14:47:14.607147+00:00
+verified: 2026-10-07T18:48:26Z
 status: passed
 refresh_status: passed
 candidate_worktree_changes: true
-candidate_source_head: 5aefe81d00ca618c2985c8a4801131cdcb6044e6
-score: 29/29 must-haves verified through automated evidence and user acceptance
+candidate_source_head: ef2879c5dcc84eb60729894ccdb0190771e75f8f
+score: 32/32 must-haves verified through fresh bounded evidence and retained user acceptance
 behavior_unverified: 0
 overrides_applied: 0
 decision_coverage:
@@ -15,6 +15,16 @@ decision_coverage:
 unverified_prohibitions: []
 behavior_unverified_items: []
 human_verification: []
+re_verification:
+  previous_status: passed
+  previous_score: 29/29
+  reason: "Stale covered evidence and integrated export review fixes"
+  gaps_closed:
+    - "CR-04: stale export after encoding or final authorization"
+    - "CR-05: PDF geometry depends on DPR or hidden PNG scale"
+    - "WR-01: dismissed export can dispatch late and authorization lacks deadline"
+  gaps_remaining: []
+  regressions: []
 covered_files:
   - ".planning/REQUIREMENTS.md"
   - ".planning/ROADMAP.md"
@@ -71,13 +81,16 @@ covered_files:
   - "src/canvas/arrangement.ts"
   - "src/canvas/blocksuite-editor.ts"
   - "src/canvas/chrome-drag.ts"
+  - "src/canvas/export-board.test.ts"
   - "src/canvas/export-board.ts"
+  - "src/canvas/export-dispatch.test.ts"
   - "src/canvas/export-plan.test.ts"
   - "src/canvas/export-plan.ts"
   - "src/canvas/extensions.ts"
   - "src/canvas/image-input.test.ts"
   - "src/canvas/image-input.ts"
   - "src/canvas/image-visual-edits.ts"
+  - "src/canvas/legacy-runtime.ts"
   - "src/canvas/presentation-export.ts"
   - "src/canvas/resize-affordance.ts"
   - "src/canvas/runtime.ts"
@@ -100,6 +113,7 @@ covered_files:
   - "tests/canvas-arrangement.spec.ts"
   - "tests/canvas-editing.spec.ts"
   - "tests/community.spec.ts"
+  - "tests/export-refresh.spec.ts"
   - "tests/fixtures.ts"
   - "tests/image-export.spec.ts"
   - "tests/image-import.spec.ts"
@@ -109,13 +123,195 @@ covered_files:
   - "tests/session-recovery.spec.ts"
   - "tests/shape-text-lifecycle.spec.ts"
   - "tests/sticky-shadow.spec.ts"
+  - "tests/test-ports.ts"
   - "tsconfig.blocksuite-paths.json"
   - "tsconfig.json"
   - "vite.config.ts"
-covered_digest: v1:sha256:b6bf65f3acfc5d468ab86e06fe2870a5c72b577884842fad7743276f80017909
-refresh_source_head: 5aefe81d00ca618c2985c8a4801131cdcb6044e6
-refresh_browser_passed: 1960
+covered_digest: v2:sha256:e40c94e65ba7cf4101f56ef67d23b9bee7c680ea765f21a314391219369f570c
+refresh_source_head: ef2879c5dcc84eb60729894ccdb0190771e75f8f
+refresh_browser_passed: 50
+refresh_browser_scope: "38 Chromium including allocation probe; 6 Firefox; 6 WebKit"
+refresh_units_passed: 8
+hooks_reconciled: 2026-10-07
+post_verification_hooks:
+  nyquist: validated
+  security: secured
+  ui: existing_report_reused
 ---
+
+# Phase 1 verification refresh — 2026-10-07
+
+**Goal:** As a canvas user, I want to compose editable content with reference images and export it, so that I can develop and share visual plans.
+
+**Current disposition:** passed for the bounded Phase 1 refresh at application revision `ef2879c5dcc84eb60729894ccdb0190771e75f8f`. The new browser regression file is an uncommitted verification artifact. The 29 existing merged truths retain their contract; three explicit regression invariants cover CR-04, CR-05 and WR-01. Earlier failed attempts and accepted human dispositions remain in the chronological archive below. This result grants no Phase 5, actual-provider, deployment or publication acceptance.
+
+## User Flow Coverage
+
+| Step | Expected outcome | Fresh evidence | Status |
+|---|---|---|---|
+| Open and compose | Editable native primitives, Unicode text and sticky notes; pan/zoom | Native drawing, Unicode 1280, viewport and sticky reload cases | VERIFIED |
+| Arrange | Move, resize, duplicate, align, group, layer and style distinct objects | Six arrangement cases, native IDs/bounds/style assertions | VERIFIED |
+| Add reference images | Proportional editable PNG/JPEG, correct placement, persisted bytes and retry | Six image-import cases, real picker and Chromium clipboard; constructed drop clearly scoped | VERIFIED within retained UAT acceptance |
+| Share board image | Decoded PNG preserves mixed content at explicit source resolution | Whole-board scale/detail, DPR/zoom, missing-blob and encoder recovery | VERIFIED |
+| Share selected content | Recursive selected membership, excluded overlapping pixels absent, exact frame clipping | Selection/group/connector/frame cases | VERIFIED |
+| Handle changed or dismissed export | Stale export rejected, fresh retry works; dismissed dialog produces no late download | New real-browser encoding/final-authorization barriers and close/unmount cases | VERIFIED |
+
+## Observable Truths
+
+The roadmap's five success criteria remain non-negotiable. PLAN detail adds truths 6–29; the fix review adds 30–32. Each runtime truth below has executed behavioral evidence, or the explicitly retained user acceptance stated for native OS inputs.
+
+| # | Truth | Status | Evidence |
+|---|---|---|---|
+| 1 | A user can pan and zoom an infinite canvas and create editable frames, sticky notes, formatted text, shapes, arrows, connectors, and freehand drawings. | VERIFIED | `canvas-editing.spec.ts`: native drawing, Unicode 1280, pointer-centered zoom; `community.spec.ts`: sticky tracer |
+| 2 | A user can select, move, resize, group, align, duplicate, layer, and style objects to arrange a readable board. | VERIFIED | Six selected `canvas-arrangement.spec.ts` cases inspect native geometry, IDs, groups and persisted style |
+| 3 | A user can import local images, including an exported Miro board and a screen capture, and arrange them alongside editable canvas content. | VERIFIED | Synthetic PNG/JPEG picker fixture; actual source bytes and arranged bounds survive reload |
+| 4 | A user can export board content to an image that visibly preserves its text, shapes, connectors, and uploaded images. | VERIFIED | Mixed source-scale oracle decodes actual PNG and checks all colored/text landmarks |
+| 5 | A user can select a group of shapes and export an image containing only those selected shapes; unselected board content is excluded. | VERIFIED | Recursive group pixel oracle requires zero excluded green pixels at 1×/2×/4× |
+| 6 | A locally edited sticky retains its content after reload. | VERIFIED | UI edit/Saved/reload preserves ID/text; current account workspace retains scoped IndexedDB journal plus authorized durable source |
+| 7 | Empty boards remain usable and one creation makes exactly one editable object. | VERIFIED | Fresh-board tracer starts with zero notes and asserts one after creation |
+| 8 | Reopening the editor preserves IDs/content without duplicate objects or handlers. | VERIFIED | Three editor/library cycles followed by one additional note |
+| 9 | Rapid board switching does not apply late mount/operations to the new board. | VERIFIED | Interrupted mounting/rapid switching case passes with final board identity |
+| 10 | Drawing tools occupy the left toolbar and selection exposes contextual controls. | VERIFIED | Both supported viewport sizes and native contextual style control assertions |
+| 11 | Formatted Unicode, combining marks and emoji survive editing and reload. | VERIFIED | Exact text and bold delta after reload at 1280 |
+| 12 | Empty/single selections disable inapplicable group/align actions without mutation. | VERIFIED | Single/locked-selection case checks disabled controls and geometry |
+| 13 | Touching or coincident objects remain distinct with stable native order. | VERIFIED | Touching/nested-group browser case and exact recursive-order unit |
+| 14 | Picker, drop and clipboard paste each insert supported local images exactly once. | VERIFIED with retained user acceptance | Browser picker, Chromium clipboard and constructed event routing pass; 2026-09-12 UAT approval retained, individual OS/engine steps were not separately reported |
+| 15 | Imported ratio is preserved; drop uses cursor model coordinates and paste/picker use center. | VERIFIED | Picker, paste after pan/zoom and client-coordinate drop cases |
+| 16 | Imported blobs/dimensions survive reload and support select/move/resize. | VERIFIED | Picker fixture verifies blob hash, native ID and arranged bounds |
+| 17 | Corrupt, unsupported, oversized and storage-failed imports leave no partial objects and allow retry. | VERIFIED | Corrupt picker, active-content drop and size/storage/stale-input recovery |
+| 18 | At 1×/2×/4× PNG dimensions equal preview independently of viewport zoom and DPR. | VERIFIED | PNG IHDR/preview assertions, DPR 1/2 and offscreen/zoom cases |
+| 19 | Higher scales rerender primitive and DOM detail. | VERIFIED | High-scale detail oracle rejects enlarged 1× nearest/bilinear controls |
+| 20 | White blank pixels are opaque white; transparent output preserves alpha. | VERIFIED | Mixed-board and exact empty-frame RGBA assertions |
+| 21 | Empty board export is disabled; valid single objects work; invalid geometry is rejected before allocation. | VERIFIED | Limits browser case, fresh single-object downloads, five unsafe-geometry unit cases |
+| 22 | PNG preserves supported text, signature/dimensions and actionable missing-asset/encoding retry. | VERIFIED | Mixed text/source oracle plus encoder-null and missing-blob retry cases |
+| 23 | Excessive dimensions offer a lower scale without silent changes/truncation. | VERIFIED | Oversized intermediate/frame and output limits; explicit lower-scale unit |
+| 24 | Board, selection and one-frame scopes expose valid choices and explain unavailable scopes. | VERIFIED | Actual dialog scope states and empty valid frame output |
+| 25 | Selected groups recursively include each child once and exclude overlapping unselected content. | VERIFIED | Group pixels and exact identity/order unit |
+| 26 | Selection uses tight bounds with optional padding and includes explicit/grouped connectors. | VERIFIED | Selection padding matrix plus connector membership case |
+| 27 | Endpoint-only selection excludes connectors; selection permutation preserves native order/identity. | VERIFIED | Endpoint permutations, grouped connector pixels and exact-order unit |
+| 28 | Frame export uses its exact rectangle and clips crossing primitives, groups, text and images. | VERIFIED | Four-edge clip test preserves picker-imported pixels |
+| 29 | Edge-only contact contributes no output; positive intersections clip; empty frames export background. | VERIFIED | Strict four-edge intersection unit, frame/background browser checks |
+| 30 | A document changed during encoding or final authorization cannot download a stale raster; retry refreshes preview and pixels. | VERIFIED | `export-refresh.spec.ts`: both barriers, zero first downloads, 300×100 refreshed preview and decoded red retry |
+| 31 | PDF page and artwork dimensions stay stable across screen DPR and hidden prior PNG scale. | VERIFIED | Real serialized PDF parsed at DPR 1/2 after PNG 4×: one 841.89×595.28 page, 150×75 point artwork operators |
+| 32 | Dialog close and parent unmount cancel pending export without a late download and permit a later export. | VERIFIED | Real held authorization, actual Close/brand navigation, released response, zero downloads, fresh successful reopen |
+
+**Score:** 32/32; zero present-but-behavior-unverified truths. Native OS acceptance is retained historical human evidence, not a new automated claim.
+
+## Artifacts, Key Links and Data Flow
+
+Canonical `verify.artifacts` passed **13/13 entries** across the five plans. The generic key-link matcher returned **0/11**, each “Target not referenced in source”; it does not resolve extensionless imports, indirect calls or the later account-workspace integration. Manual source tracing and executing consumers establish the connections below.
+
+| Artifact / connection | Substantive implementation and real data source | Result |
+|---|---|---|
+| `App.tsx` → `BlockSuiteCanvas.tsx` → `blocksuite-editor.ts` | Authorized board mounts the real native store/host; lifecycle tests exercise reopening | WIRED / FLOWING |
+| Runtime → account workspace/document/blob sources | Native mutations flow through scoped journal and authorized persistence; reload restores content and image bytes | WIRED / FLOWING |
+| `workspace.ts` → `legacy-runtime.ts` → board operations | Existing IndexedDB workspace remains available to legacy operations; the current editor uses later-phase authorized workspace integration | WIRED; preserved compatibility source |
+| Canvas → `arrangement.ts` / `SelectionInspector.tsx` | Live host/selection models reach guarded native commands and contextual controls | WIRED / FLOWING |
+| Canvas → `image-input.ts` → native `addImages` | Picker/drop/paste bytes validate before final guarded insertion; native blob source supplies rendered images | WIRED / FLOWING |
+| Dialog → `boardExportPlan` → `computeExportPlan` | Actual selected IDs/native bounds supply immutable preview dimensions and membership | WIRED / FLOWING |
+| Exporter → `renderBoardPresentation` | Native primitive renderer, real blob decode and DOM raster compose at plan scale and clip | WIRED / FLOWING |
+| Renderer → final dispatch | Captured host/store/selection revision assertion returns with raster; exporter checks after encoding and final authorization | WIRED / BEHAVIOR VERIFIED |
+| Dialog operation → exporter authorization | AbortController passes through headers/body deadline and dispatch; close/unmount abort same operation | WIRED / BEHAVIOR VERIFIED |
+| Renderer scale → PDF tiling/serialization | Explicit PDF 1×; actual source scale supplies point conversion; real PDF operators independently parsed | WIRED / BEHAVIOR VERIFIED |
+| Test artifacts → discovery | Existing config discovers new `*.spec.ts`; temporary verifier config retains production engines and strict automatic console/page-error fixture | WIRED |
+
+The original local-only wording in plan 01 has been superseded by approved account/persistence integration in later phases. This refresh exercises the current user flow; it does not mislabel an account-backed reload as an isolated legacy IndexedDB round trip.
+
+## Fresh Validation
+
+All browser contexts and server storage used synthetic fixtures. The orchestrator provisioned a fresh temporary fixture database at isolated port offset 1100 and built unchanged application revision `ef2879c`; this verifier used an already-running preview with `webServer` disabled. The original application database and services were untouched.
+
+| Check | Result |
+|---|---|
+| New Chromium export lifecycle/PDF cases | 6/6 passed, 16.1 seconds |
+| Original Phase 1 Chromium regressions | 31/31 passed, 1.7 minutes |
+| New Firefox/WebKit export lifecycle/PDF cases | 12/12 passed (6 Firefox + 6 WebKit), 1.4 minutes |
+| Declared bounded allocation probe | 1/1 passed, 2.4-second body / 3.7 seconds total |
+| Named export-plan cases | 8 passed, 15 unrelated cases filtered; 491 ms |
+| `npm run typecheck` after new browser tests | Passed |
+| `git diff --check` | Passed |
+| Production build | Orchestrator independently completed current-source `npm run build`, 54.74 seconds |
+| Integrated export unit suite | Orchestrator independently reports 14/14 at this revision; supplementary to verifier's real browser evidence |
+
+Commands (repository root; existing isolated preview required):
+
+```sh
+DALI_TEST_PORT_OFFSET=1100 npm exec playwright test -- --config .gsd/phase1-refresh.config.ts tests/export-refresh.spec.ts --project=refresh-chromium
+PLAYWRIGHT_BROWSERS_PATH=<installed-browser-cache> DALI_TEST_PORT_OFFSET=1100 npm exec playwright test -- --config .gsd/phase1-refresh.config.ts tests/export-refresh.spec.ts --project=refresh-firefox --project=refresh-webkit
+DALI_TEST_PORT_OFFSET=1100 npm exec playwright test -- --config .gsd/phase1-refresh.config.ts tests/community.spec.ts tests/canvas-editing.spec.ts tests/canvas-arrangement.spec.ts tests/image-import.spec.ts tests/image-export.spec.ts --project=refresh-chromium --grep 'creates, edits|repeated editor|rapid board|native drawing|formatted Unicode.*1280|drawing palette|pointer-centered|move, resize|touching objects|single and locked|native contextual|modifier D|marquee selection applies left|picker centers|picker rejects|paste centers|drop uses|image input rejects|clipboard keeps|selection nested|selection connector|frame workflow|frame empty|frame rejects|whole board|limits reject|recovery encoder-null|recovery missing'
+DALI_TEST_PORT_OFFSET=1100 npm exec playwright test -- --config .gsd/phase1-refresh.config.ts tests/image-export.spec.ts --project=refresh-chromium --grep 'limits bounded allocation probes'
+npm test -- src/canvas/export-plan.test.ts -t 'requires positive intersection at every edge|rejects unsafe world geometry|keeps exact recursive identity and native order|offers the highest valid lower scale'
+npm run typecheck
+git diff --check
+```
+
+The temporary config defines one worker, no retries, three production browser engines, 1280×800 default viewport, the isolated preview, and no server startup. It is ignored verification scaffolding. The permanent new test file is discovered by the normal repository config.
+
+### Failed attempts retained
+
+- Initial six-case Chromium launch failed in the sandbox before test bodies with MachPort permission denial. Approved local execution passed all six.
+- Initial twelve-case Firefox/WebKit launch failed because the default cache lacked those executables. Matching already-installed browsers in a separate cache were selected; no dependency installation or assertion change was needed.
+- An initial smoke enumeration command used variadic `--project` before filenames and was rejected by the CLI. The corrected command enumerated 31 cases before execution.
+- Earlier product/fixture failures in the dated archive remain historical evidence. These focused passes do not turn any earlier failed or incomplete full-project run into a pass.
+
+### Probe execution
+
+No shell probe is declared by the phase. The documented browser allocation probe was executed independently: two simultaneous layers at 1024², 2048², 4096² and 8192×2048, followed by PNG encode/decode and release. It establishes the conservative application budget, not an exhaustive browser maximum.
+
+### Test Quality Audit
+
+| Tests | Requirement | Assertion strength | Disabled/circular |
+|---|---|---|---|
+| Editing/arrangement/community | CAN-01, CAN-02 | Real UI input, exact native ID/text/geometry and reload | None in selected cases |
+| Image input | IMG-01 | Byte hash, placement, count, mutation failure and restored retry | None |
+| Image export | IMG-02, IMG-03 | Real downloads, decoded pixels/alpha, membership and high-resolution negative controls | None |
+| New export refresh | IMG-02 and exposed PDF path | Real raster/PDF serializers, held race boundaries, zero dispatch then successful retry | None; no serializer mock |
+| Export-plan named tests | IMG-02, IMG-03 | Independent bounds/order/intersection oracles | 15 excluded by name filter, zero source-disabled requirement cases |
+
+Synthetic shape seeding supplies controlled input geometry; production uses the same native store and renderer. PDF expectations are independently specified CSS-to-point dimensions rather than output-generated snapshots. The new tests preserve the strict unexpected-error collector, restore the held encoder before retry, and retain real response bodies for authorization gates. No coincidental-reliance finding was identified.
+
+## Requirements, Decisions and Remaining Gates
+
+| Requirement | Plans | Result |
+|---|---|---|
+| CAN-01 | 01, 02 | SATISFIED: native composition, text, pan/zoom |
+| CAN-02 | 02, 03 | SATISFIED: native arrangement and image manipulation |
+| IMG-01 | 03 | SATISFIED within prior accepted PNG/JPEG and native-input scope |
+| IMG-02 | 04, 05 | SATISFIED: whole-board/frame fidelity, resolution and recovery |
+| IMG-03 | 05 | SATISFIED: exact recursive selected membership and excluded pixels |
+
+No orphaned Phase 1 requirement exists. Canonical decision coverage: **15/15 honored**, no unmatched decisions. The story validator returns valid. No PLAN-deferred `human-check` block was found.
+
+No unreferenced TBD/FIXME/XXX, empty visible implementation, hollow data flow or disabled-only requirement test was found in the focused source/test scan. Advisory (new scope, unevidenced): **none**. No later phase was used to defer a newly observed export defect.
+
+The two original prohibition dispositions are preserved: privacy/history acceptance in `01-UAT.md` and `01-HISTORY-REMEDIATION.md`, and explicit resolution/no-omission acceptance with passing limit and missing-asset recovery evidence. This bounded refresh grants no fresh publication authorization. The source review is independently clean at `ef2879c`.
+
+### Post-verification hook reconciliation — 2026-10-07
+
+The active `verify:post` hooks were resolved canonically and reconciled against the completed source/runtime evidence, with no additional runtime execution or implementation changes:
+
+- **Nyquist:** existing-map audit retains `status: validated`, `nyquist_compliant: true`, all ten automated task rows and all five requirements covered. No missing test gap required an auditor. See [01-VALIDATION.md](01-VALIDATION.md) (current requirement-to-test mapping and retained native OS limits).
+- **Security:** current mitigation checks close all 17 plan-authored threats. Configured ASVS level 1 and threshold high permit the workflow's no-open-threat short circuit. No new accepted risk or auditor was needed. See [01-SECURITY.md](01-SECURITY.md) (17-row mitigation refresh, L1 depth and evidence boundaries).
+- **UI:** no Phase 1 UI-SPEC exists; the automatic workflow reuses [01-UI-REVIEW.md](01-UI-REVIEW.md) (historical source-based 16/24 review and nonblocking observations) unchanged. This is reuse, not a fresh visual audit or changed score.
+- **Fix closure:** [01-REVIEW-FIX.md](01-REVIEW-FIX.md) (independent closure of CR-04/CR-05/WR-01) now records the actual browser evidence and preserves the pre-verification wording as dated history.
+
+The canonical covered digest was regenerated only after these audited metadata changes. The runtime verification timestamp/revision, 50 browser passes and eight named units remain the original fresh evidence. No phase completion, transition, commit or publication is performed by this reconciliation.
+
+### Human Verification Required
+
+None newly required for this Phase 1 refresh. The four recorded UAT approvals remain accepted. Individual native file-manager/picker-cancellation and Firefox/WebKit OS clipboard steps were not separately reported, and no new native OS testing is claimed. Actual-provider and later-phase infrastructure/collaboration deferrals retain their existing scope.
+
+### Gaps Summary
+
+No remaining Phase 1 implementation gap was demonstrated. New race, dismissal and PDF regressions passed real browser checks; bounded existing capability checks passed. No application source was edited by this verifier, no commit was created, and no phase transition was requested.
+
+The canonical fingerprint below covers every phase PLAN/SUMMARY and the retained source/test coverage set plus the new regression artifacts. All preceding source/runtime evidence is required for this refresh; the digest alone is not evidence of behavior.
+
+## Chronological evidence archive
+
+Earlier entries retain their original dates, revision limits and failure/acceptance states. The current bounded verdict above supersedes their stale-current wording without erasing history.
+
+
 
 ## Current prerequisite verification refresh — 2026-09-28
 
