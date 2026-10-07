@@ -231,7 +231,9 @@ export async function exportBoardFile(
     if (format === 'png') {
       assertCurrent();
       const blob = await canvasBlob(render.canvas);
+      render.assertCurrent();
       await confirm();
+      render.assertCurrent();
       downloadBlob(blob, `${title}.png`);
       return {
         format,
@@ -244,7 +246,9 @@ export async function exportBoardFile(
     }
 
     const pdf = await canvasPdf(render.canvas);
+    render.assertCurrent();
     await confirm();
+    render.assertCurrent();
     downloadBlob(pdf.blob, `${title}.pdf`);
     return {
       format,
