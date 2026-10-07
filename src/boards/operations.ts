@@ -162,6 +162,7 @@ export class AccountBoardAction {
   private payload?: { title?: string; revision: number; operationId: string };
   private assertActive?: () => void;
   private epoch?: string;
+  private destinationId?: string;
   constructor(readonly accountId: string, readonly boardId: string, readonly kind: 'rename' | 'delete' | 'duplicate') {}
   private async request(path: string, init: RequestInit = {}) {
     this.assertActive?.();
@@ -179,8 +180,26 @@ export class AccountBoardAction {
     if (init.method && init.method !== 'GET' && this.epoch && response.headers.get('X-Dali-Recovery-Epoch') !== this.epoch) throw new RecoveryEpochError('RECOVERY_EPOCH_MISMATCH');
     return response;
   }
+  private async readResult<T>(response: Response, validate: (value: T) => boolean): Promise<T> {
+    try {
+      const value = await response.json() as T;
+      if (!validate(value)) throw new Error('Invalid action response');
+      return value;
+    } catch { throw new BoardActionError("We couldn't confirm this change. Check again before retrying.", true); }
+  }
+  private validResult = (value: BoardDescriptor & { deleted?: boolean; boardId?: string }): boolean => {
+    if (this.kind === 'delete') return !!value && value.deleted === true && value.boardId === this.boardId;
+    return !!validDescriptor(value, this.accountId) && (!this.epoch || value.recoveryEpoch === this.epoch) &&
+      (this.kind === 'rename' ? value.summary.id === this.boardId :
+        value.summary.id !== this.boardId && (!this.destinationId || value.summary.id === this.destinationId));
+  };
+  private readReceipt(response: Response) {
+    return this.readResult<{ status: string; result?: BoardDescriptor & { deleted?: boolean; boardId?: string } }>(response, value =>
+      !!value && (value.status === 'unknown' ||
+        ((value.status === 'completed' || this.kind === 'duplicate' && value.status === 'staging') && this.validResult(value.result!))));
+  }
   async check(): Promise<{ status: string; result?: BoardDescriptor & { deleted?: boolean; boardId?: string } }> {
-    return (await this.request('/api/operations/' + this.operationId)).json();
+    return this.readReceipt(await this.request('/api/operations/' + this.operationId));
   }
   async run(title?: string): Promise<BoardDescriptor & { deleted?: boolean; boardId?: string }> {
     const previous = await this.check(); if (previous.status === 'completed') return previous.result!;
@@ -192,7 +211,7 @@ export class AccountBoardAction {
         this.epoch = descriptor.recoveryEpoch;
         this.payload = { operationId: this.operationId, revision: descriptor.revision, ...(this.kind === 'rename' ? { title: validateBoardTitle(title ?? '', descriptor.summary.title) } : {}) };
       }
-      try { return await (await this.request(path, { method: this.kind === 'rename' ? 'PATCH' : 'DELETE', body: JSON.stringify(this.payload) })).json(); }
+      try { return await this.readResult(await this.request(path, { method: this.kind === 'rename' ? 'PATCH' : 'DELETE', body: JSON.stringify(this.payload) }), this.validResult); }
       catch (cause) { if (cause instanceof BoardActionError && cause.uncertain) { const known = await this.check(); if (known.status === 'completed') return known.result!; } throw cause; }
     }
     this.assertActive = await synchronizeActiveBoard(this.accountId, this.boardId);
@@ -201,9 +220,12 @@ export class AccountBoardAction {
     if (this.epoch && this.epoch !== exported.descriptor.recoveryEpoch) throw new RecoveryEpochError('RECOVERY_EPOCH_MISMATCH');
     this.epoch ??= exported.descriptor.recoveryEpoch;
     const copyTitle = validateBoardTitle(title ?? exported.descriptor.summary.title, exported.descriptor.summary.title);
-    const reserved = previous.status === 'staging' ? previous : await (await this.request(path + '/duplicate', { method: 'POST', body: JSON.stringify({ operationId: this.operationId, revision: exported.descriptor.revision, title: copyTitle }) })).json() as { status: string; result: BoardDescriptor };
+    this.payload ??= { operationId: this.operationId, revision: exported.descriptor.revision, title: copyTitle };
+    const reserved = previous.status === 'staging' ? previous : await this.readReceipt(await this.request(path + '/duplicate', { method: 'POST', body: JSON.stringify(this.payload) }));
     if (reserved.status === 'completed') return reserved.result!;
     const destination = reserved.result!;
+    if (reserved.status !== 'staging') throw new BoardActionError('The copy reservation could not be confirmed. Check again before retrying.', true);
+    this.destinationId = destination.summary.id;
     if (destination.recoveryEpoch !== this.epoch) throw new RecoveryEpochError('RECOVERY_EPOCH_MISMATCH');
     const headers = { 'X-Dali-Account': this.accountId };
     const blobs = new Map<string, Blob>();
@@ -239,7 +261,7 @@ export class AccountBoardAction {
       await this.request('/api/imports/' + this.operationId + '/document', { method: 'PUT', body: JSON.stringify({ root, content, manifest: exported.manifest }) });
       for (const [key, blob] of blobs) await this.request('/api/imports/' + this.operationId + '/blobs/' + encodeURIComponent(key), { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob });
     } finally { transformer?.[Symbol.dispose](); staging.dispose(); source.dispose(); }
-    try { return await (await this.request('/api/imports/' + this.operationId + '/commit', { method: 'POST', body: '{}' })).json(); }
+    try { return await this.readResult(await this.request('/api/imports/' + this.operationId + '/commit', { method: 'POST', body: '{}' }), this.validResult); }
     catch (cause) { if (cause instanceof BoardActionError && cause.uncertain) { const known = await this.check(); if (known.status === 'completed') return known.result!; } throw cause; }
   }
 }

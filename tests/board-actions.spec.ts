@@ -233,6 +233,81 @@ test('@03-08-01 lost rename response reconciles one result and failure retains d
   await page.unroute('**/api/boards/' + board.summary.id); await dialog.getByRole('button', { name: 'Save name' }).click(); await expect(dialog).not.toBeVisible();
   await expect(card(page, board.summary.id).getByRole('link', { name: 'Open Draft retained', exact: true })).toBeVisible();
 });
+test('@CR-10 authoritative rename rejection permits a corrected new intent', async ({ page }) => {
+  const board = await create(page); await page.reload();
+  await boardAction(card(page, board.summary.id), 'Rename board'); const dialog = page.getByRole('dialog');
+  const before = sourceState(board.summary.id); const ids: string[] = [];
+  await page.route('**/api/boards/' + board.summary.id, async route => {
+    if (route.request().method() !== 'PATCH') return route.continue();
+    ids.push(route.request().postDataJSON().operationId);
+    if (ids.length === 1) return route.fulfill({ status: 403, contentType: 'application/json', body: '{"code":"FORBIDDEN"}' });
+    return route.continue();
+  });
+  await dialog.getByRole('textbox').fill('Rejected intent'); await dialog.getByRole('button', { name: 'Save name' }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible(); await expect(dialog.getByRole('textbox')).toBeEnabled();
+  await expect(dialog.getByRole('button', { name: 'Check again' })).toHaveCount(0); expect(sourceState(board.summary.id)).toEqual(before);
+  await dialog.getByRole('textbox').fill('Corrected intent'); await dialog.getByRole('button', { name: 'Save name' }).click();
+  await expect(dialog).not.toBeVisible(); expect(ids).toHaveLength(2); expect(ids[0]).not.toBe(ids[1]);
+  expect(database.prepare('SELECT title FROM boards WHERE id=?').get(board.summary.id)).toEqual({ title: 'Corrected intent' });
+});
+
+for (const kind of ['duplicate', 'rename', 'delete'] as const) for (const bodyFailure of ['truncated', 'interrupted'] as const) {
+  test(`@CR-10 ${kind} retains one operation through ${bodyFailure} mutation and receipt bodies`, async ({ page }) => {
+    const board = await create(page, 'Receipt source'); await page.reload();
+    const label = kind === 'duplicate' ? 'Duplicate board' : kind === 'rename' ? 'Rename board' : 'Delete board';
+    await boardAction(card(page, board.summary.id), label);
+    const dialog = page.getByRole('dialog', { name: label, exact: true });
+    if (kind !== 'delete') await dialog.getByRole('textbox').fill('Receipt result');
+    // Let the real service commit, then fail only the browser's body consumption
+    // after successful headers. Receipt retries exercise the same failure boundary.
+    await page.evaluate(({ kind, bodyFailure, boardId }) => {
+      const original = window.fetch.bind(window);
+      let committed = false; let receiptFailures = 0;
+      window.fetch = async (input, init) => {
+        const response = await original(input, init); const url = String(input);
+        const mutation = kind === 'duplicate' ? url.endsWith('/commit') :
+          url.endsWith('/api/boards/' + boardId) && init?.method === (kind === 'rename' ? 'PATCH' : 'DELETE');
+        const receipt = committed && url.includes('/api/operations/');
+        if (response.ok && (mutation || receipt && receiptFailures++ < 3)) {
+          if (mutation) committed = true;
+          const headers = new Headers(response.headers);
+          headers.delete('content-length'); headers.delete('content-encoding');
+          if (receipt && receiptFailures === 3) return new Response('{"status":"completed","result":{}}', { status: 200, headers });
+          const body = new ReadableStream<Uint8Array>({ start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"result":'));
+            if (bodyFailure === 'interrupted') controller.error(new TypeError('Synthetic body interruption'));
+            else controller.close();
+          } });
+          return new Response(body, { status: response.status, headers });
+        }
+        return response;
+      };
+    }, { kind, bodyFailure, boardId: board.summary.id });
+    const ids = new Set<string>(); let submissions = 0;
+    page.on('request', request => {
+      const url = request.url();
+      if (url.includes('/api/operations/')) ids.add(url.split('/').at(-1)!);
+      if (kind === 'duplicate' ? url.endsWith('/commit') : url.endsWith('/api/boards/' + board.summary.id) && request.method() === (kind === 'rename' ? 'PATCH' : 'DELETE')) submissions++;
+    });
+    await dialog.getByRole('button', { name: kind === 'rename' ? 'Save name' : label, exact: true }).click();
+    const check = dialog.getByRole('button', { name: 'Check again', exact: true });
+    await expect(check).toBeVisible();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await check.click(); await expect(check).toBeEnabled(); await expect(check).toBeVisible();
+      if (kind !== 'delete') await expect(dialog.getByRole('textbox')).toBeDisabled();
+    }
+    expect(database.prepare('SELECT count(*) AS n FROM operations WHERE kind=?').get(kind)).toEqual({ n: 1 });
+    await check.click(); await expect(dialog).not.toBeVisible();
+    expect(submissions).toBe(1); expect(ids.size).toBe(1);
+    const operation = database.prepare('SELECT operation_id FROM operations WHERE kind=?').get(kind) as { operation_id: string };
+    expect([...ids]).toEqual([operation.operation_id]);
+    const rows = database.prepare('SELECT id,title FROM boards').all() as { id: string; title: string }[];
+    expect(rows).toHaveLength(kind === 'duplicate' ? 2 : kind === 'delete' ? 0 : 1);
+    if (kind === 'duplicate') expect(rows.filter(row => row.id !== board.summary.id)).toEqual([expect.objectContaining({ title: 'Receipt result' })]);
+    if (kind === 'rename') expect(rows).toEqual([{ id: board.summary.id, title: 'Receipt result' }]);
+  });
+}
+
 test('@03-08-01 native map image duplicate has fresh identities private ownership and byte-stable source after disposal', async ({ page }) => {
   const board = await create(page, 'Native source'); await page.goto(origin + '/?board=' + board.summary.id);
   await expect(page.locator('affine-edgeless-root')).toBeVisible();
