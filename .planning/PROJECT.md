@@ -184,3 +184,7 @@ After each milestone:
 *Last updated: 2026-09-25 after Phase 3 acceptance within approved scope.*
 
 Phase 3 accepted on 2026-09-25 with its approved scope and explicit deferred follow-ups. Phase 4 discussion is next.
+
+## Autonomous verification refresh — 2026-10-07
+
+The user resumed autonomous milestone execution. Phase 1 refresh fixes final export revision checks, stable PDF physical dimensions and bounded/cancellable authorization. Fresh verification passed 50 browser cases across Chromium, Firefox and WebKit, with 14 export-dispatch and 8 selected export-plan unit cases. Existing accepted scope and deferrals remain unchanged; see [01-VERIFICATION.md](phases/01-editable-canvas-and-image-portability/01-VERIFICATION.md) (current evidence and preserved history).

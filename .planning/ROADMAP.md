@@ -47,7 +47,7 @@ All 42 v1 requirements are approved; the phase allocation and order below are us
   4. A user can export board content to an image that visibly preserves its text, shapes, connectors, and uploaded images. (IMG-02)
   5. A user can select a group of shapes and export an image containing only those selected shapes; unselected board content is excluded. (IMG-03)
 
-**Plans**: 5/5 plans executed across 4 waves; planning verified.
+**Plans**: 5/5 plans complete across 4 waves; planning verified.
 
 **Wave 1**
 
