@@ -1,4 +1,5 @@
 import { pathToFileURL } from 'node:url';
+import { isAbsolute } from 'node:path';
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import session from '@fastify/session';
@@ -22,6 +23,8 @@ export function readConfig(env: Record<string, string | undefined>): AuthConfig 
   try {
     const required = (key: string) => env[key]?.trim() ? env[key]! : fail();
     const production = env.NODE_ENV === 'production' || process.env.NODE_ENV === 'production';
+    const databasePath = required('DALI_DATABASE_PATH');
+    if (production && (!isAbsolute(databasePath) || databasePath !== databasePath.trim())) fail();
     const url = (key: string) => {
       const value = new URL(required(key));
       if (value.username || value.password || value.hash || value.search ||
@@ -41,7 +44,7 @@ export function readConfig(env: Record<string, string | undefined>): AuthConfig 
     const emailCaseFold = env.DALI_EMAIL_CASE_FOLD ?? 'false'; if (!['true', 'false'].includes(emailCaseFold)) fail();
     const domains = list('DALI_INTERNAL_EMAIL_DOMAINS_JSON').map(v => v.toLowerCase());
     if (!domains.every(v => /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(v) && v.includes('.'))) fail();
-    return { origin: origin.origin, databasePath: required('DALI_DATABASE_PATH'), secret, ttl,
+    return { origin: origin.origin, databasePath, secret, ttl,
       issuer: required('DALI_OIDC_ISSUER'), clientId: required('DALI_OIDC_CLIENT_ID'),
       clientSecret: required('DALI_OIDC_CLIENT_SECRET'), callback: callback.href,
       roleClaim: env.DALI_ROLE_CLAIM?.trim() || undefined, editorValues: env.DALI_ROLE_CLAIM?.trim() ? list('DALI_EDITOR_VALUES_JSON') : undefined,

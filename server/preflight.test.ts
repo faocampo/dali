@@ -1,6 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { buildApp } from './app.js';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { buildApp, readConfig } from './app.js';
+import { openDatabase } from './storage/database.js';
 import Fastify from 'fastify';
 import { startProductionLifecycle } from './storage/lifecycle.js';
 
@@ -14,6 +17,54 @@ const runtimeConfig = {
 };
 
 describe('@04-13-02 production runtime boundary', () => {
+  it.each([':memory:', 'boards.sqlite', './boards.sqlite', '', '   ', ' :memory: ', '/synthetic/boards.sqlite '])('rejects production database path %j', databasePath => {
+    expect(() => readConfig({ ...runtimeConfig, NODE_ENV: 'production', DALI_DATABASE_PATH: databasePath }))
+      .toThrow('Authentication configuration unavailable');
+  });
+
+  it('enforces the production process boundary even with a non-production override', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      expect(() => readConfig({ ...runtimeConfig, NODE_ENV: 'test' })).toThrow('Authentication configuration unavailable');
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it('preserves explicit injected in-memory test databases', async () => {
+    const database = openDatabase(':memory:');
+    const app = await buildApp({ config: { ...runtimeConfig, NODE_ENV: 'test' }, database, storagePolicy: { kind: 'fixture' } });
+    try {
+      expect((await app.inject('/health/ready')).statusCode).toBe(200);
+    } finally { await app.close(); database.close(); }
+  });
+
+  it('starts production with an absolute persistent path and retains committed data after restart', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'dali-preflight-'));
+    const databasePath = join(directory, 'boards.sqlite');
+    const config = { ...runtimeConfig, NODE_ENV: 'production', DALI_DATABASE_PATH: databasePath,
+      DALI_BACKUP_DIRECTORY: join(directory, 'backups'), DALI_BACKUP_INDEPENDENT_STORAGE: 'true' };
+    try {
+      expect(readConfig(config).databasePath).toBe(databasePath);
+      const first = await buildApp({ config });
+      try {
+        expect((await first.inject('/health/ready')).statusCode).toBe(200);
+        const database = openDatabase(databasePath);
+        try {
+          expect(database.pragma('journal_mode', { simple: true })).toBe('wal');
+          expect(database.pragma('synchronous', { simple: true })).toBe(2);
+          database.exec("CREATE TABLE persistence_probe (value TEXT); INSERT INTO persistence_probe VALUES ('synthetic committed value')");
+        } finally { database.close(); }
+      } finally { await first.close(); }
+      const restarted = await buildApp({ config });
+      try {
+        expect((await restarted.inject('/health/ready')).statusCode).toBe(200);
+        const database = openDatabase(databasePath);
+        try {
+          expect(database.prepare('SELECT value FROM persistence_probe').get()).toEqual({ value: 'synthetic committed value' });
+        } finally { database.close(); }
+      } finally { await restarted.close(); }
+    } finally { rmSync(directory, { recursive: true, force: true }); }
+  });
+
   it('fences mutations before waiting for admitted work and closes once', async () => {
     const app = Fastify({ forceCloseConnections: 'idle' });
     let release!: () => void; let entered!: () => void;
