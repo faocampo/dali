@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+import { validateMindmapState, type MindmapTopicSnapshot } from '../../src/canvas/mindmap-state.js';
 function nativeValue(value: unknown): unknown {
   if (value instanceof Y.Text) return value.toDelta().map((part: { insert: unknown; attributes?: Record<string, unknown> }) => ({ ...part, insert: nativeValue(part.insert) }));
   if (value instanceof Y.Map) return Object.fromEntries([...value.entries()].map(([key, child]) => [key, nativeValue(child)]));
@@ -13,12 +14,12 @@ const stable = (value: unknown): string => JSON.stringify(value, (_key, item: un
 const without = (object: Record<string, unknown>, ...keys: string[]) => Object.fromEntries(Object.entries(object).filter(([name]) => !keys.includes(name)));
 type NativeObject = Record<string, unknown>;
 type NativeSnapshot = { objects: Map<string, NativeObject>; parents: Map<string, string>; roots: Record<string, unknown>; metadata: unknown; rootChildren: Record<string, string[]> };
-const surfaceTypes = new Set(['shape', 'text', 'brush', 'connector', 'group']);
+const surfaceTypes = new Set(['shape', 'text', 'brush', 'connector', 'group', 'mindmap']);
 const blockTypes = new Set(['affine:note', 'affine:frame', 'affine:image', 'affine:edgeless-text', 'affine:paragraph', 'affine:list', 'djai:image-visual-edit']);
-const canvasContainer = (object?: NativeObject) => object?.type === 'group' || object?.['sys:flavour'] === 'affine:frame';
+const canvasContainer = (object?: NativeObject) => object?.type === 'group' || object?.type === 'mindmap' || object?.['sys:flavour'] === 'affine:frame';
 const children = (object?: NativeObject): string[] => {
   if (!object) return [];
-  const values = object.type === 'group' ? Object.keys((object.children ?? {}) as object)
+  const values = object.type === 'group' || object.type === 'mindmap' ? Object.keys((object.children ?? {}) as object)
     : object['sys:flavour'] === 'affine:frame' ? Object.keys((object['prop:childElementIds'] ?? {}) as object) : object['sys:children'] ?? [];
   if (!Array.isArray(values) || values.some(value => typeof value !== 'string')) throw new Error('Invalid children');
   return values;
@@ -43,6 +44,23 @@ function snapshot(doc: Y.Doc): NativeSnapshot {
     } else add(id, block);
   }
   if (result.objects.size > 10000) throw new Error('Too many native objects');
+  // Validate every native map, including unchanged maps in a text-only update.
+  // A surface map owns its topics through children records, whose parent links
+  // describe the topic tree rather than the ordinary group/container hierarchy.
+  const claimedTopics = new Set<string>();
+  for (const object of result.objects.values()) if (object.type === 'mindmap') {
+    if (!object.children || typeof object.children !== 'object' || Array.isArray(object.children)) throw new Error('Invalid mind-map children');
+    const topics: MindmapTopicSnapshot[] = Object.entries(object.children).map(([id, detail]) => {
+      const shape = result.objects.get(id);
+      if (claimedTopics.has(id) || shape?.type !== 'shape' || !detail || typeof detail !== 'object' || Array.isArray(detail)) throw new Error('Invalid mind-map topic');
+      claimedTopics.add(id);
+      const fields = detail as Record<string, unknown>;
+      if (fields.parent !== undefined && typeof fields.parent !== 'string') throw new Error('Invalid mind-map parent');
+      return { ...fields, id, bounds: JSON.parse(shape.xywh as string) } as MindmapTopicSnapshot;
+    });
+    const tree = validateMindmapState(topics);
+    if ([...tree.depth.values()].some(depth => depth > 128)) throw new Error('Mind map is too deeply nested');
+  }
   for (const [id, object] of result.objects) {
     if (id.startsWith('$dali:')) throw new Error('Reserved object identifier');
     for (const child of children(object)) {

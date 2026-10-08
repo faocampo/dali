@@ -8,6 +8,7 @@ import type { Store } from '@blocksuite/affine/store';
 import { createGroupCommand, createGroupFromSelectedCommand, ungroupCommand } from '@blocksuite/affine-gfx-group';
 import { canvasModelVisible, mindmapArrangementReason, mindmapOwner, nativeMindmapState } from './selection-summary';
 import { validateMindmapState } from './mindmap-state';
+import { deferMindmapLayout } from './account/mindmap-layout';
 import { convertMindmapBranch, installMindmapBranchClipboard } from './mindmap-node-copy';
 
 const MAX_COPY_ELEMENTS = 10_000;
@@ -198,6 +199,7 @@ function installModel(host: EditorHost, map: MindmapElementModel) {
 
   map.layout = (tree = map.tree, options = {}) => {
     if (!writable() || arranging || !tree?.element) return;
+    if (deferMindmapLayout(host, map.id, [...map.children.keys()], () => map.layout())) return;
     const nodes = shapes(map);
     if (nodes.some(node => node.isLocked())) return;
     const state = nativeMindmapState(map);
@@ -214,7 +216,9 @@ function installModel(host: EditorHost, map: MindmapElementModel) {
         style = map.style;
       }
       for (const { node, ...text } of typography) {
-        Object.assign(node, text);
+        if (node.fontSize !== text.fontSize) node.fontSize = text.fontSize;
+        if (node.fontWeight !== text.fontWeight) node.fontWeight = text.fontWeight;
+        if (node.color !== text.color) node.color = text.color;
         fitContent(node);
       }
       nativeLayout(tree, { ...options, applyStyle: false, stashed: false });

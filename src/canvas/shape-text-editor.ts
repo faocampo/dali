@@ -1,5 +1,7 @@
 import { TextUtils } from '@blocksuite/affine/blocks/surface';
 import { EdgelessShapeTextEditor } from '@blocksuite/affine/gfx/shape';
+import { Bound } from '@blocksuite/global/gfx';
+import { hasMindmapLayoutGate } from './account/mindmap-layout';
 
 let installed = false;
 
@@ -21,7 +23,17 @@ export function installShapeTextTypography(): void {
       if (!editor.isConnected || !editor.std.host.isConnected || editor.std.store.readonly ||
           !editor.richText?.isConnected || !editor.element ||
           editor.gfx.surface?.getElementById(editor.element.id) !== editor.element) return;
-      if (editor.isMindMapNode) nativeResize();
+      if (editor.isMindMapNode) {
+        if (!hasMindmapLayoutGate(editor.std.host)) { nativeResize(); return; }
+        // Native DOM measurement also derives an origin from rounded CSS
+        // coordinates. Keep the topic anchored until the reserved map layout.
+        const { x, y } = editor.element;
+        editor.std.store.transact(() => {
+          nativeResize();
+          if (editor.element.x !== x || editor.element.y !== y)
+            editor.element.xywh = new Bound(x, y, editor.element.w, editor.element.h).serialize();
+        });
+      }
     };
     let preparedInput = false;
     let restoreInput = () => {};
