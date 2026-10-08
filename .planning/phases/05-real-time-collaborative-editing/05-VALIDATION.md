@@ -9,7 +9,7 @@ created: "2026-10-02"
 
 # Phase 5 — Validation Strategy
 
-Strategy derived from research and approved UI contract, mapped to nine executable plans. Plans 05-01 and 05-02 have recorded execution evidence; verified 05-03 stabilization is documented in [the resumption report](05-RESUMPTION-2026-10-06.md). Plan 05-04 has [verified automated evidence](05-04-SUMMARY.md); plan 05-05 has [verified automated evidence](05-05-SUMMARY.md); plans 05-06 through 05-09 remain pending. Whole-phase validation is incomplete.
+Strategy derived from research and approved UI contract, mapped to nine executable plans. Plans 05-01 and 05-02 have recorded execution evidence; verified 05-03 stabilization is documented in [the resumption report](05-RESUMPTION-2026-10-06.md). Plan 05-04 has [verified automated evidence](05-04-SUMMARY.md); plan 05-05 has [verified automated evidence](05-05-SUMMARY.md); plan 05-06 has [verified automated and accepted native-zoom evidence](05-06-SUMMARY.md); plan 05-07 has [verified automated evidence](05-07-SUMMARY.md); plans 05-08 and 05-09 remain pending. Whole-phase validation is incomplete.
 
 ## Test Infrastructure
 
@@ -38,8 +38,8 @@ Requirement-level map below is expanded into the per-task commands that follow.
 | COL-01 | Independent simultaneous native edits, reservation enforcement, 20 distinct authenticated participants, durable reopen | `tests/collaboration.spec.ts` | Yes; 20-editor load suite remains pending |
 | COL-02 | Names, cursor role filtering, multi-tab deduplication, fade/removal and spoof resistance | `tests/collaboration-presence.spec.ts` | Yes |
 | CAN-03 | Per-tab personal undo/redo, complete text session, independent remote edits preserved, conflicts skipped | `tests/collaboration-history.spec.ts`, `tests/collaboration-history-reconnect.spec.ts`, `tests/collaboration-history-reservation.spec.ts` | Yes; 05-04 slice |
-| COL-03 | Unchanged baseline replay; divergent latest/fork choice; no automatic merge; exact fork content/images and lost receipts | `tests/collaboration-recovery.spec.ts` | No |
-| COL-04 | Active revocation, queued writes, direct document/image access, held response reauthorization, restoration confirmation | `tests/collaboration-access.spec.ts` | No |
+| COL-03 | Unchanged baseline replay; divergent latest/fork choice; no automatic merge; exact fork content/images and lost receipts | `tests/collaboration-recovery.spec.ts` | Yes; verified recovery and fork slices |
+| COL-04 | Active revocation, queued writes, direct document/image access, held response reauthorization, restoration confirmation | `tests/collaboration-access.spec.ts` | Yes; verified access-transition slice |
 | MIND-05 | Concurrent independent branches and conflicting structural operations with valid reopened hierarchy | `tests/collaboration-mindmap.spec.ts` | No |
 
 ## Wave 0 Requirements
@@ -82,10 +82,10 @@ All listed new suites are created by the owning task before its command runs. Wa
 | 05-04-02 | 4 | CAN-03 | T-05-04 | `npm exec playwright test -- tests/collaboration-history.spec.ts tests/collaboration-history-reconnect.spec.ts tests/collaboration-history-reservation.spec.ts --project=prod --grep @05-04-02` | Pass; see [05-04 summary](05-04-SUMMARY.md); whole-phase requirement remains open |
 | 05-05-01 | 5 | COL-03 | T-05-05 | `npm exec playwright test -- tests/collaboration-recovery.spec.ts --project=prod --grep @05-05-01` | Passed; 30 current recovery cases in each engine within final 48 Chromium / 60 Firefox-WebKit gates, plus 286 client, 388 server and both typechecks at ab0b8a7 |
 | 05-05-02 | 5 | COL-03 | T-05-05 | `npm exec playwright test -- tests/collaboration-recovery.spec.ts --project=prod --grep @05-05-02` | Passed; 30 current recovery cases in each engine within final 48 Chromium / 60 Firefox-WebKit gates, plus 286 client, 388 server and both typechecks at ab0b8a7 |
-| 05-06-01 | 6 | COL-03 | T-05-06 | `npm exec playwright test -- tests/collaboration-fork.spec.ts --project=prod --grep @05-06-01` | Pending; new suite owned by plan 06 |
-| 05-06-02 | 6 | COL-03 | T-05-06 | `npm exec playwright test -- tests/collaboration-fork.spec.ts --project=prod --grep @05-06-02` | Pending; new suite owned by plan 06 |
-| 05-07-01 | 7 | COL-04, COL-03 | T-05-07 | `npm exec playwright test -- tests/collaboration-access.spec.ts --project=prod --grep @05-07-01` | Pending; new suite owned by plan 07 |
-| 05-07-02 | 7 | COL-04, COL-03 | T-05-07 | `npm exec playwright test -- tests/collaboration-access.spec.ts --project=prod --grep @05-07-02` | Pending; new suite owned by plan 07 |
+| 05-06-01 | 6 | COL-03 | T-05-06 | `npm exec playwright test -- tests/collaboration-fork.spec.ts --project=prod --grep @05-06-01` | Passed; 60 browser cases across three engines and user-accepted native 200% zoom; see 05-06-SUMMARY.md |
+| 05-06-02 | 6 | COL-03 | T-05-06 | `npm exec playwright test -- tests/collaboration-fork.spec.ts --project=prod --grep @05-06-02` | Passed; 60 browser cases across three engines and user-accepted native 200% zoom; see 05-06-SUMMARY.md |
+| 05-07-01 | 7 | COL-04, COL-03 | T-05-07 | `npm exec playwright test -- tests/collaboration-access.spec.ts --project=prod --grep @05-07-01` | Passed; 75 integrated browser cases, 305 client, 422 serialized server and both typechecks; see 05-07-SUMMARY.md |
+| 05-07-02 | 7 | COL-04, COL-03 | T-05-07 | `npm exec playwright test -- tests/collaboration-access.spec.ts --project=prod --grep @05-07-02` | Passed; 75 integrated browser cases, 305 client, 422 serialized server and both typechecks; see 05-07-SUMMARY.md |
 | 05-08-01 | 8 | MIND-05, COL-01, CAN-03 | T-05-08 | `npm exec playwright test -- tests/collaboration-mindmap.spec.ts --project=prod --grep @05-08-01` | Pending; new suite owned by plan 08 |
 | 05-08-02 | 8 | MIND-05, COL-01, CAN-03 | T-05-08 | `npm exec playwright test -- tests/collaboration-mindmap.spec.ts --project=prod --grep @05-08-02` | Pending; new suite owned by plan 08 |
 | 05-09-01 | 9 | CAN-03, COL-01, COL-02, COL-03, COL-04, MIND-05 | T-05-09 | `npm exec playwright test -- tests/collaboration-load.spec.ts --project=prod --grep @05-09-01` | Pending; new suite owned by plan 09 |
