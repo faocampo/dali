@@ -49,6 +49,23 @@ function storage(initial: JournalRecord[] = []) {
   return { rows, fail(value: boolean) { fail = value; } };
 }
 afterEach(() => { vi.unstubAllGlobals(); });
+it('@05-06-02 already confirmed native submissions acknowledge owned coverage without inventing pending rows', async () => {
+  const db = storage(); const journal = new AccountJournal(scope, () => {});
+  const content = new Y.Doc(); content.getText('text').insert(0, 'Confirmed');
+  const first = await journal.captureUpdate('content', Y.encodeStateAsUpdate(content));
+  content.getText('text').insert(9, ' newer');
+  const newer = await journal.captureUpdate('content', Y.encodeStateAsUpdate(content));
+  const confirmed = new Y.Doc(); confirmed.getText('text');
+  Y.applyUpdate(confirmed, db.rows.get(first)!.data as Uint8Array);
+  const token = await journal.captureSubmission('content', Y.encodeStateAsUpdate(confirmed), undefined, undefined, true);
+  expect(token.ids).toEqual([first]);
+  expect([...db.rows.keys()].sort()).toEqual([first, newer].sort());
+  await journal.acknowledge(token.ids);
+  expect([...db.rows.keys()]).toEqual([newer]);
+  const noop = await journal.captureSubmission('content', Y.encodeStateAsUpdate(confirmed), undefined, undefined, true);
+  expect(noop.ids).toEqual([]); expect([...db.rows.keys()]).toEqual([newer]);
+  content.destroy(); confirmed.destroy();
+});
 it('@05-05-02 restored-write consent belongs to one candidate and cannot resolve a later permission loss', async () => {
   storage(); expect(await recoveryPermissionConfirmation(scope, 'a')).toBeUndefined();
   await markRecoveryPermissionLoss(scope); const first = (await recoveryPermissionConfirmation(scope, 'a'))!;

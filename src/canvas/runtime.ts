@@ -671,7 +671,7 @@ export function getCanvasRuntime(options?: AccountWorkspaceOptions): Promise<Can
       if (isCurrent() && init?.method === 'GET' && local) return Promise.resolve(new Response(local, { headers: { 'Content-Type': local.type } }));
       return (options.fetch ?? fetch)(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, requestAbort.signal]) : requestAbort.signal });
     },
-    onPendingDocument: (id, data, attempt, actionId) => scopedJournal.captureSubmission(id, data, attempt, actionId),
+    onPendingDocument: (id, data, attempt, actionId) => scopedJournal.captureSubmission(id, data, attempt, actionId, acknowledgedUpdateCovered(confirmed.get(id), data)),
     onPendingBlob: (key, value) => { retainedAssets.set(key, value); return scopedJournal.capture('blob', key, value); },
     onFetchedBlob: authorizedDescriptor.summary.role !== 'viewer' ? async (key, value) => {
       retainedAssets.set(key, value);
@@ -783,7 +783,7 @@ export function getCanvasRuntime(options?: AccountWorkspaceOptions): Promise<Can
         // that complete newer base before any subsequent local edit can refer to it.
         for (const [doc, saved] of [[workspace.doc, checkpoint.root.data], [store.spaceDoc, checkpoint.content.data]] as const) {
           const delta = Y.encodeStateAsUpdate(doc, Y.encodeStateVectorFromUpdate(saved));
-          if (delta.length > 2) void scopedJournal.captureUpdate(doc.guid, delta).catch(error => { if (isCurrent()) pauseRecoveryStorage(error); });
+          if (delta.length > 2 && !acknowledgedUpdateCovered(confirmed.get(doc.guid), delta)) void scopedJournal.captureUpdate(doc.guid, delta).catch(error => { if (isCurrent()) pauseRecoveryStorage(error); });
         }
         void persistSharedEvidence().catch(error => { if (isCurrent()) pauseRecoveryStorage(error); });
         store.readonly = storagePaused;

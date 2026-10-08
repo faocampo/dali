@@ -308,10 +308,42 @@ for (const access of ['offline', 'unverified'] as const) test(`@05-06-02 ${acces
   finally { f.interrupt(); await f.close(failure); }
 });
 
+for (const action of ['download', 'latest'] as const) test(`@05-06-02 navigation cancels held ${action} and fences duplicate and stale callbacks`, async ({ browser, baseURL }) => {
+  const f = await divergentVersion(browser, baseURL!); let failure: unknown; let release = () => {};
+  try {
+    await f.choice.getByRole('button', { name: 'Load latest changes', exact: true }).click();
+    const offer = f.editor.getByRole('dialog', { name: 'Download your local version?', exact: true });
+    await f.editor.keyboard.press('Escape'); await expect(offer).toHaveCount(0);
+    expect(await journalRows(f.editor)).toEqual(f.retained);
+    await f.editor.getByRole('button', { name: 'Review pending changes', exact: true }).click(); await expect(offer.getByRole('heading')).toBeFocused();
+    let entered!: () => void; let finished!: () => void; let requests = 0;
+    const waiting = new Promise<void>(resolve => { entered = resolve; }); const settled = new Promise<void>(resolve => { finished = resolve; });
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await f.editor.route(`**/api/boards/${f.board}`, async route => {
+      requests++; const response = await route.fetch(); entered(); await held;
+      try { await route.fulfill({ response }); } catch { /* Navigation aborts this original request. */ } finally { finished(); }
+    });
+    const downloads: string[] = []; f.editor.on('download', download => downloads.push(download.suggestedFilename()));
+    const button = offer.getByRole('button', { name: action === 'download' ? 'Download local copy' : 'Load latest without download', exact: true });
+    await button.click(); await waiting; await expect(button).toBeDisabled(); await button.evaluate(el => (el as HTMLButtonElement).click());
+    expect(requests).toBe(1); expect(await journalRows(f.editor)).toEqual(f.retained);
+    await f.editor.evaluate(() => { history.pushState(null, '', '/'); dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(f.editor.getByRole('heading', { name: 'Your boards', exact: true })).toBeVisible();
+    release(); await settled; await f.editor.unroute(`**/api/boards/${f.board}`);
+    expect(await journalRows(f.editor)).toEqual(f.retained); expect(downloads).toEqual([]); await expect(f.editor.getByRole('dialog')).toHaveCount(0);
+    await f.editor.locator(`[data-board-id="${f.board}"]`).getByRole('link', { name: 'Open Synthetic recovery fork', exact: true }).click();
+    await expect(f.choice).toBeVisible(); expect(await imageHashes(f.editor)).toHaveLength(1); expect(await shapeBounds(f.editor, f.first)).toBe('[70,40,160,120]');
+    expect(f.identities.runtimeErrors).toEqual([]);
+  } catch (error) { failure = error; throw error; }
+  finally { release(); f.interrupt(); await f.close(failure); }
+});
+
 test('@05-06-02 E4 E5 keyboard focus and 320px reflow keep every decision reachable', async ({ browser, baseURL }, testInfo) => {
   const f = await divergentVersion(browser, baseURL!); let failure: unknown;
   try {
-    for (const viewport of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) {
+    // 640x400 exercises the CSS layout space of 1280x800 at 200% zoom;
+    // browser-chrome zoom itself remains a separate native verification.
+    for (const viewport of [{ width: 1280, height: 800 }, { width: 640, height: 400 }, { width: 320, height: 640 }]) {
       await f.editor.setViewportSize(viewport);
       for (const surface of ['version', 'download'] as const) {
         const dialog = f.editor.getByRole('dialog');

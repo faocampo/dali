@@ -472,7 +472,7 @@ export class AccountJournal {
   get tabId() { return tabId; }
   pendingMemory() { return [...this.memory.values()].map(record => structuredClone(record)); }
   captureUpdate(resource: string, data: Uint8Array, actionId?: string) { return this.capture('document', resource, data, [], undefined, actionId); }
-  async captureSubmission(resource: string, data: Uint8Array, attempt?: RecoveryAttempt, actionId?: string) {
+  async captureSubmission(resource: string, data: Uint8Array, attempt?: RecoveryAttempt, actionId?: string, alreadyAcknowledged = false) {
     const update = new Uint8Array(data);
     // Native sync may observe a Yjs event before the independent listener.
     // Let all synchronous listeners capture it before freezing exact coverage.
@@ -484,14 +484,16 @@ export class AccountJournal {
     try {
       // Native sync may split one captured transaction or garbage-collect its
       // deleted items. Compare operation clocks and deletes, not encoded bytes.
-      if (confirmed) Y.applyUpdate(candidate, confirmed.data);
+      if (confirmed && !alreadyAcknowledged) Y.applyUpdate(candidate, confirmed.data);
       Y.applyUpdate(candidate, update);
       const snapshot = Y.snapshot(candidate);
       covered = [...this.owned.values()].filter(record => record.kind === 'document' && record.resource === resource && record.data instanceof Uint8Array && Y.snapshotContainsUpdate(snapshot, record.data)).map(record => record.id);
     } finally { candidate.destroy(); }
-    const id = await this.capture('document', resource, update, covered, attempt, actionId);
+    // A native restart can resubmit bytes already covered by server evidence.
+    // Retire exact owned coverage, without manufacturing a new pending attempt.
+    const ids = alreadyAcknowledged ? covered : [await this.capture('document', resource, update, covered, attempt, actionId), ...covered];
     await this.preserve();
-    return Object.freeze({ scope: this.scope, ids: Object.freeze([id, ...covered]) });
+    return Object.freeze({ scope: this.scope, ids: Object.freeze(ids) });
   }
   async acknowledge(ids: readonly string[], revision?: number) {
     await acknowledgeRecords(this.scope, ids, revision);
