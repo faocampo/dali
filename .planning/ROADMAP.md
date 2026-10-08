@@ -280,7 +280,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 - [x] 05-05-PLAN.md — Divergence-aware recovery
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 05-06-PLAN.md — Private recovery copy and latest-version flow
+- [x] 05-06-PLAN.md — Private recovery copy and latest-version flow
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 05-07-PLAN.md — Active access transitions
