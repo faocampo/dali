@@ -1,3 +1,4 @@
+import { SourceAccessError } from './doc-source';
 import type { BoardDescriptor } from '../../boards/BoardLibrary';
 export type RecoveryOutcome = 'checking-access' | 'recovering' | 'pending' | 'retrying' | 'choice' | 'saved' | 'expired' | 'denied' | 'storage-paused' | 'corrupt' | 'epoch-mismatch';
 export type RecoveryStorageFailure = 'quota' | 'unavailable';
@@ -54,7 +55,7 @@ export class RecoveryCoordinator {
           if (this.authority && (authority.accountId !== this.authority.accountId || authority.descriptor.summary.id !== this.authority.descriptor.summary.id)) throw Object.assign(new Error('Identity changed'), { status: 409 });
           if (this.authority && authority.descriptor.recoveryEpoch !== this.authority.descriptor.recoveryEpoch) throw Object.assign(new Error('Restored board'), { code: 'RECOVERY_EPOCH_MISMATCH' });
           this.authority = authority;
-          if (authority.descriptor.summary.role === 'viewer' || !authority.descriptor.capabilities.includes('write')) { this.emit('denied'); return authority; }
+          if (authority.descriptor.summary.role === 'viewer' || !authority.descriptor.capabilities.includes('write')) { this.emit('denied', false, new SourceAccessError(403, authority.descriptor.summary.role)); return authority; }
           try { await d.preserve(); } catch (error) { throw Object.assign(new Error('Local preservation failed'), { code: 'STORAGE_PAUSED', cause: error }); }
           this.assertCurrent(signal);
           await d.beforeReplay?.(authority, signal); this.assertCurrent(signal);
@@ -75,7 +76,7 @@ export class RecoveryCoordinator {
       const { status, code } = error as { status?: number; code?: string };
       if (code === 'RECOVERY_CHOICE') { this.awaitingChoice = true; this.emit('choice'); }
       else if (status === 401) this.emit('expired');
-      else if ([403, 404, 409].includes(status ?? 0)) this.emit('denied');
+      else if ([403, 404, 409].includes(status ?? 0)) this.emit('denied', false, error);
       else if (code === 'RECOVERY_EPOCH_MISMATCH' || code === 'RECOVERY_EPOCH_REQUIRED') this.emit('epoch-mismatch');
       else if (code === 'CORRUPT' || code === 'LEGACY') this.emit('corrupt');
       else if (code === 'STORAGE_PAUSED' || code === 'FAILED' || code === 'BLOCKED') this.emit('storage-paused', false, error);

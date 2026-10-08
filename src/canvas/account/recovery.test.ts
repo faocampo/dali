@@ -76,3 +76,13 @@ it('unavailable and cyclic errors remain bounded and do not impersonate quota fa
   expect(recoveryStorageFailure(cyclic)).toBe('unavailable');
   expect(recoveryStorageFailure(new Error('QuotaExceededError'))).toBe('unavailable');
 });
+it('@05-07-02 preserves denial status and readable Viewer role for the runtime handoff', async () => {
+  const f = fixture(); const changed = vi.fn();
+  const viewer = { ...authority, descriptor: { ...authority.descriptor, summary: { ...authority.descriptor.summary, role: 'viewer' as const }, capabilities: [] } };
+  const coordinator = new RecoveryCoordinator({ ...f.dependencies, authorize: async () => viewer, changed });
+  await coordinator.open(); expect(changed.mock.calls.at(-1)).toEqual(['denied', false, expect.objectContaining({ status: 403, role: 'viewer' })]);
+  coordinator.dispose();
+  const denied = Object.assign(new Error('Revoked'), { status: 404 });
+  const revoked = new RecoveryCoordinator({ ...f.dependencies, authorize: async () => { throw denied; }, changed });
+  await revoked.open(); expect(changed.mock.calls.at(-1)).toEqual(['denied', false, denied]); revoked.dispose();
+});

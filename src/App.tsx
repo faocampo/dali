@@ -7,27 +7,23 @@ import { disposeCanvasRuntime, preserveCanvasRuntime, getCanvasRuntime, getRecov
 import { RecoveryStateView, RecoveryVersionChoice } from './canvas/RecoveryStateView';
 import { accountBoardUrl, accountIntent } from './boards/preferences';
 import { createAccountBoard, renameOpenAccountBoard } from './boards/operations';
-import { discardRecords, type RecoveryCandidate } from './canvas/account/outbox';
+import { type RecoveryCandidate } from './canvas/account/outbox';
 import { getSessionState, interruptSession, preserveBeforeNavigation, recoveryBoard, subscribeSession } from './auth/session';
 
 import { getAccountSaveSnapshot, subscribeSaveStatus } from './canvas/save-status';
 import { installBoardNavigationGuard, requestBoardNavigation, shouldWarnOnLeave, type NavigationOperation } from './canvas/leave-policy';
 import { LeaveRecoveryDialog } from './header/LeaveRecoveryDialog';
 
-function RecoveryDenied({ accountId, boardId }: { accountId: string; boardId: string }) {
+function RecoveryDenied({ onCheck, checking, failed }: { onCheck: () => void; checking: boolean; failed: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, [accountId, boardId]);
-  const dialog = useRef<HTMLDialogElement>(null); const safe = useRef<HTMLButtonElement>(null);
-  const [error, setError] = useState(false); const [discarded, setDiscarded] = useState(false);
-  const title = recoveryBoard(accountId)?.title ?? 'this board';
-  return <section className="session-recovery"><h1 ref={heading} tabIndex={-1}>Your access has changed</h1><p role="alert">Your access has changed. Pending changes have not been applied. Return to your boards or contact the board owner.</p>
-    <a href="/">Back to your boards</a>
-    {discarded ? <p role="status">Pending changes discarded.</p> : <button onClick={() => { dialog.current?.showModal(); safe.current?.focus(); }}>Discard pending changes</button>}
-    <dialog ref={dialog} className="session-recovery" aria-labelledby="discard-heading"><h2 id="discard-heading">Discard pending changes for “{title}”?</h2><p>This removes this account's recovery copy. Browser-local originals stay unchanged.</p>
-      {error && <p role="alert">Pending changes could not be discarded. Try again.</p>}
-      <button ref={safe} onClick={() => dialog.current?.close()}>Keep pending changes</button>
-      <button onClick={() => { void discardRecords(accountId, boardId).then(() => { setDiscarded(true); dialog.current?.close(); }, () => setError(true)); }}>Discard pending changes</button>
-    </dialog>
+  useEffect(() => { heading.current?.focus(); }, []);
+  return <section className="session-recovery" aria-busy={checking}>
+    <h1 ref={heading} tabIndex={-1}>Your access to this board has been removed</h1>
+    <p>Any pending local work is preserved in this browser. Editing access is required to recover it.</p>
+    {failed && <p role="alert">Access could not be checked. Try again when your connection is available.</p>}
+    {checking && <p role="status">Checking access…</p>}
+    <a href="/">Back to boards</a>
+    <button disabled={checking} onClick={onCheck}>{failed ? 'Try checking again' : 'Check access'}</button>
   </section>;
 }
 
@@ -53,6 +49,16 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
   const [runtime, setRuntime] = useState<CanvasRuntime>();
   const [retry, setRetry] = useState(0);
   const [accessChanged, setAccessChanged] = useState(false);
+  const [checkingAccess, setCheckingAccess] = useState(false);
+  const [checkFailed, setCheckFailed] = useState(false);
+  const checkBusy = useRef(false);
+  const checkAccess = () => {
+    if (checkBusy.current) return;
+    checkBusy.current = true; setAccessChanged(true); setCheckingAccess(true); setCheckFailed(false);
+    void preserveCanvasRuntime().then(() => setRetry(value => value + 1)).catch(() => {
+      checkBusy.current = false; setCheckingAccess(false); setCheckFailed(true);
+    });
+  };
   const latestCandidate = useRef<RecoveryCandidate>();
   const latestJob = useRef<{ resolve: () => void; reject: (error: unknown) => void }>();
   const [latestChoice, setLatestChoice] = useState<'divergent' | 'unknown' | 'unchanged' | 'restored'>();
@@ -75,7 +81,6 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
     if (!latestCandidate.current) return;
     latestCandidate.current = undefined; setLatestChoice(undefined); setRetry(value => value + 1);
   }} />;
-  const hasRecovery = recoveryBoard(member.accountId)?.boardId === target;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (['expired', 'denied', 'error'].includes(state)) heading.current?.focus(); }, [state, target]);
   const renameBoard = renameOpenAccountBoard;
@@ -89,7 +94,7 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
       .then(async response => {
         if (controller.signal.aborted) return;
         if (response.status === 401) { void interruptSession(); return; }
-        if (response.status === 404) { setState('denied'); return; }
+        if (response.status === 404) { if (recoveryBoard(member.accountId)?.boardId === target) setAccessChanged(true); setState('denied'); return; }
         if (!response.ok) throw new Error('Board unavailable');
         const descriptor = await response.json() as BoardDescriptor;
         if (!validDescriptor(descriptor, member.accountId) || descriptor.summary.id !== target) throw new Error('Invalid descriptor');
@@ -100,8 +105,8 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
               latestJob.current?.reject(error); latestJob.current = undefined;
               latestCandidate.current = undefined; setLatestChoice(undefined);
               setRuntime(undefined); setBoard(undefined); setAccessChanged(true);
-              setState(error.role ? 'loading' : error.status === 401 ? 'expired' : 'denied');
-              if (error.role) void preserveCanvasRuntime().then(() => {
+              setState(error.role || error.status === 403 ? 'loading' : error.status === 401 ? 'expired' : 'denied');
+              if (error.role || error.status === 403) void preserveCanvasRuntime().then(() => {
                 if (!controller.signal.aborted) setRetry(value => value + 1);
               }).catch(() => { if (!controller.signal.aborted) setState('error'); });
             } });
@@ -112,15 +117,21 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
           job.reject(cause); if (latestJob.current === job) latestJob.current = undefined;
           if (!(cause instanceof Error && ('status' in cause || 'recoveryState' in cause))) { setState('latest-error'); return; }
         }
-        if (!controller.signal.aborted) setState(cause instanceof Error && 'recoveryState' in cause ? cause.recoveryState as 'corrupt' | 'epoch-mismatch' : cause instanceof Error && 'status' in cause ? (cause.status === 401 ? 'expired' : 'denied') : 'error'); });
+        if (!controller.signal.aborted) {
+          if (checkBusy.current) setCheckFailed(true);
+          if (cause instanceof Error && 'status' in cause && [403, 404].includes(Number(cause.status))) setAccessChanged(true);
+        }
+        if (!controller.signal.aborted) setState(cause instanceof Error && 'recoveryState' in cause ? cause.recoveryState as 'corrupt' | 'epoch-mismatch' : cause instanceof Error && 'status' in cause ? (cause.status === 401 ? 'expired' : 'denied') : 'error'); }).finally(() => {
+        if (!controller.signal.aborted) { checkBusy.current = false; setCheckingAccess(false); }
+      });
     return () => { job?.reject(new Error('Latest loading interrupted')); suspendAccessScope('navigation'); queueMicrotask(() => { controller.abort(); disposeCanvasRuntime(generation); }); };
   }, [member.accountId, target, retry, restored]);
   if (state === 'corrupt' || state === 'epoch-mismatch') return <RecoveryStateView state={state} openRestored={() => setRestored(true)} />;
-  if (state === 'ready' && activeScope?.recoveryState === 'denied' && board?.summary.role !== 'viewer') return <RecoveryDenied accountId={member.accountId} boardId={target} />;
+  if (state === 'ready' && activeScope?.recoveryState === 'denied' && board?.summary.role !== 'viewer') return <RecoveryDenied onCheck={checkAccess} checking={checkingAccess} failed={checkFailed} />;
   if (state === 'latest-error') return <><p role="status">Your local version is retained. Retry loading or return to versions.</p>{versions}</>;
+  if (accessChanged && (state === 'denied' || state === 'error' || checkingAccess)) return <RecoveryDenied onCheck={checkAccess} checking={checkingAccess} failed={checkFailed} />;
   if (state === 'loading') return <><p role="status">{activeScope?.recoveryState === 'recovering' ? 'Recovering changes…' : activeScope?.phase === 'active' && activeScope.accountId === member.accountId && activeScope.boardId === target && activeScope.recoveryState === 'saved' ? 'Opening board…' : 'Checking access…'}</p>{versions}</>;
   if (state === 'expired') return <section><h1 ref={heading} tabIndex={-1}>Session expired — sign in to continue.</h1><a href={'/auth/start?returnTo=' + encodeURIComponent(window.location.pathname + window.location.search)}>Sign in to continue</a></section>;
-  if (state === 'denied' && (hasRecovery || latestCandidate.current)) return <RecoveryDenied accountId={member.accountId} boardId={target} />;
   if (state === 'denied') return <section className="session-recovery"><h1 ref={heading} tabIndex={-1}>You don't have access to this board</h1><p>Ask the board owner to grant access to your internal account.</p><a href="/">Back to your boards</a></section>;
   if (state === 'error') return <section className="session-recovery"><h1 ref={heading} tabIndex={-1}>We couldn't open this board.</h1><p role="alert">We couldn't open this board. Try again.</p><button onClick={() => setRetry(value => value + 1)}>Try again</button><a href="/">Back to your boards</a></section>;
   return <><div className="djai-app" data-board-id={board!.summary.id}>

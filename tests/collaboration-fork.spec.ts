@@ -237,7 +237,7 @@ for (const boundary of ['stage', 'document', 'image', 'commit'] as const) test(`
     const routePattern = boundary === 'stage' ? '**/recovery-forks' : boundary === 'document' ? '**/api/imports/*/document' : boundary === 'image' ? '**/api/imports/*/blobs/*' : '**/api/imports/*/commit';
     await f.editor.route(routePattern, async route => { f.service.database.prepare('DELETE FROM board_grants WHERE board_id=?').run(f.board); await route.continue(); });
     await f.choice.getByRole('button', { name: 'Create private copy', exact: true }).click();
-    await expect(f.editor.getByRole('heading', { name: 'Your access has changed', exact: true })).toBeVisible();
+    await expect(f.editor.getByRole('heading', { name: 'Your access to this board has been removed', exact: true })).toBeVisible();
     await expect(f.editor.locator('editor-host')).toHaveCount(0); await expect(f.editor.getByRole('dialog')).toHaveCount(0);
     expect(await journalRows(f.editor)).toEqual(f.retained); expect(f.service.database.prepare('SELECT id FROM boards').all()).toHaveLength(1);
     expect(f.identities.runtimeErrors).toEqual(browserName !== 'firefox' ? ['editor: Failed to load resource: the server responded with a status of 404 (Not Found)'] : []); f.identities.runtimeErrors.length = 0;
@@ -282,7 +282,7 @@ for (const action of ['download', 'latest'] as const) test(`@05-06-02 ${action} 
     await f.editor.route(pattern, async route => { f.service.database.prepare('DELETE FROM board_grants WHERE board_id=?').run(f.board); await route.continue(); });
     const downloads: string[] = []; f.editor.on('download', download => downloads.push(download.suggestedFilename()));
     await offer.getByRole('button', { name: action === 'download' ? 'Download local copy' : 'Load latest without download', exact: true }).click();
-    await expect(f.editor.getByRole('heading', { name: 'Your access has changed', exact: true })).toBeVisible(); await expect(f.editor.locator('editor-host')).toHaveCount(0); await expect(f.editor.getByRole('dialog')).toHaveCount(0);
+    await expect(f.editor.getByRole('heading', { name: 'Your access to this board has been removed', exact: true })).toBeVisible(); await expect(f.editor.locator('editor-host')).toHaveCount(0); await expect(f.editor.getByRole('dialog')).toHaveCount(0);
     expect(downloads).toEqual([]); expect(await journalRows(f.editor)).toEqual(f.retained);
     expect(f.identities.runtimeErrors).toEqual(browserName !== 'firefox' ? ['editor: Failed to load resource: the server responded with a status of 404 (Not Found)'] : []); f.identities.runtimeErrors.length = 0;
   } catch (error) { failure = error; throw error; }

@@ -143,7 +143,7 @@ test('@03-10-02 persisted pageshow pauses until fresh session and descriptor aut
   await page.keyboard.press('Tab'); await page.keyboard.type('DENIED'); expect(database.prepare('SELECT * FROM board_documents WHERE board_id=?').all(descriptor.summary.id)).toEqual(before);
   release(); await expect(page.locator('affine-edgeless-root')).toBeVisible(); expect(await model(page)).toContain('BFCache canary');
 });
-for (const access of ['viewer', 'revoked'] as const) test(`@03-10-02 ${access} recovery retains original journal with zero replay and named discard`, async ({ page, browser }) => {
+for (const access of ['viewer', 'revoked'] as const) test(`@03-10-02 ${access} recovery retains original journal with zero replay`, async ({ page, browser }) => {
   const descriptor = await board(page);
   const owner = await browser.newContext(); const ownerPage = await owner.newPage(); await ownerPage.goto(origin);
   await ownerPage.getByRole('link', { name: 'Synthetic Editor', exact: true }).click(); await expect(ownerPage.getByRole('heading', { name: 'Your boards', exact: true })).toBeVisible();
@@ -168,11 +168,10 @@ for (const access of ['viewer', 'revoked'] as const) test(`@03-10-02 ${access} r
     await expect(page.getByRole('button', { name: 'Add mind map', exact: true })).toHaveCount(0);
     await owner.close(); return;
   }
-  await expect(page.getByText('Your access has changed. Pending changes have not been applied. Return to your boards or contact the board owner.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your access to this board has been removed', exact: true })).toBeVisible();
   expect(writes).toBe(0); expect(await records(page)).toEqual(pending); expect(database.prepare('SELECT * FROM board_documents WHERE board_id=?').all(descriptor.summary.id)).toEqual(serverBefore);
-  await page.getByRole('button', { name: 'Discard pending changes', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('Recovery canary'); await expect(page.getByRole('button', { name: 'Keep pending changes', exact: true })).toBeFocused();
-  await page.getByRole('dialog').getByRole('button', { name: 'Discard pending changes', exact: true }).click(); await expect(page.getByRole('status')).toHaveText('Pending changes discarded.'); expect(await records(page)).toEqual([]);
+  await expect(page.getByRole('button', { name: 'Check access', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Download|Create private copy/ })).toHaveCount(0);
   await owner.close();
 });
 for (const fallback of [false, true]) test(`@03-10-02 cross-tab logout preserves pending edits with ${fallback ? 'storage fallback' : 'BroadcastChannel'}`, async ({ page, context }) => {
@@ -281,7 +280,7 @@ test('@03-10-02 role revocation at replay commit retains journal and unchanged d
   const pending = await records(page); const before = database.prepare('SELECT * FROM board_documents WHERE board_id=?').all(descriptor.summary.id); let crossed = 0;
   beforeCommit = async () => { crossed++; database.prepare('UPDATE boards SET owner_id=? WHERE id=?').run(otherId, descriptor.summary.id); };
   await page.clock.setFixedTime(new Date()); await page.getByRole('button', { name: 'Sign in to continue', exact: true }).click();
-  await expect(page.getByText('Your access has changed. Pending changes have not been applied. Return to your boards or contact the board owner.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your access to this board has been removed', exact: true })).toBeVisible();
   expect(crossed).toBeGreaterThan(0); expect(await records(page)).toEqual(pending); expect(database.prepare('SELECT * FROM board_documents WHERE board_id=?').all(descriptor.summary.id)).toEqual(before); await other.close();
 });
 test('@03-10-02 late session response cannot override simultaneous logout and account switch', async ({ page, context }) => {

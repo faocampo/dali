@@ -65,7 +65,7 @@ for (const scenario of ['unchanged', 'divergent', 'quota', 'expired', 'lost-at-a
         await route.fulfill({ response });
       });
       await owner.unroute('**/live/poll'); await owner.getByRole('button', { name: 'Reconnect', exact: true }).click();
-      await expect(owner.getByRole('heading', { name: 'Your access has changed', exact: true })).toBeVisible();
+      await expect(owner.getByText('Your access is now read-only. Local changes are kept in this browser until editing access is restored.', { exact: true })).toBeVisible();
       expect(rejected?.status).toBe(scenario === 'lost-at-authorize' ? 200 : 403);
       expect(await shapeBounds(editor, shape!)).toBe(original);
       expect(await journalRows(owner)).toEqual(expect.arrayContaining(retained));

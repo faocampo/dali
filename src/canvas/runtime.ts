@@ -545,6 +545,9 @@ export function getCanvasRuntime(options?: AccountWorkspaceOptions): Promise<Can
       if (current && blocked) current.store.readonly = true;
       else if (current && recoveryState === 'saved' && scope?.role !== 'viewer') current.store.readonly = false;
       publish({ ...scope!, canWrite: !blocked && initial.role !== 'viewer', recoveryState: storagePaused ? 'storage-paused' : recoveryState, storageFailure: storagePaused ? scope?.storageFailure : undefined, stalled });
+      if (recoveryState === 'denied' && current && error instanceof SourceAccessError) {
+        suspendAccessScope('authorization'); options.onAuthorizationLost?.(error);
+      }
       if (recoveryState === 'expired') void interruptSession();
     },
   });
@@ -793,6 +796,26 @@ export function getCanvasRuntime(options?: AccountWorkspaceOptions): Promise<Can
       } catch (error) { await accessFailed(error); throw error; }
     };
     current = value;
+    // Isolated recovery candidates deliberately have no document subscription.
+    // Keep their open choices authorized without applying remote content.
+    const checkRecoveryAccess = async () => {
+      if (!isCurrent() || requestAbort.signal.aborted) return;
+      try {
+        if (scope?.recoveryState === 'choice') {
+          const authority = await authorize(requestAbort.signal);
+          if (!isCurrent()) return;
+          if (authority.descriptor.summary.role !== authorizedDescriptor.summary.role) {
+            suspendAccessScope('authorization');
+            options.onAuthorizationLost?.(new SourceAccessError(403, authority.descriptor.summary.role));
+            return;
+          }
+        }
+      } catch (error) { await accessFailed(error); }
+      finally {
+        if (isCurrent() && !requestAbort.signal.aborted) timers.set('recovery-access', setTimeout(() => { void checkRecoveryAccess(); }, 1000));
+      }
+    };
+    timers.set('recovery-access', setTimeout(() => { void checkRecoveryAccess(); }, 1000));
     if (latestPending || storagePaused || quarantined) { store.readonly = true; workspace.docSync.forceStop(); }
     return value;
   }).catch(error => { for (const timer of timers.values()) clearTimeout(timer); for (const doc of confirmed.values()) doc.destroy(); if (pending?.key === key) pending = null; throw error; });

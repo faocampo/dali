@@ -67,11 +67,51 @@ describe('active access transitions', () => {
     expect(poll.statusCode).toBe(200); expect(poll.json().role).toBe('viewer');
     expect((await requestDoc('push', edit(), 'editor')).statusCode).toBe(403);
   });
-  it('@05-07-02 revocation prevents held live delivery and direct reads', async () => {
+  it('@05-07-02 revocation prevents live delivery and direct reads', async () => {
     const connected = (await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/connect`, headers: headers('editor'), payload: { tabId: 'editor' } })).json();
     database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(board.summary.id, actors.editor!.accountId);
     const poll = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/poll`, headers: headers('editor'), payload: { connectionId: connected.connectionId, revision: connected.revision, epoch: connected.epoch, waitMs: 0 } });
     expect(poll.statusCode).toBe(404); expect(poll.json()).not.toHaveProperty('content');
     expect((await requestDoc('pull', new Uint8Array(), 'editor')).statusCode).toBe(404);
   });
+  for (const fault of ['downgrade', 'revoked', 'system-role', 'sign-out', 'expired'] as const) it(`@05-07-02 ${fault} after admission denies commit and preserves authoritative bytes`, async () => {
+    const saved = Buffer.from(bytes()); const update = edit('Rejected pending replay');
+    barrier = async () => {
+      if (fault === 'downgrade') database.prepare("UPDATE board_grants SET role='viewer' WHERE board_id=? AND member_id=?").run(board.summary.id, actors.editor!.accountId);
+      if (fault === 'revoked') database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(board.summary.id, actors.editor!.accountId);
+      if (fault === 'system-role') database.prepare("UPDATE members SET system_role='viewer' WHERE id=?").run(actors.editor!.accountId);
+      if (fault === 'sign-out') database.prepare('DELETE FROM sessions WHERE member_id=?').run(actors.editor!.accountId);
+      if (fault === 'expired') clock += 86400001;
+    };
+    const response = await requestDoc('push', update, 'editor');
+    expect(response.statusCode).toBe(fault === 'revoked' ? 404 : ['sign-out', 'expired'].includes(fault) ? 401 : 403);
+    expect(bytes()).toEqual(saved);
+  });
+  it('@05-07-02 reauthorizes a held poll before delivering a subsequent update', async () => {
+    const connected = (await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/connect`, headers: headers('editor'), payload: { tabId: 'editor-held' } })).json();
+    let started!: () => void; const admitted = new Promise<void>(resolve => { started = resolve; });
+    const poll = app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/poll`, headers: headers('editor'), payload: { connectionId: connected.connectionId, revision: connected.revision, epoch: connected.epoch, waitMs: 1000 } }).then(response => response);
+    // Yield once so the live handler enters its bounded polling wait.
+    setTimeout(started, 50); await admitted;
+    database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(board.summary.id, actors.editor!.accountId);
+    expect((await requestDoc('push', edit('Protected new revision'))).statusCode).toBe(200);
+    const response = await poll; expect(response.statusCode).toBe(404); expect(response.json()).not.toHaveProperty('content');
+  });
+
+  for (const rollback of [false, true]) it(`@05-07-01 live role changes only after successful grant commit (rollback=${rollback})`, async () => {
+    const connected = (await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/connect`, headers: headers('editor'), payload: { tabId: 'grant-boundary' } })).json();
+    const poll = () => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/poll`, headers: headers('editor'), payload: { connectionId: connected.connectionId, revision: connected.revision, epoch: connected.epoch, waitMs: 0 } });
+    const grants = (await app.inject({ url: `/api/boards/${board.summary.id}/grants`, headers: headers() })).json();
+    const target = grants.grants.find((row: { memberId: string }) => row.memberId === actors.editor!.accountId);
+    let entered!: () => void; let release!: () => void;
+    const admitted = new Promise<void>(resolve => { entered = resolve; }); const held = new Promise<void>(resolve => { release = resolve; });
+    barrier = async () => { entered(); await held; };
+    if (rollback) database.exec("CREATE TEMP TRIGGER reject_grant BEFORE UPDATE ON boards BEGIN SELECT RAISE(ABORT,'synthetic rollback'); END");
+    const mutation = app.inject({ method: 'PATCH', url: `/api/boards/${board.summary.id}/grants/${target.id}`, headers: headers(), payload: { operationId: randomUUID(), revision: target.revision, role: 'viewer' } }).then(response => response);
+    await admitted;
+    try { expect((await poll()).json().role).toBe('editor'); } finally { release(); }
+    expect((await mutation).statusCode).toBe(rollback ? 500 : 200);
+    expect((await poll()).json().role).toBe(rollback ? 'editor' : 'viewer');
+  });
+
 });
