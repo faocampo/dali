@@ -7,6 +7,7 @@ export type SourceOptions = {
   boardId: string; rootDocId: string; contentDocId: string; accountId: string; generation: number;
   live?: BoardLiveSource;
   liveTabId?: string;
+  boardRole?: 'owner' | 'editor' | 'viewer';
   signal?: AbortSignal; readonly?: boolean; isCurrent?: (generation: number) => boolean; fetch?: typeof fetch;
   /** Only retires the original connection; independent from canceled runtime requests. */
   disconnectFetch?: typeof fetch;
@@ -47,7 +48,7 @@ export function confirmRecoveryEpoch(options: SourceOptions, epoch: string, resp
   if (sourceRecoveryEpoch(options) !== epoch || (response && response.headers.get('X-Dali-Recovery-Epoch') !== epoch)) throw new RecoveryEpochError('RECOVERY_EPOCH_MISMATCH');
 }
 export class SourceAccessError extends Error {
-  constructor(readonly status: number) { super('Board access changed'); this.name = 'SourceAccessError'; }
+  constructor(readonly status: number, readonly role?: 'owner' | 'editor' | 'viewer') { super('Board access changed'); this.name = 'SourceAccessError'; }
 }
 class DocumentTransportError extends Error {}
 /** One board/account/generation; callers explicitly pull on each reopen. */

@@ -3,7 +3,7 @@ import { AuthBoundary, type SessionDescriptor } from './auth/AuthBoundary';
 import { BoardLibrary, validDescriptor, type BoardDescriptor } from './boards/BoardLibrary';
 import BlockSuiteCanvas from './canvas/BlockSuiteCanvas';
 import { Header } from './header/Header';
-import { disposeCanvasRuntime, getCanvasRuntime, getRecoveryDecision, getActiveAccessScope, subscribeAccessScope, nextAccessGeneration, suspendAccessScope, type CanvasRuntime } from './canvas/runtime';
+import { disposeCanvasRuntime, preserveCanvasRuntime, getCanvasRuntime, getRecoveryDecision, getActiveAccessScope, subscribeAccessScope, nextAccessGeneration, suspendAccessScope, type CanvasRuntime } from './canvas/runtime';
 import { RecoveryStateView, RecoveryVersionChoice } from './canvas/RecoveryStateView';
 import { accountBoardUrl, accountIntent } from './boards/preferences';
 import { createAccountBoard, renameOpenAccountBoard } from './boards/operations';
@@ -52,6 +52,7 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
   const [board, setBoard] = useState<BoardDescriptor>();
   const [runtime, setRuntime] = useState<CanvasRuntime>();
   const [retry, setRetry] = useState(0);
+  const [accessChanged, setAccessChanged] = useState(false);
   const latestCandidate = useRef<RecoveryCandidate>();
   const latestJob = useRef<{ resolve: () => void; reject: (error: unknown) => void }>();
   const [latestChoice, setLatestChoice] = useState<'divergent' | 'unknown' | 'unchanged' | 'restored'>();
@@ -94,7 +95,16 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
         if (!validDescriptor(descriptor, member.accountId) || descriptor.summary.id !== target) throw new Error('Invalid descriptor');
         if (!controller.signal.aborted) {
           const loaded = await getCanvasRuntime({ descriptor, accountId: member.accountId, generation, signal: controller.signal, openRestored: restored, recoveryLatest: latestCandidate.current,
-            onAuthorizationLost: error => { if (!controller.signal.aborted) { setRuntime(undefined); setBoard(undefined); setState(error.status === 401 ? 'expired' : 'denied'); } } });
+            onAuthorizationLost: error => {
+              if (controller.signal.aborted) return;
+              latestJob.current?.reject(error); latestJob.current = undefined;
+              latestCandidate.current = undefined; setLatestChoice(undefined);
+              setRuntime(undefined); setBoard(undefined); setAccessChanged(true);
+              setState(error.role ? 'loading' : error.status === 401 ? 'expired' : 'denied');
+              if (error.role) void preserveCanvasRuntime().then(() => {
+                if (!controller.signal.aborted) setRetry(value => value + 1);
+              }).catch(() => { if (!controller.signal.aborted) setState('error'); });
+            } });
           if (!controller.signal.aborted) { setRuntime(loaded); setBoard(loaded.descriptor); setState('ready'); }
         }
       }).catch((cause: unknown) => {
@@ -106,7 +116,7 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
     return () => { job?.reject(new Error('Latest loading interrupted')); suspendAccessScope('navigation'); queueMicrotask(() => { controller.abort(); disposeCanvasRuntime(generation); }); };
   }, [member.accountId, target, retry, restored]);
   if (state === 'corrupt' || state === 'epoch-mismatch') return <RecoveryStateView state={state} openRestored={() => setRestored(true)} />;
-  if (activeScope?.recoveryState === 'denied' && board?.summary.role !== 'viewer') return <RecoveryDenied accountId={member.accountId} boardId={target} />;
+  if (state === 'ready' && activeScope?.recoveryState === 'denied' && board?.summary.role !== 'viewer') return <RecoveryDenied accountId={member.accountId} boardId={target} />;
   if (state === 'latest-error') return <><p role="status">Your local version is retained. Retry loading or return to versions.</p>{versions}</>;
   if (state === 'loading') return <><p role="status">{activeScope?.recoveryState === 'recovering' ? 'Recovering changes…' : activeScope?.phase === 'active' && activeScope.accountId === member.accountId && activeScope.boardId === target && activeScope.recoveryState === 'saved' ? 'Opening board…' : 'Checking access…'}</p>{versions}</>;
   if (state === 'expired') return <section><h1 ref={heading} tabIndex={-1}>Session expired — sign in to continue.</h1><a href={'/auth/start?returnTo=' + encodeURIComponent(window.location.pathname + window.location.search)}>Sign in to continue</a></section>;
@@ -115,6 +125,7 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
   if (state === 'error') return <section className="session-recovery"><h1 ref={heading} tabIndex={-1}>We couldn't open this board.</h1><p role="alert">We couldn't open this board. Try again.</p><button onClick={() => setRetry(value => value + 1)}>Try again</button><a href="/">Back to your boards</a></section>;
   return <><div className="djai-app" data-board-id={board!.summary.id}>
     <Header boardTitle={activeScope?.title ?? board!.summary.title} board={board!} member={member} signOut={signOut} onBoardChanged={setBoard} onOpenBoards={onOpenBoards} onRenameBoard={board?.summary.role !== 'viewer' ? renameBoard : undefined} onOpenRestored={() => { setRestored(true); setRetry(value => value + 1); }} />
+    {accessChanged && board!.summary.role === 'viewer' && <p role="status" className="board-recovery">Your access is now read-only. Local changes are kept in this browser until editing access is restored.</p>}
     <main className="djai-canvas-area"><BlockSuiteCanvas runtime={runtime!} onReady={latestReady} onMountError={latestCandidate.current ? latestFailed : undefined} /></main>
   </div>{versions}</>;
 }

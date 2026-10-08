@@ -64,7 +64,7 @@ export class BoardWorkspace implements Workspace {
     this.awarenessStore = new AwarenessStore(new Awareness(this.doc));
     this.storeExtensions = new StoreExtensionManager(storeExtensions).get('store');
     const sourceOptions = { ...options, getRecoveryEpoch: options.getRecoveryEpoch ?? (() => d.recoveryEpoch), boardId: d.summary.id, rootDocId: d.rootDocId, contentDocId: d.contentDocId,
-      readonly: this.readonly, signal: this.abort.signal,
+      readonly: this.readonly, boardRole: d.summary.role, signal: this.abort.signal,
       canReconnectLive: async (snapshot?: { root: Uint8Array; content: Uint8Array }) => {
         this.assertCurrent();
         if (!await options.canReconnectLive?.()) return false;

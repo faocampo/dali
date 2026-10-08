@@ -1,7 +1,7 @@
 import type { PresenceParticipant } from '../../../server/boards/presence';
 import * as Y from 'yjs';
 import { RecoveryEpochError, SourceAccessError, type SourceOptions } from './doc-source';
-export type LiveSnapshot = { connectionId?: string; revision: number; epoch: string; root?: string; content?: string; title?: string; presence?: PresenceParticipant[]; presenceVersion?: string };
+export type LiveSnapshot = { role?: 'owner' | 'editor' | 'viewer'; connectionId?: string; revision: number; epoch: string; root?: string; content?: string; title?: string; presence?: PresenceParticipant[]; presenceVersion?: string };
 const decode = (value: string) => Uint8Array.from(atob(value), character => character.charCodeAt(0));
 /** A connection belongs to exactly one runtime; recovery creates a fresh one. */
 export class BoardLiveSource {
@@ -99,6 +99,12 @@ export class BoardLiveSource {
   private apply(snapshot: LiveSnapshot, receive: (docId: string, bytes: Uint8Array) => void) {
     this.current();
     if (!Number.isSafeInteger(snapshot.revision) || snapshot.revision < 0 || snapshot.epoch !== this.options.getRecoveryEpoch?.() || (this.epoch && snapshot.epoch !== this.epoch)) throw new Error('Invalid live snapshot');
+    if (snapshot.role && this.options.boardRole && snapshot.role !== this.options.boardRole) {
+      this.interrupted = true;
+      const error = new SourceAccessError(403, snapshot.role);
+      this.options.onAuthorizationLost?.(error);
+      throw error;
+    }
     if (snapshot.presence && typeof snapshot.presenceVersion === 'string') {
       this.presenceVersion = snapshot.presenceVersion;
       this.latestParticipants = snapshot.presence;

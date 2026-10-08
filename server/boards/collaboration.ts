@@ -188,9 +188,9 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
       if (request.body.epoch !== epoch) { broker.disconnect(connection); return reply.code(409).send({ code: 'RECOVERY_EPOCH_MISMATCH' }); }
       try { broker.touch(connection); } catch { return reply.code(409).send({ code: 'CONNECTION_EXPIRED' }); }
       const delivery = presenceSnapshot(board.id);
-      if (board.revision !== request.body.revision) return { revision: board.revision, epoch, ...delivery, title: board.title,
+      if (board.revision !== request.body.revision) return { role: board.role, revision: board.revision, epoch, ...delivery, title: board.title,
         root: documentBytes(database, board, board.root_doc_id)!.toString('base64'), content: documentBytes(database, board, board.content_doc_id)!.toString('base64') };
-      if (Date.now() >= deadline || (typeof request.body.presenceVersion === 'string' && request.body.presenceVersion !== delivery.presenceVersion)) return { revision: board.revision, epoch, ...delivery };
+      if (Date.now() >= deadline || (typeof request.body.presenceVersion === 'string' && request.body.presenceVersion !== delivery.presenceVersion)) return { role: board.role, revision: board.revision, epoch, ...delivery };
       await new Promise<void>(resolve => {
         const finish = () => { clearTimeout(timer); reply.raw.off('close', finish); resolve(); };
         const timer = setTimeout(finish, Math.min(250, deadline - Date.now()));

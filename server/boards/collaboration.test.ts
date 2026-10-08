@@ -376,7 +376,7 @@ describe('authenticated live collaboration', () => {
     expect(failed.statusCode).toBe(500); expect(bytes()).toEqual(persisted);
     expect((database.prepare('SELECT count(*) AS n FROM document_receipts').get() as { n: number }).n).toBe(1);
     const unchanged = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/poll`, headers: headers('editor'), payload: { connectionId, revision: response.json().revision, epoch: readRecoveryEpoch(database), waitMs: 0 } });
-    expect(unchanged.statusCode).toBe(200); expect(unchanged.json()).toEqual({ revision: response.json().revision, epoch: readRecoveryEpoch(database), presence: [{ accountId: actors.editor!.accountId, name: 'Synthetic Editor', role: 'editor', idle: false, activity: 0, cursor: null, selection: [] }], presenceVersion: expect.stringMatching(/^[a-f0-9]{64}$/) });
+    expect(unchanged.statusCode).toBe(200); expect(unchanged.json()).toEqual({ role: 'editor', revision: response.json().revision, epoch: readRecoveryEpoch(database), presence: [{ accountId: actors.editor!.accountId, name: 'Synthetic Editor', role: 'editor', idle: false, activity: 0, cursor: null, selection: [] }], presenceVersion: expect.stringMatching(/^[a-f0-9]{64}$/) });
     database.exec('DROP TRIGGER fail_receipt');
 
     shape.set('xywh', '[25,30,100,100]');

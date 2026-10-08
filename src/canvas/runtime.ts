@@ -715,6 +715,7 @@ export function getCanvasRuntime(options?: AccountWorkspaceOptions): Promise<Can
       if (acknowledgedUpdateCovered(confirmed.get(docId), data)) return 'acknowledged';
     },
     onAuthorizationLost: error => {
+      if (!isCurrent()) return;
       if (isCurrent() && authorizedDescriptor.liveEnabled && [403, 404].includes(error.status)) {
         const preserving = markRecoveryPermissionLoss(scopedJournal.scope); capture.push(preserving); void preserving.catch(() => {});
       }
