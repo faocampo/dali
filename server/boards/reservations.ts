@@ -87,6 +87,13 @@ export class CollaborationBroker {
     for (const id of ids) { lease.objects.add(id); held.set(id, token); }
     return true;
   }
+  narrow(connection: LiveConnection, token: string, ids: string[]): boolean {
+    if (!Array.isArray(ids) || !ids.length || ids.length > MAX_OBJECTS || new Set(ids).size !== ids.length ||
+        ids.some(id => typeof id !== 'string' || !id || id.length > 256) || !this.owns(connection, token, ids)) return false;
+    const reservation = this.reservations.get(token)!;
+    this.releaseObjects(connection, token, [...reservation.objects].filter(id => !ids.includes(id)));
+    return true;
+  }
   releaseObjects(connection: LiveConnection, token: string, ids: string[]) {
     const lease = this.reservations.get(token); if (lease?.connectionId !== connection.id) return;
     const held = this.objects.get(connection.boardId);

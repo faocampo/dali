@@ -118,7 +118,7 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
     catch { return reply.code(400).send({ code: 'INVALID_PRESENCE' }); }
     return { acknowledged: true };
   });
-  app.post<{ Params: Params; Body: { connectionId?: unknown; objectIds?: unknown } }>('/api/boards/:boardId/live/reserve', {
+  app.post<{ Params: Params; Body: { connectionId?: unknown; objectIds?: unknown; background?: unknown } }>('/api/boards/:boardId/live/reserve', {
     bodyLimit: 1024 * 1024, onRequest: async (request, reply) => { requireMutation(request, reply, config, ['application/json']); },
   }, async (request, reply) => {
     const board = requireBoardCapability(database, request, reply, request.params.boardId, 'write', now); if (!board) return;
@@ -130,11 +130,21 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
     try { token = broker.acquire(connection, request.body.objectIds as string[]); }
     catch { return reply.code(400).send({ code: 'INVALID_OBJECTS' }); }
     if (!token) {
+      if (request.body.background === true) return { busy: true };
       const blocking = broker.blockingAccount(connection, request.body.objectIds as string[]);
       const member = blocking ? database.prepare('SELECT display_name FROM members WHERE id=?').get(blocking) as { display_name: string } | undefined : undefined;
       return reply.code(409).send({ code: 'OBJECT_RESERVED', editor: member?.display_name ?? 'Another participant' });
     }
     return { token };
+  });
+  app.post<{ Params: Params; Body: { connectionId?: unknown; token?: unknown; objectIds?: unknown } }>('/api/boards/:boardId/live/narrow', {
+    bodyLimit: 1024 * 1024, onRequest: async (request, reply) => { requireMutation(request, reply, config, ['application/json']); },
+  }, async (request, reply) => {
+    const board = requireBoardCapability(database, request, reply, request.params.boardId, 'write', now); if (!board) return;
+    if (!bounded(request.body?.connectionId) || !bounded(request.body.token)) return reply.code(400).send({ code: 'INVALID_RESERVATION' });
+    const connection = broker.find(request.body.connectionId, board.id, request.headers['x-dali-account'] as string);
+    if (!connection || !broker.narrow(connection, request.body.token, request.body.objectIds as string[])) return reply.code(409).send({ code: 'INVALID_RESERVATION' });
+    return { acknowledged: true };
   });
   app.post<{ Params: Params; Body: { connectionId?: unknown; token?: unknown; actionId?: unknown; recoveredActionIds?: unknown } }>('/api/boards/:boardId/live/history', {
     bodyLimit: 4096, onRequest: async (request, reply) => { requireMutation(request, reply, config, ['application/json']); },

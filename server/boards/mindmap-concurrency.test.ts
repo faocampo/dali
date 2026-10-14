@@ -23,7 +23,7 @@ function fixture() {
   }
   const map = new Y.Map<unknown>();
   map.set('type', 'mindmap');
-  const children = new Y.Map<{ parent?: string; index: string }>([
+  const children = new Y.Map<{ parent?: string; index: string; collapsed?: boolean }>([
     ['root', { index: 'a0' }],
     ['left', { parent: 'root', index: 'a0' }],
     ['right', { parent: 'root', index: 'a1' }],
@@ -73,6 +73,47 @@ describe('concurrent native mind-map integrity tracer', () => {
     try {
       f.children.set('leaf', { parent: 'right', index: 'a0' });
       expect(changedNativeObjects(f.before, f.doc)).toEqual(['leaf', 'left', 'map', 'right', 'root']);
+    } finally { f.close(); }
+  });
+
+  it.each(['collapse', 'delete-subtree', 'insert-child'] as const)('@05-08-02 %s reserves the native hierarchy and layout footprint', operation => {
+    const f = fixture();
+    try {
+      if (operation === 'collapse') f.children.set('left', { ...f.children.get('left')!, collapsed: true });
+      if (operation === 'delete-subtree') { f.children.delete('leaf'); f.elements.delete('leaf'); }
+      if (operation === 'insert-child') {
+        f.elements.set('added', new Y.Map<unknown>([['type', 'shape'], ['xywh', '[0,0,100,40]'], ['text', new Y.Text('New topic')]]));
+        f.children.set('added', { parent: 'left', index: 'a1' });
+      }
+      expect(changedNativeObjects(f.before, f.doc)).toEqual((operation === 'insert-child' ? ['added', 'leaf', 'left', 'map', 'right', 'root'] : ['leaf', 'left', 'map', 'right', 'root']));
+    } finally { f.close(); }
+  });
+
+  it('@05-08-02 reparent and ancestor deletion cannot hold overlapping leases', () => {
+    const f = fixture();
+    try {
+      const broker = new CollaborationBroker(() => 0);
+      const mover = broker.connect('board', 'mover', 'tab-mover');
+      const remover = broker.connect('board', 'remover', 'tab-remover');
+      f.children.set('leaf', { parent: 'right', index: 'a0' });
+      const move = changedNativeObjects(f.before, f.doc)!;
+      const lease = broker.acquire(mover, move)!;
+      expect(lease).toBeTruthy();
+      const deletion = nativeReservationTargets(f.before, ['left'], true)!;
+      expect(broker.acquire(remover, deletion)).toBeNull();
+      expect(broker.owns(mover, lease, move)).toBe(true);
+      broker.release(mover, lease);
+      const deletionLease = broker.acquire(remover, deletion)!;
+      expect(deletionLease).toBeTruthy();
+      expect(broker.acquire(mover, move)).toBeNull();
+    } finally { f.close(); }
+  });
+
+  it('@05-08-02 rejects a topic claimed by two different maps', () => {
+    const f = fixture();
+    try {
+      f.elements.set('other-map', new Y.Map<unknown>([['type', 'mindmap'], ['children', new Y.Map([['leaf', { index: 'a0' }]])]]));
+      expect(changedNativeObjects(f.before, f.doc)).toBeNull();
     } finally { f.close(); }
   });
 

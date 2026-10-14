@@ -7,11 +7,14 @@ import { historyActionId, historyReservationTargets, trackHistoryFootprints } fr
 import { installDeferredCreation } from './deferred-creation';
 import { capturePersonalHistorySessions, discardPersonalHistoryStep, runPersonalHistoryStep } from './personal-history';
 import { derivedMindmapLayoutOrigin, installMindmapLayoutGate } from './mindmap-layout';
+import { mindmapOwner } from '../selection-summary';
 
 type ReservationAction = <T>(ids: string[], create: boolean, operation: () => T | Promise<T>, structural?: boolean) => Promise<T>;
 const actions = new WeakMap<EditorHost, ReservationAction>();
 const busyHistory = new WeakSet<EditorHost>();
 const liveAvailability = new WeakMap<EditorHost, () => boolean>();
+const coverage = new WeakMap<EditorHost, (ids: string[]) => boolean>();
+export const canvasReservationCovers = (host: EditorHost, ids: string[]) => coverage.get(host)?.(ids) ?? true;
 export const isPersonalHistoryBusy = (host: EditorHost) => busyHistory.has(host) || liveAvailability.get(host)?.() === false;
 export async function withCanvasReservation<T>(host: EditorHost, ids: string[], create: boolean, operation: () => T | Promise<T>, structural = true): Promise<T> {
   const action = actions.get(host);
@@ -23,6 +26,7 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
   const live = runtime.workspace.live;
   if (!live || host.store.readonly) return () => {};
   liveAvailability.set(host, () => live.connected);
+  coverage.set(host, ids => ids.every(id => live.allowsObject(id)));
   const gfx = host.std.get(GfxControllerIdentifier);
   const history = host.store.history.undoManager;
   const personalCapture = capturePersonalHistorySessions(history);
@@ -34,10 +38,11 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
   let pending: PointerEvent[] | undefined;
   let pendingAction = false;
   let releaseWork: Promise<void> | undefined;
+  let layoutWork: Promise<void> | undefined;
   let queuedAction = false;
   const pendingLayouts = new Map<string, () => void>();
   const disposeLayoutGate = installMindmapLayoutGate(host, (id, topics, arrange) => {
-    if ([id, ...topics].every(topic => live.allowsObject(topic))) return false;
+    if (!gfx.selection.editing && [id, ...topics].every(topic => live.allowsObject(topic))) return false;
     if (!disposed && !host.store.readonly) pendingLayouts.set(id, arrange);
     return true;
   });
@@ -45,16 +50,17 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
   // atomic reservation leaves it pending until active edits release the map.
   const layoutTimer = setInterval(() => {
     if (disposed || host.store.readonly || !host.isConnected || !live.connected ||
-        pending || pendingAction || finishing || token || gfx.selection.editing || !pendingLayouts.size) return;
+        pending || pendingAction || finishing || token || busyHistory.has(host) || gfx.selection.editing || !pendingLayouts.size) return;
     const [id, arrange] = pendingLayouts.entries().next().value!;
     if (!gfx.getElementById(id)) { pendingLayouts.delete(id); return; }
     const required = nativeReservationTargets(host.store.spaceDoc, [id], true);
     if (!required) { pendingLayouts.delete(id); return; }
     pendingAction = true;
     let acquired: string | undefined;
-    void (async () => {
+    layoutWork = (async () => {
       try {
-        acquired = await live.acquire(required);
+        acquired = await live.acquire(required, true);
+        if (!acquired) return;
         if (disposed || host.store.readonly || !host.isConnected || !live.connected || !gfx.getElementById(id)) return;
         token = acquired;
         const current = nativeReservationTargets(host.store.spaceDoc, [id], true);
@@ -72,6 +78,7 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
         catch { /* Live source owns connection and authorization transitions. */ }
         if (token === acquired) token = undefined;
         pendingAction = false;
+        layoutWork = undefined;
       }
     })();
   }, 350);
@@ -270,6 +277,7 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
     };
     const keyboard = event instanceof KeyboardEvent;
     if (keyboard) {
+      if (['Tab', 'Enter'].includes(event.key) && gfx.selection.selectedElements.some(model => mindmapOwner(model))) return;
       const target = path[0];
       if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input,textarea,select'))) return;
       const modifier = event.ctrlKey || event.metaKey;
@@ -321,6 +329,10 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
   let actionTail: Promise<void> = Promise.resolve();
   const runAction: ReservationAction = async (ids, create, operation, structural = true) => {
     if (releaseWork) await releaseWork;
+    // A derived arrangement is already admitted work. Preserve the explicit
+    // command across its acknowledgment/release, then acquire a fresh lease.
+    // Remote reservation denials still settle once and are never retried here.
+    if (layoutWork) await layoutWork;
     if (disposed || host.store.readonly || !live.canEdit) throw new Error('Editing access is unavailable.');
     if (pending || pendingAction || finishing || token) throw new Error('Finish the current editing action and try again.');
     const required = nativeReservationTargets(host.store.spaceDoc, ids.filter(id => id !== '$dali:metadata'), structural);
@@ -338,6 +350,9 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
       try { result = await operation(); } finally { finishCapture(); }
       if (gfx.selection.editing) { textSession = true; personalCapture.setTextEditing(true); }
       if (!live.isLocalAction(acquired)) await runtime.workspace.waitForSynced();
+      if (textSession && token === acquired && gfx.selection.editing && gfx.selection.selectedElements.some(model => mindmapOwner(model))) {
+        await live.narrow(acquired, gfx.selection.selectedElements.map(model => model.id));
+      }
       return result;
     } catch (error) {
       const editor = error && typeof error === 'object' && 'editor' in error ? error.editor : undefined;
@@ -416,8 +431,19 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
       if (type !== 'Files') data.setData(type, raw.clipboardData!.getData(type));
     }
     for (const file of raw.clipboardData?.files ?? []) data.items.add(file);
-    const copied = UIEventStateContext.from(new ClipboardEventState({ event: new ClipboardEvent('paste', { clipboardData: data }) }));
-    try { await withCanvasReservation(host, [], true, () => nativePaste(copied)); }
+    // Firefox ignores clipboardData in ClipboardEventInit. Preserve the captured
+    // payload explicitly so asynchronous admission cannot erase native paste data.
+    const event = new ClipboardEvent('paste');
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    const copied = UIEventStateContext.from(new ClipboardEventState({ event }));
+    // Pasting a branch into a selected topic mutates its existing map as well
+    // as creating shapes. Capture and revalidate that destination across admission.
+    const destination = gfx.selection.selectedElements.filter(model => mindmapOwner(model)).map(model => model.id).sort();
+    try { await withCanvasReservation(host, destination, true, () => {
+      const current = gfx.selection.selectedElements.filter(model => mindmapOwner(model)).map(model => model.id).sort();
+      if (JSON.stringify(current) !== JSON.stringify(destination)) throw new Error('Selection changed. Try pasting again.');
+      return nativePaste(copied);
+    }); }
     catch { /* Reservation helper presents the failure without losing clipboard data. */ }
   };
   const nativeCut = clipboard?._onCut;
@@ -461,7 +487,7 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
   return () => {
     clearInterval(layoutTimer); pendingLayouts.clear(); disposeLayoutGate();
     statusResize.disconnect(); statusViewport.unsubscribe(); window.removeEventListener('resize', positionStatus);
-    disposed = true; pending = undefined; status.remove(); selection.unsubscribe(); actions.delete(host); busyHistory.delete(host); liveAvailability.delete(host); disposeConnection();
+    disposed = true; pending = undefined; status.remove(); selection.unsubscribe(); actions.delete(host); busyHistory.delete(host); liveAvailability.delete(host); coverage.delete(host); disposeConnection();
     personalCapture.dispose(); disposeHistoryFootprints(); host.store.undo = nativeUndo; host.store.redo = nativeRedo;
     disposeDeferred();
     if (clipboard && nativePaste) clipboard._onPaste = nativePaste;

@@ -1,5 +1,6 @@
 import { TextUtils } from '@blocksuite/affine/blocks/surface';
 import { EdgelessShapeTextEditor } from '@blocksuite/affine/gfx/shape';
+import { MindmapElementModel } from '@blocksuite/affine/model';
 import { Bound } from '@blocksuite/global/gfx';
 import { hasMindmapLayoutGate } from './account/mindmap-layout';
 
@@ -15,7 +16,16 @@ export function installShapeTextTypography(): void {
     const editor = host as EdgelessShapeTextEditor;
     // The native resize observer grows shapes while typing; only mind-map
     // topics retain automatic layout. Ordinary shape geometry belongs to resize.
-    const resize = editor as unknown as { _updateElementWH(): void };
+    const resize = editor as unknown as { _updateElementWH(): void; _stashMindMapTree(): void };
+    const nativeStash = resize._stashMindMapTree.bind(editor);
+    let liveGeometry = false;
+    resize._stashMindMapTree = () => {
+      liveGeometry = hasMindmapLayoutGate(editor.std.host);
+      // Native stashing shadows every topic's shared geometry until unmount.
+      // Live edits reserve only this topic; its measurements must persist while
+      // the layout gate defers movement of the rest of the tree.
+      if (!liveGeometry) nativeStash();
+    };
     const nativeResize = resize._updateElementWH.bind(editor);
     resize._updateElementWH = () => {
       // Deferred native measurements may settle after recovery pauses editing
@@ -73,7 +83,10 @@ export function installShapeTextTypography(): void {
           });
         }
       },
-      hostDisconnected() { restoreInput(); },
+      hostDisconnected() {
+        restoreInput();
+        if (liveGeometry && editor.element?.group instanceof MindmapElementModel) editor.element.group.layout();
+      },
     });
   });
 }

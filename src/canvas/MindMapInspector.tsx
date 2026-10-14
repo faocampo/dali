@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
+import { runMindmapCommand } from './mindmap';
 import { addMindmapChild, addMindmapSibling, arrangeMindmap, formatMindmapTopic, readMindmapState, setMindmapStyle, setMindmapLayout, installMindmapHierarchy, MINDMAP_EDIT_ERROR, MINDMAP_LAYOUT_ERROR, selectedMindmapTopic, toggleMindmapBranch } from './mindmap';
 
 export function MindMapInspector({ host }: { host: EditorHost }) {
@@ -69,7 +70,8 @@ export function MindMapInspector({ host }: { host: EditorHost }) {
   const parentText = parent ? topic.map.getNode(parent)?.element : undefined;
   const parentLabel = parentText && 'text' in parentText ? String(parentText.text ?? '') || 'Empty topic' : 'Central topic';
   const run = (action: (host: EditorHost) => unknown, message = MINDMAP_EDIT_ERROR) => {
-    try { action(host); setError(null); update(value => value + 1); } catch { setError(message); }
+    void runMindmapCommand(host, action, action === addMindmapChild || action === addMindmapSibling)
+      .then(() => { setError(null); update(value => value + 1); }).catch(() => setError(message));
   };
   return <><section ref={panel} className="selection-inspector mindmap-panel" data-editing={editing} aria-label="Mind-map topic" onPointerDown={event => event.stopPropagation()}
     onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') { event.preventDefault(); setOpen(false); host.tabIndex = -1; host.focus({ preventScroll: true }); } }}>

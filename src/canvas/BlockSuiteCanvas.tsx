@@ -16,6 +16,7 @@ import { accessScopeCurrent } from './account/mutation-guard';
 import { StickyNoteTool } from './StickyNoteTool';
 import { TextBoxTool } from './text';
 import { insertMindmap } from './mindmap';
+import { withCanvasReservation } from './account/reservations';
 import { installMindmapCompatibility } from './mindmap-compatibility';
 import { installMindmapShortcuts } from './mindmap-keyboard';
 import { MindMapInspector } from './MindMapInspector';
@@ -344,8 +345,8 @@ function BoardControls({ host, onOpenLayers }: { host: EditorHost; onOpenLayers:
       </ControlButton>
 
       <ControlButton label="Add mind map" disabled={store.readonly || !host.isConnected} onClick={() => {
-        try { insertMindmap(host); setActionError(null); }
-        catch (cause) { setActionError((cause as Error).message); }
+        void withCanvasReservation(host, [], true, () => insertMindmap(host))
+          .then(() => setActionError(null)).catch((cause: Error) => setActionError(cause.message));
       }}>
         <path d="M3 9h6v6H3zM16 3h5v5h-5zM16 16h5v5h-5zM9 12h4V5.5h3M13 12v6.5h3" stroke="currentColor" strokeWidth="1.6" />
       </ControlButton>

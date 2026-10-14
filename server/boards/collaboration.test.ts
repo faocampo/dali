@@ -165,6 +165,30 @@ describe('authenticated live collaboration', () => {
     return { owner: await connect('owner', 'owner-tab'), editor: await connect('editor', 'editor-tab'), connect };
   }
 
+  it('@05-08-02 narrows a structural lease without permitting expansion or foreign token use', async () => {
+    const { owner, editor } = await historyFixture();
+    const held = await owner.call('reserve', { objectIds: ['shape', 'other-topic'] });
+    const token = held.json().token;
+    expect((await editor.call('narrow', { token, objectIds: ['shape'] })).statusCode).toBe(409);
+    expect((await owner.call('narrow', { token, objectIds: ['shape', 'unheld'] })).statusCode).toBe(409);
+    expect((await editor.call('reserve', { objectIds: ['other-topic'] })).statusCode).toBe(409);
+    expect((await owner.call('narrow', { token, objectIds: ['shape'] })).statusCode).toBe(200);
+    expect((await editor.call('reserve', { objectIds: ['other-topic'] })).statusCode).toBe(200);
+    expect((await editor.call('reserve', { objectIds: ['shape'] })).statusCode).toBe(409);
+    expect((await owner.push(token, shape => shape.set('fillColor', 'blue'))).statusCode).toBe(200);
+  });
+
+  it('@05-08-02 background layout admission reports busy without granting any lease', async () => {
+    const { owner, editor } = await historyFixture();
+    const token = await owner.reserve();
+    const busy = await editor.call('reserve', { objectIds: ['shape'], background: true });
+    expect(busy.statusCode).toBe(200); expect(busy.json()).toEqual({ busy: true });
+    expect((await editor.push(token, shape => shape.set('fillColor', 'blue'))).statusCode).toBe(409);
+    await owner.call('release', { token });
+    const ready = await editor.call('reserve', { objectIds: ['shape'], background: true });
+    expect(ready.statusCode).toBe(200); expect(ready.json().token).toEqual(expect.any(String));
+  });
+
   it.each(['complete', 'intervening-foreign', 'other-tab', 'unknown-fragment'] as const)('@05-05-02 partial action recovery preserves original provenance: %s', async scenario => {
     const f = await historyFixture(); const { owner, editor } = f;
     const original = await owner.reserve();

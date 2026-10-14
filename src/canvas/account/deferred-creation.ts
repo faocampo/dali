@@ -1,5 +1,5 @@
 import type { EditorHost } from '@blocksuite/affine/std';
-import { GfxControllerIdentifier, type GfxModel } from '@blocksuite/affine/std/gfx';
+import { GfxControllerIdentifier, InteractivityIdentifier, type GfxModel } from '@blocksuite/affine/std/gfx';
 import { Bound, linePolygonIntersects } from '@blocksuite/global/gfx';
 import { isTopLevelBlock } from '@blocksuite/affine/shared/utils';
 import { EdgelessCRUDIdentifier, OverlayIdentifier } from '@blocksuite/affine/blocks/surface';
@@ -168,9 +168,28 @@ export function installDeferredCreation(host: EditorHost, hooks: Hooks) {
         host.store.captureSync();
         host.store.transact(() => host.std.get(EdgelessCRUDIdentifier).deleteElements(models));
         host.store.captureSync();
-      // Mind-map interactivity installs its move listener on dragStart. It
-      // needs the subsequent buffered moves to resolve the destination node.
-      } else hooks.replay(gesture.topic ? points : [gesture.start, gesture.move!, last]);
+      } else if (gesture.topic) {
+        // WebKit may deliver pointerup at a position never delivered as a move.
+        // Native mind-map drop uses its last dragMove, so resolve the actual
+        // released endpoint after drag initialization before forwarding pointerup.
+        const terminal = new PointerEvent('pointermove', { clientX: event.clientX, clientY: event.clientY,
+          pointerId: event.pointerId, pointerType: event.pointerType, isPrimary: event.isPrimary,
+          buttons: gesture.start.event.buttons, button: -1, shiftKey: event.shiftKey,
+          altKey: event.altKey, ctrlKey: event.ctrlKey, metaKey: event.metaKey });
+        Object.defineProperty(terminal, 'timeStamp', { value: event.timeStamp });
+        const source = gfx.getElementById<GfxModel>(gesture.topic)!;
+        gfx.selection.set({ elements: [source.id], editing: false });
+        host.store.captureSync();
+        // Admission already captured the dragged topic. Enter the native move
+        // interaction directly; delayed pointerdown replay can be classified as
+        // a click/box selection by browser-dependent pointer controllers.
+        host.std.get(InteractivityIdentifier).handleElementMove({ movingElements: [source],
+          event: gesture.start.event, onDragEnd: () => host.store.captureSync() });
+        // Pointerup can land on a floating sibling overlay outside the host.
+        // The admitted move interaction owns this pointer through release.
+        hooks.replay([...gesture.points.slice(1), { event: terminal, target: host }, last]
+          .map(input => ({ event: input.event, target: host })));
+      } else hooks.replay([gesture.start, gesture.move!, last]);
     }).catch(() => {});
   };
   const cancel = (event: KeyboardEvent) => { if (event.key === 'Escape') { generation++; clear(); } };

@@ -201,7 +201,9 @@ export class BoardLiveSource {
     if (reservation?.startsWith('local-')) throw new Error('Local actions require a fresh server reservation.');
     return { 'X-Dali-Connection': this.connectionId!, 'X-Dali-Operation': operationId, ...(reservation ? { 'X-Dali-Reservation': reservation } : {}) };
   }
-  async acquire(objectIds: string[]) {
+  acquire(objectIds: string[], background?: false): Promise<string>;
+  acquire(objectIds: string[], background: true): Promise<string | undefined>;
+  async acquire(objectIds: string[], background = false) {
     this.current();
     if (this.localEditingAllowed) {
       if (this.localAction || !objectIds.length) throw new Error('Finish the current local action first.');
@@ -210,11 +212,20 @@ export class BoardLiveSource {
     }
     if (!this.connected) throw new Error('Live source unavailable');
     const connection = this.connectionId;
-    const result = await this.request('reserve', { connectionId: connection, objectIds });
+    const result = await this.request('reserve', { connectionId: connection, objectIds, ...(background ? { background: true } : {}) });
     if (!this.connected || connection !== this.connectionId) throw new Error('Editing response is stale. Try the action again.');
+    if (background && result.busy === true) return undefined;
     if (typeof result.token !== 'string') throw new Error('Invalid reservation');
     this.reservation = result.token; this.reservedObjects = new Set(objectIds);
     return result.token;
+  }
+  async narrow(token: string, ids: string[]) {
+    this.current();
+    if (this.actionId !== token || !ids.length || ids.some(id => !this.allowsObject(id))) throw new Error('Reservation changed.');
+    if (!this.isLocalAction(token)) await this.request('narrow', { connectionId: this.connectionId, token, objectIds: ids });
+    this.current();
+    if (this.actionId !== token) throw new Error('Reservation changed.');
+    this.reservedObjects = new Set(ids); this.createdObjects.clear();
   }
   async release(token: string) {
     if (this.localAction === token) {

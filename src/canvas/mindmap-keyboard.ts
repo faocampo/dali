@@ -1,5 +1,5 @@
 import type { EditorHost } from '@blocksuite/affine/std';
-import { addMindmapChild, addMindmapSibling, selectedMindmapTopic } from './mindmap';
+import { addMindmapChild, addMindmapSibling, selectedMindmapTopic, runMindmapCommand } from './mindmap';
 
 const installations = new WeakMap<EditorHost, () => void>();
 
@@ -81,10 +81,8 @@ export function installMindmapShortcuts(host: EditorHost, onError: (error: unkno
       selected.gfx.selection.set({ elements: [], editing: false });
       return;
     }
-    try {
-      if (event.key === 'Tab' || !selected.map.children.get(selected.shape.id)?.parent) addMindmapChild(host);
-      else addMindmapSibling(host);
-    } catch (cause) { onError(cause); }
+    const command = event.key === 'Tab' || !selected.map.children.get(selected.shape.id)?.parent ? addMindmapChild : addMindmapSibling;
+    void runMindmapCommand(host, command, true).catch(onError);
   };
   doc.addEventListener('keydown', key, true);
   doc.addEventListener('keyup', up, true);

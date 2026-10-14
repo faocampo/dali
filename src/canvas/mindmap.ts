@@ -6,10 +6,22 @@ import type { BlockComponent, EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { validateMindmapDocument } from './mindmap-compatibility';
 import { validateMindmapState } from './mindmap-state';
+import { canvasReservationCovers, withCanvasReservation } from './account/reservations';
 
 export const MINDMAP_CREATION_ERROR = 'The mind map could not be added. Try Add mind map again.';
 export const MINDMAP_EDIT_ERROR = 'This change could not be applied. Your previous topic is still available. Try again.';
 export const MINDMAP_LAYOUT_ERROR = 'The mind map could not be arranged. Try Arrange mind map again.';
+
+/** Capture selection before asynchronous admission; commands never follow a later selection. */
+export function runMindmapCommand(host: EditorHost, action: (host: EditorHost) => unknown, create = false) {
+  const selected = selectedMindmapTopic(host);
+  if (!selected) return Promise.reject(new Error(MINDMAP_EDIT_ERROR));
+  return withCanvasReservation(host, [selected.map.id], create, () => {
+    const current = selectedMindmapTopic(host);
+    if (current?.map !== selected.map || current.shape !== selected.shape) throw new Error('Selection changed. Try the action again.');
+    return action(host);
+  });
+}
 
 /** Capture native fields without cloning rich text or introducing an override schema. */
 function changeMindmap(host: EditorHost, action: (map: MindmapElementModel, shape: ShapeElementModel) => void) {
@@ -103,6 +115,13 @@ export function installMindmapHierarchy(host: EditorHost, onError: (error: unkno
     if (!(map instanceof MindmapElementModel) || disposers.has(id)) return;
     const original = map.toggleCollapse;
     const guarded: typeof map.toggleCollapse = (node, options) => {
+      if (!canvasReservationCovers(host, [map.id, ...map.children.keys()])) {
+        void withCanvasReservation(host, [map.id], false, () => {
+          if (!active || surface.getElementById(map.id) !== map || !map.children.has(node.id)) throw new Error(MINDMAP_EDIT_ERROR);
+          guarded(map.getNode(node.id)!, options);
+        }).catch(onError);
+        return;
+      }
       let state: ReturnType<typeof readMindmapState>;
       try {
         if (!active || host.store !== store) throw new Error(MINDMAP_EDIT_ERROR);
@@ -262,14 +281,23 @@ export function insertMindmap(host: EditorHost): string {
   const existing = new Set(gfx.surface.elementModels.map(model => model.id));
   std.store.captureSync();
   try {
-    const id = crud.addElement('mindmap', { layoutType: LayoutType.RIGHT, style: MindmapStyle.ONE });
-    const map = id && gfx.surface.getElementById(id);
-    if (!(map instanceof MindmapElementModel)) throw new Error(MINDMAP_CREATION_ERROR);
-    const nodeId = map.addNode(null, undefined, 'after', { text: 'Central topic', xywh: `[${x - 80},${y - 25},160,50]` });
-    const node = gfx.surface.getElementById(nodeId);
-    if (!(node instanceof ShapeElementModel)) throw new Error(MINDMAP_CREATION_ERROR);
-    fitContent(node);
-    node.xywh = serializeInsertionRect(canvasInsertionRect(std, node.w, node.h, [node.id]));
+    let map!: MindmapElementModel;
+    let node!: ShapeElementModel;
+    // A map and its root are one valid native change. History and server
+    // footprint derivation must never observe an intermediate rootless map.
+    std.store.transact(() => {
+      const id = crud.addElement('mindmap', { layoutType: LayoutType.RIGHT, style: MindmapStyle.ONE });
+      const created = id && gfx.surface!.getElementById(id);
+      if (!(created instanceof MindmapElementModel)) throw new Error(MINDMAP_CREATION_ERROR);
+      map = created;
+      const nodeId = map.addNode(null, undefined, 'after', { text: 'Central topic', xywh: `[${x - 80},${y - 25},160,50]` });
+      const topic = gfx.surface!.getElementById(nodeId);
+      if (!(topic instanceof ShapeElementModel)) throw new Error(MINDMAP_CREATION_ERROR);
+      node = topic;
+      map.buildTree();
+      fitContent(node);
+      node.xywh = serializeInsertionRect(canvasInsertionRect(std, node.w, node.h, [node.id]));
+    });
     mountShapeTextEditor(node, root);
     std.store.captureSync();
     return map.id;
