@@ -20,3 +20,4 @@ test-results/
 
 # Local workflow runtime artifacts
 .gsd/
+.planning/milestone.lock

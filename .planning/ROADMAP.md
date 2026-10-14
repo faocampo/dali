@@ -286,7 +286,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 - [x] 05-07-PLAN.md — Active access transitions
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 05-08-PLAN.md — Concurrent mind-map integrity
+- [x] 05-08-PLAN.md — Concurrent mind-map integrity
 
 **Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 05-09-PLAN.md — Cross-browser collaboration acceptance

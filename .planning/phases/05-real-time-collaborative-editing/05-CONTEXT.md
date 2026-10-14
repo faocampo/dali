@@ -25,6 +25,8 @@ Phase 4 remains user-accepted with the recorded WebKit exception deferred to bac
 - **D-06:** Text editing reserves the entire object, including geometry, formatting, and deletion. Release when editing finishes, focus leaves the text field, or the editor disconnects. A connected idle editor retains the reservation.
 - **D-07:** Gesture reservations end with the gesture or disconnection. Apply the same conflict policy to multi-object and mind-map structural operations. Research must define the affected-object set and atomic behavior while preserving hierarchy; this discussion did not choose a board-wide lock.
 
+- **D-07a (2026-10-08):** User approved deferring automatic map rearrangement until active topic text edits finish. Independent topics remain concurrently editable; structural actions acquire the affected map footprint atomically.
+
 ### Personal undo and redo
 - **D-08:** Preserve another participant's later conflicting changes. Skip conflicting undo steps with a brief explanation; independent changes remain undoable. Apply the same protection and reservation policy to redo.
 - **D-09:** History belongs to each tab/device and covers changes made in that window. Preserve eligible history through temporary disconnections; reset it on reload or close.

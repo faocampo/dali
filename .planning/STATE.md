@@ -1,17 +1,16 @@
 ---
 gsd_state_version: "1.0"
-current_plan: 05-08 (ready)
-status: ready
-stopped_at: Plan 05-07 verified and committed; Plan 05-08 ready
-last_updated: "2026-10-08T17:04:40.968169+00:00"
-last_activity: 2026-10-08
-last_activity_desc: Plan 05-07 complete with 75 browser, 305 client and 422 server passes
-state_head: 44a713a
+current_plan: 05-09 (acceptance tracer)
+status: in_progress
+stopped_at: Plan 05-08 verified and committed; proceeding to Plan 05-09 acceptance tracer
+last_updated: "2026-10-14T21:19:22.356484+00:00"
+last_activity: 2026-10-14
+state_head: c4331ba69fdfbcc2b62e5ca78911ca1786997afc
 progress:
   total_phases: 13
   completed_phases: 4
   total_plans: 52
-  completed_plans: 50
+  completed_plans: 51
   percent: 31
 current_phase: 05
 current_phase_name: Real-Time Collaborative Editing
@@ -24,7 +23,7 @@ current_phase_name: Real-Time Collaborative Editing
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-07).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Autonomous milestone execution resumed by the user on 2026-10-07. Canonical prerequisite checks for Phases 01–04 passed; Plans 05-06 and 05-07 are complete; Plan 05-08 is ready. Historical evidence and explicit deferrals remain preserved.
+**Current focus:** Plan 05-08 complete at `101bb77`: 90/90 combined browser checks, 308/308 client, 437/437 server and both typechecks. Eight of nine Phase 5 plans complete; Plan 05-09 acceptance tracer is next.
 
 Plan 05-06 is complete with Chromium 20/20, Firefox/WebKit 40/40, client 304/304, targeted server 21/21 and both typechecks. User accepted native 200% zoom on 2026-10-08 and authorized Plan 05-07. See [05-06-SUMMARY.md](phases/05-real-time-collaborative-editing/05-06-SUMMARY.md) (implementation and acceptance evidence). Phase 5 remains open.
 
@@ -34,14 +33,14 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 05-08 (ready)
+Current Plan: 9
 Total Plans in Phase: 9
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 canonical verification passed.
-Next implementation: 05 — Real-Time Collaborative Editing, plan 05-08.
-Status: Plan 05-07 complete; ready to execute Plan 05-08
+Next implementation: 05 — Real-Time Collaborative Editing, plan 05-09.
+Status: in_progress
 Progress: 4/13 phases accepted ([███░░░░░░░] 31%); Phase 01–04 freshness passed; 50/52 currently planned plans dispositioned ([██████████████████░░] 96%); seven of nine Phase 5 plans verified.
 
 ## Historical prerequisite verification
@@ -52,7 +51,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 
 **Velocity:**
 
-- Total plans with completion summaries: 50
+- Total plans with completion summaries: 51
 - Average duration: —
 - Total execution time: not consistently recorded across sessions.
 
@@ -185,7 +184,7 @@ Complete: nine plans, four requirements (MIND-01 through MIND-04), five accepted
 
 ### Quick Tasks Completed
 
-Last activity: 2026-10-07 — Phase 4 complete, transitioned to Phase 05
+Last activity: 2026-10-08
 
 | # | Description | Date | Commit | Status | Directory |
 | --- | ------------- | ------ | -------- | -------- | ----------- |
@@ -268,14 +267,32 @@ Plan 05-01 is complete in `9dbc9f9`, with evidence committed in `ec0bc42`. Lates
 
 Plan 05-03 presence is incomplete at its coordinate verification gate. Tracer and UI expansion commits exist; combined regression at `ca34104` passed 79/79, client 250/250 and server 354/354. Added native zoom/pan verification still fails after two repairs: zoom passes, pan expects y=408 but renders y=476. Cause remains unresolved. Pending source/test changes are uncommitted; no test process remains active. Await Retry, Skip (incomplete), or Stop/investigate. Plan 05-04 has not begun. Native browser zoom remains human acceptance; typography 999.8 remains deferred.
 
-
 ## Phase 04 prerequisite completion — 2026-10-07
 
 Independent canonical verification passed after c0da28a rejects volatile production database paths. Current evidence: 97 configuration/OIDC/scheduler server tests, 176 durability/backup/restore/admission/recovery server tests, 135 client tests, 24 Chromium and 14 Firefox/WebKit browser cases, both static checks and production build. CR-01 was independently re-reviewed clean. All 17 plans are dispositioned; four requirements and 15 decisions remain accepted within explicit 999.6/999.7 exceptions. Prior phases passed bounded independent delta reconciliation.
 
 Completion returned nine summary-reference warnings: the validator interpreted recorded npm/node verification commands as file paths. Those commands and referenced test files exist; these are metadata parsing warnings, not missing implementation. Historical summaries are preserved. No new deployment or provider acceptance was performed. Global learnings/graduation and resolved-todo checks yielded no applicable work.
 
-
 ## Current execution checkpoint — 2026-10-08
 
 Plan 05-07 is complete: tracer `22cbd41` and task 02 `44a713a`. Final gates: 75/75 native browser cases across Chromium, Firefox and WebKit; 305/305 client; 422/422 serialized server; both typechecks. Earlier failures and the interrupted intermediate run remain in [05-07-EXECUTION.md](phases/05-real-time-collaborative-editing/05-07-EXECUTION.md) (repair history). See [05-07-SUMMARY.md](phases/05-real-time-collaborative-editing/05-07-SUMMARY.md) (implementation, verification and scope). Native 200% zoom remains user-accepted and recorded in Plan 05-06. Plan 05-08 is ready; Plan 05-09 and whole-phase acceptance remain open.
+
+
+## Plan 05-08 decision checkpoint — 2026-10-08
+
+The initial server tracer reproduced five gaps and now passes eight cases; the combined reservation/history gate passes 35/35 and both typechecks pass. Source and tests remain uncommitted. Native text editing invokes whole-map layout during measurement and on editor disposal. Deferring this layout until active topic text sessions finish changes accepted automatic-layout timing, so the user was asked to approve it before browser integration. See [05-08-EXECUTION.md](phases/05-real-time-collaborative-editing/05-08-EXECUTION.md) (evidence, proposed behavior and continuation). No 05-08 summary or whole-phase completion is claimed.
+
+
+## Renewed Plan 05-08 checkpoint — 2026-10-08
+
+User authorized continuation. Implemented authenticated subset-only lease narrowing and background layout busy responses; focused server verification passes 63/63, client regression 308/308, and both typechecks. Browser evidence still fails: reparent is intermittent, and the new-topic independence test stops at active-edit width convergence after successful lease narrowing. The renewed two-attempt repair budget is exhausted; task 02 remains uncommitted and Plan 05-09 has not started. See [05-08-EXECUTION.md](phases/05-real-time-collaborative-editing/05-08-EXECUTION.md) (full repair evidence and limits).
+
+
+## Plan 05-08 verification checkpoint — 2026-10-09
+
+Original drag and independent-topic cases pass after host-targeted native replay and shared live geometry. Final gate: 85/87 browser cases (all 48 existing local regressions pass), client 308/308, server 437/437, both typechecks. Firefox new-map Undo leaves two maps; WebKit protected-child Undo semantics pass but strict navigation console capture fails. Two renewed repairs are exhausted, and a continuation question is pending. Task 02 stays uncommitted; Plan 05-09 is unstarted. See [05-08-EXECUTION.md](phases/05-real-time-collaborative-editing/05-08-EXECUTION.md) (full evidence).
+
+
+## Plan 05-08 completed — 2026-10-14
+
+Final verification and scope are in [05-08-SUMMARY.md](phases/05-real-time-collaborative-editing/05-08-SUMMARY.md) (implementation commits, 90-case browser gate and retained failures). Continue Plan 05-09; whole-phase acceptance remains open.

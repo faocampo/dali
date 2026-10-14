@@ -40,7 +40,7 @@ Requirement-level map below is expanded into the per-task commands that follow.
 | CAN-03 | Per-tab personal undo/redo, complete text session, independent remote edits preserved, conflicts skipped | `tests/collaboration-history.spec.ts`, `tests/collaboration-history-reconnect.spec.ts`, `tests/collaboration-history-reservation.spec.ts` | Yes; 05-04 slice |
 | COL-03 | Unchanged baseline replay; divergent latest/fork choice; no automatic merge; exact fork content/images and lost receipts | `tests/collaboration-recovery.spec.ts` | Yes; verified recovery and fork slices |
 | COL-04 | Active revocation, queued writes, direct document/image access, held response reauthorization, restoration confirmation | `tests/collaboration-access.spec.ts` | Yes; verified access-transition slice |
-| MIND-05 | Concurrent independent branches and conflicting structural operations with valid reopened hierarchy | `tests/collaboration-mindmap.spec.ts` | No |
+| MIND-05 | Concurrent independent branches and conflicting structural operations with valid reopened hierarchy | `tests/collaboration-mindmap.spec.ts` | Yes; 05-08 slice |
 
 ## Wave 0 Requirements
 
@@ -86,8 +86,8 @@ All listed new suites are created by the owning task before its command runs. Wa
 | 05-06-02 | 6 | COL-03 | T-05-06 | `npm exec playwright test -- tests/collaboration-fork.spec.ts --project=prod --grep @05-06-02` | Passed; 60 browser cases across three engines and user-accepted native 200% zoom; see 05-06-SUMMARY.md |
 | 05-07-01 | 7 | COL-04, COL-03 | T-05-07 | `npm exec playwright test -- tests/collaboration-access.spec.ts --project=prod --grep @05-07-01` | Passed; 75 integrated browser cases, 305 client, 422 serialized server and both typechecks; see 05-07-SUMMARY.md |
 | 05-07-02 | 7 | COL-04, COL-03 | T-05-07 | `npm exec playwright test -- tests/collaboration-access.spec.ts --project=prod --grep @05-07-02` | Passed; 75 integrated browser cases, 305 client, 422 serialized server and both typechecks; see 05-07-SUMMARY.md |
-| 05-08-01 | 8 | MIND-05, COL-01, CAN-03 | T-05-08 | `npm exec playwright test -- tests/collaboration-mindmap.spec.ts --project=prod --grep @05-08-01` | Pending; new suite owned by plan 08 |
-| 05-08-02 | 8 | MIND-05, COL-01, CAN-03 | T-05-08 | `npm exec playwright test -- tests/collaboration-mindmap.spec.ts --project=prod --grep @05-08-02` | Pending; new suite owned by plan 08 |
+| 05-08-01 | 8 | MIND-05, COL-01, CAN-03 | T-05-08 | `npm exec playwright test -- tests/collaboration-mindmap.spec.ts --project=prod --grep @05-08-01` | Pass; see [05-08 summary](05-08-SUMMARY.md); whole-phase acceptance remains open |
+| 05-08-02 | 8 | MIND-05, COL-01, CAN-03 | T-05-08 | `npm exec playwright test -- tests/collaboration-mindmap.spec.ts --project=prod --grep @05-08-02` | Pass; see [05-08 summary](05-08-SUMMARY.md); whole-phase acceptance remains open |
 | 05-09-01 | 9 | CAN-03, COL-01, COL-02, COL-03, COL-04, MIND-05 | T-05-09 | `npm exec playwright test -- tests/collaboration-load.spec.ts --project=prod --grep @05-09-01` | Pending; new suite owned by plan 09 |
 | 05-09-02 | 9 | CAN-03, COL-01, COL-02, COL-03, COL-04, MIND-05 | T-05-09 | `npm exec playwright test -- tests/collaboration-load.spec.ts --project=prod --grep @05-09-02` | Pending; new suite owned by plan 09 |
 
