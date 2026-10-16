@@ -1,11 +1,11 @@
 ---
 gsd_state_version: "1.0"
-current_plan: 05-09 (load tracer repair checkpoint)
+current_plan: 05-09 (functional UI repair checkpoint)
 status: in_progress
-stopped_at: Load issue deferred by user to 999.9; continue Plan 05-09 functional/UI acceptance
-last_updated: "2026-10-15T12:27:21.788502+00:00"
+stopped_at: "Plan 05-09 task02 checkpoint: E1 overflow after 220 passes; load deferred to 999.9"
+last_updated: "2026-10-16T18:43:21.759Z"
 last_activity: 2026-10-16
-state_head: c4331ba69fdfbcc2b62e5ca78911ca1786997afc
+state_head: 05f6ebabcd5120536b2eeb7b22a32fe5ef7e5d4d
 progress:
   total_phases: 13
   completed_phases: 4
@@ -23,7 +23,7 @@ current_phase_name: Real-Time Collaborative Editing
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-07).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Plan 05-08 complete at `101bb77`: 90/90 combined browser checks, 308/308 client, 437/437 server and both typechecks. Eight of nine Phase 5 plans complete; Plan 05-09 load tracer remains incomplete after two repairs; see its execution record.
+**Current focus:** Eight of nine Phase 5 plans complete. Plan 05-09 verified UI/runtime changes committed at `05f6eba`; task 02 remains incomplete after final ordinary regression reached 220 passed, one failed, 2,470 not run. E1 roster right edge exceeded a 640px viewport. Two bounded repairs are used; next action is checkpoint disposition. Load remains deferred to 999.9; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (evidence, repairs and remaining failure).
 
 Plan 05-06 is complete with Chromium 20/20, Firefox/WebKit 40/40, client 304/304, targeted server 21/21 and both typechecks. User accepted native 200% zoom on 2026-10-08 and authorized Plan 05-07. See [05-06-SUMMARY.md](phases/05-real-time-collaborative-editing/05-06-SUMMARY.md) (implementation and acceptance evidence). Phase 5 remains open.
 
@@ -169,10 +169,12 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ## Session Continuity
 
-Last session: 2026-10-07
-Stopped at: Plan 05-06 verified; user accepted native zoom; execute 05-07
+**Resume file:** .planning/.continue-here.md
+
+Last session: 2026-10-16T18:43:21.549Z
+Stopped at: Plan 05-09 task02 checkpoint: E1 overflow after 220 passes; load deferred to 999.9
 Handoff file: [HANDOFF.md](../HANDOFF.md)
-Next action: Resume partial plan 05-06 through the authorized autonomous workflow. Plans 05-07 through 05-09 and Phase 5 acceptance remain open. Historical handoff evidence and approved deferrals are unchanged.
+Next action: Disposition the Plan 05-09 task 02 E1 roster-overflow repair checkpoint. Task 03 and Phase 5 acceptance remain open. Historical evidence and approved deferrals are unchanged.
 
 ## Phase 1 verification outcome
 
@@ -277,31 +279,25 @@ Completion returned nine summary-reference warnings: the validator interpreted r
 
 Plan 05-07 is complete: tracer `22cbd41` and task 02 `44a713a`. Final gates: 75/75 native browser cases across Chromium, Firefox and WebKit; 305/305 client; 422/422 serialized server; both typechecks. Earlier failures and the interrupted intermediate run remain in [05-07-EXECUTION.md](phases/05-real-time-collaborative-editing/05-07-EXECUTION.md) (repair history). See [05-07-SUMMARY.md](phases/05-real-time-collaborative-editing/05-07-SUMMARY.md) (implementation, verification and scope). Native 200% zoom remains user-accepted and recorded in Plan 05-06. Plan 05-08 is ready; Plan 05-09 and whole-phase acceptance remain open.
 
-
 ## Plan 05-08 decision checkpoint — 2026-10-08
 
 The initial server tracer reproduced five gaps and now passes eight cases; the combined reservation/history gate passes 35/35 and both typechecks pass. Source and tests remain uncommitted. Native text editing invokes whole-map layout during measurement and on editor disposal. Deferring this layout until active topic text sessions finish changes accepted automatic-layout timing, so the user was asked to approve it before browser integration. See [05-08-EXECUTION.md](phases/05-real-time-collaborative-editing/05-08-EXECUTION.md) (evidence, proposed behavior and continuation). No 05-08 summary or whole-phase completion is claimed.
-
 
 ## Renewed Plan 05-08 checkpoint — 2026-10-08
 
 User authorized continuation. Implemented authenticated subset-only lease narrowing and background layout busy responses; focused server verification passes 63/63, client regression 308/308, and both typechecks. Browser evidence still fails: reparent is intermittent, and the new-topic independence test stops at active-edit width convergence after successful lease narrowing. The renewed two-attempt repair budget is exhausted; task 02 remains uncommitted and Plan 05-09 has not started. See [05-08-EXECUTION.md](phases/05-real-time-collaborative-editing/05-08-EXECUTION.md) (full repair evidence and limits).
 
-
 ## Plan 05-08 verification checkpoint — 2026-10-09
 
 Original drag and independent-topic cases pass after host-targeted native replay and shared live geometry. Final gate: 85/87 browser cases (all 48 existing local regressions pass), client 308/308, server 437/437, both typechecks. Firefox new-map Undo leaves two maps; WebKit protected-child Undo semantics pass but strict navigation console capture fails. Two renewed repairs are exhausted, and a continuation question is pending. Task 02 stays uncommitted; Plan 05-09 is unstarted. See [05-08-EXECUTION.md](phases/05-real-time-collaborative-editing/05-08-EXECUTION.md) (full evidence).
-
 
 ## Plan 05-08 completed — 2026-10-14
 
 Final verification and scope are in [05-08-SUMMARY.md](phases/05-real-time-collaborative-editing/05-08-SUMMARY.md) (implementation commits, 90-case browser gate and retained failures). Continue Plan 05-09; whole-phase acceptance remains open.
 
-
 ## Plan 05-09 diagnostic checkpoint — 2026-10-16
 
 Committed preview/roster improvements at `6d4f853` and deterministic held-poll expiry correction at `53a5fb7`. Final isolated server 443/443, client 310/310 and both typechecks pass. A historical complete Chromium load pass is retained; the latest repeat fails with 43.06 seconds of server timer delay and connection expiry during round two. Firefox editor focus and WebKit heavy-load verification remain open. Renewed repair budget exhausted; await direction for correlated synchronous server/storage and inter-poll timing diagnosis. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (full evidence and limitations). Phase 5 remains in progress.
-
 
 ## Current disposition — 2026-10-16
 

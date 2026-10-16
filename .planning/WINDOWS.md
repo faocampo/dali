@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 10
+open_count: 12
 waived_count: 2
 fixed_count: 10
-total_count: 22
-last_updated: 2026-09-27T22:47:12.877Z
+total_count: 24
+last_updated: 2026-10-16T18:42:13.611Z
 ---
 
 # Broken Windows Ledger
@@ -37,6 +37,8 @@ last_updated: 2026-09-27T22:47:12.877Z
 | 20 | 04 | unrun-verify | scripts/recovery-drill.mjs |  | 04-15-02 local Kubernetes API recovery passed; independent physical failure-domain and production retention capacity acceptance remain open. | waived | User postponed independent storage and capacity validation on 2026-09-27 to backlog 999.6. Deferred from active Phase 4 acceptance; validation remains unverified. | 2026-09-26T20:58:18.534Z | 2026-09-27T15:12:32.805Z |
 | 21 | 04 | unrun-verify | tests/backup-fence.spec.ts |  | 04-15-03 real backup-freshness HTTP rejection and exact replay passed in Chromium, Firefox and WebKit with a simulated 24-hour scheduler interval. | fixed |  | 2026-09-26T20:58:18.675Z | 2026-09-27T14:54:16.154Z |
 | 22 | 04 | unmet-truth | src/canvas/account/board-workspace.ts |  | Fixed cold restored Viewer initialization: complete synthetic frame/image defaults and ignore native title synchronization through service-owned metadata. tests/restored-viewer.spec.ts @04-15-22 passes in Chromium, Firefox and WebKit (3 tests, six board scenarios, zero skipped), including native content/images, no runtime errors, HTTP 403 write rejection and exact unchanged server state. | fixed |  | 2026-09-27T15:03:54.812Z | 2026-09-27T22:47:12.877Z |
+| 23 | 05 | unmet-truth | tests/collaboration-presence.spec.ts | 128 | E1 roster right edge measured 1074.5625px at 640px viewport in final ordinary regression; task 05-09-02 incomplete. | open |  | 2026-10-16T18:42:07.049Z |  |
+| 24 | 05 | unrun-verify | .planning/phases/05-real-time-collaborative-editing/05-09-PLAN.md |  | Final ordinary browser regression stopped on E1 overflow after 220 passes and one failure; 2470 selected cases not run. Task02 and human acceptance remain incomplete. | open |  | 2026-10-16T18:42:13.611Z |  |
 
 ````json
 [
@@ -314,6 +316,32 @@ last_updated: 2026-09-27T22:47:12.877Z
     "reason": "",
     "recorded_at": "2026-09-27T15:03:54.812Z",
     "resolved_at": "2026-09-27T22:47:12.877Z",
+    "milestone": null
+  },
+  {
+    "id": 23,
+    "kind": "unmet-truth",
+    "phase": "05",
+    "file": "tests/collaboration-presence.spec.ts",
+    "line": 128,
+    "description": "E1 roster right edge measured 1074.5625px at 640px viewport in final ordinary regression; task 05-09-02 incomplete.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-10-16T18:42:07.049Z",
+    "resolved_at": null,
+    "milestone": null
+  },
+  {
+    "id": 24,
+    "kind": "unrun-verify",
+    "phase": "05",
+    "file": ".planning/phases/05-real-time-collaborative-editing/05-09-PLAN.md",
+    "line": null,
+    "description": "Final ordinary browser regression stopped on E1 overflow after 220 passes and one failure; 2470 selected cases not run. Task02 and human acceptance remain incomplete.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-10-16T18:42:13.611Z",
+    "resolved_at": null,
     "milestone": null
   }
 ]
