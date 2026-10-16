@@ -545,7 +545,11 @@ export function getCanvasRuntime(options?: AccountWorkspaceOptions): Promise<Can
       if (current && blocked) current.store.readonly = true;
       else if (current && recoveryState === 'saved' && scope?.role !== 'viewer') current.store.readonly = false;
       publish({ ...scope!, canWrite: !blocked && initial.role !== 'viewer', recoveryState: storagePaused ? 'storage-paused' : recoveryState, storageFailure: storagePaused ? scope?.storageFailure : undefined, stalled });
-      if (recoveryState === 'denied' && current && error instanceof SourceAccessError) {
+      // A read-only recovery check reports denied writes even when this same
+      // Viewer still has read access. Preserve its mounted inspection/export
+      // UI; only an actual role transition or access loss replaces the canvas.
+      if (recoveryState === 'denied' && current && error instanceof SourceAccessError &&
+          (!error.role || error.role !== authorizedDescriptor.summary.role)) {
         suspendAccessScope('authorization'); options.onAuthorizationLost?.(error);
       }
       if (recoveryState === 'expired') void interruptSession();

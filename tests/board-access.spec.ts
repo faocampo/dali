@@ -206,7 +206,7 @@ test('@03-06-01 image loading missing retry and lost authorization clear protect
   // the intentional revoke, while retaining the global runtime collector.
   expectErrors.push('console: Error: Account source is stale');
   revocationInjected = true; phase = 'denied'; await page.reload();
-  await expect(page.getByRole('heading', { name: "You don't have access to this board" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your access to this board has been removed', exact: true })).toBeVisible();
   await expect(page.locator('editor-host')).toHaveCount(0); await expect(page.locator('img[src^="blob:"]')).toHaveCount(0);
   expect(await page.locator('body').innerText()).not.toContain('Image access canary');
   await Promise.all(cancellationReads);
