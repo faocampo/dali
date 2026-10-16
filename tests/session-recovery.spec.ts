@@ -350,7 +350,11 @@ for (const scenario of [
       Object.assign(window, { recoveryNativeMounts: mounts.size });
     }).observe(document, { childList: true, subtree: true });
   });
-  await board(page); await page.getByRole('button', { name: 'Add mind map', exact: true }).click(); await page.keyboard.type('Native focus canary');
+  await board(page);
+  // Keep genuine local work pending so this scenario exercises replay and its
+  // acknowledgment barrier even when normal document writes complete quickly.
+  await page.route('**/docs/*/push', route => route.fulfill({ status: 503, json: { code: 'SYNTHETIC_OFFLINE' } }));
+  await page.getByRole('button', { name: 'Add mind map', exact: true }).click(); await page.keyboard.type('Native focus canary');
   if (scenario.name !== 'at end') await page.locator('edgeless-shape-text-editor').evaluate((el, range) => (el as HTMLElement & { inlineEditor: { setInlineRange(range: { index: number; length: number }): void } }).inlineEditor.setInlineRange(range), scenario.range);
   const selectionState = () => page.locator('edgeless-shape-text-editor').evaluate(el => {
     const inline = (el as HTMLElement & { inlineEditor: {
@@ -363,7 +367,8 @@ for (const scenario of [
   });
   const expectedSelection = { inline: scenario.range, native: scenario.range, selected: scenario.selected };
   await expect.poll(selectionState).toEqual(expectedSelection);
-  await expire(page); const pending = await records(page);
+  await expect.poll(async () => (await records(page)).length).toBeGreaterThan(0);
+  await expire(page); const pending = await records(page); expect(pending.length).toBeGreaterThan(0);
   await page.getByRole('dialog').evaluate(el => { el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '未' })); el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, inputType: 'insertCompositionText', data: '未承認' })); el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '未承認' })); });
   await page.keyboard.press('Escape'); expect(await records(page)).toEqual(pending);
   let release!: () => void; const barrier = new Promise<void>(resolve => { release = resolve; }); let received = false;
