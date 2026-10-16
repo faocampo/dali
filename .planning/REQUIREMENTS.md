@@ -189,3 +189,6 @@ User scope decisions supersede earlier research proposals, particularly the defe
 *Last updated: 2026-09-25 after Phase 3 acceptance; 14 requirements complete, 28 pending, with actual-provider and spoken assistive-technology acceptance explicitly deferred.*
 
 **Phase 4 acceptance (2026-09-29):** User accepted Phase 4 as validated on 2026-09-29 and explicitly deferred the remaining WebKit Save Details runtime-error fix to backlog 999.7. The observed full run remains 2,051/2,052 passed, one failed, zero skips/retries; this is acceptance with an explicit exception. Independent storage/capacity remains deferred to 999.6.
+
+
+**Approved load-validation deferral (2026-10-16):** The remaining high-concurrency collaboration stability and cross-browser load checks are parked in backlog 999.9 by user direction. Local resource contention is suspected, not established. Preserve existing failures and the earlier complete Chromium pass. Continue ordinary functional/UI acceptance; no full 20-user cross-browser or whole-phase validation is asserted by this disposition.

@@ -1,0 +1,93 @@
+# Plan 05-09 execution evidence
+
+## Status
+
+In progress. Plan 05-08 prerequisite is complete at `101bb77`, documented at `a201f88`. Phase 5 acceptance remains open. No production capacity claim follows from local synthetic tests.
+
+## Task 05-09-01 tracer
+
+Created `tests/collaboration-load.spec.ts` (20 distinct signed OIDC accounts, native object edits, durable document comparison, cold service restart and an additional authorized account) and `tests/collaboration-ui.spec.ts` (compact roster keyboard/reduced-motion tracer).
+
+Supporting fixture changes expose signed synthetic identity claims and test-process IPC metrics. The durability child samples process RSS, heap, concurrent HTTP requests and HTTP writable-buffer bytes. These are test observations, not production instrumentation or a complete internal queue model.
+
+Initial Chromium result: 1 passed, 1 failed. The compact 320 CSS-pixel roster passed. The load test reached all 20 participants, completed round one, then timed out comparing transient mind-map widths in round two. No unexpected browser errors were collected. The test had frozen author geometry before deferred text measurement/layout completed. The corrected observation requires matching final text, changed movement bounds, all renderer states and all document hashes. No product code changed for this correction. Original failed evidence is retained separately from the retry.
+
+Both static checks passed after the first tracer correction. Retry in progress; no load acceptance yet.
+
+## Remaining gates
+
+- Leading Chromium load tracer including durable equality and cold reopening.
+- Expanded E1–E6 UI matrix, all three browser engines and complete regression.
+- Explicit user acceptance of Phase 5 after reviewing evidence and exercising the required flows.
+
+Prior accepted native 200% browser zoom remains user evidence. Any automated viewport dimensions are CSS-pixel layout coverage only. Independent storage/capacity, actual-provider and spoken assistive-technology deferrals remain unchanged.
+
+## Retained diagnostic and second repair
+
+The corrected tracer retry reached 20 participants but timed out on full-document hash agreement in round two; one browser reported HTTP 500. A diagnostic run completed all three coordinated editing rounds and admitted/edited with participant 21, then timed out comparing document hashes. Its server diagnostics located repeated HTTP 500 responses at the synthetic proxy's built CSS asset route (`fetch failed`). The timeout is not proof of persistent content divergence: the attempted diagnostic document reads also timed out, so no document differences were established.
+
+Two focused transport tests failed before correction: 21 requests for the same immutable asset caused 21 upstream reads, and an upstream 503 was returned as 200. The fixture now coalesces successful hashed build assets with a 32 MiB / 128-entry lifetime bound, keeps HTML/dev modules fresh, preserves upstream status and avoids caching failures. Both focused tests pass. Client and server typechecks pass after correcting the new test's ESM import extension. This is the second bounded tracer repair; final retry is pending. It does not weaken strict browser errors or canvas/durable equality checks.
+
+Measurements printed by unsuccessful runs (including slow round convergence) are diagnostic observations, not accepted performance results. Cold restart and all-account reopening remain unverified for this new 20-participant scenario.
+
+## Final bounded retry and checkpoint
+
+Final Chromium retry: **1 passed, 1 failed (4.9 minutes)**. Compact roster keyboard/reduced-motion test passed again. The load tracer completed rounds one and two, then failed the 30-second renderer-convergence predicate in round three. **No unexpected browser errors** occurred; the synthetic asset HTTP 500 did not recur. Failure-time snapshots from all 20 accounts have identical complete blocks JSON. Inspection confirms all 15 movement targets reached the third-round translation and all five mind-map labels contain round-three text. This distinguishes retained shared state from the failed native-renderer timing assertion; it does not prove the renderer deadline or cold persistence.
+
+The 21st-user and cold-restart portions were not reached in the final retry. The preceding diagnostic run admitted and edited with account 21 but was still a failed run. No complete 20-user acceptance, latency percentile, full regression or Phase 5 acceptance is claimed.
+
+Bounded repair history: (1) replace frozen transient text widths with renderer/document convergence; (2) repair synthetic immutable-asset transport, verified with 2/2 focused server tests. Both static checks passed. The two-repair workflow limit is reached. Await user direction before further attempts. Recommended continuation: record each participant's native renderer properties alongside its matching Yjs state, identify the delayed object and pending layout/lease, then distinguish a render scheduling defect from local test-host pressure. Keep the complete 20-user, account-21 and real cold-restart checks.
+
+Current changes are uncommitted. Existing unrelated README/roadmap overview and new user documentation are preserved. Plan 05-08 remains complete at its recorded commits.
+
+## Authorized continuation — 2026-10-15
+
+User explicitly authorized continued diagnosis and all executable checks. Instrumented retry captured the failed renderer comparison: some participants still read rounded mind-map widths while others read the subsequent measured widths. Failure-time follow-up captures show every renderer matching its shared document and all documents equal. The new evidence locates the delay in settling/delivery, without establishing persistent corruption.
+
+Inspection found optional full-board preview jobs could overlap within every editor after shared updates. A controlled scheduler test reproduced three renders starting before the first completed. The repair serializes preview work, coalesces edits to the latest revision, preserves stale/disposed checks and keeps preview errors separate from document acknowledgement. Scheduler tests 2/2 and both static checks pass. The original 20-user acceptance contract is being rerun without widening tolerances or removing checks.
+
+## Continued diagnosis outcome — 2026-10-15
+
+The serialized-preview retry passed round one then failed document convergence in round two. Additional transport/visible-status instrumentation captured failed saves and three rejected live polls. An isolation-only build with thumbnail generation disabled reached matching renderer properties and complete document hashes, but its final observation arrived after the 30-second polling deadline. That diagnostic build is not acceptance evidence; its temporary switch was removed.
+
+The plan specifies bounded measured convergence without a 30-second latency threshold. The second renewed repair uses a 120-second convergence window while retaining content, save, strict browser-error, account-21 and cold-restart assertions. The normal-thumbnail final run passed all three 20-account editing rounds (approximately 46.4, 69.1 and 116.1 seconds including coordinated input, derived layout, polling and save checks). These are failed-run observations, not accepted latency percentiles.
+
+The final run failed at the 21-person roster assertion. Account 21 authenticated and opened the board; all 21 captured complete documents matched. All original 20 participants showed Disconnected / Reconnect, and captured server responses were HTTP 409 with CONNECTION_EXPIRED. Their last successful poll deliveries and rejection deliveries were roughly 57 seconds apart. The broker's connection timeout is 30 seconds. This establishes the immediate failure mechanism; it does not distinguish client scheduling delay, server event-loop delay or host suspension/pressure. Cold restart was not reached. No content loss was demonstrated.
+
+The renewed repair attempts (preview serialization and bounded convergence measurement) are exhausted under the node-repair workflow. Recommended next investigation: instrument client poll round trips and server event-loop delay together, then address the measured cause while retaining authorization fencing. Do not extend connection lifetime or silently reconnect pending edits as a workaround. Task 01, the full regression and human Phase 5 acceptance remain open.
+
+Client unit suite: 310/310 passed. Both typechecks passed. Server unit suite: 439/439 passed (23 files); whitespace check passed. Changes remain uncommitted; unrelated documentation is preserved.
+
+## Timing diagnosis authorized — 2026-10-16
+
+User authorized continued automatic checks. Added bounded browser timer/long-task observations, request timing and server interval-delay sampling to test-only instrumentation. Running the complete normal-thumbnail Chromium tracer; connection lifetime and authorization policy remain unchanged.
+
+Timing reproduction: normal build reported about 146 seconds of server timer delay, versus under 7 seconds in browser timer delays; strict HTTP 409 expiry errors failed the run before cold restart. CPU profiling remained test-only and wrote raw artifacts outside the repository. A subsequent profiled run retained 21 connected participants but failed the extra-edit convergence deadline. Its profile attributed approximately 33 seconds of sampled inclusive time to roster delivery, including 30 seconds in member lookup; instrumentation sampling accounted for about 1.5 seconds. Profile timings are diagnostic and include sampling limitations.
+
+Repair 1 reused the roster identity prepared statement, preserving fresh rows. A regression failed before the fix and passes with immediate grant downgrade/revocation checks. The next normal run completed three rounds in about 34.2/47.9/41.2 seconds but still recorded a 43.8-second server timer delay and connection expiration.
+
+Repair 2 batches active roster identities into one bound SQL query per delivery, instead of one query per participant. Scalar presence publication remains freshly authorized. A 20-account unit regression covers one fresh batch, foreign-board isolation, viewer decoration and immediate revoked-connection removal. Focused collaboration/presence/access suites pass 51/51 and both typechecks pass. Full normal Chromium tracer and compact UI are running. All required convergence, strict runtime-error and cold-restart assertions remain. Extra-edit convergence now uses the same bounded 120-second window as initial rounds.
+
+Final Chromium after batching: **2/2 passed in 4.3 minutes**, with no required skips/retries or unexpected browser errors. Twenty authenticated accounts performed 60 native edits across three rounds; account 21 joined and performed edit 61. Every account matched rendered content and full document state, authoritative SQLite matched, then the real service was killed/restarted and all 21 fresh account contexts reopened matching content and image bytes. Compact roster keyboard/reduced-motion check passed. Three round-level convergence samples yielded p50 41.36 seconds / p95 58.80 seconds (input and layout included); these are local synthetic workload observations. Peak sampled server timer delay was 10.14 seconds.
+
+Full client 310/310, serialized server 441/441, and both typechecks pass. Cross-browser load/UI verification is running. This completes the leading Chromium tracer obligations; UI matrix/full regression and explicit Phase 5 acceptance remain open.
+
+## Cross-browser expansion and held-poll regression
+
+Committed the independently verified preview/roster performance work at `6d4f853`. First Firefox/WebKit expansion: 2 compact-UI passes and 2 load failures. Both primary failures were a reservation wait expiring before mouse positioning completed; asynchronous rejection then interfered with diagnostics/teardown. Firefox also recorded native graphics diagnostics, retained without suppression. The fixture now awaits mouse positioning before registering the reservation wait, observes mouse-down and response together, and applies a load-only 60-second reservation wait (ordinary interaction checks retain 10 seconds).
+
+A subsequent Chromium repeat again reached account 21 but reported connection expiry and a 44.7-second server timer delay. Thus the earlier complete pass is retained, while reliable load acceptance remains open. A deterministic server regression reproduces the underlying expiry case by advancing the injected connection clock 31 seconds while an authorized HTTP poll remains open: prior code returns 409. Proposed/coded correction holds that connection while the server owns the poll, releases on completion/close, keeps idle expiry and immediate explicit revocation, and retains reauthorization on each delivery. Focused validation is in progress. No phase acceptance is claimed.
+
+The held-poll regression failed with HTTP 409 before the correction and passes afterward. Independent focused verification: 53/53, including idle expiry, explicit disconnect and revocation. An overlapping server/browser run produced 18 timeout failures and is retained as failed evidence. The old browser run was interrupted and its owned process tree terminated; no unrelated applications were stopped. Subsequent isolated focused run completed in 7.39 seconds.
+
+Final isolated Chromium with held-poll correction: **1 passed / 1 failed (4.6 minutes)**. Compact roster passes. Load fails during round two waiting 60 seconds for reservation; diagnostics record approximately 43.06 seconds of server timer delay and CONNECTION_EXPIRED responses. The correction covers the deterministic open-poll case but does not establish reliable 20-user operation across inter-poll gaps. The earlier full Chromium pass remains historical evidence, superseded for current acceptance by this failed repeat. Cold restart was not reached in the final run.
+
+Cross-browser limits: the first Firefox/WebKit run passed both compact-UI checks but failed both load checks. After fixing premature response-wait handling, Firefox failed native mind-map editor focus in round one (19 successful reservation responses, no rejected API requests). WebKit's subsequent slow load was interrupted before completion while a newer server correction was being prepared. Neither engine has current full load acceptance.
+
+The renewed bounded repair/verification gate is reached. Next investigation must separate server synchronous execution/storage delay and inter-poll transport gaps using correlated low-level timings or an isolated load runner. No timeout-policy waiver, infrastructure capacity guarantee, full regression, or Phase 5 acceptance is claimed.
+
+Final isolated regression after the held-poll fix: **443/443 server tests** across 23 files passed, followed by both typechecks. Client product source remains at its verified **310/310** result. Held-poll correction committed as `53a5fb7`; preview/roster corrections are `6d4f853`. No test processes remain running. Load and UI diagnostic fixtures remain uncommitted; unrelated documentation is preserved.
+
+## User disposition — 2026-10-16
+
+User requested parking the remaining issue and moving on, citing suspected local computing-resource limits. Captured backlog 999.9 for high-concurrency expiry/server-delay diagnosis and Firefox/WebKit load verification. The prior await-direction checkpoint is superseded. Continue Plan 05-09 task 02 with ordinary functional/UI coverage; load reruns are deferred. Preserve the unverified status of the full load gate and obtain human phase acceptance after remaining active work.

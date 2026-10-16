@@ -263,7 +263,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
   4. When an owner revokes access, the affected member's active and reconnected sessions cannot continue unauthorized reads or writes, including direct synchronization and image requests and attempted queued writes. (COL-04)
   5. Participants can concurrently edit a mind map and later save and reopen it with its hierarchy and content intact. (MIND-05)
 
-**Plans**: 7/9 plans executed in 9 sequential waves
+**Plans**: 8/9 plans executed; Plan 05-09 continues with high-concurrency validation deferred to 999.9
 **Wave 1**
 - [x] 05-01-PLAN.md — Live native editing tracer
 
@@ -289,7 +289,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 - [x] 05-08-PLAN.md — Concurrent mind-map integrity
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 05-09-PLAN.md — Cross-browser collaboration acceptance
+- [ ] 05-09-PLAN.md — Functional/UI acceptance; high-concurrency stability and load verification deferred by user to 999.9
 
 **Cross-cutting constraints:**
 - D-05: Implement the approved decision in 05-CONTEXT.md through this slice and its behavioral tests.
@@ -630,3 +630,17 @@ Plans:
 Plans:
 
 Repair delivered within existing Phase 5 execution; no standalone phase plan was invented.
+
+### Phase 999.9: High-concurrency collaboration stability and cross-browser load validation (BACKLOG)
+
+**Goal:** Diagnose and resolve intermittent connection expiry/server delays under the 20-account native-browser workload, and complete Firefox/WebKit load verification on a suitably provisioned runner.
+**Requirements:** Deferred load-validation portion of COL-01, COL-02, COL-03 and MIND-05; preserve authorization and recovery guarantees.
+**Plans:** 0 plans
+**Disposition:** User explicitly parked the remaining issue on 2026-10-16 and authorized moving on. Local resource contention is the user's suspected explanation; causation remains unconfirmed. This load gate no longer blocks remaining Phase 5 functional/UI work.
+**Evidence:** [05-09 execution record](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (historical Chromium success, failed repeats and browser limitations). Latest Chromium load failed after a 43.06-second server timer delay and connection expiry; compact UI passed. Firefox native editor focus remains unresolved and WebKit heavy load was interrupted. Earlier complete Chromium success includes 21 participants and cold restart. Fixes `6d4f853` and `53a5fb7` remain in place; server 443/443, client 310/310 and both typechecks passed.
+**Resume trigger:** Explicit stabilization work on an isolated or adequately provisioned runner with correlated server, storage, browser and inter-poll timing.
+**Acceptance:** Reproduce and distinguish host contention from application defects, resolve any remaining defects, and pass native 20-account editing plus account 21, convergence, acknowledged content/image persistence and cold reopen in all three engines. Retain strict error checks and failed evidence. Do not silently lengthen connection expiry or replay denied edits.
+**Scope:** The separate 28-state UI coverage, ordinary functional regression and human Phase 5 acceptance remain active; this deferral does not mark those checks passed.
+
+Plans:
+- [ ] TBD (promote with $gsd-review-backlog when ready)
