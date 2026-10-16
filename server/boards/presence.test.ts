@@ -67,3 +67,14 @@ it('resolves each roster in one fresh batch and removes newly revoked accounts',
   expect(roster.find(person => person.accountId === 'member-1')).toMatchObject({ name: 'Updated', role: 'viewer', cursor: null, selection: [] });
   expect(broker.list().filter(connection => connection.boardId === 'board')).toHaveLength(19);
 });
+
+it('holds only active polls and retains idle expiry and explicit disconnection', () => {
+  let clock = 0; const broker = new CollaborationBroker(() => clock);
+  const active = broker.connect('board', 'active', 'one'); const idle = broker.connect('board', 'idle', 'two');
+  const release = broker.holdPoll(active); clock = 40000;
+  expect(broker.find(active.id, 'board', 'active')).toBe(active); expect(broker.find(idle.id, 'board', 'idle')).toBeUndefined();
+  release(); clock += 29999; expect(broker.find(active.id, 'board', 'active')).toBe(active);
+  clock++; expect(broker.find(active.id, 'board', 'active')).toBeUndefined();
+  const revoked = broker.connect('board', 'revoked', 'three'); const finish = broker.holdPoll(revoked);
+  broker.disconnect(revoked); finish(); expect(broker.find(revoked.id, 'board', 'revoked')).toBeUndefined();
+});

@@ -7,6 +7,7 @@ const CONNECTION_TIMEOUT = 30_000;
 const MAX_OBJECTS = 10_000;
 /** Ephemeral fencing state. Durable document receipts remain in SQLite. */
 export class CollaborationBroker {
+  private heldPolls = new Set<LiveConnection>();
   private connections = new Map<string, ConnectionState>();
   private reservations = new Map<string, Reservation>();
   private objects = new Map<string, Map<string, string>>();
@@ -29,6 +30,16 @@ export class CollaborationBroker {
     const state = this.connections.get(connection.id);
     if (state?.connection !== connection) throw new Error('Connection expired');
     state.seen = this.now();
+  }
+  /** A server-held HTTP poll is active transport even if its timer is delayed. */
+  holdPoll(connection: LiveConnection): () => void {
+    this.touch(connection); this.heldPolls.add(connection);
+    let released = false;
+    return () => {
+      if (released) return; released = true; this.heldPolls.delete(connection);
+      const state = this.connections.get(connection.id);
+      if (state?.connection === connection) state.seen = this.now();
+    };
   }
   find(id: string, boardId: string, accountId: string): LiveConnection | undefined {
     this.sweep();
@@ -113,9 +124,9 @@ export class CollaborationBroker {
   disconnect(connection: LiveConnection) {
     if (this.connections.get(connection.id)?.connection !== connection) return;
     this.releaseAll(connection);
-    this.connections.delete(connection.id);
+    this.connections.delete(connection.id); this.heldPolls.delete(connection);
   }
   private sweep() {
-    for (const state of this.connections.values()) if (this.now() - state.seen >= CONNECTION_TIMEOUT) this.disconnect(state.connection);
+    for (const state of this.connections.values()) if (!this.heldPolls.has(state.connection) && this.now() - state.seen >= CONNECTION_TIMEOUT) this.disconnect(state.connection);
   }
 }

@@ -366,6 +366,15 @@ describe('authenticated live collaboration', () => {
     const denied = await app.inject({ method: 'POST', url: `/api/boards/${foreign.summary.id}/live/connect`, headers: headers('viewer'), payload: { tabId: randomUUID() } });
     expect(denied.statusCode).toBe(404);
   });
+  it('keeps an open authorized poll alive across a delayed server heartbeat', async () => {
+    const open = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/connect`, headers: headers('viewer'), payload: { tabId: randomUUID() } });
+    const state = open.json();
+    const pending = app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/poll`, headers: headers('viewer'), payload: { connectionId: state.connectionId, revision: state.revision, epoch: state.epoch, waitMs: 1000 } }).then(r => r);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    // The server has not serviced its heartbeat while this HTTP request stays open.
+    clock += 31000;
+    expect((await pending).statusCode).toBe(200);
+  });
   it('@05-01-02 reauthorizes a held response after access revocation', async () => {
     const open = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/connect`, headers: headers('viewer'), payload: { tabId: randomUUID() } });
     const state = open.json();

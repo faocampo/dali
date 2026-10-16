@@ -192,6 +192,7 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
     if (typeof waitMs !== 'number' || !Number.isFinite(waitMs) || waitMs < 0 || waitMs > 20000) return reply.code(400).send({ code: 'INVALID_WAIT' });
     if (polling.has(connection)) return reply.code(409).send({ code: 'POLL_ALREADY_ACTIVE' });
     polling.add(connection);
+    const releaseHeartbeat = broker.holdPoll(connection);
     const deadline = Date.now() + waitMs;
     try {
     while (!reply.raw.destroyed) {
@@ -214,7 +215,7 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
       });
     }
     broker.disconnect(connection);
-    } finally { polling.delete(connection); }
+    } finally { releaseHeartbeat(); polling.delete(connection); }
   });
   for (const action of ['release', 'disconnect'] as const) app.post<{ Params: Params; Body: { connectionId?: unknown; token?: unknown } }>(`/api/boards/:boardId/live/${action}`, {
     bodyLimit: 4096, onRequest: async (request, reply) => { requireMutation(request, reply, config, ['application/json']); },
