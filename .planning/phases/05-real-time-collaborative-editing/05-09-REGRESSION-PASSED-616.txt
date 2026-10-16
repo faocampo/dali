@@ -1,0 +1,617 @@
+# Verified passing cases from unchanged-product serial runs.
+[dev] › access-boundaries.spec.ts:7:1 › operation receipts reauthorize revoked resources and reject wrong-kind import IDs @03-12-receipts
+[dev] › access-boundaries.spec.ts:32:1 › staging, operation replay, current role and commit-time denial preserve reconciliation @03-12-transactions
+[dev] › access-boundaries.spec.ts:102:1 › @03-12-smoke independent role/resource canaries preserve owner state on every denial
+[dev] › accessibility-access.spec.ts:33:1 › @03-12-smoke recovery dialog contains focus and keeps actions visible at 490 and 1404px
+[dev] › accessibility-access.spec.ts:53:1 › rendered contrast, 44px targets and fifty long library/sharing rows fit both viewports @03-12-ui
+[dev] › accessibility-access.spec.ts:128:1 › real history navigation revalidates revoked board access and reports BFCache outcome @03-12-bfcache
+[dev] › account-workspace.spec.ts:39:1 › @03-05-02 destination staging reserves one content document without changing its source
+[dev] › account-workspace.spec.ts:61:1 › @03-05-01 authorized native workspace edits survive disposal and fresh reopen
+[dev] › account-workspace.spec.ts:83:1 › @03-05-02 images nested formatted collapsed maps history and native export survive reopen
+[dev] › account-workspace.spec.ts:98:1 › @03-05-02 viewer authoritative load navigation export reload and double disposal emit zero writes
+[dev] › account-workspace.spec.ts:131:1 › @03-05-02 failed opens retry late responses abort and injected foreign subdocs cannot expose a runtime
+[dev] › account-workspace.spec.ts:139:1 › @03-05-02 two signed identities repeatedly alternate without foreign document or cached text fallback
+[dev] › authentication.spec.ts:9:1 › @library-compact external accounts are rejected while approved internal members can sign in
+[dev] › authentication.spec.ts:21:1 › @03-02-01 UI-AUTH-loading keeps protected content unmounted until session validation
+[dev] › authentication.spec.ts:34:1 › @03-02-02 D-04 persistent session survives a real browser process restart
+[dev] › authentication.spec.ts:60:1 › @03-02-02 callback rejection stays on a recoverable error and retries real provider sign-in
+[dev] › authentication.spec.ts:71:1 › @03-02-02 signed provider token with tampered nonce is rejected without account exposure
+[dev] › authentication.spec.ts:85:1 › @03-02-02 expired browser cookie denies the real session endpoint
+[dev] › authentication.spec.ts:96:1 › @03-02-02 absolute UI expiry clears account content and offers deliberate reauthentication
+[dev] › authentication.spec.ts:107:3 › @03-02-02 D-01 signed provider restores ?board=synthetic-board
+[dev] › authentication.spec.ts:107:3 › @03-02-02 D-01 signed provider restores ?new=1
+[dev] › authentication.spec.ts:124:1 › @03-02-02 AUTH-01 empty configuration error is recoverable without mounting protected content
+[dev] › authentication.spec.ts:133:1 › @03-02-01 ordinary entry signs in through OIDC and explicit logout stays signed out
+[dev] › backup-fence.spec.ts:8:1 › @04-15-03 real backup freshness rejection preserves edits and images through simulated maintenance then exactly acknowledges recovery
+[dev] › board-access.spec.ts:27:1 › @03-06-02 two New commands create distinct private tabs and preserve the source board
+[dev] › board-access.spec.ts:59:1 › blocked popup and interrupted creation › @03-06-02 blocked popup retry reconciles one committed destination without touching source
+[dev] › board-access.spec.ts:84:1 › @03-06-02 valid new intent survives OIDC and reload reconciles the same operation
+[dev] › board-access.spec.ts:97:1 › @03-06-01 authorized deep link mounts native editing and cold reopen retains acknowledged content
+[dev] › board-access.spec.ts:125:1 › @03-06-01 loading blank board gates mutations and native history publishes acknowledged preview
+[dev] › board-access.spec.ts:166:1 › native source authorization rejection › @03-06-01 image loading missing retry and lost authorization clear protected pixels
+[dev] › board-access.spec.ts:218:1 › @03-03-01 private creates have independent IDs and idempotent operation results
+[dev] › board-access.spec.ts:241:1 › @03-03-01 BOARD-01 empty creates server-confirmed default and named cards without local authority
+[dev] › board-access.spec.ts:276:1 › @03-03-01 @03-06-01 D-05 D-13 foreign target and library conceal canary and preserve owner descriptor
+[dev] › board-access.spec.ts:304:1 › lost create response › @03-03-01 uncertain create response reconciles operation before any second create
+[dev] › board-actions.spec.ts:37:1 › @CR-01 rejected malformed root still opens in the native account editor
+[dev] › board-actions.spec.ts:50:47 › @CR-02 @CR-07 owner editable download restores a private copy through the file picker
+[dev] › board-actions.spec.ts:50:47 › @CR-02 @CR-07 editor editable download restores a private copy through the file picker
+[dev] › board-actions.spec.ts:113:43 › @CR-03 active duplicate preserves visible pending edits with failed pushes
+[dev] › board-actions.spec.ts:113:43 › @CR-03 active duplicate preserves visible pending edits with held pushes
+[dev] › board-actions.spec.ts:136:44 › @CR-02 archive import rejects stale role before publication
+[dev] › board-actions.spec.ts:136:44 › @CR-02 archive import rejects stale account before publication
+[dev] › board-actions.spec.ts:159:1 › @CR-05 acknowledged rename follows authoritative recent order including ties
+[dev] › board-actions.spec.ts:171:1 › @CR-05 duplicate retains Shared with me membership without the private owner copy
+[dev] › board-actions.spec.ts:182:1 › @03-08-01 Unicode rename blank bounds acknowledgment and named safe-focus deletion
+[dev] › board-actions.spec.ts:202:1 › @03-08-01 visible role controls and crafted denials preserve canary content
+[dev] › board-actions.spec.ts:220:1 › @03-08-01 lost rename response reconciles one result and failure retains draft and source
+[dev] › board-actions.spec.ts:236:1 › @CR-10 authoritative rename rejection permits a corrected new intent
+[dev] › board-actions.spec.ts:255:3 › @CR-10 @CR-11 duplicate retains one operation through truncated bodies and dismissal attempts
+[dev] › board-actions.spec.ts:255:3 › @CR-10 @CR-11 duplicate retains one operation through interrupted bodies and dismissal attempts
+[dev] › board-actions.spec.ts:255:3 › @CR-10 @CR-11 rename retains one operation through truncated bodies and dismissal attempts
+[dev] › board-actions.spec.ts:255:3 › @CR-10 @CR-11 rename retains one operation through interrupted bodies and dismissal attempts
+[dev] › board-actions.spec.ts:255:3 › @CR-10 @CR-11 delete retains one operation through truncated bodies and dismissal attempts
+[dev] › board-actions.spec.ts:255:3 › @CR-10 @CR-11 delete retains one operation through interrupted bodies and dismissal attempts
+[dev] › board-actions.spec.ts:333:1 › @03-08-01 native map image duplicate has fresh identities private ownership and byte-stable source after disposal
+[dev] › board-actions.spec.ts:376:1 › @03-08-02 inline naming is acknowledged composition-safe and responsive with account role and sharing
+[dev] › board-actions.spec.ts:407:1 › @03-08-02 long library rename labels and errors wrap within 490px without losing draft
+[dev] › board-actions.spec.ts:415:1 › @03-08-02 inline loading guards repeated commits and uncertain failure retains a correctable draft
+[dev] › board-actions.spec.ts:435:1 › @03-08-02 Viewer readable title account controls and Main Menu preserve role restrictions at 490px
+[dev] › board-library.spec.ts:84:1 › @library-compact actions stay compact and support keyboard, dismissal and dialog return focus
+[dev] › board-library.spec.ts:110:1 › @library-compact top-bar Import and account fit desktop and narrow screens
+[dev] › board-library.spec.ts:142:1 › @UI-X2 unknown creation keeps its receipt and opens the acknowledged private board
+[dev] › board-library.spec.ts:160:1 › @UI-X4 library heading receives route focus while refresh and filters keep their focus
+[dev] › board-library.spec.ts:167:1 › @03-03-02 UI-HOME-empty every filter has usable copy and no foreign metadata
+[dev] › board-library.spec.ts:181:1 › @03-03-02 UI-HOME-populated BOARD-02 roles pending and all filter ordering are authoritative
+[dev] › board-library.spec.ts:203:1 › @03-03-02 UI-HOME-loading and error clear stale cards, retain filter and recover
+[dev] › board-library.spec.ts:219:1 › @03-03-02 UI-HOME-partial missing role or identity blocks actionable cards until refresh
+[dev] › board-library.spec.ts:229:1 › @03-03-02 UI-HOME-zero-one-many overflow and long Unicode names work at desktop and touch widths
+[dev] › board-library.spec.ts:256:1 › preview lifecycle › @03-03-02 protected previews reject denied and delayed generations and revoke object URLs
+[dev] › board-library.spec.ts:291:1 › preview lifecycle › @03-03-02 UI-HOME-partial denied preview keeps the authorized open action usable
+[dev] › board-roles.spec.ts:70:1 › @CR-07 Viewer import is disabled with an accessible reason and keyboard navigation preserves source
+[dev] › board-roles.spec.ts:89:1 › @CR-06 immediate rename updates all download names and decoded archive metadata
+[dev] › board-roles.spec.ts:103:1 › @CR-04 Viewer menu zoom and fit navigate without native or server mutations
+[dev] › board-roles.spec.ts:117:1 › @03-09-01 Viewer native keyboard clipboard drop and history preserve model and server while navigation works
+[dev] › board-roles.spec.ts:160:52 › @03-09-01 owner native creation typing styling collection history and clipboard remain writable
+[dev] › board-roles.spec.ts:160:52 › @03-09-01 editor native creation typing styling collection history and clipboard remain writable
+[dev] › board-roles.spec.ts:201:1 › @03-09-01 Viewer native shape drawing image properties groups connectors and map creation preserve each state
+[dev] › board-roles.spec.ts:261:1 › @03-09-02 Viewer decoded PNG and PDF preserve authorized map text image and board frame selection scopes
+[dev] › board-roles.spec.ts:285:52 › @03-09-02 owner editable archive retains map and image while server revoked role yields no artifact
+[dev] › board-roles.spec.ts:285:52 › @03-09-02 editor editable archive retains map and image while server revoked role yields no artifact
+[dev] › board-roles.spec.ts:296:1 › @03-09-02 denied image and identity change during image resolution produce no artifact
+[dev] › board-roles.spec.ts:317:1 › system Viewer creator retains Owner controls and owns an independent copy
+[dev] › board-sharing.spec.ts:78:51 › @UI-X1 POST retains its original sharing operation through busy and uncertain dismissal attempts
+[dev] › board-sharing.spec.ts:78:51 › @UI-X1 PATCH retains its original sharing operation through busy and uncertain dismissal attempts
+[dev] › board-sharing.spec.ts:78:51 › @UI-X1 DELETE retains its original sharing operation through busy and uncertain dismissal attempts
+[dev] › board-sharing.spec.ts:110:65 › receipt authorization loss › @UI-X1 receipt expired invalidates uncertain sharing without a second mutation
+[dev] › board-sharing.spec.ts:110:65 › receipt authorization loss › @UI-X1 receipt identity invalidates uncertain sharing without a second mutation
+[dev] › board-sharing.spec.ts:110:65 › receipt authorization loss › @UI-X1 receipt deleted invalidates uncertain sharing without a second mutation
+[dev] › board-sharing.spec.ts:130:1 › @UI-X1 uncertain removed row remains reconcilable after another row saves
+[dev] › board-sharing.spec.ts:149:1 › @03-07-01 owner grants pending Viewer access and revokes with acknowledgment
+[dev] › board-sharing.spec.ts:173:1 › @03-07-01 existing members default Viewer and link copy preserves grants
+[dev] › board-sharing.spec.ts:200:1 › @03-07-01 direct non-owner grant reads and mutations deny with unchanged owner state
+[dev] › board-sharing.spec.ts:232:1 › @03-07-02 UI-SHARE-empty partial keyboard and IME do not submit invalid recipients
+[dev] › board-sharing.spec.ts:256:1 › @03-07-02 UI-SHARE-loading ignores stale search responses and recovers search failure
+[dev] › board-sharing.spec.ts:274:1 › @03-07-02 UI-SHARE-error grant and revoke failures preserve state and reconcile before retry
+[dev] › board-sharing.spec.ts:295:1 › @03-07-02 owner control loss closes stale sharing and direct mutations preserve access
+[dev] › board-sharing.spec.ts:305:1 › @03-07-02 UI-SHARE-loading row isolation and lost-response reconciliation preserve acknowledged roles
+[dev] › board-sharing.spec.ts:320:33 › @03-07-02 UI-SHARE-zero-one-many 0 rows and long-text overflow at 490px
+[dev] › board-sharing.spec.ts:320:33 › @03-07-02 UI-SHARE-zero-one-many 1 rows and long-text overflow at 490px
+[dev] › board-sharing.spec.ts:320:33 › @03-07-02 UI-SHARE-zero-one-many 50 rows and long-text overflow at 490px
+[dev] › board-title.spec.ts:4:1 › inline title saves with Enter and survives reload without replacing canvas
+[dev] › board-title.spec.ts:21:1 › rapid acknowledged title edits retain keyboard focus between commits
+[dev] › board-title.spec.ts:35:1 › inline title cancels on Escape, rejects blanks, and saves on blur
+[dev] › board-title.spec.ts:48:1 › hand drags the viewport without changing objects and Select restores selection
+[dev] › board-title.spec.ts:68:1 › pending keyboard rename preserves focus moved into a new topic
+[dev] › board-title.spec.ts:94:1 › Saved waits for committed document revision before an immediate rename
+[dev] › canvas-arrangement.spec.ts:25:1 › modifier D duplicates the selected native model on each invocation
+[dev] › canvas-arrangement.spec.ts:39:3 › marquee selection applies left to distinct native models
+[dev] › canvas-arrangement.spec.ts:39:3 › marquee selection applies center-x to distinct native models
+[dev] › canvas-arrangement.spec.ts:39:3 › marquee selection applies right to distinct native models
+[dev] › canvas-arrangement.spec.ts:39:3 › marquee selection applies top to distinct native models
+[dev] › canvas-arrangement.spec.ts:39:3 › marquee selection applies center-y to distinct native models
+[dev] › canvas-arrangement.spec.ts:39:3 › marquee selection applies bottom to distinct native models
+[dev] › canvas-arrangement.spec.ts:39:3 › marquee selection applies distribute-x to distinct native models
+[dev] › canvas-arrangement.spec.ts:39:3 › marquee selection applies distribute-y to distinct native models
+[dev] › canvas-arrangement.spec.ts:67:1 › move, resize and layer controls change native bounds and order with undo
+[dev] › canvas-arrangement.spec.ts:102:1 › touching objects align without merging and nested groups retain descendants
+[dev] › canvas-arrangement.spec.ts:131:1 › single and locked selections disable arrangement and protect native geometry
+[dev] › canvas-arrangement.spec.ts:156:1 › canvas shortcuts preserve rich-text characters and deletion semantics
+[dev] › canvas-arrangement.spec.ts:177:1 › native contextual style controls persist the selected shape color
+[dev] › canvas-arrangement.spec.ts:192:1 › right-click opens object actions with keyboard dismissal outside the inspector
+[dev] › canvas-controls-accessibility.spec.ts:4:3 › canvas controls stay named and reachable at 1280
+[dev] › canvas-controls-accessibility.spec.ts:4:3 › canvas controls stay named and reachable at 390
+[dev] › canvas-editing.spec.ts:23:1 › native drawing tools create editable shapes, frames, arrows and freehand
+[dev] › canvas-editing.spec.ts:67:3 › formatted Unicode text and sticky notes preserve editing focus at 1280
+[dev] › canvas-editing.spec.ts:67:3 › formatted Unicode text and sticky notes preserve editing focus at 900
+[dev] › canvas-editing.spec.ts:99:1 › drawing palette stays on the left at both supported sizes
+[dev] › canvas-editing.spec.ts:113:1 › pointer-centered zoom and space or middle-button panning use native viewport
+[dev] › canvas-editing.spec.ts:142:1 › pasted HTML stays inert in native rich text
+[dev] › canvas-feedback.spec.ts:8:1 › connector plus creates and attaches a shape with undo
+[dev] › canvas-feedback.spec.ts:20:1 › fill transparency applies immediately and survives reload
+[dev] › canvas-feedback.spec.ts:46:1 › toolbar tooltips are visible on hover
+[dev] › canvas-feedback.spec.ts:51:1 › mind map creation keys work after canvas selection and menu focus
+[dev] › canvas-feedback.spec.ts:67:1 › text bounds shrink to the content after editing
+[dev] › canvas-interaction-refinements.spec.ts:8:39 › live thickness, enabled icons and clear frame action at 390px
+[dev] › canvas-interaction-refinements.spec.ts:8:39 › live thickness, enabled icons and clear frame action at 707px
+[dev] › canvas-interaction-refinements.spec.ts:8:39 › live thickness, enabled icons and clear frame action at 1456px
+[dev] › canvas-interaction-refinements.spec.ts:70:1 › automatic insertion avoids occupied viewport space and stays on top when full
+[dev] › canvas-interaction-refinements.spec.ts:105:1 › resize shows dimensions only for the active gesture
+[dev] › canvas-view.spec.ts:41:1 › View grid submenu and toggles support keyboard navigation and persist after reload
+[dev] › canvas-view.spec.ts:72:1 › dimensions and gaps update with drag, resize, multi-selection, zoom and pan without document writes
+[dev] › canvas-view.spec.ts:115:1 › hidden collapsed topics and offscreen neighbors never become distance targets
+[dev] › canvas-view.spec.ts:152:34 › View menu and Grid submenu fit a 390px viewport
+[dev] › canvas-view.spec.ts:152:34 › View menu and Grid submenu fit a 1280px viewport
+[dev] › canvas-view.spec.ts:171:1 › malformed or unavailable preference storage preserves working session controls
+[dev] › canvas-view.spec.ts:184:1 › Escape returns through View menus while Layers stays open
+[dev] › canvas-view.spec.ts:219:1 › grid and measurement chrome never appears in exported PNG pixels
+[dev] › classical-shapes.spec.ts:27:1 › classical palette creates editable native shapes and restores all geometries
+[dev] › classical-shapes.spec.ts:42:1 › polygon selection, resize, history, text and duplicate retain geometry
+[dev] › classical-shapes.spec.ts:66:1 › header symbol, favicon assets and useful selection panels
+[dev] › classical-shapes.spec.ts:86:1 › connectors attach to polygons and track moved, rotated endpoints
+[dev] › classical-shapes.spec.ts:108:1 › PNG export preserves a star silhouette and transparent corners
+[dev] › classical-shapes.spec.ts:138:1 › polygon native fill controls and connected quick-add retain its type
+[dev] › collaboration-access.spec.ts:8:54 › @05-07-01 active downgrade preserves pending gesture while Viewer receives latest changes
+[dev] › collaboration-access.spec.ts:8:54 › @05-07-01 active downgrade preserves pending image while Viewer receives latest changes
+[dev] › collaboration-access.spec.ts:52:91 › @05-07-02 revoked access hides content and explicitly recovers unchanged
+[dev] › collaboration-access.spec.ts:52:91 › @05-07-02 revoked access hides content and explicitly recovers changed
+[dev] › collaboration-access.spec.ts:52:91 › @05-07-02 revoked access hides content and explicitly recovers check-error
+[dev] › collaboration-access.spec.ts:52:91 › @05-07-02 revoked access hides content and explicitly recovers revoked-again
+[dev] › collaboration-fork.spec.ts:59:97 › @05-06-01 acknowledged creates a private local canvas and image copy without changing the shared source
+[dev] › collaboration-fork.spec.ts:59:97 › @05-06-01 lost-response creates a private local canvas and image copy without changing the shared source
+[dev] › collaboration-fork.spec.ts:59:97 › @05-06-01 lost-response-after-reload creates a private local canvas and image copy without changing the shared source
+[dev] › collaboration-fork.spec.ts:113:1 › @05-06-01 private fork retains whole local map groups connectors and original edited-image pixels
+[dev] › collaboration-fork.spec.ts:141:1 › @05-06-02 latest offer cancels safely and retains the local version until the latest canvas opens
+[dev] › collaboration-fork.spec.ts:188:55 › @05-06-02 failed latest network retains the candidate and can retry or return to versions
+[dev] › collaboration-fork.spec.ts:188:55 › @05-06-02 failed latest quota retains the candidate and can retry or return to versions
+[dev] › collaboration-fork.spec.ts:210:1 › @05-06-02 failed download retries the exact local archive and latest requires a separate explicit action
+[dev] › collaboration-fork.spec.ts:234:75 › @05-06-02 source revocation at fork stage hides the canvas and retains local work
+[dev] › collaboration-fork.spec.ts:234:75 › @05-06-02 source revocation at fork document hides the canvas and retains local work
+[dev] › collaboration-fork.spec.ts:234:75 › @05-06-02 source revocation at fork image hides the canvas and retains local work
+[dev] › collaboration-fork.spec.ts:234:75 › @05-06-02 source revocation at fork commit hides the canvas and retains local work
+[dev] › collaboration-fork.spec.ts:248:1 › @05-06-02 loading latest resolves only the chosen tab and keeps another complete candidate for explicit later review
+[dev] › collaboration-fork.spec.ts:276:55 › @05-06-02 download source revocation retains the candidate and hides the decision
+[dev] › collaboration-fork.spec.ts:276:55 › @05-06-02 latest source revocation retains the candidate and hides the decision
+[dev] › collaboration-fork.spec.ts:292:58 › @05-06-02 offline authority requires Check access before another recovery action
+[dev] › collaboration-fork.spec.ts:292:58 › @05-06-02 unverified authority requires Check access before another recovery action
+[dev] › collaboration-fork.spec.ts:311:55 › @05-06-02 navigation cancels held download and fences duplicate and stale callbacks
+[dev] › collaboration-fork.spec.ts:311:55 › @05-06-02 navigation cancels held latest and fences duplicate and stale callbacks
+[dev] › collaboration-fork.spec.ts:341:1 › @05-06-02 E4 E5 keyboard focus and 320px reflow keep every decision reachable
+[dev] › collaboration-formatting-race.spec.ts:9:73 › @05-02-02 explicit consecutive typography at save
+[dev] › collaboration-formatting-race.spec.ts:9:73 › @05-02-02 explicit consecutive typography at release
+[dev] › collaboration-formatting-race.spec.ts:9:73 › @05-02-02 explicit consecutive typography at competing-owner
+[dev] › collaboration-history-reconnect.spec.ts:7:63 › @05-04-02 same-tab history survives an interrupted live response and independent changes
+[dev] › collaboration-history-reconnect.spec.ts:7:63 › @05-04-02 same-tab history survives an interrupted live response and conflicting changes
+[dev] › collaboration-history-reservation.spec.ts:9:1 › @05-04-02 a denied history action never replays after another editor releases, and fresh input remains usable
+[dev] › collaboration-history.spec.ts:34:1 › @05-04-02 native personal history preserves independent-property
+[dev] › collaboration-history.spec.ts:34:1 › @05-04-02 native personal history preserves conflicting-step
+[dev] › collaboration-history.spec.ts:34:1 › @05-04-02 native personal history preserves redo-conflict
+[dev] › collaboration-history.spec.ts:34:1 › @05-04-02 native personal history preserves same-account-tab
+[dev] › collaboration-history.spec.ts:34:1 › @05-04-02 native personal history preserves created-then-remote-edited
+[dev] › collaboration-history.spec.ts:34:1 › @05-04-02 native personal history preserves deletion
+[dev] › collaboration-history.spec.ts:34:1 › @05-04-02 native personal history preserves aba
+[dev] › collaboration-history.spec.ts:34:1 › @05-04-02 native personal history preserves group-remote-edit
+[dev] › collaboration-history.spec.ts:34:1 › @05-04-02 native personal history preserves text-replacement
+[dev] › collaboration-history.spec.ts:145:1 › @05-04-01 a complete text session is one personal step across pauses and independent remote edits
+[dev] › collaboration-mindmap.spec.ts:50:224 › @05-08-01 native mind-map text preserves concurrent editing
+[dev] › collaboration-mindmap.spec.ts:50:224 › @05-08-01 native mind-map reparent preserves concurrent editing
+[dev] › collaboration-mindmap.spec.ts:50:224 › @05-08-01 native mind-map reparent-overlay preserves concurrent editing
+[dev] › collaboration-mindmap.spec.ts:50:224 › @05-08-02 native mind-map child preserves concurrent editing
+[dev] › collaboration-mindmap.spec.ts:50:224 › @05-08-02 native mind-map collapse preserves concurrent editing
+[dev] › collaboration-mindmap.spec.ts:50:224 › @05-08-02 native mind-map insert-conflict preserves concurrent editing
+[dev] › collaboration-mindmap.spec.ts:50:224 › @05-08-02 native mind-map delete-conflict preserves concurrent editing
+[dev] › collaboration-mindmap.spec.ts:50:224 › @05-08-02 native mind-map undo-child preserves concurrent editing
+[dev] › collaboration-mindmap.spec.ts:50:224 › @05-08-02 native mind-map duplicate preserves concurrent editing
+[dev] › collaboration-mindmap.spec.ts:50:224 › @05-08-02 native mind-map paste preserves concurrent editing
+[dev] › collaboration-mindmap.spec.ts:50:224 › @05-08-02 native mind-map new-map preserves concurrent editing
+[dev] › collaboration-mindmap.spec.ts:50:224 › @05-08-02 native mind-map new-map-layout preserves concurrent editing
+[dev] › collaboration-mindmap.spec.ts:50:224 › @05-08-02 native mind-map new-child-independent preserves concurrent editing
+[dev] › collaboration-mindmap.spec.ts:322:1 › @05-08-02 native hierarchy and PNG survive service restart and fresh identities
+[dev] › collaboration-offline-editing.spec.ts:22:159 › @05-05-02 new offline gestures remain private before unchanged reconnect
+[dev] › collaboration-offline-editing.spec.ts:22:159 › @05-05-02 new offline gestures remain private before divergent reconnect
+[dev] › collaboration-offline-editing.spec.ts:22:159 › @05-05-02 new offline gestures remain private before quota reconnect
+[dev] › collaboration-offline-editing.spec.ts:22:159 › @05-05-02 new offline gestures remain private before expired reconnect
+[dev] › collaboration-offline-editing.spec.ts:22:159 › @05-05-02 new offline gestures remain private before lost-at-authorize reconnect
+[dev] › collaboration-offline-editing.spec.ts:22:159 › @05-05-02 new offline gestures remain private before lost-at-baseline reconnect
+[dev] › collaboration-offline-editing.spec.ts:22:159 › @05-05-02 new offline gestures remain private before lost-at-reserve reconnect
+[dev] › collaboration-offline-editing.spec.ts:22:159 › @05-05-02 new offline gestures remain private before lost-at-commit reconnect
+[dev] › collaboration-pointer-race.spec.ts:8:40 › @05-02-02 second click during release keeps native input timing
+[dev] › collaboration-pointer-race.spec.ts:8:40 › @05-02-02 second click during release can be cancelled
+[dev] › collaboration-presence.spec.ts:7:112 › @05-03-01 participant presence: tracer
+[dev] › collaboration-presence.spec.ts:7:112 › @05-03-02 participant presence: tabs
+[dev] › collaboration-presence.spec.ts:7:112 › @05-03-02 participant presence: idle
+[dev] › collaboration-presence.spec.ts:7:112 › @05-03-02 participant presence: failure
+[dev] › collaboration-presence.spec.ts:7:112 › @05-03-02 participant presence: many
+[dev] › collaboration-presence.spec.ts:7:112 › @05-03-02 participant presence: loading
+[dev] › collaboration-presence.spec.ts:7:112 › @05-03-02 participant presence: partial
+[dev] › collaboration-recovery-boundaries.spec.ts:44:65 › @05-05-02 sequential recovery keeps two same-account tab candidates separate
+[dev] › collaboration-recovery-boundaries.spec.ts:44:65 › @05-05-02 simultaneous recovery keeps two same-account tab candidates separate
+[dev] › collaboration-recovery-boundaries.spec.ts:92:75 › @05-05-02 board-navigation cancels a held recovery response without consuming its candidate
+[dev] › collaboration-recovery-boundaries.spec.ts:92:75 › @05-05-02 account-change cancels a held recovery response without consuming its candidate
+[dev] › collaboration-recovery-boundaries.spec.ts:148:1 › @05-05-02 presence and grant changes alone permit unchanged canvas recovery
+[dev] › collaboration-recovery-boundaries.spec.ts:186:60 › @05-05-02 unchanged offline image stays local until authorized recovery
+[dev] › collaboration-recovery-boundaries.spec.ts:186:60 › @05-05-02 divergent offline image stays local until authorized recovery
+[dev] › collaboration-recovery-restore.spec.ts:8:1 › @05-05-02 a real restored collaborative server quarantines the old local candidate without replay
+[dev] › collaboration-recovery.spec.ts:9:218 › @05-05-01 disjoint pending work opens an isolated version choice before server hydration or replay
+[dev] › collaboration-recovery.spec.ts:9:218 › @05-05-01 legacy pending work opens an isolated version choice before server hydration or replay
+[dev] › collaboration-recovery.spec.ts:9:218 › @05-05-01 own-receipt pending work opens an isolated version choice before server hydration or replay
+[dev] › collaboration-recovery.spec.ts:9:218 › @05-05-02 active pending work opens an isolated version choice before server hydration or replay
+[dev] › collaboration-recovery.spec.ts:9:218 › @05-05-02 active-unchanged pending work opens an isolated version choice before server hydration or replay
+[dev] › collaboration-recovery.spec.ts:9:218 › @05-05-02 active-replay-receipt pending work opens an isolated version choice before server hydration or replay
+[dev] › collaboration-recovery.spec.ts:9:218 › @05-05-02 active-replay-quota pending work opens an isolated version choice before server hydration or replay
+[dev] › collaboration-recovery.spec.ts:9:218 › @05-05-02 active-check-race pending work opens an isolated version choice before server hydration or replay
+[dev] › collaboration-recovery.spec.ts:9:218 › @05-05-02 active-commit-race pending work opens an isolated version choice before server hydration or replay
+[dev] › collaboration-recovery.spec.ts:9:218 › @05-05-02 unchanged pending work opens an isolated version choice before server hydration or replay
+[dev] › collaboration-recovery.spec.ts:9:218 › @05-05-02 restored pending work opens an isolated version choice before server hydration or replay
+[dev] › collaboration-recovery.spec.ts:196:93 › @05-05-02 unchanged-title uses exact rename proof without adopting a later foreign name
+[dev] › collaboration-recovery.spec.ts:196:93 › @05-05-02 acknowledged-title uses exact rename proof without adopting a later foreign name
+[dev] › collaboration-recovery.spec.ts:196:93 › @05-05-02 foreign-title uses exact rename proof without adopting a later foreign name
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-01 a native text session fences competing movement
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences delete after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences note after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences image after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences drawing after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences formatting after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences resize after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences rotate after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences duplicate after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences group after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences align after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences paste after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences frame after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences freehand after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences text after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences history after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences connector after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences populated-frame after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences layer after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences lock after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences rename after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences thickness after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences typography after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences cut after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences rename-race after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences native-duplicate after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences native-frame after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences eraser after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences note-size after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences image-edit after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences connector-retarget after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences connector-quick-add after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences native-group after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences native-group-lock after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences cancel-acquisition after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences frame-transform after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences disconnect-release after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences frame-resize after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences release-from-group after release
+[dev] › collaboration-reservations.spec.ts:10:591 › @05-02-02 a native text session fences footprint-revalidation after release
+[dev] › collaboration-ui.spec.ts:9:1 › @05-09-02 reservation progress and long conflict feedback remain readable at 320px
+[dev] › collaboration-ui.spec.ts:63:1 › @05-09-01 compact participant roster preserves keyboard focus with reduced motion
+[dev] › collaboration-ui.spec.ts:94:1 › @05-09-02 connection failure and held reconnect preserve readable status and prevent duplicate requests
+[dev] › collaboration.spec.ts:9:1 › @05-01-01 two native editors move independent shapes and a Viewer observes both
+[dev] › collaboration.spec.ts:51:1 › @05-01-02 a lost commit response retries the same receipt and reaches the native Viewer
+[dev] › community.spec.ts:15:1 › opens the empty canvas with local home navigation
+[dev] › community.spec.ts:41:1 › creates, edits and reopens exactly one locally stored sticky note
+[dev] › community.spec.ts:59:1 › repeated editor reopen preserves IDs without duplicate objects or handlers
+[dev] › community.spec.ts:78:1 › cancelled editor setup never attaches a second host
+[dev] › community.spec.ts:92:1 › interrupted mounting and rapid board switching keep the final board isolated
+[dev] › community.spec.ts:134:3 › account recovery write failures › a failed IndexedDB write is reported without a saved acknowledgement
+[dev] › connector-labels.spec.ts:17:3 › straight connector label wraps and unwraps with path length and preserves history
+[dev] › connector-labels.spec.ts:17:3 › angled connector label wraps and unwraps with path length and preserves history
+[dev] › connector-labels.spec.ts:17:3 › curved connector label wraps and unwraps with path length and preserves history
+[dev] › connector-labels.spec.ts:46:1 › typing a connector label uses matching font and avoids viewport-edge wrapping
+[dev] › connector-labels.spec.ts:64:1 › label layout retains explicit line breaks and stays stable under zoom
+[dev] › connector-labels.spec.ts:85:38 › slow bundled fonts preserve connector geometry on reload
+[dev] › connector-labels.spec.ts:85:38 › slow bundled fonts preserve connector geometry after timeout and retry
+[dev] › connector-orientation.spec.ts:6:3 › straight connector text orientation persists and matches rendered and editable text
+[dev] › connector-orientation.spec.ts:6:3 › angled connector text orientation persists and matches rendered and editable text
+[dev] › connector-orientation.spec.ts:6:3 › curved connector text orientation persists and matches rendered and editable text
+[dev] › dali-menu.spec.ts:4:1 › Main Menu supports arrow navigation, nested Escape, View actions and outside dismissal
+[dev] › dali-menu.spec.ts:35:1 › File Import opens the editable-board file picker
+[dev] › design-system.spec.ts:5:39 › design system keeps library and editor controls readable at 390px
+[dev] › design-system.spec.ts:5:39 › design system keeps library and editor controls readable at 768px
+[dev] › design-system.spec.ts:5:39 › design system keeps library and editor controls readable at 1456px
+[dev] › drawing-palettes.spec.ts:4:1 › shape and line palettes create the chosen native geometry and endpoints
+[dev] › drawing-palettes.spec.ts:27:1 › palette keyboard dismissal and narrow viewport containment
+[dev] › drawing-palettes.spec.ts:44:1 › Edit uses document history and Settings saves viewport visibility
+[dev] › durable-restart.spec.ts:33:1 › @04-01-01 acknowledged native sticky and PNG survive SIGKILL and cold sign-in
+[dev] › durable-restart.spec.ts:78:1 › @04-01-02 normal restart preserves data and denies another cold account
+[dev] › editing-followups.spec.ts:14:1 › zoom popup survives pointer travel and shortcuts fit selection or reset zoom
+[dev] › editing-followups.spec.ts:31:1 › custom fill applies on blur and new shapes inherit that color
+[dev] › editing-followups.spec.ts:50:1 › blank note area focuses text and shape text has a visible editable caret
+[dev] › editing-followups.spec.ts:68:1 › line tool previews native connection points before drawing
+[dev] › export-dialog-accessibility.spec.ts:4:1 › export is modal, blocks background focus, and restores its trigger on Escape
+[dev] › export-dialog-accessibility.spec.ts:25:1 › PNG dimensions and download remain visible while settings scroll in a short viewport
+[dev] › export-dialog-accessibility.spec.ts:43:1 › successful export offers artifact status, export again, and Done
+[dev] › export-refresh.spec.ts:42:3 › export refresh rejects document change during encoding and retries refreshed pixels
+[dev] › export-refresh.spec.ts:42:3 › export refresh rejects document change during authorization and retries refreshed pixels
+[dev] › export-refresh.spec.ts:85:3 › export refresh close cancels pending authorization without late download
+[dev] › export-refresh.spec.ts:85:3 › export refresh unmount cancels pending authorization without late download
+[dev] › export-refresh.spec.ts:114:5 › export refresh PDF DPR 1 › serializes stable A4 geometry after PNG 4x format switch
+[dev] › export-refresh.spec.ts:114:5 › export refresh PDF DPR 2 › serializes stable A4 geometry after PNG 4x format switch
+[dev] › freehand-width.spec.ts:4:1 › freehand width controls affect new strokes and preserve saved existing strokes
+[dev] › image-export.spec.ts:59:1 › selection nested groups exclude overlapping landmarks and support padding at every scale
+[dev] › image-export.spec.ts:84:1 › selection connector membership excludes endpoints and endpoint-only selection excludes the connector
+[dev] › image-export.spec.ts:125:1 › frame workflow clips all four edges and preserves picker-imported image pixels
+[dev] › image-export.spec.ts:168:1 › frame empty background and unavailable scopes are explained
+[dev] › image-export.spec.ts:190:1 › frame rejects oversized intermediate objects before allocation and offers explicit lower scale
+[dev] › image-export.spec.ts:205:1 › whole board source scale preserves primitive and DOM detail at every scale
+[dev] › image-export.spec.ts:260:1 › whole board offers explicit source scale and exact downloaded dimensions
+[dev] › image-export.spec.ts:292:5 › screen DPR 1 › whole board white output stays identical across zoom and offscreen position
+[dev] › image-export.spec.ts:292:5 › screen DPR 2 › whole board white output stays identical across zoom and offscreen position
+[dev] › image-export.spec.ts:345:1 › limits reject empty and oversized output and require explicit lower scale
+[dev] › image-export.spec.ts:367:1 › limits bounded allocation probes encode the conservative two-layer budget
+[dev] › image-export.spec.ts:390:3 › recovery encoder-null retains controls and downloads decoded pixels on retry
+[dev] › image-export.spec.ts:390:3 › recovery encoder-throw retains controls and downloads decoded pixels on retry
+[dev] › image-export.spec.ts:390:3 › recovery tainted retains controls and downloads decoded pixels on retry
+[dev] › image-export.spec.ts:390:3 › recovery missing-blob retains controls and downloads decoded pixels on retry
+[dev] › image-export.spec.ts:390:3 › recovery stale retains controls and downloads decoded pixels on retry
+[dev] › image-export.spec.ts:390:3 › recovery font-timeout retains controls and downloads decoded pixels on retry
+[dev] › image-export.spec.ts:390:3 › recovery image-timeout retains controls and downloads decoded pixels on retry
+[dev] › image-import.spec.ts:30:1 › picker rejects corrupt bytes with an actionable error and permits retry
+[dev] › image-import.spec.ts:41:1 › picker centers proportional images, supports repeated selection and persists arranged pixels
+[dev] › image-import.spec.ts:77:1 › leaving the board during decode cancels insertion
+[dev] › image-import.spec.ts:97:1 › multiple picker files preserve per-file results and find separate visible spaces
+[dev] › image-import.spec.ts:123:1 › paste centers one image after pan and zoom
+[dev] › image-import.spec.ts:137:1 › drop uses client coordinates once and recovers from active content
+[dev] › image-import.spec.ts:154:1 › plain-text SVG paste is rejected before native image decoding and permits raster retry
+[dev] › image-import.spec.ts:171:1 › image input rejects size budgets and stale or failed storage then retries
+[dev] › image-import.spec.ts:204:1 › clipboard keeps rich text paste and imports a bitmap once
+[dev] › image-import.spec.ts:244:1 › restores a reduced image to source resolution without changing bytes or center
+[dev] › image-visual-edits.spec.ts:60:1 › crop edits preserve native movement and resize through brightness and reset
+[dev] › image-visual-edits.spec.ts:80:31 › rotated 90 degree image keeps native geometry across edits and replacement
+[dev] › image-visual-edits.spec.ts:80:31 › rotated 37 degree image keeps native geometry across edits and replacement
+[dev] › image-visual-edits.spec.ts:101:1 › Duplicate gives edited images independent history and placement
+[dev] › image-visual-edits.spec.ts:129:1 › Replace preflights raster dimensions and preserves edited pixels on rejection
+[dev] › image-visual-edits.spec.ts:153:1 › Replace rejects a changed board after blob storage and permits retry
+[dev] › image-visual-edits.spec.ts:177:1 › Replace cannot mutate a disconnected board when blob storage finishes
+[dev] › image-visual-edits.spec.ts:206:1 › visual crop handles resize the crop, cancel leaves pixels unchanged, and reopening permits expansion
+[dev] › image-visual-edits.spec.ts:226:1 › live slider changes persist the newest value and reset cancels pending work
+[dev] › library-recovery.spec.ts:12:1 › @04-09-01 authorized browser pending work appears below card metadata
+[dev] › library-recovery.spec.ts:22:1 › @04-09-01 authorized cards load independently of blocked inspection and errors retry
+[dev] › library-recovery.spec.ts:51:1 › @04-09-01 zero records and inaccessible foreign records never fabricate cards
+[dev] › library-recovery.spec.ts:74:1 › @04-09-02 fifty long marked cards preserve ordering roles dates and responsive controls
+[dev] › library-recovery.spec.ts:109:1 › @04-09-02 delayed inspection cannot reveal the prior account after account switch
+[dev] › library-recovery.spec.ts:137:1 › @04-09-02 denied authorized list removes private cached cards and markers
+[dev] › library-recovery.spec.ts:150:1 › @04-09-02 current viewers and editors see retained markers under their real roles
+[dev] › library-recovery.spec.ts:169:1 › @04-09-02 actual acknowledgment clears one board while another pending marker remains
+[dev] › library-recovery.spec.ts:194:1 › @04-09-02 download then leave and explicit restored entry preserve unresolved markers
+[dev] › local-board-import.spec.ts:131:51 › file import by picker preserves native objects and images with new private ownership
+[dev] › local-board-import.spec.ts:131:51 › file import by drop preserves native objects and images with new private ownership
+[dev] › local-board-import.spec.ts:151:1 › import opens without reading local boards, cancels and restores focus at narrow widths
+[dev] › local-board-import.spec.ts:166:1 › unsupported, empty and multiple files are rejected before creating an import
+[dev] › local-board-import.spec.ts:179:81 › corrupt archive does not publish a board and another file can be selected
+[dev] › local-board-import.spec.ts:179:81 › missing-image archive does not publish a board and another file can be selected
+[dev] › local-board-import.spec.ts:179:81 › multiple-boards archive does not publish a board and another file can be selected
+[dev] › local-board-import.spec.ts:193:63 › upload failure retries the same operation and preserves original data
+[dev] › local-board-import.spec.ts:193:63 › commit failure retries the same operation and preserves original data
+[dev] › local-board-import.spec.ts:193:63 › quota failure retries the same operation and preserves original data
+[dev] › local-board-import.spec.ts:208:1 › uncertain completed import preserves the file until reconciliation and never duplicates it
+[dev] › local-board-import.spec.ts:220:1 › system Viewers cannot open or submit library imports
+[dev] › local-board-import.spec.ts:229:1 › @03-11-01 staging validates complete manifest and binds every operation to the authenticated importer
+[dev] › local-board-import.spec.ts:246:1 › oversized files are rejected before creating an import
+[dev] › local-board-import.spec.ts:254:56 › expiry hides the import and same account must choose its own file
+[dev] › local-board-import.spec.ts:254:56 › expiry hides the import and different account must choose its own file
+[dev] › local-recovery.spec.ts:18:49 › @04-04-03 quota pauses native mutations while retaining inspection, recovery and responsive controls
+[dev] › local-recovery.spec.ts:18:49 › @04-04-03 abort pauses native mutations while retaining inspection, recovery and responsive controls
+[dev] › local-recovery.spec.ts:80:53 › @04-04-03 corrupt retains isolated journal and distinct recovery actions
+[dev] › local-recovery.spec.ts:80:53 › @04-04-03 restore retains isolated journal and distinct recovery actions
+[dev] › local-recovery.spec.ts:106:1 › @04-04-03 loading respects intervening user focus and opens a valid empty board
+[dev] › local-recovery.spec.ts:132:1 › @04-03-01 native transaction abort retains memory and completion survives reload
+[dev] › local-recovery.spec.ts:156:1 › @04-03-01 corrupt and unknown records remain intact and never reach replay
+[dev] › local-recovery.spec.ts:175:1 › @04-03-01 @04-04-01 independent capture reconstructs the second edit after native sync failure and reload
+[dev] › local-recovery.spec.ts:213:76 › @04-04-01 denied fresh authority never opens local recovery storage
+[dev] › local-recovery.spec.ts:213:76 › @04-04-01 expired fresh authority never opens local recovery storage
+[dev] › local-recovery.spec.ts:213:76 › @04-04-01 different-account fresh authority never opens local recovery storage
+[dev] › local-recovery.spec.ts:238:1 › @04-03-02 acknowledged image bytes remain available to pending reconstruction
+[dev] › local-recovery.spec.ts:255:1 › @04-03-02 two tabs allocate unique sequences and exact compaction retains other-tab work
+[dev] › local-recovery.spec.ts:279:1 › @04-03-02 blocked upgrade retains memory and succeeds after the old tab closes
+[dev] › local-recovery.spec.ts:301:1 › @04-03-02 quota and acknowledgment abort retain bytes and roll back checkpoint compaction
+[dev] › local-recovery.spec.ts:322:1 › @04-03-02 corrupt checkpoint manifest prevents acknowledgment and preserves the journal
+[dev] › local-recovery.spec.ts:337:1 › @04-03-01 native upgrade retains legacy bytes without adopting an epoch
+[dev] › menu-sharing-refinement.spec.ts:3:1 › zoom presets support selection, keyboard navigation and dismissal
+[dev] › menu-sharing-refinement.spec.ts:19:1 › application menu actions have decorative icons
+[dev] › menu-sharing-refinement.spec.ts:27:34 › sharing controls align with icons at 1456
+[dev] › menu-sharing-refinement.spec.ts:27:34 › sharing controls align with icons at 390
+[dev] › mindmap-accessibility.spec.ts:30:3 › @02-ui-review committed topic stays clear of one contextual inspector at 1280px
+[dev] › mindmap-accessibility.spec.ts:30:3 › @02-ui-review committed topic stays clear of one contextual inspector at 390px
+[dev] › mindmap-accessibility.spec.ts:54:68 › @02-05-03 responsive focus targets 1280px CSS zoom 1x
+[dev] › mindmap-accessibility.spec.ts:54:68 › @02-05-03 responsive focus targets 1280px CSS zoom 1x with changed font size
+[dev] › mindmap-accessibility.spec.ts:54:68 › @02-05-03 responsive focus targets 1280px CSS zoom 2x
+[dev] › mindmap-accessibility.spec.ts:54:68 › @02-05-03 responsive focus targets 1280px CSS zoom 2x with changed font size
+[dev] › mindmap-accessibility.spec.ts:54:68 › @02-05-03 responsive focus targets 390px CSS zoom 1x
+[dev] › mindmap-accessibility.spec.ts:54:68 › @02-05-03 responsive focus targets 390px CSS zoom 1x with changed font size
+[dev] › mindmap-accessibility.spec.ts:54:68 › @02-05-03 responsive focus targets 390px CSS zoom 2x
+[dev] › mindmap-accessibility.spec.ts:54:68 › @02-05-03 responsive focus targets 390px CSS zoom 2x with changed font size
+[dev] › mindmap-accessibility.spec.ts:93:1 › @02-05-03 empty loading populated partial and long-text states retain usable controls
+[dev] › mindmap-accessibility.spec.ts:130:1 › @02-05-03 live counts readonly controls error retry and zoomed-out canvas
+[dev] › mindmap-accessibility.spec.ts:161:1 › @02-05-03 rendered panel text controls and keyboard focus have measurable contrast
+[dev] › mindmap-collapse.spec.ts:36:1 › @02-03-02 nested collapse has direct-child accessible count and exact undo redo state
+[dev] › mindmap-collapse.spec.ts:62:1 › @02-03-02 leaf has no toggle, one child uses singular, root remains visible
+[dev] › mindmap-collapse.spec.ts:83:1 › @02-03-02 native collapse relocates hidden selected descendant to ancestor
+[dev] › mindmap-collapse.spec.ts:96:1 › @02-03-02 locked descendant rejects collapse visibly with full document intact
+[dev] › mindmap-collapse.spec.ts:109:1 › @02-03-02 injected layout failure retains topology text style geometry and unrelated objects
+[dev] › mindmap-collapse.spec.ts:123:1 › @02-03-02 failed child insertion restores omitted defaults and removes partial topics
+[dev] › mindmap-collapse.spec.ts:137:1 › @02-03-02 adding to a collapsed parent reveals existing content and repeated toggles retain topology
+[dev] › mindmap-collapse.spec.ts:163:3 › @02-03-02 orphan preflight input rejects before native writes
+[dev] › mindmap-collapse.spec.ts:163:3 › @02-03-02 cycle preflight input rejects before native writes
+[dev] › mindmap-collapse.spec.ts:163:3 › @02-03-02 duplicate preflight input rejects before native writes
+[dev] › mindmap-collapse.spec.ts:163:3 › @02-03-02 roots preflight input rejects before native writes
+[dev] › mindmap-collapse.spec.ts:163:3 › @02-03-02 order preflight input rejects before native writes
+[dev] › mindmap-collapse.spec.ts:163:3 › @02-03-02 geometry preflight input rejects before native writes
+[dev] › mindmap-compatibility.spec.ts:41:1 › @02-01-02 explicit native typography survives layout and preset fitting
+[dev] › mindmap-compatibility.spec.ts:63:1 › @02-01-02 collapse and queued geometry occupy exactly one undo action
+[dev] › mindmap-compatibility.spec.ts:88:1 › @02-01-02 injected layout failure restores affected native fields
+[dev] › mindmap-compatibility.spec.ts:102:1 › @02-01-02 disposed map callbacks make zero document writes
+[dev] › mindmap-compatibility.spec.ts:117:1 › @02-01-02 native duplicate and clipboard preserve complete child details
+[dev] › mindmap-compatibility.spec.ts:170:1 › @02-01-02 board transformer copy keeps document-scoped hierarchy independent
+[dev] › mindmap-compatibility.spec.ts:202:1 › @02-01-02 readonly and locked maps reject deferred layout and collapse writes
+[dev] › mindmap-copy.spec.ts:47:1 › @02-02-01 queued duplicate captures intended source selection at invocation
+[dev] › mindmap-copy.spec.ts:61:58 › @02-02-01 duplicate retains nested details, typography, Undo and independent edits
+[dev] › mindmap-copy.spec.ts:61:58 › @02-02-01 clipboard retains nested details, typography, Undo and independent edits
+[dev] › mindmap-copy.spec.ts:115:1 › @02-02-01 board copy regenerates identities and retains independent typography
+[dev] › mindmap-copy.spec.ts:154:84 › @02-02-01 readonly source cancels queued duplication
+[dev] › mindmap-copy.spec.ts:154:84 › @02-02-01 locked source cancels queued duplication
+[dev] › mindmap-copy.spec.ts:154:84 › @02-02-01 removed source cancels queued duplication
+[dev] › mindmap-copy.spec.ts:154:84 › @02-02-01 detached source cancels queued duplication
+[dev] › mindmap-copy.spec.ts:172:131 › @02-02-01 malformed orphan clipboard hierarchy inserts nothing
+[dev] › mindmap-copy.spec.ts:172:131 › @02-02-01 malformed cycle clipboard hierarchy inserts nothing
+[dev] › mindmap-copy.spec.ts:172:131 › @02-02-01 malformed duplicate clipboard hierarchy inserts nothing
+[dev] › mindmap-copy.spec.ts:172:131 › @02-02-01 malformed nonfinite clipboard hierarchy inserts nothing
+[dev] › mindmap-copy.spec.ts:172:131 › @02-02-01 malformed empty-order clipboard hierarchy inserts nothing
+[dev] › mindmap-copy.spec.ts:172:131 › @02-02-01 malformed duplicate-order clipboard hierarchy inserts nothing
+[dev] › mindmap-copy.spec.ts:172:131 › @02-02-01 malformed excessive-depth clipboard hierarchy inserts nothing
+[dev] › mindmap-copy.spec.ts:210:1 › @02-02-01 native topic copy preserves its branch and ordinary duplicate remains available
+[dev] › mindmap-copy.spec.ts:231:1 › @02-02-01 source lock immediately before native conversion prevents mutation
+[dev] › mindmap-edit-format.spec.ts:6:67 › new topic inherits selected typography immediately on root Enter
+[dev] › mindmap-edit-format.spec.ts:6:67 › new topic inherits selected typography immediately on root Tab
+[dev] › mindmap-edit-format.spec.ts:6:67 › new topic inherits selected typography immediately on child Enter
+[dev] › mindmap-edit-format.spec.ts:37:41 › edited topic retains typography through Enter
+[dev] › mindmap-edit-format.spec.ts:37:41 › edited topic retains typography through Escape
+[dev] › mindmap-export.spec.ts:67:1 › @02-06-01 hidden distant topics are excluded before board bounds and allocations
+[dev] › mindmap-export.spec.ts:78:1 › @02-06-01 board PNG contains native branch pixels without collapsed tails and preserves state
+[dev] › mindmap-export.spec.ts:105:1 › @02-06-01 frame crops visible map and crossing content at every edge
+[dev] › mindmap-export.spec.ts:127:1 › @02-06-01 frame includes crossing branch when both topic boxes are outside
+[dev] › mindmap-export.spec.ts:143:1 › @02-06-02 selected parent and child include their native edge and exclude overlapping siblings
+[dev] › mindmap-export.spec.ts:163:69 › @02-06-02 single membership keeps exact visible identity order
+[dev] › mindmap-export.spec.ts:163:69 › @02-06-02 subtree membership keeps exact visible identity order
+[dev] › mindmap-export.spec.ts:163:69 › @02-06-02 map membership keeps exact visible identity order
+[dev] › mindmap-export.spec.ts:163:69 › @02-06-02 mixed membership keeps exact visible identity order
+[dev] › mindmap-export.spec.ts:186:1 › @02-06-03 collapsed export hint reflects selected scope and settings decode faithfully
+[dev] › mindmap-export.spec.ts:206:1 › @02-06-03 stale map edits reject download and explicit retry uses current content
+[dev] › mindmap-export.spec.ts:217:1 › @02-06-03 visible oversized content blocks allocation and requires explicit lower scale
+[dev] › mindmap-formatting.spec.ts:51:1 › @02-05-02 selected typography survives four branch presets collapse direction history copy reload
+[dev] › mindmap-formatting.spec.ts:98:3 › @02-05-02 exact native international and empty label empty
+[dev] › mindmap-formatting.spec.ts:98:3 › @02-05-02 exact native international and empty label <img src=x o
+[dev] › mindmap-formatting.spec.ts:98:3 › @02-05-02 exact native international and empty label 界界界界界界界界界界界界
+[dev] › mindmap-formatting.spec.ts:119:1 › @02-05-02 absent multi unrelated readonly and locked selections cannot format
+[dev] › mindmap-formatting.spec.ts:140:1 › @02-05-02 external color-field composition cannot consume a topic Enter
+[dev] › mindmap-keyboard.spec.ts:20:1 › @02-03-01 Escape finishes inline editing and retains text and topic selection
+[dev] › mindmap-keyboard.spec.ts:30:1 › @02-03-01 child sibling root Enter and context controls create one intended topic
+[dev] › mindmap-keyboard.spec.ts:51:1 › @02-03-01 Tab exits editing, Escape exits selection, Shift+Tab reaches chrome
+[dev] › mindmap-keyboard.spec.ts:62:1 › @02-03-01 composition and terminating Enter preserve inline text and create zero topics
+[dev] › mindmap-keyboard.spec.ts:78:1 › @02-03-01 held keys, external shadow input and context focus create no extra topics
+[dev] › mindmap-keyboard.spec.ts:97:3 › @02-03-01 readonly selection cannot create a topic
+[dev] › mindmap-keyboard.spec.ts:97:3 › @02-03-01 locked selection cannot create a topic
+[dev] › mindmap-keyboard.spec.ts:97:3 › @02-03-01 multiple selection cannot create a topic
+[dev] › mindmap-keyboard.spec.ts:97:3 › @02-03-01 detached selection cannot create a topic
+[dev] › mindmap-keyboard.spec.ts:115:1 › @02-03-01 Shift+Enter retains multiline text and reload installs one handler
+[dev] › mindmap-layout.spec.ts:64:29 › @02-05-01 7 topics retain anchor collapse and selection in all directions
+[dev] › mindmap-layout.spec.ts:64:29 › @02-05-01 50 topics retain anchor collapse and selection in all directions
+[dev] › mindmap-layout.spec.ts:97:1 › @02-05-01 multiline edit add delete and history use measured native geometry
+[dev] › mindmap-layout.spec.ts:135:1 › @02-05-01 partial native failure restores geometry and retry retains identities
+[dev] › mindmap-layout.spec.ts:157:1 › @02-05-01 upstream Layout toolbar preserves collapsed records and one-action history
+[dev] › mindmap-lock.spec.ts:5:112 › a locked mind-map topic can be unlocked after deselection through context menu after object menu
+[dev] › mindmap-lock.spec.ts:5:112 › a locked mind-map topic can be unlocked after deselection through native toolbar after object menu
+[dev] › mindmap-lock.spec.ts:5:112 › a locked mind-map topic can be unlocked after deselection through context menu after native toolbar
+[dev] › mindmap-lock.spec.ts:5:112 › a locked mind-map topic can be unlocked after deselection through native toolbar after native toolbar
+[dev] › mindmap-lock.spec.ts:38:1 › stale lock action cannot change a deselected topic
+[dev] › mindmap-node-copy.spec.ts:41:64 › topic native Duplicate creates an independent sibling subtree
+[dev] › mindmap-node-copy.spec.ts:41:64 › topic custom Duplicate creates an independent sibling subtree
+[dev] › mindmap-node-copy.spec.ts:41:64 › topic shortcut Duplicate creates an independent sibling subtree
+[dev] › mindmap-node-copy.spec.ts:74:56 › topic clipboard retains subtree at topic destination
+[dev] › mindmap-node-copy.spec.ts:74:56 › topic clipboard retains subtree at empty destination
+[dev] › mindmap-node-copy.spec.ts:93:1 › branch paste rejects a locked destination without creating loose shapes
+[dev] › mindmap-node-copy.spec.ts:107:1 › pending branch conversion preserves intervening edits and unrelated objects on rejection
+[dev] › mindmap-node-copy.spec.ts:126:1 › root Duplicate creates an independent native map
+[dev] › mindmap-node-copy.spec.ts:140:1 › malformed marked branch paste preserves exact document state
+[dev] › mindmap-properties.spec.ts:7:1 › @02-uat-properties Properties opens only from the context menu and stays closed during creation
+[dev] › mindmap-properties.spec.ts:73:3 › @02-uat-properties stale selection menu cannot open Properties
+[dev] › mindmap-properties.spec.ts:73:3 › @02-uat-properties stale removed menu cannot open Properties
+[dev] › mindmap-properties.spec.ts:73:3 › @02-uat-properties stale detached menu cannot open Properties
+[dev] › mindmap-properties.spec.ts:91:1 › @02-uat-properties entering topic editing closes Properties through commit and child creation
+[dev] › mindmap-properties.spec.ts:113:1 › @02-uat-properties context menu owns Escape and keyboard navigation
+[dev] › mindmap-visibility.spec.ts:37:1 › @02-04-01 Layers filters every effectively hidden descendant
+[dev] › mindmap-visibility.spec.ts:47:1 › @02-04-01 arrow traversal and stale selection cannot select a hidden topic
+[dev] › mindmap-visibility.spec.ts:57:1 › @02-04-01 grouping and alignment reject partial mind-map selection
+[dev] › mindmap-visibility.spec.ts:72:1 › @02-04-01 real pointer and marquee ignore hidden topic bounds
+[dev] › mindmap-visibility.spec.ts:110:3 › @02-04-01 native leaf deletion and one Undo restore complete hidden content
+[dev] › mindmap-visibility.spec.ts:110:3 › @02-04-01 native branch deletion and one Undo restore complete hidden content
+[dev] › mindmap-visibility.spec.ts:110:3 › @02-04-01 native root deletion and one Undo restore complete hidden content
+[dev] › mindmap-visibility.spec.ts:129:1 › @02-04-01 whole-map movement and ordinary grouping retain hidden hierarchy
+[dev] › mindmap-visibility.spec.ts:156:1 › @02-04-01 hidden descendant locks protect native branch deletion
+[dev] › mindmap-visibility.spec.ts:167:1 › @02-04-01 mixed whole-map grouping and ungrouping preserve topic topology
+[dev] › mindmap-workflow.spec.ts:31:1 › @02-06-03 daily workflow retains formatted collapsed independent maps beside ordinary content
+[dev] › mindmap.spec.ts:6:1 › @02-01-01 native map creation, keyboard hierarchy, reload and PNG
+[dev] › note-resize-refinement.spec.ts:4:1 › manual note resizing scales text with its geometry and supports undo
+[dev] › object-actions-submenu.spec.ts:3:1 › native More keeps topic properties directly and has no duplicate actions submenu
+[dev] › object-actions-submenu.spec.ts:15:1 › alignment appears for multiple objects and hides again for one
+[dev] › operational-recovery.spec.ts:6:1 › @04-15-02 recovery CLI refuses unselected infrastructure before cluster access
+[dev] › operational-recovery.spec.ts:13:1 › @04-15-02 local recovery contracts reject unsafe scope and missing measurements
+[dev] › recovery-archive.spec.ts:42:1 › @04-06-01 zero-image pending board downloads a timestamped editable recovery archive
+[dev] › recovery-archive.spec.ts:54:1 › @04-06-01 native pending map geometry connectors adjusted images round trip through private Import
+[dev] › recovery-archive.spec.ts:96:1 › @04-06-01 paused memory remains downloadable offline with retained image bytes
+[dev] › recovery-archive.spec.ts:108:1 › @04-06-01 access loss during delayed authorization prevents all downloads
+[dev] › recovery-archive.spec.ts:120:1 › @04-06-02 preparing state survives details reopening and coalesces duplicate activation while later edits stay pending
+[dev] › recovery-archive.spec.ts:140:1 › @04-06-02 missing required bytes expose a named retryable error and preserve pending IDs at narrow widths
+[dev] › recovery-archive.spec.ts:167:1 › @04-06-02 missing visual preview still exports retained complete image bytes
+[dev] › recovery-navigation.spec.ts:5:1 › @04-09-02 returning to the library after Saved never creates pending recovery records
+[dev] › recovery-navigation.spec.ts:26:1 › @04-08-02 Stay and Escape retain pending work; Leave transitions once with destination focus
+[dev] › recovery-navigation.spec.ts:47:1 › @04-08-02 title outage survives cold reopen with one receipt and exact saved coverage
+[dev] › recovery-navigation.spec.ts:73:1 › @04-08-02 failed local title preservation keeps text and focus; narrow loss warning allows explicit Leave
+[dev] › recovery-navigation.spec.ts:101:1 › @04-08-02 ordinary short saving navigates without confirmation
+[dev] › recovery-navigation.spec.ts:111:1 › @04-08-02 independent server title revision retains pending intent without overwriting
+[dev] › recovery-navigation.spec.ts:128:1 › @04-08-02 a late old title receipt cannot delete newer durable intent
+[dev] › recovery-pagehide.spec.ts:6:87 › pagehide aborts active session requests and preserves pending work (reload)
+[dev] › recovery-pagehide.spec.ts:6:87 › pagehide aborts active session requests and preserves pending work (BFCache)
+[dev] › recovery-pagehide.spec.ts:6:87 › pagehide aborts active push requests and preserves pending work (reload)
+[dev] › recovery-pagehide.spec.ts:6:87 › pagehide aborts active push requests and preserves pending work (BFCache)
+[dev] › recovery-ui-matrix.spec.ts:142:1 › @04-16 @04-ui-E1 status transitions preserve age and open details deliberately
+[dev] › recovery-ui-matrix.spec.ts:173:1 › @04-16 @04-ui-E2 @04-ui-E3 healthy empty details and decoded zero-image archive
+[dev] › recovery-ui-matrix.spec.ts:188:1 › @04-16 @04-ui-E2 individual image rows survive preview failure and acknowledged retry
+[dev] › recovery-ui-matrix.spec.ts:233:1 › @04-16 @04-ui-E1 @04-ui-E2 details cardinality full labels and responsive geometry
+[dev] › recovery-ui-matrix.spec.ts:261:1 › @04-16 @04-ui-E3 recovery preparation and missing bytes preserve exact pending content
+[dev] › recovery-ui-matrix.spec.ts:292:1 › @04-16 @04-ui-E3 complete recovery archive imports into an independent private board
+[dev] › recovery-ui-matrix.spec.ts:316:1 › @04-16 @04-ui-E4 valid empty unavailable and denied boards stay distinct
+[dev] › recovery-ui-matrix.spec.ts:349:1 › @04-16 @04-ui-E4 recovery authorization and acknowledgment progress precede content and focus
+[dev] › recovery-ui-matrix.spec.ts:381:1 › @04-16 @04-ui-E4 valid retained editing context restores after acknowledged recovery
+[dev] › recovery-ui-matrix.spec.ts:399:1 › @04-16 @04-ui-E4 paused quota recovery retains readable labels and reachable controls
+[dev] › recovery-ui-matrix.spec.ts:413:1 › @04-16 @04-ui-E5 leave confirmation retains warnings and suppresses duplicate navigation
+[dev] › recovery-ui-matrix.spec.ts:447:3 › @04-16 @04-ui-E6 library matrix › empty pending and failed inspection preserve authorized cards
+[dev] › recovery-ui-matrix.spec.ts:466:3 › @04-16 @04-ui-E6 library matrix › fifty markers preserve metadata layout labels and exact acknowledgment
+[dev] › restored-board.spec.ts:46:1 › @04-15-01 representative restored canvas hydrates native shapes hierarchy frame connector and original images in cold browsers
+[dev] › restored-board.spec.ts:87:1 › @04-12-02 selected native restore reopens cold authorized content and quarantines old browser work
+[dev] › restored-viewer.spec.ts:6:1 › @04-15-22 cold Viewer opens restored boards before any writer without mutations or runtime errors
+[dev] › rotation-note-colors.spec.ts:17:39 › text corner rotation supports drag, undo, redo and saving
+[dev] › rotation-note-colors.spec.ts:17:39 › shape corner rotation supports drag, undo, redo and saving
+[dev] › rotation-note-colors.spec.ts:46:1 › note palette selects native colors, remembers choice and persists
+[dev] › save-details.spec.ts:10:1 › @04-07-01 saved empty board opens named details with keyboard focus and acknowledged time
+[dev] › save-details.spec.ts:22:1 › @04-07-02 fifty failed images and long labels fit every narrow and short viewport
+[dev] › save-details.spec.ts:44:1 › @04-07-02 rendered contrast typography and native visual viewport zoom preserve reachable controls
+[dev] › save-details.spec.ts:72:1 › @04-07-01 pending details preserve age and focus through acknowledgement and light dismissal
+[dev] › save-details.spec.ts:86:1 › @04-07-01 image rows retain focus during retry and close without mutation
+[dev] › save-details.spec.ts:107:1 › @04-07-01 actual dialog download coalesces preparation and retains pending work
+[dev] › save-details.spec.ts:122:1 › @04-07-01 missing image preparation fails through dialog with retry available
+[dev] › save-details.spec.ts:133:1 › @04-07-01 image removal remains pending until reference removal is acknowledged
+[dev] › save-details.spec.ts:144:1 › @04-07-01 authorized Viewer sees read-only details without denied recovery or write actions
+[dev] › save-font-regressions.spec.ts:9:1 › cold pending recovery confirms the complete server document and clears Save failed
+[dev] › save-font-regressions.spec.ts:34:1 › text offers bundled fonts and working font style choices with persistence
+[dev] › save-status.spec.ts:13:1 › @04-05-02 manual retry confirms an individual image after a real read failure
+[dev] › save-status.spec.ts:31:1 › @04-05-02 older document acknowledgment cannot save newer native edits or change the last saved age
+[dev] › save-status.spec.ts:44:1 › @04-05-02 real response stall becomes failed at fifteen seconds and retains age until receipt
+[dev] › save-status.spec.ts:55:1 › @04-05-02 a valid empty board waits for its initial server document responses
+[dev] › save-status.spec.ts:64:1 › @04-05-02 obsolete image failure clears only when its native reference removal is acknowledged
+[dev] › save-status.spec.ts:75:1 › @04-05-02 unrelated image success retains the failed image through coalesced automatic and manual retry
+[dev] › save-status.spec.ts:105:1 › @04-05-02 combined image and document failure retains newer edits until the matching upload is confirmed
+[dev] › save-status.spec.ts:125:1 › @04-05-02 late old-board response cannot change the active board save state
+[dev] › save-status.spec.ts:137:1 › @04-05-02 late previous-account acknowledgment cannot restore Saved after identity changes
+[dev] › session-recovery.spec.ts:42:1 › @03-10-01 quota failure blocks navigation until real pending work is secured
+[dev] › session-recovery.spec.ts:54:1 › @03-10-01 full redirect restores unacknowledged image hash and map text exactly once
+[dev] › session-recovery.spec.ts:83:1 › @03-10-01 interrupted acknowledgment replays idempotently against committed server bytes
+[dev] › session-recovery.spec.ts:97:1 › @03-10-01 real 401 freezes and preserves native buffered text before disposal
+[dev] › session-recovery.spec.ts:116:1 › @03-10-02 different identity receives no previous content or replay even with shared access
+[dev] › session-recovery.spec.ts:135:1 › @03-10-02 persisted pageshow pauses until fresh session and descriptor authorize
+[dev] › session-recovery.spec.ts:146:54 › @03-10-02 viewer recovery retains original journal with zero replay
+[dev] › session-recovery.spec.ts:146:54 › @03-10-02 revoked recovery retains original journal with zero replay
+[dev] › session-recovery.spec.ts:177:39 › @03-10-02 cross-tab logout preserves pending edits with BroadcastChannel
+[dev] › session-recovery.spec.ts:177:39 › @03-10-02 cross-tab logout preserves pending edits with storage fallback
+[dev] › session-recovery.spec.ts:190:1 › @03-10-02 explicit logout quota failure retains tab and only sends logout after retry
+[dev] › session-recovery.spec.ts:220:3 › delayed document › @03-10-02 delayed document from old cookie identity cannot render after account switch
+[dev] › session-recovery.spec.ts:220:3 › delayed image › @03-10-02 delayed image from old cookie identity cannot render after account switch
+[dev] › session-recovery.spec.ts:220:3 › delayed thumbnail › @03-10-02 delayed thumbnail from old cookie identity cannot render after account switch
+[dev] › session-recovery.spec.ts:275:1 › @03-10-02 role revocation at replay commit retains journal and unchanged document bytes
+[dev] › session-recovery.spec.ts:286:1 › @03-10-02 late session response cannot override simultaneous logout and account switch
+[dev] › session-recovery.spec.ts:298:1 › @03-10-03 same-board recovery announces acknowledged resume and restores prior control focus
+[dev] › session-recovery.spec.ts:308:1 › @03-10-03 long account recovery fits 490px and short viewport with reachable static controls
+[dev] › session-recovery.spec.ts:318:1 › @03-10-03 failed replay stays pending without resume and retries committed content

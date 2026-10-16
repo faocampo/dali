@@ -57,7 +57,7 @@ Full ordinary browser command: `npm exec playwright test -- --grep-invert 'colla
 
 Two verified integration repairs precede this final attempt: the access test now expects the approved E6 heading (4/4 focused browser passes), and unchanged Viewer recovery authorization no longer remounts the canvas/dismisses export UI (21/21 focused browser passes). Corrected client source passed 310/310 and both typechecks. The 443/443 server result remains applicable to unchanged server source. See [05-09-EXECUTION.md](05-09-EXECUTION.md) (all failed attempts, repairs and current checkpoint).
 
-Task 02 remains incomplete; task 03 human acceptance has not begun. The repair budget checkpoint must be dispositioned before further fixes. Neither the row mapping nor the bounded passing suites imply completion of the 28-row cross-browser gate.
+Task 02 remains incomplete; task 03 human acceptance has not begun. Neither the row mapping nor the bounded passing suites imply completion of the 28-row cross-browser gate. The earlier viewport checkpoint was dispositioned below; the latest measurement checkpoint is recorded in the continuation results.
 
 An initial compact roster run passed Chromium; Firefox/WebKit failed at launch because the default browser cache lacked their executables. The existing alternate cache contains the pinned engines and is used for subsequent runs. This launch failure provides no browser behavior evidence. Intermediate test-development failures and their corrections remain in the execution record.
 
@@ -65,3 +65,11 @@ An initial compact roster run passed Chromium; Firefox/WebKit failed at launch b
 ## User disposition — viewport issue deferred, 2026-10-16
 
 User moved the E1 roster viewport failure to backlog 999.10 and requested GSD Next. The repair checkpoint is dispositioned; no fix or passing rerun is claimed. Continue remaining ordinary verification with this exact known failure recorded as an approved exception. The 2,470 unrun cases and human Phase 5 acceptance remain pending. High-concurrency backlog 999.9 remains deferred.
+
+## Continuation results and current checkpoint
+
+After both approved exclusions, the active inventory is **2,687 cases**. Exact project/file/title lists preserve prior passing prefixes. The three resumed runs reported **184 passed / 1 failed / 2,282 unrun**, **213 passed / 1 failed / 2,069 unrun**, and **7 passed / 1 failed / 2,063 unrun**. With the original 220 passes and one deliberate repeated international-label case deduplicated, current ordinary evidence is **623 distinct passes, one unresolved observed failure and 2,063 unrun cases**. This is cumulative evidence, not a completed full-browser gate.
+
+Two scoped test repairs passed focused checks: approved changed-account heading, **12/12** across four projects (`32bc306`); explicit pending native text before replay/focus verification, **15/15** across five projects (`230fa24`). Both typechecks and whitespace validation passed after each. Product source is unchanged, retaining client **310/310** and server **443/443** evidence.
+
+Current failure: development Chromium `tests/shape-text-lifecycle.spec.ts:83`, writable deferred measurement. A CRUD call occurred but zero Yjs updates were observed; read-only and detached controls passed. Test-vs-product cause is unproven. Two renewed repairs are exhausted; further diagnosis requires checkpoint disposition. All test processes have completed. See [05-09-EXECUTION.md](05-09-EXECUTION.md) (exact commands, counts, identity-list hashes and retained failed evidence).

@@ -1,11 +1,11 @@
 ---
 gsd_state_version: "1.0"
-current_plan: 05-09 (functional UI repair checkpoint)
+current_plan: 05-09 (ordinary regression checkpoint)
 status: in_progress
-stopped_at: "Viewport failure deferred to 999.10; remaining ordinary regression pending"
-last_updated: "2026-10-16T18:43:21.759Z"
+stopped_at: "623 ordinary passes, writable measurement failure, 2063 unrun; renewed repair gate"
+last_updated: "2026-10-16T23:36:29.026Z"
 last_activity: 2026-10-16
-state_head: 05f6ebabcd5120536b2eeb7b22a32fe5ef7e5d4d
+state_head: 230fa2488aa1368a3b961cc4e32791f8ade4a5cf
 progress:
   total_phases: 13
   completed_phases: 4
@@ -23,7 +23,7 @@ current_phase_name: Real-Time Collaborative Editing
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-07).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Eight of nine Phase 5 plans complete. Plan 05-09 verified UI/runtime changes committed at `05f6eba`; task 02 remains incomplete after final ordinary regression reached 220 passed, one failed, 2,470 not run. E1 roster right edge exceeded a 640px viewport. Two bounded repairs are used; next action is checkpoint disposition. Load remains deferred to 999.9; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (evidence, repairs and remaining failure).
+**Current focus:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. Next action is checkpoint disposition; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
 Plan 05-06 is complete with Chromium 20/20, Firefox/WebKit 40/40, client 304/304, targeted server 21/21 and both typechecks. User accepted native 200% zoom on 2026-10-08 and authorized Plan 05-07. See [05-06-SUMMARY.md](phases/05-real-time-collaborative-editing/05-06-SUMMARY.md) (implementation and acceptance evidence). Phase 5 remains open.
 
@@ -171,10 +171,10 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 **Resume file:** .planning/.continue-here.md
 
-Last session: 2026-10-16T18:43:21.549Z
-Stopped at: Plan 05-09 task02 checkpoint: E1 overflow after 220 passes; load deferred to 999.9
+Last session: 2026-10-16T23:36:28.533Z
+Stopped at: Plan 05-09 task 02: 623 ordinary passes, writable shape measurement failure, 2,063 unrun; two renewed repairs exhausted
 Handoff file: [HANDOFF.md](../HANDOFF.md)
-Next action: Disposition the Plan 05-09 task 02 E1 roster-overflow repair checkpoint. Task 03 and Phase 5 acceptance remain open. Historical evidence and approved deferrals are unchanged.
+Next action: Disposition the Plan 05-09 task 02 writable deferred-measurement checkpoint. Task 03 and Phase 5 acceptance remain open. Load 999.9 and viewport 999.10 stay parked.
 
 ## Phase 1 verification outcome
 
@@ -302,7 +302,6 @@ Committed preview/roster improvements at `6d4f853` and deterministic held-poll e
 ## Current disposition — 2026-10-16
 
 User parked high-concurrency stability and cross-browser load verification in 999.9 and authorized moving on. This supersedes the repair-budget checkpoint. Next: Plan 05-09 task 02 remaining functional/UI checks, then human acceptance. Heavy-load reruns are deferred; failed results and unconfirmed resource-contention explanation remain explicit. Phase 5 remains in progress.
-
 
 ## User disposition — viewport issue deferred, 2026-10-16
 
