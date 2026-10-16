@@ -1,5 +1,5 @@
 import { readRecoveryEpoch } from '../storage/recovery-state.js';
-import { afterEach, beforeEach } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../app.js';
@@ -139,6 +139,22 @@ describe('authenticated live collaboration', () => {
     for (const role of ['editor', 'viewer']) database.prepare('INSERT INTO board_grants(board_id,member_id,role) VALUES(?,?,?)').run(board.summary.id, actors[role]!.accountId, role);
   });
   afterEach(async () => { await app?.close(); database?.close(); await provider?.close(); });
+
+  it('reuses the roster lookup statement while immediately reflecting changed and revoked grants', async () => {
+    const call = (actor: string, action: string, payload: object) => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/${action}`, headers: headers(actor), payload });
+    const owner = (await call('owner', 'connect', { tabId: 'roster-owner', activate: true })).json();
+    await call('editor', 'connect', { tabId: 'roster-editor' });
+    const prepare = vi.spyOn(database, 'prepare');
+    try {
+      const poll = () => call('owner', 'poll', { connectionId: owner.connectionId, revision: 0, epoch: readRecoveryEpoch(database), waitMs: 0 });
+      for (let i = 0; i < 3; i++) expect((await poll()).json().presence).toEqual(expect.arrayContaining([expect.objectContaining({ accountId: actors.editor!.accountId, role: 'editor' })]));
+      expect(prepare.mock.calls.filter(([sql]) => sql.includes('SELECT m.display_name AS name'))).toHaveLength(0);
+      database.prepare("UPDATE board_grants SET role='viewer' WHERE board_id=? AND member_id=?").run(board.summary.id, actors.editor!.accountId);
+      expect((await poll()).json().presence).toEqual(expect.arrayContaining([expect.objectContaining({ accountId: actors.editor!.accountId, role: 'viewer' })]));
+      database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(board.summary.id, actors.editor!.accountId);
+      expect((await poll()).json().presence.some((person: { accountId: string }) => person.accountId === actors.editor!.accountId)).toBe(false);
+    } finally { prepare.mockRestore(); }
+  });
 
   async function historyFixture() {
     const native = new Y.Doc(); Y.applyUpdate(native, bytes());

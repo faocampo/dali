@@ -6,7 +6,7 @@ type Activity = { at: number; sequence: number; cursor: PresenceParticipant['cur
 export class PresenceRegistry {
   private activity = new Map<string, Activity>();
   private sequence = 0;
-  constructor(private broker: CollaborationBroker, private identity: (boardId: string, accountId: string) => PresenceIdentity | undefined, private now: () => number) {}
+  constructor(private broker: CollaborationBroker, private identity: (boardId: string, accountId: string) => PresenceIdentity | undefined, private now: () => number, private identities?: (boardId: string, accountIds: string[]) => Map<string, PresenceIdentity>) {}
   update(connection: LiveConnection, input: unknown) {
     if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key => !['cursor', 'selection'].includes(key))) throw new Error('Invalid presence');
     const { cursor = null, selection = [] } = input as { cursor?: unknown; selection?: unknown };
@@ -21,9 +21,11 @@ export class PresenceRegistry {
   roster(boardId: string): PresenceParticipant[] {
     const connections = this.broker.list(); const active = new Set(connections.map(connection => connection.id));
     for (const id of this.activity.keys()) if (!active.has(id)) this.activity.delete(id);
+    const boardConnections = connections.filter(connection => connection.boardId === boardId);
+    const identities = this.identities?.(boardId, [...new Set(boardConnections.map(connection => connection.accountId))]);
     const people = new Map<string, PresenceParticipant>();
-    for (const connection of connections.filter(connection => connection.boardId === boardId)) {
-      const identity = this.identity(boardId, connection.accountId);
+    for (const connection of boardConnections) {
+      const identity = identities ? identities.get(connection.accountId) : this.identity(boardId, connection.accountId);
       if (!identity) { this.broker.disconnect(connection); this.activity.delete(connection.id); continue; }
       let activity = this.activity.get(connection.id);
       if (!activity) { activity = { at: this.now(), sequence: 0, cursor: null, selection: [] }; this.activity.set(connection.id, activity); }

@@ -75,13 +75,19 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
     CREATE INDEX document_property_versions ON document_action_properties(board_id,object_id,revision);
   ` }]);
   const broker = new CollaborationBroker(now);
-  const presence = new PresenceRegistry(broker, (boardId, accountId) => {
-    const member = database.prepare(`SELECT m.display_name AS name,
+  // Reuse SQL compilation while reading current identity/access for every roster.
+  const presenceIdentity = database.prepare(`SELECT m.display_name AS name,
       CASE WHEN b.owner_id=m.id THEN 'owner' WHEN m.system_role='viewer' THEN 'viewer' ELSE g.role END AS role
       FROM members m JOIN boards b ON b.id=? LEFT JOIN board_grants g ON g.board_id=b.id AND g.member_id=m.id
-      WHERE m.id=? AND (b.owner_id=m.id OR g.member_id IS NOT NULL)`).get(boardId, accountId) as PresenceIdentity | undefined;
-    return member;
-  }, now);
+      WHERE m.id=? AND (b.owner_id=m.id OR g.member_id IS NOT NULL)`);
+  const rosterIdentities = database.prepare(`SELECT m.id AS accountId, m.display_name AS name,
+      CASE WHEN b.owner_id=m.id THEN 'owner' WHEN m.system_role='viewer' THEN 'viewer' ELSE g.role END AS role
+      FROM members m JOIN json_each(?) active ON active.value=m.id
+      JOIN boards b ON b.id=? LEFT JOIN board_grants g ON g.board_id=b.id AND g.member_id=m.id
+      WHERE b.owner_id=m.id OR g.member_id IS NOT NULL`);
+  const presence = new PresenceRegistry(broker, (boardId, accountId) =>
+    presenceIdentity.get(boardId, accountId) as PresenceIdentity | undefined, now,
+    (boardId, ids) => new Map((rosterIdentities.all(JSON.stringify(ids), boardId) as (PresenceIdentity & { accountId: string })[]).map(person => [person.accountId, person])));
   const presenceSnapshot = (boardId: string) => {
     const participants = presence.roster(boardId);
     return { presence: participants, presenceVersion: createHash('sha256').update(JSON.stringify(participants)).digest('hex') };

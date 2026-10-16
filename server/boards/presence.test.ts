@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CollaborationBroker } from './reservations.js';
 import { PresenceRegistry } from './presence.js';
 
@@ -51,4 +51,19 @@ describe('authenticated participant projection', () => {
     const { broker, presence } = setup(); const editor = broker.connect('board', 'editor', 'one');
     for (const data of [{ cursor: { x: Infinity, y: 0 } }, { cursor: { x: 1e20, y: 0 } }, { selection: Array(129).fill('shape') }, { activeAt: 999999999 }]) expect(() => presence.update(editor, data)).toThrow();
   });
+});
+
+it('resolves each roster in one fresh batch and removes newly revoked accounts', () => {
+  const broker = new CollaborationBroker(() => 1000);
+  const scalar = vi.fn();
+  const available = new Map<string, { name: string; role: 'editor' | 'viewer' }>();
+  for (let i = 0; i < 20; i++) { const id = `member-${i}`; available.set(id, { name: `Member ${i}`, role: 'editor' }); broker.connect('board', id, id); }
+  broker.connect('foreign', 'foreign-member', 'foreign-tab');
+  const batch = vi.fn((_board: string, ids: string[]) => new Map(ids.flatMap(id => available.has(id) ? [[id, available.get(id)!] as const] : [])));
+  const presence = new PresenceRegistry(broker, scalar, () => 1000, batch);
+  expect(presence.roster('board')).toHaveLength(20); expect(batch).toHaveBeenCalledTimes(1); expect(batch.mock.calls[0]![1]).toHaveLength(20); expect(scalar).not.toHaveBeenCalled();
+  available.set('member-1', { name: 'Updated', role: 'viewer' }); available.delete('member-2');
+  const roster = presence.roster('board'); expect(batch).toHaveBeenCalledTimes(2); expect(roster).toHaveLength(19);
+  expect(roster.find(person => person.accountId === 'member-1')).toMatchObject({ name: 'Updated', role: 'viewer', cursor: null, selection: [] });
+  expect(broker.list().filter(connection => connection.boardId === 'board')).toHaveLength(19);
 });

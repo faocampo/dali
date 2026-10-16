@@ -1,3 +1,4 @@
+import { createPreviewScheduler } from './preview-scheduler';
 import { CanvasMeasurements } from './CanvasMeasurements';
 import { isPersonalHistoryBusy } from './account/reservations';
 import { ConnectorQuickAdd } from './ConnectorQuickAdd';
@@ -148,25 +149,26 @@ function AccountImagesAndPreview({ host, runtime }: { host: EditorHost; runtime:
   }, [host, runtime]);
   useEffect(() => {
     if (!runtime.scope.canWrite) return;
-    const controller = new AbortController(); let timer = 0; let revision = 0;
+    const controller = new AbortController();
     const publish = async (version: number) => {
       try {
         await runtime.workspace.waitForSynced();
-        if (!active() || controller.signal.aborted || version !== revision || !getActiveAccessScope()?.canWrite) return;
+        if (!active() || controller.signal.aborted || !scheduler.current(version) || !getActiveAccessScope()?.canWrite) return;
         const { canvas } = await renderBoardPresentation({ scope: 'board', scale: 1 });
         const preview = document.createElement('canvas');
         const scale = Math.min(1, 480 / canvas.width, 320 / canvas.height);
         preview.width = Math.max(1, Math.round(canvas.width * scale)); preview.height = Math.max(1, Math.round(canvas.height * scale));
         preview.getContext('2d')!.drawImage(canvas, 0, 0, preview.width, preview.height);
         const blob = await new Promise<Blob | null>(resolve => preview.toBlob(resolve, 'image/png'));
-        if (!blob || blob.size > 512 * 1024 || !active() || controller.signal.aborted || version !== revision || !getActiveAccessScope()?.canWrite) return;
+        if (!blob || blob.size > 512 * 1024 || !active() || controller.signal.aborted || !scheduler.current(version) || !getActiveAccessScope()?.canWrite) return;
         await fetch(`/api/boards/${encodeURIComponent(runtime.scope.boardId)}/thumbnail`, { method: 'PUT', cache: 'no-store', signal: controller.signal,
           headers: { 'X-Dali-Account': runtime.scope.accountId, 'X-Dali-Request': '1', 'X-Dali-Recovery-Epoch': runtime.descriptor.recoveryEpoch, 'Content-Type': 'image/png' }, body: blob });
       } catch { /* Preview failure does not alter document acknowledgement. */ }
     };
-    const changed = () => { const version = ++revision; clearTimeout(timer); timer = window.setTimeout(() => { void publish(version); }, 800); };
+    const scheduler = createPreviewScheduler(publish);
+    const changed = () => scheduler.changed();
     runtime.store.spaceDoc.on('update', changed);
-    return () => { clearTimeout(timer); controller.abort(); runtime.store.spaceDoc.off('update', changed); };
+    return () => { scheduler.dispose(); controller.abort(); runtime.store.spaceDoc.off('update', changed); };
   }, [host, runtime]);
   return <div style={{ position: 'absolute', top: 16, left: 88, zIndex: 10, background: 'var(--board-surface)' }}>
     {images.loading > 0 && <p role="status">Loading images…</p>}
