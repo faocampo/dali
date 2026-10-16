@@ -228,7 +228,10 @@ for (const failure of ['denied', 'expired', 'different-account'] as const) test(
   }
   let pushes = 0; page.on('request', request => { if (request.url().includes('/push')) pushes++; });
   await page.goto('/?board=' + descriptor.summary.id);
-  await expect(page.getByRole('heading', { name: failure === 'expired' ? 'Session expired — sign in to continue.' : "You don't have access to this board", exact: true })).toBeVisible();
+  const heading = failure === 'expired' ? 'Session expired — sign in to continue.'
+    : failure === 'different-account' ? 'Your access to this board has been removed'
+    : "You don't have access to this board";
+  await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
   await expect(page.locator('editor-host')).toHaveCount(0); expect(pushes).toBe(0);
   expect(await page.evaluate(() => (window as unknown as { recoveryReads: number }).recoveryReads)).toBe(0);
 });
