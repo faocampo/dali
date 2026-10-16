@@ -117,3 +117,8 @@ The fail-fast reporter additionally reports one outside-test error without a sep
 Two bounded repairs are used: approved-heading integration assertion and same-Viewer recovery remount correction. **Task 05-09-02 remains incomplete** at E1 overflow/full regression. **Task 05-09-03 human acceptance has not begun.** No complete Plan 05-09 summary or requirement closure is claimed. Load remains parked in 999.9. Next action requires disposition of the repair checkpoint, then correlated viewport, trigger, roster and animation-frame measurements in the failing scenario. Preserve all prior passing/failed evidence and unrelated files.
 
 Verified source/test changes committed as `05f6eba`. The synthetic checks ran with the preserved uncommitted diagnostic fixture changes; these are not represented as a clean-checkout full pass. WINDOWS entries 23/24 retain the failed E1 truth and unrun ordinary regression. No unexpected deletions, private content or new dependency was included in the verified-change commit.
+
+
+## User disposition — viewport issue deferred, 2026-10-16
+
+User moved the E1 roster viewport failure to backlog 999.10 and requested GSD Next. The repair checkpoint is dispositioned; no fix or passing rerun is claimed. Continue remaining ordinary verification with this exact known failure recorded as an approved exception. The 2,470 unrun cases and human Phase 5 acceptance remain pending. High-concurrency backlog 999.9 remains deferred.

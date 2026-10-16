@@ -1,7 +1,7 @@
 ---
 schema_version: 1
-open_count: 12
-waived_count: 2
+open_count: 11
+waived_count: 3
 fixed_count: 10
 total_count: 24
 last_updated: 2026-10-16T18:42:13.611Z
@@ -325,10 +325,10 @@ last_updated: 2026-10-16T18:42:13.611Z
     "file": "tests/collaboration-presence.spec.ts",
     "line": 128,
     "description": "E1 roster right edge measured 1074.5625px at 640px viewport in final ordinary regression; task 05-09-02 incomplete.",
-    "status": "open",
-    "reason": "",
+    "status": "waived",
+    "reason": "User deferred viewport diagnosis and repair to backlog 999.10 on 2026-10-16; failure remains unresolved.",
     "recorded_at": "2026-10-16T18:42:07.049Z",
-    "resolved_at": null,
+    "resolved_at": "2026-10-16T21:32:09.090703+00:00",
     "milestone": null
   },
   {

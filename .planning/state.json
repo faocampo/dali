@@ -70,9 +70,9 @@
     }
   ],
   "next": {
-    "command": "/gsd:execute-phase 5",
-    "label": "Continue Plan 05-09 functional and UI acceptance",
-    "reason": "User deferred high-concurrency stability and cross-browser load verification to backlog 999.9; continue remaining ordinary functional/UI checks and human phase review."
+    "command": "/gsd:progress --next",
+    "label": "Continue remaining Phase 5 verification",
+    "reason": "User deferred roster viewport issue to 999.10 and high-concurrency validation to 999.9. Ordinary regression remainder and human acceptance remain pending."
   },
-  "updated_at": "2026-10-16T16:02:01.093124+00:00"
+  "updated_at": "2026-10-16T21:32:09.090703+00:00"
 }

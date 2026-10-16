@@ -2,7 +2,7 @@
 gsd_state_version: "1.0"
 current_plan: 05-09 (functional UI repair checkpoint)
 status: in_progress
-stopped_at: "Plan 05-09 task02 checkpoint: E1 overflow after 220 passes; load deferred to 999.9"
+stopped_at: "Viewport failure deferred to 999.10; remaining ordinary regression pending"
 last_updated: "2026-10-16T18:43:21.759Z"
 last_activity: 2026-10-16
 state_head: 05f6ebabcd5120536b2eeb7b22a32fe5ef7e5d4d
@@ -302,3 +302,8 @@ Committed preview/roster improvements at `6d4f853` and deterministic held-poll e
 ## Current disposition — 2026-10-16
 
 User parked high-concurrency stability and cross-browser load verification in 999.9 and authorized moving on. This supersedes the repair-budget checkpoint. Next: Plan 05-09 task 02 remaining functional/UI checks, then human acceptance. Heavy-load reruns are deferred; failed results and unconfirmed resource-contention explanation remain explicit. Phase 5 remains in progress.
+
+
+## User disposition — viewport issue deferred, 2026-10-16
+
+User moved the E1 roster viewport failure to backlog 999.10 and requested GSD Next. The repair checkpoint is dispositioned; no fix or passing rerun is claimed. Continue remaining ordinary verification with this exact known failure recorded as an approved exception. The 2,470 unrun cases and human Phase 5 acceptance remain pending. High-concurrency backlog 999.9 remains deferred.

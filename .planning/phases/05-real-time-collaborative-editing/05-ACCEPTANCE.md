@@ -60,3 +60,8 @@ Two verified integration repairs precede this final attempt: the access test now
 Task 02 remains incomplete; task 03 human acceptance has not begun. The repair budget checkpoint must be dispositioned before further fixes. Neither the row mapping nor the bounded passing suites imply completion of the 28-row cross-browser gate.
 
 An initial compact roster run passed Chromium; Firefox/WebKit failed at launch because the default browser cache lacked their executables. The existing alternate cache contains the pinned engines and is used for subsequent runs. This launch failure provides no browser behavior evidence. Intermediate test-development failures and their corrections remain in the execution record.
+
+
+## User disposition — viewport issue deferred, 2026-10-16
+
+User moved the E1 roster viewport failure to backlog 999.10 and requested GSD Next. The repair checkpoint is dispositioned; no fix or passing rerun is claimed. Continue remaining ordinary verification with this exact known failure recorded as an approved exception. The 2,470 unrun cases and human Phase 5 acceptance remain pending. High-concurrency backlog 999.9 remains deferred.

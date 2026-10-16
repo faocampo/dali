@@ -644,3 +644,16 @@ Repair delivered within existing Phase 5 execution; no standalone phase plan was
 
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)
+
+### Phase 999.10: Participant roster viewport overflow (BACKLOG)
+
+**Goal:** Keep the participant roster inside the viewport after resizing, including the 1280-to-640px transition.
+**Requirements:** Phase 5 E1 overflow UI contract.
+**Plans:** 0 plans
+**Disposition:** User explicitly parked this issue on 2026-10-16 and requested GSD Next. Defer diagnosis and repair; preserve the failing assertion and observed results. This issue no longer blocks continuing remaining verification.
+**Evidence:** Final ordinary regression at `05f6eba` reported 220 passes, one failure and 2,470 not run. `tests/collaboration-presence.spec.ts:128` measured roster right edge 1074.5625px at a 640px viewport. Earlier 390px checks passed. Persistent overflow versus positioning/render timing remains unconfirmed. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (test evidence and repair history).
+**Acceptance:** Capture viewport, trigger and roster bounds across the resize; establish the cause; fix positioning or synchronization as warranted; verify reachable roster content and controls across Chromium, Firefox and WebKit at narrow widths and after resizing.
+**Scope:** Only the known viewport failure is deferred. The unrun ordinary regression and explicit human Phase 5 acceptance remain pending.
+
+Plans:
+- [ ] TBD (promote with $gsd-review-backlog when ready)
