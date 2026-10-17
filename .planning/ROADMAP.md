@@ -346,7 +346,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 
 **Goal**: Participants can navigate a board together by following a presenter while retaining control over their own participation.
 **Mode:** mvp
-**Depends on**: Phase 5
+**Depends on**: Phase 5 implementation; user authorized progression with verification deferred to 999.12
 **Requirements**: FOLLOW-01
 **Success Criteria** (what must be TRUE):
 
@@ -654,6 +654,30 @@ Plans:
 **Evidence:** Final ordinary regression at `05f6eba` reported 220 passes, one failure and 2,470 not run. `tests/collaboration-presence.spec.ts:128` measured roster right edge 1074.5625px at a 640px viewport. Earlier 390px checks passed. Persistent overflow versus positioning/render timing remains unconfirmed. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (test evidence and repair history).
 **Acceptance:** Capture viewport, trigger and roster bounds across the resize; establish the cause; fix positioning or synchronization as warranted; verify reachable roster content and controls across Chromium, Firefox and WebKit at narrow widths and after resizing.
 **Scope:** Only the known viewport failure is deferred. The unrun ordinary regression and explicit human Phase 5 acceptance remain pending.
+
+Plans:
+- [ ] TBD (promote with $gsd-review-backlog when ready)
+
+### Phase 999.11: Writable text-shape measurement update verification (BACKLOG)
+
+**Goal:** Determine why deferred writable shape measurement records CRUD writes without an observed document-update event; correct the product or test according to evidence.
+**Requirements:** Native text lifecycle and Phase 5 integration regression.
+**Plans:** 0 plans
+**Disposition:** User requested parking the pending issue and advancing to Phase 6. Preserve the failure; no repair or successful verification is claimed.
+**Evidence:** `tests/shape-text-lifecycle.spec.ts:83`, development Chromium: callbacks and CRUD writes observed, Yjs update count zero (expected greater than zero). Read-only and detached controls passed. Product versus assertion/timing cause remains unproven. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (retained attempts and evidence).
+**Acceptance:** Correlate queued measurement, model mutation and transaction notifications; verify writable synchronization and readonly/detached isolation across engines. Preserve original failure evidence.
+
+Plans:
+- [ ] TBD (promote with $gsd-review-backlog when ready)
+
+### Phase 999.12: Finish deferred Phase 5 acceptance (BACKLOG)
+
+**Goal:** Complete the unfinished ordinary regression and Phase 5 human acceptance after the approved advance to Phase 6.
+**Requirements:** CAN-03, COL-01, COL-02, COL-03, COL-04, MIND-05 verification follow-up.
+**Plans:** 0 plans
+**Disposition:** User explicitly requested moving to the next phase with the current failure parked. Phase 5 remains verification-deferred, without a full pass or human acceptance claim.
+**Evidence:** 623 distinct ordinary cases passed; one observed unresolved failure is tracked in 999.11; 2,063 selected cases were not run. High-concurrency and viewport follow-ups remain 999.9 and 999.10. Earlier unit/static and focused-browser passes retain their revision scopes.
+**Acceptance:** Reconcile exact test identities and current source, execute the remaining applicable cases, refresh changed coverage, resolve or explicitly disposition failures, and obtain human phase acceptance. Resume with `$gsd-execute-phase 5`; do not fabricate a completed 05-09 summary.
 
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)

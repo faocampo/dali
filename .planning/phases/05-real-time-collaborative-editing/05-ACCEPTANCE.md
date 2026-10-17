@@ -73,3 +73,8 @@ After both approved exclusions, the active inventory is **2,687 cases**. Exact p
 Two scoped test repairs passed focused checks: approved changed-account heading, **12/12** across four projects (`32bc306`); explicit pending native text before replay/focus verification, **15/15** across five projects (`230fa24`). Both typechecks and whitespace validation passed after each. Product source is unchanged, retaining client **310/310** and server **443/443** evidence.
 
 Current failure: development Chromium `tests/shape-text-lifecycle.spec.ts:83`, writable deferred measurement. A CRUD call occurred but zero Yjs updates were observed; read-only and detached controls passed. Test-vs-product cause is unproven. Two renewed repairs are exhausted; further diagnosis requires checkpoint disposition. All test processes have completed. See [05-09-EXECUTION.md](05-09-EXECUTION.md) (exact commands, counts, identity-list hashes and retained failed evidence).
+
+
+## User-authorized advance to Phase 6
+
+The user requested parking the text-shape measurement failure and continuing with the next phase. Backlog 999.11 tracks the failure; 999.12 tracks the remaining 2,063 ordinary cases and explicit human acceptance. Phase 5 is verification-deferred, not verified complete. Existing 623 distinct passing results and all failed evidence are preserved. No further Phase 5 tests or repairs are active; resume explicitly through `$gsd-execute-phase 5`. Begin Phase 6 Follow Me discussion.

@@ -152,3 +152,8 @@ The remaining failure is development Chromium `tests/shape-text-lifecycle.spec.t
 Two renewed bounded repairs are exhausted. Task **05-09-02 remains incomplete** and task **05-09-03 human acceptance has not begun**. Load 999.9 and viewport 999.10 remain parked and were not rerun. No test process remains running. The original failure logs and generated error contexts are retained locally; public evidence contains only synthetic descriptions. No screenshot was generated for this failure. Existing diagnostic fixtures and unrelated documentation remain uncommitted and intact. No plan-completion summary, requirement closure or push is performed.
 
 WINDOWS entry 25 records the new unresolved measurement truth; entry 24 retains the incomplete full regression. The ledger's pre-existing rendered row 23 disagreed with its authoritative JSON waiver; its table was regenerated from the JSON before adding the new entry, preserving the approved 999.10 disposition.
+
+
+## User-authorized advance to Phase 6
+
+The user requested parking the text-shape measurement failure and continuing with the next phase. Backlog 999.11 tracks the failure; 999.12 tracks the remaining 2,063 ordinary cases and explicit human acceptance. Phase 5 is verification-deferred, not verified complete. Existing 623 distinct passing results and all failed evidence are preserved. No further Phase 5 tests or repairs are active; resume explicitly through `$gsd-execute-phase 5`. Begin Phase 6 Follow Me discussion.

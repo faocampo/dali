@@ -1,8 +1,8 @@
 ---
 gsd_state_version: "1.0"
-current_plan: 05-09 (ordinary regression checkpoint)
+current_plan: Phase 6 discussion
 status: in_progress
-stopped_at: "623 ordinary passes, writable measurement failure, 2063 unrun; renewed repair gate"
+stopped_at: "Phase 5 verification deferred by user; Phase 6 discussion active"
 last_updated: "2026-10-16T23:36:29.026Z"
 last_activity: 2026-10-16
 state_head: 230fa2488aa1368a3b961cc4e32791f8ade4a5cf
@@ -12,8 +12,8 @@ progress:
   total_plans: 52
   completed_plans: 51
   percent: 31
-current_phase: 05
-current_phase_name: Real-Time Collaborative Editing
+current_phase: 06
+current_phase_name: Follow Me
 ---
 
 # Project State
@@ -306,3 +306,14 @@ User parked high-concurrency stability and cross-browser load verification in 99
 ## User disposition — viewport issue deferred, 2026-10-16
 
 User moved the E1 roster viewport failure to backlog 999.10 and requested GSD Next. The repair checkpoint is dispositioned; no fix or passing rerun is claimed. Continue remaining ordinary verification with this exact known failure recorded as an approved exception. The 2,470 unrun cases and human Phase 5 acceptance remain pending. High-concurrency backlog 999.9 remains deferred.
+
+
+## User-authorized advance to Phase 6
+
+The user requested parking the text-shape measurement failure and continuing with the next phase. Backlog 999.11 tracks the failure; 999.12 tracks the remaining 2,063 ordinary cases and explicit human acceptance. Phase 5 is verification-deferred, not verified complete. Existing 623 distinct passing results and all failed evidence are preserved. No further Phase 5 tests or repairs are active; resume explicitly through `$gsd-execute-phase 5`. Begin Phase 6 Follow Me discussion.
+
+## Deferred Verification
+
+| Phase | State | Resume |
+|-------|-------|--------|
+| 05 | verification_deferred_gaps | $gsd-execute-phase 5 (backlogs 999.9–999.12) |
