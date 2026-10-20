@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_plan: 06-01
+current_plan: 2
 status: ready_to_execute
-stopped_at: Phase 6 plans independently verified; execution preflight
-last_updated: "2026-10-20T10:56:52.553Z"
+stopped_at: Completed 06-01-PLAN.md; next 06-02 tracer implementation
+last_updated: "2026-10-20T11:08:47.569Z"
 last_activity: 2026-10-20
-state_head: 27c934b7beadaa9e06a7e0fc9c389068619933ba
+state_head: 190ae96c4b0b3d8fd42a7cf301507716a872e590
 progress:
   total_phases: 13
   completed_phases: 4
   total_plans: 59
-  completed_plans: 51
+  completed_plans: 52
   percent: 31
-current_phase_name: Follow Me
 current_phase: 06
+current_phase_name: Follow Me
 ---
 
 # Project State
@@ -23,7 +23,7 @@ current_phase: 06
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-07).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 6 Follow Me planning complete: seven plans, all fourteen accepted decisions and twenty-four UI state pairs covered; independent plan review passed. Phase 5 verification remains explicitly deferred in backlogs 999.9–999.12.
+**Current focus:** Phase 6 Wave 0 complete: 29 named RED contracts and 37 discoverable browser cases; next is plan 06-02's ordinary-follow tracer. FOLLOW-01 and native acceptance remain open. Phase 5 verification remains explicitly deferred in backlogs 999.9–999.12.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. Next action is checkpoint disposition; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -35,13 +35,13 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 1
+Current Plan: 2
 Total Plans in Phase: 7
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 canonical verification passed.
-Next implementation: 06 — Follow Me, plan 06-01.
+Next implementation: 06 — Follow Me, plan 06-02.
 Status: in_progress
 Progress: 4/13 phases accepted ([███░░░░░░░] 31%); Phase 01–04 freshness passed; 51/52 currently planned plans dispositioned ([██████████████████░░] 96%); eight of nine Phase 5 plans verified.
 
@@ -112,6 +112,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | Phase 04 P14 | 15min | 2 tasks | 9 files |
 | Phase 04 P07 | 30min | 2 tasks | 35 files |
 | Phase 04 P08 | 22min | 2 tasks | 22 files |
+| Phase 06 P01 | 12min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -148,6 +149,7 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 - [Phase 04]: Present active authorized Viewers as Read only while preserving coordinator write isolation; scope Save details and local previews to the current account, board and generation.
 - [Phase 04]: Title intent uses scoped journal metadata and exact operation receipts; title replay failures retain visible intent independently of document hydration.
 - [Phase 04]: Failed or stalled in-app leaving requires Stay or explicit Leave; browser-controlled warnings are conditional and recovery data remains preserved where possible.
+- [Phase 06]: Wave 0 records 29 named RED contracts and 37 browser inventory cases; FOLLOW-01 and native acceptance remain open.
 
 ### Pending Todos
 
@@ -171,12 +173,12 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ## Session Continuity
 
-**Resume file:** .planning/.continue-here.md
+**Resume file:** None
 
-Last session: 2026-10-16T23:36:28.533Z
-Stopped at: Plan 05-09 task 02: 623 ordinary passes, writable shape measurement failure, 2,063 unrun; two renewed repairs exhausted
+Last session: 2026-10-20T11:08:47.156Z
+Stopped at: Completed 06-01-PLAN.md; next 06-02 tracer implementation
 Handoff file: [HANDOFF.md](../HANDOFF.md)
-Next action: Disposition the Plan 05-09 task 02 writable deferred-measurement checkpoint. Task 03 and Phase 5 acceptance remain open. Load 999.9 and viewport 999.10 stay parked.
+Next action: Execute Plan 06-02's ordinary-follow tracer using the collected Wave 0 contracts. Phase 5 acceptance remains deferred in backlogs 999.9–999.12.
 
 ## Phase 1 verification outcome
 
