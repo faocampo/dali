@@ -26,6 +26,13 @@ async function setup() {
   return { registry, broker, roles, a, b, c, advance: (ms: number) => { now += ms; } };
 }
 describe('admission', () => {
+  it('bounds retired attempt fences without evicting old cancellations', async () => {
+    const h = await setup(); try {
+      for (let n = 0; n < 64; n++) h.registry.cancel(h.a, `cancel-${n}`);
+      expect(() => h.registry.start(h.a, 'another')).toThrow();
+      expect(() => h.registry.start(h.a, 'cancel-0')).toThrow();
+    } finally { h.registry.dispose(); }
+  });
   it('D-06/D-07 admits one writer, denies Viewer and publishes only confirmed presentation', async () => {
     const h = await setup(); try {
       const claim = h.registry.start(h.a, 'attempt-a'); expect(h.registry.snapshot('board')).toBeNull();

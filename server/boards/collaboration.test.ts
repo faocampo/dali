@@ -140,6 +140,46 @@ describe('authenticated live collaboration', () => {
   });
   afterEach(async () => { await app?.close(); database?.close(); await provider?.close(); });
 
+  it('presentation admission authenticates all actions and fences retries, stale joins and provisional expiry', async () => {
+    const call = (actor: string, action: string, payload: object) => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/${action}`, headers: headers(actor), payload });
+    const a = (await call('owner', 'connect', { tabId: 'presenter', activate: true })).json();
+    const b = (await call('editor', 'connect', { tabId: 'other' })).json();
+    const c = (await call('viewer', 'connect', { tabId: 'audience' })).json();
+    const action = (actor: string, connectionId: string, name: string, fields = {}) => call(actor, `presentation/${name}`, { connectionId, ...fields });
+    const poll = () => call('viewer', 'poll', { connectionId: c.connectionId, revision: 0, epoch: readRecoveryEpoch(database), waitMs: 0 });
+    expect((await action('viewer', c.connectionId, 'start', { attemptId: 'viewer' })).statusCode).toBe(403);
+    expect((await action('owner', a.connectionId, 'start', { attemptId: 'one', extra: 1 })).statusCode).toBe(400);
+    const claim = (await action('owner', a.connectionId, 'start', { attemptId: 'one' })).json().claim;
+    expect((await action('owner', a.connectionId, 'start', { attemptId: 'one' })).json().claim).toEqual(claim);
+    expect((await poll()).json().presentation.active).toBeNull();
+    expect((await action('editor', b.connectionId, 'start', { attemptId: 'race' })).statusCode).toBe(409);
+    expect((await action('owner', a.connectionId, 'confirm', { attemptId: 'one', presentationId: claim.presentationId })).statusCode).toBe(200);
+    const before = (await poll()).json();
+    expect((await action('viewer', c.connectionId, 'join', { presentationId: claim.presentationId })).statusCode).toBe(200);
+    expect((await poll()).json().presenceVersion).not.toBe(before.presenceVersion);
+    expect((await action('viewer', c.connectionId, 'leave', { presentationId: claim.presentationId })).statusCode).toBe(200);
+    expect((await action('owner', a.connectionId, 'stop', { attemptId: 'one', presentationId: claim.presentationId })).statusCode).toBe(200);
+    expect((await action('viewer', c.connectionId, 'join', { presentationId: claim.presentationId })).statusCode).toBe(409);
+    expect((await action('owner', a.connectionId, 'cancel', { attemptId: 'cancelled' })).statusCode).toBe(200);
+    expect((await action('owner', a.connectionId, 'start', { attemptId: 'cancelled' })).statusCode).toBe(409);
+    const provisional = (await action('editor', b.connectionId, 'start', { attemptId: 'expire' })).json().claim;
+    clock += 15001;
+    expect((await action('editor', b.connectionId, 'confirm', { attemptId: 'expire', presentationId: provisional.presentationId })).statusCode).toBe(409);
+    expect((await action('owner', a.connectionId, 'start', { attemptId: 'successor' })).statusCode).toBe(200);
+  });
+
+  it.each(['expiry', 'downgrade'])('presentation admission retires idle presenter on %s from another account poll', async reason => {
+    const call = (actor: string, action: string, payload: object) => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/${action}`, headers: headers(actor), payload });
+    const a = (await call('editor', 'connect', { tabId: 'presenter' })).json();
+    const c = (await call('viewer', 'connect', { tabId: 'audience' })).json();
+    const claim = (await call('editor', 'presentation/start', { connectionId: a.connectionId, attemptId: 'one' })).json().claim;
+    await call('editor', 'presentation/confirm', { connectionId: a.connectionId, attemptId: 'one', presentationId: claim.presentationId });
+    if (reason === 'expiry') database.prepare('UPDATE sessions SET expires_at=? WHERE member_id=?').run(clock - 1, actors.editor!.accountId);
+    else database.prepare("UPDATE board_grants SET role='viewer' WHERE board_id=? AND member_id=?").run(board.summary.id, actors.editor!.accountId);
+    const result = await call('viewer', 'poll', { connectionId: c.connectionId, revision: 0, epoch: readRecoveryEpoch(database), waitMs: 0 });
+    expect(result.json().presentation.active).toBeNull();
+  });
+
   it.each(['expiry', 'deletion', 'identity', 'revocation', 'role'])('follow lifecycle retires %s from another participant poll', async reason => {
     const call = (actor: string, action: string, payload: object) => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/${action}`, headers: headers(actor), payload });
     const owner = (await call('owner', 'connect', { tabId: 'follow-owner', activate: true })).json();
