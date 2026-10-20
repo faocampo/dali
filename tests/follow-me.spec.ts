@@ -163,7 +163,7 @@ for (const state of ordinaryStates) test(`@06-06-01 ${state}`, async ({ browser,
       if (state.startsWith('E2')) {
         await target.click(); await expect(owner.getByRole('button', { name: 'Stop following', exact: true })).toBeFocused();
         if (state === 'E2 loading') await expect(owner.getByText(/Waiting for .+view/)).toBeVisible();
-        if (state === 'E2 error') { await viewer.goto('/'); await expect(owner.getByText(/left the board/)).toBeVisible(); }
+        if (state === 'E2 error') { await viewer.goto('/'); await expect(owner.getByText('Synthetic Viewer left the board. You are navigating independently.', { exact: true })).toBeVisible(); }
         cameraBarrier?.release();
         if (cameraBarrier) await expect(owner.locator('.follow-status')).toContainText('Following Synthetic Viewer');
       }

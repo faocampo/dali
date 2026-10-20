@@ -5,6 +5,7 @@ import './participants.css';
 import { getFollow, subscribeFollow, startFollowing, stopFollowing } from '../canvas/account/follow';
 import type { PresenceParticipant } from '../../server/boards/presence';
 import { PresentationControls } from './PresentationControls';
+import { getPresentation, subscribePresentation } from '../canvas/account/presentation';
 
 export function LiveConnectionStatus({ boardId }: { boardId: string }) {
   const presence = useSyncExternalStore(subscribePresence, getPresence);
@@ -19,15 +20,25 @@ export function LiveConnectionStatus({ boardId }: { boardId: string }) {
 export function Participants({ boardId, loading = false }: { boardId: string; loading?: boolean }) {
   const snapshot = useSyncExternalStore(subscribePresence, getPresence);
   const followSnapshot = useSyncExternalStore(subscribeFollow, getFollow);
+  const presentationSnapshot = useSyncExternalStore(subscribePresentation, getPresentation);
+  const presentation = presentationSnapshot?.boardId === boardId ? presentationSnapshot : null;
   const following = followSnapshot?.boardId === boardId ? followSnapshot : null;
   const stop = useRef<HTMLButtonElement>(null);
   const previousTarget = useRef<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  const strip = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const presence = snapshot?.boardId === boardId ? snapshot : loading ? { boardId, accountId: '', state: 'loading' as const, participants: [], retry: () => {} } : null;
   const [open, setOpen] = useState(false); const trigger = useRef<HTMLButtonElement>(null); const panel = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ top: 72, left: 16 });
   useEffect(() => { setOpen(false); }, [boardId]);
+  useEffect(() => {
+    const element = strip.current, header = element?.closest<HTMLElement>('.djai-header');
+    if (!element || !header) return;
+    const observer = new ResizeObserver(() => header.style.setProperty('--follow-strip-height', `${element.getBoundingClientRect().height + 8}px`));
+    observer.observe(element);
+    return () => { observer.disconnect(); header.style.removeProperty('--follow-strip-height'); };
+  }, [boardId, !!presence]);
   useEffect(() => { if (following?.targetConnectionId) stop.current?.focus(); }, [following?.targetConnectionId]);
   useEffect(() => {
     const target = following?.targetConnectionId ?? null;
@@ -59,12 +70,15 @@ export function Participants({ boardId, loading = false }: { boardId: string; lo
   const people = presence.state === 'ready' ? [...presence.participants].sort((a, b) => Number(b.accountId === presence.accountId) - Number(a.accountId === presence.accountId) || a.name.localeCompare(b.name) || a.accountId.localeCompare(b.accountId)) : [];
   const label = presence.state === 'ready' ? `People on this board: ${people.length}` : presence.state === 'loading' ? 'People loading' : 'People unavailable';
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase();
+  const navigationAnnouncement = [following?.message || announcement, presentation?.message,
+    presentation?.invitation && `${presentation.invitation.name} is presenting.`].filter(Boolean).join(' ');
   return <div className="board-participants">
     <PresentationControls />
     <div className="participants-avatars">{presence.state === 'ready' && people.slice(0, 3).map(person =>
       person.accountId === presence.accountId
-        ? <span key={person.accountId} title={`${person.name} · You`} aria-label={`${person.name} · You`} className="participant-avatar">{initials(person.name)}</span>
+        ? <span key={person.accountId} title={`${person.name || 'Participant'} · You`} aria-label={`${person.name || 'Participant'} · You`} className="participant-avatar">{initials(person.name || 'Participant')}</span>
         : <button key={person.accountId} className="participant-follow" aria-label={`Follow ${person.name || 'Participant'}`} title={`Follow ${person.name || 'Participant'}`}
+            aria-pressed={person.cameraSessions?.some(s => s.connectionId === following?.targetConnectionId) ?? false}
             disabled={!person.cameraSessions?.length}
             onClick={event => begin(person, event.currentTarget)}><span className="participant-avatar" style={{ borderColor: participantColor(person.accountId) }}>{initials(person.name || 'Participant')}</span><span className="participant-tooltip" role="tooltip">Follow {person.name || 'Participant'}</span></button>)}</div>
     <button ref={trigger} className="participants-trigger djai-ghost" aria-label={label} aria-haspopup="dialog" aria-expanded={open} aria-controls="board-participants-panel" onClick={() => setOpen(value => !value)}>
@@ -83,10 +97,14 @@ export function Participants({ boardId, loading = false }: { boardId: string; lo
           {person.cameraSessions?.some(s => s.connectionId === following?.targetConnectionId) && <small>Following</small>}</div>
         </li>)}</ul></>}
     </div>}
-    {following?.targetConnectionId && <div className="follow-status">
+    <div className="participant-status-strip" ref={strip}>
+    {following?.targetConnectionId && <div className="follow-status" role="group" aria-label="Ordinary following">
       <span className="follow-status-name" tabIndex={0} title={following.name}><span className="participant-truncated">{following.pending ? `Waiting for ${following.name}'s view…` : `Following ${following.name}`}</span><span className="participant-tooltip" aria-hidden="true">{following.name}</span></span>
       <button ref={stop} className="djai-ghost" onClick={() => { stopFollowing(); (returnFocus.current?.isConnected ? returnFocus.current : trigger.current)?.focus(); }}>Stop following</button>
     </div>}
-    <span className={following?.message ? 'follow-notice' : 'follow-announcement'} role="status">{following?.message || announcement}</span>
+    {following?.message && <span className="follow-notice">{following.message}</span>}
+    <PresentationControls status />
+    <span className="follow-announcement" role="status">{navigationAnnouncement ? `Board navigation: ${navigationAnnouncement}` : ''}</span>
+    </div>
   </div>;
 }

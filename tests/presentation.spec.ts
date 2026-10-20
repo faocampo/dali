@@ -3,6 +3,20 @@ import { setupFollowBoard, follow, setNativeCamera, readNativeCamera, expectCame
 import { shapeBounds } from './collaboration-fixtures';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import type { ShapeElementModel } from '@blocksuite/affine/model';
+import type { Page } from '@playwright/test';
+
+/** Hold a successful real admission response, so cancel races its late delivery. */
+async function holdAdmissionResponse(page: Page, action: 'start' | 'join') {
+  let release!: () => void, arrived!: () => void, finished!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const ready = new Promise<void>(resolve => { arrived = resolve; });
+  const done = new Promise<void>(resolve => { finished = resolve; });
+  await page.route(`**/live/presentation/${action}`, async route => {
+    const response = await route.fetch(); expect(response.status()).toBe(200);
+    arrived(); await gate; await route.fulfill({ response }); finished();
+  }, { times: 1 });
+  return { arrived: ready, release, done };
+}
 
 test('@06-04-01 D-05 D-06 D-07 D-08 D-09 native Start and opt-in Viewer Join', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
@@ -143,15 +157,33 @@ for (const state of presentationStates) test(`@06-06-02 ${state}${state === 'E3 
     }
     if (state.includes('overflow') || state.includes('long-text')) await viewer.setViewportSize({ width: 390, height: 740 });
     if (state === 'E3 loading') {
-      const barrier = await h.barrier(owner, 'presentation/start');
+      const barrier = await holdAdmissionResponse(owner, 'start');
       await owner.getByRole('button', { name: 'Start presenting', exact: true }).click(); await barrier.arrived;
       await expect(owner.getByText('Starting presentation…', { exact: true })).toBeVisible();
       await expect(owner.getByRole('button', { name: 'Cancel presentation start', exact: true })).toBeFocused();
-      await owner.getByRole('button', { name: 'Cancel presentation start', exact: true }).click(); barrier.release();
+      await owner.screenshot({ path: testInfo.outputPath('pending-start.png') });
+      await owner.getByRole('button', { name: 'Cancel presentation start', exact: true }).click(); barrier.release(); await barrier.done;
+      await expect.poll(() => fullscreen(owner)).toBe(false);
       await expect(owner.getByRole('button', { name: 'Stop presenting', exact: true })).toHaveCount(0);
+      await owner.getByRole('button', { name: 'Start presenting', exact: true }).click();
+      await expect(owner.getByRole('button', { name: 'Stop presenting', exact: true })).toBeVisible();
+      const joining = await holdAdmissionResponse(viewer, 'join');
+      await viewer.getByRole('button', { name: 'Join', exact: true }).click(); await joining.arrived;
+      await expect(viewer.getByText('Joining presentation…', { exact: true })).toBeVisible();
+      await expect(viewer.getByRole('button', { name: 'Cancel joining', exact: true })).toBeFocused();
+      await viewer.screenshot({ path: testInfo.outputPath('pending-join.png') });
+      await viewer.getByRole('button', { name: 'Cancel joining', exact: true }).click(); joining.release(); await joining.done;
+      await expect.poll(() => fullscreen(viewer)).toBe(false);
+      await expect(viewer.getByRole('button', { name: 'Join', exact: true })).toBeFocused();
     } else if (state === 'E3 error') {
       await refuseFullscreen(owner); await owner.getByRole('button', { name: 'Start presenting', exact: true }).click();
       await expect(owner.getByText('Full screen could not start. Allow full screen in your browser, then try again.', { exact: true })).toBeVisible();
+      await expect(owner.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+      await owner.screenshot({ path: testInfo.outputPath('refused.png') });
+      await owner.evaluate(() => { Object.defineProperty(Element.prototype, 'requestFullscreen', { configurable: true, value: undefined }); });
+      await owner.getByRole('button', { name: 'Try again', exact: true }).click();
+      await expect(owner.getByText('This browser cannot enter full screen. Use a browser that supports full screen to present or join.', { exact: true })).toBeVisible();
+      await expect(owner.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0);
     } else {
       if (state === 'E3 overflow') await follow(viewer, 'Synthetic Owner');
       await owner.getByRole('button', { name: 'Start presenting', exact: true }).click(); await expect.poll(() => fullscreen(owner)).toBe(true);
@@ -185,7 +217,16 @@ for (const state of presentationStates) test(`@06-06-02 ${state}${state === 'E3 
         }
       }
       if (/overflow|long-text/.test(state)) for (const width of [320, 390, 640, 1280]) {
+        if (state.startsWith('E4')) {
+          await viewer.getByRole('button', { name: 'Leave presentation', exact: true }).click();
+          await expect.poll(() => fullscreen(viewer)).toBe(false);
+        }
         await viewer.setViewportSize({ width, height: 900 });
+        if (state.startsWith('E4')) {
+          await viewer.getByRole('button', { name: 'Join', exact: true }).click();
+          await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toBeFocused();
+          await expect.poll(() => fullscreen(viewer)).toBe(true);
+        }
         const surface = state.startsWith('E3') ? viewer.locator('.presentation-invitation') :
           state.startsWith('E5') ? viewer.locator('.presentation-notice') : viewer.locator('.presentation-fullscreen');
         await expect(surface).toBeVisible();

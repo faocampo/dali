@@ -96,8 +96,8 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
     };
     const disposeSnapshot = live.subscribePresentation(() => { refresh(); controller.reconcile(live.presentationState.active?.presentationId); });
     const disposePresence = live.subscribePresence(refresh);
-    const disposeScope = subscribeAccessScope(() => { if (!accessScopeCurrent(runtime.scope) || (!accessScopeCurrent(runtime.scope, true) && controller.get().state === 'presenting')) controller.leave(); refresh(); });
-    const disposeConnection = live.subscribeConnection(() => { if (!live.connected) controller.leave(); refresh(); });
+    const disposeScope = subscribeAccessScope(() => { if (!accessScopeCurrent(runtime.scope) || (!accessScopeCurrent(runtime.scope, true) && controller.get().state === 'presenting')) controller.leave('permission-lost'); refresh(); });
+    const disposeConnection = live.subscribeConnection(() => { if (!live.connected) controller.leave('connection-lost'); refresh(); });
     const disposeNavigation = onPresentationManualNavigation(() => {
       if (controller.get().state === 'joined') { controller.leave(); return true; } return false;
     });

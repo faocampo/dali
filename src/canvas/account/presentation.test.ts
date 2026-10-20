@@ -1,6 +1,54 @@
 import { describe, expect, it } from 'vitest';
 import { installPresentation } from './presentation';
 
+describe('UI recovery outcomes', () => {
+  for (const [kind, code, message] of [
+    ['start', 'PRESENTATION_CONFLICT', 'Synthetic Presenter is already presenting. Join their presentation or wait until it ends.'],
+    ['join', 'PRESENTATION_ENDED', 'This presentation has ended.'],
+    ['start', 'NETWORK', 'Presentation could not start. Check your connection and try again.'],
+    ['join', 'NETWORK', 'The presentation could not be joined. Check your connection and try again.'],
+  ] as const) it(`retains ${kind} ${code} copy through asynchronous fullscreen rollback`, async () => {
+    const root = {}; let actual: object | null = null;
+    const exit = deferred<void>();
+    const controller = installPresentation({
+      root, isCurrent: () => true, canWrite: () => true,
+      fullscreen: { request: async () => { actual = root; }, exit: () => exit.promise.then(() => { actual = null; }), current: () => actual, subscribe: () => () => {} },
+      finishEditing: async () => {}, admit: async () => { throw Object.assign(new Error('Synthetic admission failure'), { code }); },
+      confirm: async () => {}, release: async () => {}, inhibit: () => {},
+    });
+    try {
+      controller.update({ invitation: { id: 'synthetic', name: 'Synthetic Presenter' } });
+      if (kind === 'start') await controller.start(); else await controller.join('synthetic');
+      expect(controller.get().state).toBe('exit-recovery');
+      exit.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+      expect(controller.get().state).toBe('error'); expect(controller.get().message).toBe(message);
+      if (code === 'PRESENTATION_ENDED') expect(controller.get().canRetry).toBe(false);
+      controller.update({ invitation: undefined });
+      if (kind === 'join') expect(controller.get().canRetry).toBe(false);
+    } finally { controller.dispose(); }
+  });
+  for (const reason of ['connection-lost', 'permission-lost'] as const) it(`retains ${reason} after actual exit settles`, async () => {
+    const root = {}; let actual: object | null = root;
+    const exit = deferred<void>();
+    const controller = installPresentation({
+      root, isCurrent: () => true, canWrite: () => true,
+      fullscreen: { request: async () => {}, exit: () => exit.promise.then(() => { actual = null; }), current: () => actual, subscribe: () => () => {} },
+      finishEditing: async () => {}, admit: async () => ({ presentationId: 'synthetic', ownerConnectionId: 'owner' }),
+      confirm: async () => {}, release: async () => {}, inhibit: () => {},
+    });
+    try {
+      await controller.start(); controller.leave(reason);
+      expect(controller.get().state).toBe('exit-recovery');
+      exit.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+      expect(controller.get().state).toBe('idle');
+      expect(controller.get().message).toBe(reason === 'permission-lost'
+        ? 'Your presentation ended because your editing access changed.'
+        : 'Following stopped because the connection was lost. Reconnect, then choose whom to follow.');
+      expect(controller.get().name).toBeUndefined();
+    } finally { controller.dispose(); }
+  });
+});
+
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: Error) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
 type View = { state: string; name?: string; invitation?: { id: string; name: string } };
 type Controller = { start(): Promise<void>; join(id: string): Promise<void>; cancel(): void; leave(): void; get(): View; update(next: { name?: string; invitation?: { id: string; name: string } }): void; dispose(): void };
