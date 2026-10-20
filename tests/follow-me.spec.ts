@@ -142,6 +142,13 @@ for (const state of ordinaryStates) test(`@06-06-01 ${state}`, async ({ browser,
       const roster = owner.getByRole('dialog', { name: 'People on this board', exact: true });
       await expect(roster).toContainText('You'); await expect(roster).toContainText('Viewer');
       const target = roster.getByRole('button', { name: /^Follow / }).first(); await expect(target).toBeVisible();
+      if (state === 'E1 populated') {
+        await expect(target).toContainText('Synthetic Viewer');
+        await target.focus();
+        await expect(target).toBeFocused();
+        expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await expect(roster.locator('button button')).toHaveCount(0);
+      }
       if (state.startsWith('E2')) {
         await target.click(); await expect(owner.getByRole('button', { name: 'Stop following', exact: true })).toBeVisible();
         if (state === 'E2 loading') await expect(owner.getByText(/Waiting for .+view/)).toBeVisible();
