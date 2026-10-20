@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+
+function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: Error) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
+type View = { state: string; name?: string };
+type Controller = { start(): Promise<void>; join(id: string): Promise<void>; cancel(): void; leave(): void; get(): View; dispose(): void };
+type Options = {
+  fullscreen: { request(): Promise<void>; exit(): Promise<void>; current(): object | null; subscribe(listener: () => void): () => void };
+  root: object; isCurrent(): boolean; canWrite(): boolean; finishEditing(): Promise<void>;
+  admit(kind: 'start' | 'join', id?: string): Promise<{ presentationId: string; ownerConnectionId: string }>;
+  confirm(id: string): Promise<void>; release(id: string): Promise<void>; inhibit(active: boolean): void;
+};
+async function setup() {
+  const path = './presentation'; let module: { installPresentation(options: Options): Controller } | undefined;
+  try { module = await import(/* @vite-ignore */ path); } catch (error) {
+    expect.fail(`MISSING CAPABILITY: presentation controller (${error instanceof Error ? error.message : String(error)})`);
+  }
+  expect(module, 'MISSING CAPABILITY: installPresentation').toHaveProperty('installPresentation');
+  const root = {}; let actual: object | null = null; let current = true; let writable = true; let inhibited = false;
+  const fullscreen = deferred<void>(), admission = deferred<{ presentationId: string; ownerConnectionId: string }>(), editing = deferred<void>(), exit = deferred<void>();
+  const events: string[] = []; const listeners = new Set<() => void>();
+  const controller = module!.installPresentation({
+    root, isCurrent: () => current, canWrite: () => writable,
+    fullscreen: { request: () => { events.push('request'); return fullscreen.promise; }, exit: () => { events.push('exit'); return exit.promise; }, current: () => actual,
+      subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; } },
+    finishEditing: () => { events.push('finish'); return editing.promise; },
+    admit: async () => { events.push('admit'); return admission.promise; },
+    confirm: async () => { events.push('confirm'); }, release: async id => { events.push(`release:${id}`); },
+    inhibit: active => { inhibited = active; },
+  });
+  return { controller, fullscreen, admission, editing, exit, events, inhibited: () => inhibited,
+    actual: (entered: boolean) => { actual = entered ? root : null; listeners.forEach(fn => fn()); },
+    revoke: () => { current = false; writable = false; listeners.forEach(fn => fn()); },
+    accepted: () => admission.resolve({ presentationId: 'presentation-a', ownerConnectionId: 'owner' }) };
+}
+describe('fullscreen', () => {
+  it('D-05 requests fullscreen synchronously and requires actual root plus safe editing and server success', async () => {
+    const h = await setup();
+    try {
+      const pending = h.controller.start(); expect(h.events[0]).toBe('request');
+      h.fullscreen.resolve(); h.accepted(); await Promise.resolve();
+      expect(h.controller.get().state).not.toBe('presenting'); expect(h.inhibited()).toBe(false);
+      h.editing.resolve(); h.actual(true); await pending;
+      expect(h.controller.get().state).toBe('presenting'); expect(h.inhibited()).toBe(true); expect(h.events).toContain('confirm');
+    } finally { h.controller.dispose(); }
+  });
+  it('D-09 refused fullscreen never joins or inhibits and requires another deliberate activation', async () => {
+    const h = await setup();
+    try {
+      const pending = h.controller.join('presentation-a'); const settled = pending.catch(() => {});
+      h.editing.resolve(); h.accepted(); h.fullscreen.reject(new Error('Synthetic fullscreen refusal')); await settled;
+      expect(h.controller.get().state).not.toBe('joined'); expect(h.inhibited()).toBe(false);
+      expect(h.events.filter(e => e === 'request')).toHaveLength(1);
+    } finally { h.controller.dispose(); }
+  });
+});
+describe('races', () => {
+  for (const first of ['fullscreen', 'admission', 'neither'] as const)
+    it(`D-11 cancellation after ${first} wins over every delayed success`, async () => {
+      const h = await setup();
+      try {
+        const pending = h.controller.start(); const settled = pending.catch(() => {}); h.editing.resolve();
+        if (first === 'fullscreen') { h.actual(true); h.fullscreen.resolve(); }
+        if (first === 'admission') h.accepted();
+        h.controller.cancel(); expect(h.controller.get().state).not.toBe('presenting');
+        h.actual(true); h.fullscreen.resolve(); h.accepted(); h.exit.resolve(); await settled;
+        expect(h.controller.get().state).not.toBe('presenting'); expect(h.inhibited()).toBe(false);
+      } finally { h.controller.dispose(); }
+    });
+  it('native exit during admission cancels permanently even if request later resolves', async () => {
+    const h = await setup();
+    try {
+      const pending = h.controller.start(); const settled = pending.catch(() => {}); h.editing.resolve();
+      h.actual(true); h.actual(false); h.fullscreen.resolve(); h.accepted(); h.exit.resolve(); await settled;
+      expect(h.controller.get().state).not.toBe('presenting'); expect(h.inhibited()).toBe(false);
+    } finally { h.controller.dispose(); }
+  });
+  it('D-12 logical leave is immediate while browser exit remains pending', async () => {
+    const h = await setup();
+    try {
+      const pending = h.controller.join('presentation-a'); h.editing.resolve(); h.actual(true); h.fullscreen.resolve(); h.accepted(); await pending;
+      expect(h.controller.get().state).toBe('joined'); h.controller.leave();
+      expect(h.controller.get().state).toBe('exit-recovery'); expect(h.inhibited()).toBe(false);
+      h.actual(false); h.exit.resolve(); await Promise.resolve(); expect(h.controller.get().state).not.toBe('joined');
+    } finally { h.controller.dispose(); }
+  });
+});
+describe('authority', () => {
+  it('D-14 scope replacement fences late admission and purges protected names', async () => {
+    const h = await setup();
+    try {
+      const pending = h.controller.start(); const settled = pending.catch(() => {});
+      h.revoke(); h.actual(true); h.fullscreen.resolve(); h.editing.resolve(); h.accepted(); h.exit.resolve(); await settled;
+      expect(h.controller.get().state).not.toBe('presenting'); expect(h.controller.get().name).toBeUndefined(); expect(h.inhibited()).toBe(false);
+    } finally { h.controller.dispose(); }
+  });
+});

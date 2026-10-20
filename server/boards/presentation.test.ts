@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { CollaborationBroker, type LiveConnection } from './reservations.js';
+type Claim = { presentationId: string; attemptId: string; ownerConnectionId: string; state: string };
+type Registry = {
+  start(connection: LiveConnection, attemptId: string): Claim;
+  confirm(connection: LiveConnection, attemptId: string, presentationId: string): Claim;
+  cancel(connection: LiveConnection, attemptId: string): void;
+  stop(connection: LiveConnection, attemptId: string, presentationId: string): void;
+  join(connection: LiveConnection, presentationId: string): Claim;
+  leave(connection: LiveConnection, presentationId: string): void;
+  snapshot(boardId: string): Claim | null;
+  dispose(): void;
+};
+async function setup() {
+  const path = './presentation.js'; let module: { PresentationRegistry: new (broker: CollaborationBroker, eligible: (connection: LiveConnection) => 'owner' | 'editor' | 'viewer' | undefined, now: () => number) => Registry } | undefined;
+  try { module = await import(/* @vite-ignore */ path); } catch (error) {
+    expect.fail(`MISSING CAPABILITY: presenter registry (${error instanceof Error ? error.message : String(error)})`);
+  }
+  expect(module, 'MISSING CAPABILITY: PresentationRegistry').toHaveProperty('PresentationRegistry');
+  let now = 1000;
+  const broker = new CollaborationBroker(() => now);
+  const roles = new Map<string, 'owner' | 'editor' | 'viewer'>([['a', 'owner'], ['b', 'editor'], ['c', 'viewer']]);
+  const a = broker.connect('board', 'a', 'a'), b = broker.connect('board', 'b', 'b'), c = broker.connect('board', 'c', 'c');
+  const registry = new module!.PresentationRegistry(broker, connection => roles.get(connection.accountId), () => now);
+  return { registry, broker, roles, a, b, c, advance: (ms: number) => { now += ms; } };
+}
+describe('admission', () => {
+  it('D-06/D-07 admits one writer, denies Viewer and publishes only confirmed presentation', async () => {
+    const h = await setup(); try {
+      const claim = h.registry.start(h.a, 'attempt-a'); expect(h.registry.snapshot('board')).toBeNull();
+      expect(() => h.registry.start(h.b, 'attempt-b')).toThrow(); expect(() => h.registry.start(h.c, 'attempt-c')).toThrow();
+      expect(h.registry.start(h.a, 'attempt-a')).toEqual(claim);
+      h.registry.confirm(h.a, 'attempt-a', claim.presentationId);
+      expect(h.registry.snapshot('board')).toMatchObject({ presentationId: claim.presentationId, ownerConnectionId: h.a.id, state: 'active' });
+      expect(h.registry.join(h.c, claim.presentationId)).toMatchObject({ presentationId: claim.presentationId, ownerConnectionId: h.a.id });
+      h.registry.leave(h.c, claim.presentationId); expect(h.registry.snapshot('board')?.presentationId).toBe(claim.presentationId);
+    } finally { h.registry.dispose(); }
+  });
+  it('cancel-before-start tombstones attempts; stale release cannot stop a successor', async () => {
+    const h = await setup(); try {
+      h.registry.cancel(h.a, 'late'); expect(() => h.registry.start(h.a, 'late')).toThrow();
+      const first = h.registry.start(h.a, 'first'); h.registry.stop(h.a, 'first', first.presentationId);
+      const next = h.registry.start(h.b, 'next'); h.registry.confirm(h.b, 'next', next.presentationId);
+      h.registry.stop(h.a, 'first', first.presentationId); h.registry.cancel(h.a, 'first');
+      expect(h.registry.snapshot('board')?.presentationId).toBe(next.presentationId);
+      expect(() => h.registry.join(h.c, first.presentationId)).toThrow();
+    } finally { h.registry.dispose(); }
+  });
+  it('provisional admission expires at fifteen seconds and cannot be confirmed afterward', async () => {
+    const h = await setup(); try {
+      const first = h.registry.start(h.a, 'first'); h.advance(15_001);
+      expect(() => h.registry.confirm(h.a, 'first', first.presentationId)).toThrow();
+      expect(h.registry.start(h.b, 'next').ownerConnectionId).toBe(h.b.id);
+    } finally { h.registry.dispose(); }
+  });
+  it('rejects cross-board Join without changing current owner', async () => {
+    const h = await setup(); try {
+      const claim = h.registry.start(h.a, 'first'); h.registry.confirm(h.a, 'first', claim.presentationId);
+      const foreign = h.broker.connect('foreign', 'c', 'foreign');
+      expect(() => h.registry.join(foreign, claim.presentationId)).toThrow();
+      expect(h.registry.snapshot('board')?.presentationId).toBe(claim.presentationId);
+    } finally { h.registry.dispose(); }
+  });
+});
+describe('authority', () => {
+  for (const reason of ['downgrade', 'session-expiry', 'disconnect'] as const)
+    it(`D-13/D-14 ${reason} retires the owner at fresh delivery without automatic re-entry`, async () => {
+      const h = await setup(); try {
+        const claim = h.registry.start(h.a, 'first'); h.registry.confirm(h.a, 'first', claim.presentationId);
+        if (reason === 'downgrade') h.roles.set('a', 'viewer');
+        if (reason === 'session-expiry') h.roles.delete('a');
+        if (reason === 'disconnect') h.broker.disconnect(h.a);
+        expect(h.registry.snapshot('board')).toBeNull();
+        h.roles.set('a', 'owner'); expect(h.registry.snapshot('board')).toBeNull();
+        expect(() => h.registry.confirm(h.a, 'first', claim.presentationId)).toThrow();
+      } finally { h.registry.dispose(); }
+    });
+});
