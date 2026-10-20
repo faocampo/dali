@@ -1,16 +1,16 @@
 ---
 gsd_state_version: "1.0"
-current_plan: 6
+current_plan: 7
 status: ready_to_execute
-stopped_at: Completed 06-05-PLAN.md; next 06-06 UI verification
-last_updated: "2026-10-20T12:01:13.473Z"
+stopped_at: Completed 06-06-PLAN.md; next 06-07 bounded regression and native acceptance
+last_updated: "2026-10-20T12:25:14.587Z"
 last_activity: 2026-10-20
-state_head: 4d03fb8c060328593a16807bd6b33561e764b50f
+state_head: 4cd9dc0b82fe28ce9cc9e1118ea80dc2bbc41861
 progress:
   total_phases: 13
   completed_phases: 4
   total_plans: 59
-  completed_plans: 56
+  completed_plans: 57
   percent: 31
 current_phase: 06
 current_phase_name: Follow Me
@@ -23,7 +23,7 @@ current_phase_name: Follow Me
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-07).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 6 plans 06-01 through 06-05 complete. Lifecycle hardening passes 44 targeted client tests, 9 server authority/route tests, both typechecks and 4 Chromium cases (3 actual fullscreen and 1 explicitly mocked refusal). Next is plan 06-06's UI verification. FOLLOW-01, flagged prohibitions and human acceptance remain open. Phase 5 verification remains explicitly deferred in backlogs 999.9–999.12. See [06-05-SUMMARY.md](phases/06-follow-me/06-05-SUMMARY.md) (attempt/root fences, enrollment retirement, authority replacement and exact evidence).
+**Current focus:** Phase 6 plans 06-01 through 06-06 complete. Compact controls pass all 24 Chromium UI state cases, 50 focused client tests and both typechecks. Next is 06-07 bounded regression and native acceptance. FOLLOW-01 and human acceptance remain open. Phase 5 verification remains explicitly deferred in backlogs 999.9–999.12. See [06-06-SUMMARY.md](phases/06-follow-me/06-06-SUMMARY.md) (24-pair evidence map, responsive controls, controller outcomes and exact limitations).
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. Next action is checkpoint disposition; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -35,13 +35,13 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 6
+Current Plan: 7
 Total Plans in Phase: 7
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 canonical verification passed.
-Next implementation: 06 — Follow Me, plan 06-06.
+Next implementation: 06 — Follow Me, plan 06-07.
 Status: in_progress
 Progress: 4/13 phases accepted ([███░░░░░░░] 31%); Phase 01–04 freshness passed; 51/52 currently planned plans dispositioned ([██████████████████░░] 96%); eight of nine Phase 5 plans verified.
 
@@ -117,6 +117,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | Phase 06 P03 | 12min | 2 tasks | 10 files |
 | Phase 06 P04 | 12min | 2 tasks | 14 files |
 | Phase 06 P05 | 11min | 2 tasks | 9 files |
+| Phase 06 P06 | 22min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -159,6 +160,8 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 - [Phase 06]: Render compact presentation controls directly inside the mounted fullscreen root; use the reserved header status area for invitations to preserve independent viewport dimensions.
 - [Phase 06]: Join and Leave carry exact attempt identity; stale enrollment cleanup cannot remove a successor.
 - [Phase 06]: Readable role changes replace the runtime before protected live snapshot delivery.
+- [Phase 06]: Share a measured reserved strip for independently wrapping ordinary-follow and presentation invitation groups.
+- [Phase 06]: Keep terminal presentation copy in the controller through asynchronous browser exit.
 
 ### Pending Todos
 
@@ -184,10 +187,10 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 **Resume file:** None
 
-Last session: 2026-10-20T12:00:54.405Z
-Stopped at: Completed 06-05-PLAN.md; next 06-06 UI verification
+Last session: 2026-10-20T12:25:13.905Z
+Stopped at: Completed 06-06-PLAN.md; next 06-07 bounded regression and native acceptance
 Handoff file: [HANDOFF.md](../HANDOFF.md)
-Next action: Execute Plan 06-02's ordinary-follow tracer using the collected Wave 0 contracts. Phase 5 acceptance remains deferred in backlogs 999.9–999.12.
+Next action: Execute Plan 06-07's bounded regression and native acceptance. Phase 5 acceptance remains deferred in backlogs 999.9–999.12.
 
 ## Phase 1 verification outcome
 
