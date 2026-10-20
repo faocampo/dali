@@ -9,6 +9,7 @@ type Registry = {
   join(connection: LiveConnection, presentationId: string): Claim;
   leave(connection: LiveConnection, presentationId: string): void;
   snapshot(boardId: string): Claim | null;
+  delivery(boardId: string): { active: Claim | null; enrollments: { connectionId: string; presentationId: string }[] };
   dispose(): void;
 };
 async function setup() {
@@ -71,6 +72,26 @@ describe('admission', () => {
   });
 });
 describe('authority', () => {
+  it('fresh delivery removes revoked enrollment even while its presenter remains eligible', async () => {
+    const h = await setup(); try {
+      const claim = h.registry.start(h.a, 'first'); h.registry.confirm(h.a, 'first', claim.presentationId);
+      h.registry.join(h.c, claim.presentationId);
+      h.roles.delete('c');
+      expect(h.registry.delivery('board').enrollments.length).toBe(0);
+      expect(h.registry.snapshot('board')?.presentationId).toBe(claim.presentationId);
+      h.roles.set('c', 'viewer');
+      expect(h.registry.delivery('board').enrollments).toEqual([]);
+    } finally { h.registry.dispose(); }
+  });
+  it('downgrade between provisional claim and confirm retires the exact claim permanently', async () => {
+    const h = await setup(); try {
+      const claim = h.registry.start(h.b, 'first'); h.roles.set('b', 'viewer');
+      expect(() => h.registry.confirm(h.b, 'first', claim.presentationId)).toThrow();
+      h.roles.set('b', 'editor');
+      expect(() => h.registry.confirm(h.b, 'first', claim.presentationId)).toThrow();
+      expect(h.registry.snapshot('board')).toBeNull();
+    } finally { h.registry.dispose(); }
+  });
   for (const reason of ['downgrade', 'session-expiry', 'disconnect'] as const)
     it(`D-13/D-14 ${reason} retires the owner at fresh delivery without automatic re-entry`, async () => {
       const h = await setup(); try {
