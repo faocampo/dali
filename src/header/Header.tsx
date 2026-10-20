@@ -135,7 +135,7 @@ export function Header({
       <nav className="djai-header-actions">
         {board?.summary.role === 'owner' && <button className="djai-ghost" onClick={event => { event.currentTarget.focus(); setSharing(true); }}>Share board</button>}
         {board && <Participants boardId={board.summary.id} loading={!!board.liveEnabled && scope?.phase === 'active'} />}
-        {member && <AccountMenu member={member} signOut={signOut} role={board?.summary.role} />}
+        {member && <AccountMenu member={member} signOut={signOut} role={board?.summary.role} boardId={board?.summary.id} />}
 
       </nav>
 

@@ -4,6 +4,7 @@ import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { TextElementModel } from '@blocksuite/affine/model';
 import { normalizeTextBound } from '@blocksuite/affine/gfx/text';
 import { Bound } from '@blocksuite/global/gfx';
+import { installGentleSnapping } from './gentle-snapping';
 
 /** Find native controls across their open shadow roots, scoped to this editor. */
 function visit(root: ParentNode, callback: (element: HTMLElement) => void) {
@@ -14,6 +15,7 @@ function visit(root: ParentNode, callback: (element: HTMLElement) => void) {
 }
 
 export function installCanvasAffordances(host: EditorHost) {
+  const stopSnapping = installGentleSnapping(host);
   const stopLabelReflow = installConnectorLabelReflow(host);
   const gfx = host.std.get(GfxControllerIdentifier);
   const surface = gfx.surface!;
@@ -93,7 +95,7 @@ export function installCanvasAffordances(host: EditorHost) {
   const tick = () => host.querySelectorAll<HTMLElement>('affine-toolbar-widget,edgeless-selected-rect').forEach(widget => visit(widget.shadowRoot ?? widget, enhance));
   tick();
   const timer = window.setInterval(tick, 150);
-  return () => { stopLabelReflow(); disposed = true; cancelAnimationFrame(frame); clearInterval(timer); updated.unsubscribe(); selected.unsubscribe(); };
+  return () => { stopSnapping(); stopLabelReflow(); disposed = true; cancelAnimationFrame(frame); clearInterval(timer); updated.unsubscribe(); selected.unsubscribe(); };
 }
 
 function colorPixels(color: string, element: HTMLElement): number[] {

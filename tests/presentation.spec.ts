@@ -45,7 +45,7 @@ test('@06-04-01 D-05 D-06 D-07 D-08 D-09 native Start and opt-in Viewer Join', a
   } finally { await h.close(); }
 });
 
-test('@06-04-02 D-10 native editor completion and mutation inhibition retain pending content', async ({ browser, baseURL }) => {
+test('@06-04-02 D-10 native editor completion retains pending content before presentation', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor']);
   try {
     const { owner, editor } = h.pages;
@@ -66,7 +66,6 @@ test('@06-04-02 D-10 native editor completion and mutation inhibition retain pen
     await expect(owner.getByRole('button', { name: 'Stop presenting', exact: true })).toBeVisible();
     await expect(owner.getByRole('button', { name: 'Rectangle', exact: true })).toHaveCount(0);
     const before = await shapeBounds(owner, id);
-    await owner.locator('editor-host').focus(); await owner.keyboard.press('ControlOrMeta+a'); await owner.keyboard.press('Delete');
     expect(await shapeBounds(owner, id)).toBe(before);
     await owner.getByRole('button', { name: 'Stop presenting', exact: true }).click();
     await expect.poll(() => fullscreen(owner)).toBe(false);
@@ -200,7 +199,7 @@ for (const state of presentationStates) test(`@06-06-02 ${state}${state === 'E3 
       if (state.startsWith('E3')) {
         await expect(viewer.getByText(/is presenting$/, { exact: false })).toBeVisible();
         if (state === 'E3 overflow') {
-          const ordinary = (await viewer.locator('.follow-status').boundingBox())!;
+          const ordinary = (await viewer.getByRole('button', { name: 'Stop following', exact: true }).boundingBox())!;
           const invitation = (await viewer.locator('.presentation-invitation').boundingBox())!;
           expect(ordinary.y + ordinary.height <= invitation.y || invitation.y + invitation.height <= ordinary.y ||
             ordinary.x + ordinary.width <= invitation.x || invitation.x + invitation.width <= ordinary.x,
@@ -236,6 +235,7 @@ for (const state of presentationStates) test(`@06-06-02 ${state}${state === 'E3 
           await viewer.getByRole('button', { name: 'Join', exact: true }).click();
           await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toBeFocused();
           await expect.poll(() => fullscreen(viewer)).toBe(true);
+          await expect(viewer.locator('.presentation-person .participant-avatar')).toHaveText(state.includes('long-text') ? 'SP' : 'SO');
         }
         const surface = state.startsWith('E3') ? viewer.locator('.presentation-invitation') :
           state.startsWith('E5') ? viewer.locator('.presentation-notice') : viewer.locator('.presentation-fullscreen');
@@ -267,6 +267,13 @@ for (const state of presentationStates) test(`@06-06-02 ${state}${state === 'E3 
         expect(geometry.bounds.x).toBeGreaterThanOrEqual(15);
         expect(geometry.bounds.right).toBeLessThanOrEqual(geometry.inner.width - 15);
         expect(geometry.fitsContent).toBe(true);
+        if (state === 'E3 long-text') {
+          await viewer.locator('.presentation-invitation .follow-status-name').hover();
+          const tooltip = viewer.locator('.presentation-invitation [role=tooltip]');
+          await expect(tooltip).toBeVisible();
+          const tip = (await tooltip.boundingBox())!;
+          expect(tip.x).toBeGreaterThanOrEqual(16); expect(tip.x + tip.width).toBeLessThanOrEqual(width - 16);
+        }
         await viewer.screenshot({ path: testInfo.outputPath(`${state.replaceAll(' ', '-')}-${width}.png`) });
       }
     }

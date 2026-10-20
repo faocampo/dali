@@ -100,7 +100,7 @@ describe('fullscreen', () => {
       h.fullscreen.resolve(); h.accepted(); await Promise.resolve();
       expect(h.controller.get().state).not.toBe('presenting'); expect(h.inhibited()).toBe(false);
       h.editing.resolve(); h.actual(true); await pending;
-      expect(h.controller.get().state).toBe('presenting'); expect(h.inhibited()).toBe(true); expect(h.events).toContain('confirm');
+      expect(h.controller.get().state).toBe('presenting'); expect(h.inhibited()).toBe(false); expect(h.events).toContain('confirm');
     } finally { h.controller.dispose(); }
   });
   it('D-09 refused fullscreen never joins or inhibits and requires another deliberate activation', async () => {

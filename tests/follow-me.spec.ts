@@ -41,7 +41,7 @@ test('@06-02-01 D-04 Stop retains the complete view around status-strip layout b
       await owner.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       expect(await viewport.boundingBox(), `canvas bounds at ${width}px`).toEqual(bounds);
       expect(await readNativeCamera(owner), `complete camera at ${width}px`).toEqual(before);
-      await expect(owner.getByRole('button', { name: width <= 900 ? /^People on this board:/ : `Follow ${name}`, exact: true }).first()).toBeFocused();
+      await expect(owner.getByRole('button', { name: `Follow ${name}`, exact: true }).first()).toBeFocused();
     }
   } finally { await h.close(); }
 });
@@ -190,14 +190,17 @@ for (const state of ordinaryStates) test(`@06-06-01 ${state}`, async ({ browser,
       }
       if (state.startsWith('E2')) {
         await target.click(); await expect(owner.getByRole('button', { name: 'Stop following', exact: true })).toBeFocused();
-        if (state === 'E2 loading') await expect(owner.getByText(/Waiting for .+view/)).toBeVisible();
+        if (state === 'E2 loading') {
+          await owner.getByRole('button', { name: 'Stop following', exact: true }).hover();
+          await expect(owner.getByRole('button', { name: 'Stop following', exact: true }).getByRole('tooltip')).toBeVisible();
+        }
         if (state === 'E2 error') { await viewer.goto('/'); await expect(owner.getByText('Synthetic Viewer left the board. You are navigating independently.', { exact: true })).toBeVisible(); }
         cameraBarrier?.release();
-        if (cameraBarrier) await expect(owner.locator('.follow-status')).toContainText('Following Synthetic Viewer');
+        if (cameraBarrier) await expect(owner.getByRole('button', { name: 'Stop following', exact: true })).toContainText('Following Synthetic Viewer');
       }
       if (/overflow|long-text/.test(state)) for (const width of [320, 390, 640, 1280]) {
         await owner.setViewportSize({ width, height: 900 });
-        const surface = state.startsWith('E1') ? roster : owner.locator('.follow-status');
+        const surface = state.startsWith('E1') ? roster : owner.getByRole('button', { name: 'Stop following', exact: true });
         await expect(surface).toBeVisible();
         const bounds = (await surface.boundingBox())!;
         expect(bounds.x).toBeGreaterThanOrEqual(15); expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 15);
@@ -209,7 +212,7 @@ for (const state of ordinaryStates) test(`@06-06-01 ${state}`, async ({ browser,
         await target.press('Enter');
         await expect(owner.getByRole('button', { name: 'Stop following', exact: true })).toBeFocused();
         await owner.keyboard.press('Enter');
-        await expect(owner.getByRole('button', { name: /^People on this board:/ })).toBeFocused();
+        await expect(owner.getByRole('button', { name: 'Follow Synthetic Viewer', exact: true })).toBeFocused();
       } else if (state.startsWith('E1')) await owner.keyboard.press('Escape');
     }
     expect(h.revision()).toBeGreaterThan(0);

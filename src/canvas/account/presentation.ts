@@ -68,7 +68,8 @@ export function installPresentation(options: Options): Controller {
     const a: Attempt = { id: crypto.randomUUID(), kind, target, retired: false, entered: false };
     attempt = a; rootOwners.set(options.root, a); retry = { kind, target };
     outcome = { state: 'idle' };
-    emit({ state: kind === 'start' ? 'starting' : 'joining', message: undefined, suspended: false });
+    emit({ state: kind === 'start' ? 'starting' : 'joining', message: undefined, suspended: false,
+      name: kind === 'join' && state.invitation?.id === target ? state.invitation?.name : state.name });
     let requested: Promise<void>;
     try { requested = options.fullscreen.request(); }
     catch { retry = undefined; emit({ state: 'error', message: 'This browser cannot enter full screen. Use a browser that supports full screen to present or join.' }); a.retired = true; return; }
@@ -89,6 +90,10 @@ export function installPresentation(options: Options): Controller {
       }
       if (kind === 'start') await options.confirm(claim.presentationId, a.id);
       if (!current(a) || options.fullscreen.current() !== options.root) { retire(a); return; }
+      // Entry still finishes pending edits before admission. Once accepted,
+      // the presenter edits through normal reservations and acknowledgments;
+      // joined participants keep their viewing-only presentation session.
+      options.inhibit(kind === 'join');
       a.activated = true; options.activated?.(kind, claim);
       emit({ state: kind === 'start' ? 'presenting' : 'joined', suspended: true });
     } catch (error) {
