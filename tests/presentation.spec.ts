@@ -224,6 +224,7 @@ for (const state of presentationStates) test(`@06-06-02 ${state}${state === 'E3 
           await expect.poll(() => fullscreen(viewer)).toBe(false);
         }
         await viewer.setViewportSize({ width, height: 900 });
+        await expect.poll(() => viewer.evaluate(() => [innerWidth, innerHeight])).toEqual([width, 900]);
         if (state.startsWith('E4')) {
           await viewer.getByRole('button', { name: 'Join', exact: true }).click();
           await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toBeFocused();
@@ -232,9 +233,33 @@ for (const state of presentationStates) test(`@06-06-02 ${state}${state === 'E3 
         const surface = state.startsWith('E3') ? viewer.locator('.presentation-invitation') :
           state.startsWith('E5') ? viewer.locator('.presentation-notice') : viewer.locator('.presentation-fullscreen');
         await expect(surface).toBeVisible();
-        const bounds = (await surface.boundingBox())!;
-        expect(bounds.x).toBeGreaterThanOrEqual(15); expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 15);
-        expect(await surface.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+        const geometry = await surface.evaluate(element => ({
+          inner: { width: innerWidth, height: innerHeight },
+          root: { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight },
+          screen: { width: screen.width, height: screen.height },
+          fullscreen: document.fullscreenElement?.getBoundingClientRect().toJSON() ?? null,
+          fullscreenContainsControls: document.fullscreenElement?.contains(element) ?? false,
+          bounds: element.getBoundingClientRect().toJSON(),
+          fitsContent: element.scrollWidth <= element.clientWidth,
+        }));
+        await testInfo.attach(`${state.replaceAll(' ', '-')}-${width}-geometry`, {
+          body: JSON.stringify({ requested: viewer.viewportSize(), ...geometry }), contentType: 'application/json',
+        });
+        expect(geometry.root).toEqual(geometry.inner);
+        if (state.startsWith('E4')) {
+          // Native fullscreen may replace the emulated viewport (Firefox). Measure it;
+          // these cases claim only the attached actual dimensions, not the requested width.
+          expect(geometry.fullscreenContainsControls).toBe(true);
+          expect(geometry.fullscreen).toMatchObject({ x: 0, y: 0, ...geometry.inner });
+          expect(geometry.bounds.y).toBeGreaterThanOrEqual(15);
+          expect(geometry.bounds.bottom).toBeLessThanOrEqual(geometry.inner.height - 15);
+        } else {
+          // Ordinary invitation/end states retain actual narrow-width coverage.
+          expect(geometry.inner).toEqual({ width, height: 900 });
+        }
+        expect(geometry.bounds.x).toBeGreaterThanOrEqual(15);
+        expect(geometry.bounds.right).toBeLessThanOrEqual(geometry.inner.width - 15);
+        expect(geometry.fitsContent).toBe(true);
         await viewer.screenshot({ path: testInfo.outputPath(`${state.replaceAll(' ', '-')}-${width}.png`) });
       }
     }
