@@ -140,6 +140,25 @@ describe('authenticated live collaboration', () => {
   });
   afterEach(async () => { await app?.close(); database?.close(); await provider?.close(); });
 
+  it.each(['expiry', 'deletion', 'identity', 'revocation'])('follow lifecycle retires %s from another participant poll', async reason => {
+    const call = (actor: string, action: string, payload: object) => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/${action}`, headers: headers(actor), payload });
+    const owner = (await call('owner', 'connect', { tabId: 'follow-owner', activate: true })).json();
+    const viewer = (await call('viewer', 'connect', { tabId: 'follow-viewer' })).json();
+    expect((await call('viewer', 'presence', { connectionId: viewer.connectionId, presence: { camera: { centerX: 700, centerY: 200, width: 800, height: 600, zoom: 1, sequence: 1 } } })).statusCode).toBe(200);
+    expect((await call('owner', 'presence', { connectionId: owner.connectionId, presence: { follow: { requestId: 'follow', intentSequence: 1, targetConnectionId: viewer.connectionId } } })).statusCode).toBe(200);
+    const poll = () => call('owner', 'poll', { connectionId: owner.connectionId, revision: 0, epoch: readRecoveryEpoch(database), waitMs: 0 });
+    const before = (await poll()).json();
+    if (reason === 'expiry') database.prepare('UPDATE sessions SET expires_at=? WHERE member_id=?').run(clock - 1, actors.viewer!.accountId);
+    if (reason === 'deletion') database.prepare('DELETE FROM sessions WHERE member_id=?').run(actors.viewer!.accountId);
+    if (reason === 'identity') database.prepare('UPDATE sessions SET member_id=? WHERE member_id=?').run(actors.editor!.accountId, actors.viewer!.accountId);
+    if (reason === 'revocation') database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(board.summary.id, actors.viewer!.accountId);
+    const after = (await poll()).json();
+    expect(after.presence.some((person: { accountId: string }) => person.accountId === actors.viewer!.accountId)).toBe(false);
+    expect(after.presence[0].cameraSessions[0]).toMatchObject({ targetConnectionId: null, camera: { centerX: 700 } });
+    expect(after.revision).toBe(before.revision); expect(after.presenceVersion).not.toBe(before.presenceVersion);
+    expect(JSON.stringify(after)).not.toContain('sessionId');
+  });
+
   it('reuses the roster lookup statement while immediately reflecting changed and revoked grants', async () => {
     const call = (actor: string, action: string, payload: object) => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/${action}`, headers: headers(actor), payload });
     const owner = (await call('owner', 'connect', { tabId: 'roster-owner', activate: true })).json();

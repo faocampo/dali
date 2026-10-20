@@ -8,6 +8,22 @@ function pending(signal?: AbortSignal | null) {
   return new Promise<Response>((_resolve, reject) => signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
 }
 describe('generation-scoped live snapshots', () => {
+  it('fences authority callbacks after asynchronous response parsing changes scope', async () => {
+    let current = true;
+    const onAuthorizationLost = vi.fn();
+    const request = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/connect')) return Response.json({ connectionId: 'original', revision: 3, epoch, root: update, content: update });
+      if (String(url).endsWith('/presence')) return { ok: false, status: 403, json: async () => { current = false; return { code: 'ACCESS_DENIED' }; } } as Response;
+      if (String(url).endsWith('/disconnect')) return Response.json({ acknowledged: true });
+      return pending(init?.signal);
+    });
+    const live = new BoardLiveSource({ ...scope, fetch: request, isCurrent: () => current, onAuthorizationLost });
+    try {
+      await live.start(() => {}, () => {});
+      await expect(live.updateFollowPresence({ follow: { requestId: 'one', intentSequence: 1, targetConnectionId: null } })).rejects.toThrow();
+      expect(onAuthorizationLost).not.toHaveBeenCalled();
+    } finally { live.dispose(); }
+  });
   it('@05-05-02 admits explicit disconnected actions locally and preserves them without a remote lease', async () => {
     let allowed = true; const preserve = vi.fn(async () => {});
     const request = vi.fn<typeof fetch>().mockImplementation(async url => {
