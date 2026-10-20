@@ -16,7 +16,8 @@ async function load(): Promise<FollowContract> {
   const path = './follow';
   let module: unknown;
   try { module = await import(/* @vite-ignore */ path); } catch (error) {
-    expect.fail(`MISSING CAPABILITY: scoped follow controller (${error instanceof Error ? error.message : String(error)})`);
+    if (!(error instanceof Error) || !/Cannot find module.*\/account\/follow['"]/.test(error.message)) throw error;
+    expect.fail('MISSING CAPABILITY: scoped follow controller');
   }
   expect(module, 'MISSING CAPABILITY: installFollow').toHaveProperty('installFollow');
   return module as FollowContract;

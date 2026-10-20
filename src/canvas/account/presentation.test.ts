@@ -12,7 +12,8 @@ type Options = {
 async function setup() {
   const path = './presentation'; let module: { installPresentation(options: Options): Controller } | undefined;
   try { module = await import(/* @vite-ignore */ path); } catch (error) {
-    expect.fail(`MISSING CAPABILITY: presentation controller (${error instanceof Error ? error.message : String(error)})`);
+    if (!(error instanceof Error) || !/Cannot find module.*\/account\/presentation['"]/.test(error.message)) throw error;
+    expect.fail('MISSING CAPABILITY: presentation controller');
   }
   expect(module, 'MISSING CAPABILITY: installPresentation').toHaveProperty('installPresentation');
   const root = {}; let actual: object | null = null; let current = true; let writable = true; let inhibited = false;

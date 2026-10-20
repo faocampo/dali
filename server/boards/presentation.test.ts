@@ -14,7 +14,8 @@ type Registry = {
 async function setup() {
   const path = './presentation.js'; let module: { PresentationRegistry: new (broker: CollaborationBroker, eligible: (connection: LiveConnection) => 'owner' | 'editor' | 'viewer' | undefined, now: () => number) => Registry } | undefined;
   try { module = await import(/* @vite-ignore */ path); } catch (error) {
-    expect.fail(`MISSING CAPABILITY: presenter registry (${error instanceof Error ? error.message : String(error)})`);
+    if (!(error instanceof Error) || !/Cannot find module.*\/boards\/presentation\.js['"]/.test(error.message)) throw error;
+    expect.fail('MISSING CAPABILITY: presenter registry');
   }
   expect(module, 'MISSING CAPABILITY: PresentationRegistry').toHaveProperty('PresentationRegistry');
   let now = 1000;
