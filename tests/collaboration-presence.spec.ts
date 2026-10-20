@@ -42,7 +42,7 @@ for (const scenario of ['tracer', 'tabs', 'layout', 'idle', 'failure', 'many', '
       await expect(page.locator('affine-edgeless-root')).toBeVisible();
       if (page === owner) {
         await owner.getByRole('button', { name: 'People on this board: 1', exact: true }).click();
-        await expect(owner.getByText('Only you are here.', { exact: true })).toBeVisible();
+        await expect(owner.getByText('Only you are here', { exact: true })).toBeVisible();
         await owner.keyboard.press('Escape');
       }
     }

@@ -10,11 +10,39 @@ test('@06-02-01 D-01 D-02 D-04 D-06 Viewer source, contain camera, Stop and revi
     const source = await readNativeCamera(viewer), target = await readNativeCamera(owner);
     expect(target.width).toBeGreaterThanOrEqual(source.width - 1); expect(target.height).toBeGreaterThanOrEqual(source.height - 1);
     await owner.getByRole('button', { name: 'Stop following', exact: true }).click();
-    const retained = await readNativeCamera(owner); await setNativeCamera(viewer, 1200);
-    await expectCameraCenter(viewer, 1200); expect(await readNativeCamera(owner)).toEqual(retained);
+    // Let native resize observers run before comparing the full pre-Stop view.
+    await owner.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    expect(await readNativeCamera(owner)).toEqual(target);
+    await setNativeCamera(viewer, 1200);
+    await expectCameraCenter(viewer, 1200); expect(await readNativeCamera(owner)).toEqual(target);
     await expect(owner.getByRole('button', { name: 'Follow Synthetic Viewer', exact: true }).first()).toBeFocused();
     await follow(viewer, 'Synthetic Owner'); await setNativeCamera(owner, 900); await expectCameraCenter(viewer, 900);
     expect(h.revision()).toBe(revision);
+  } finally { await h.close(); }
+});
+
+test('@06-02-01 D-04 Stop retains the complete view around status-strip layout boundaries', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!);
+  try {
+    const { owner, viewer } = h.pages;
+    const name = 'Synthetic participant with a long display name';
+    h.service.database.prepare('UPDATE members SET display_name=? WHERE id=?').run(name, h.accounts.viewer);
+    await viewer.mouse.move(430, 410);
+    for (const width of [320, 390, 479, 480, 481, 900, 901, 1200]) {
+      await owner.setViewportSize({ width, height: 800 });
+      await setNativeCamera(viewer, width);
+      await follow(owner, name);
+      await expectCameraCenter(owner, width);
+      await owner.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      const before = await readNativeCamera(owner);
+      const viewport = owner.locator('.affine-edgeless-viewport');
+      const bounds = await viewport.boundingBox();
+      await owner.getByRole('button', { name: 'Stop following', exact: true }).click();
+      await owner.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      expect(await viewport.boundingBox(), `canvas bounds at ${width}px`).toEqual(bounds);
+      expect(await readNativeCamera(owner), `complete camera at ${width}px`).toEqual(before);
+      await expect(owner.getByRole('button', { name: width <= 900 ? /^People on this board:/ : `Follow ${name}`, exact: true }).first()).toBeFocused();
+    }
   } finally { await h.close(); }
 });
 
@@ -174,6 +202,7 @@ for (const state of ordinaryStates) test(`@06-06-01 ${state}`, async ({ browser,
         const bounds = (await surface.boundingBox())!;
         expect(bounds.x).toBeGreaterThanOrEqual(15); expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 15);
         expect(await surface.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+        if (state.startsWith('E2')) await owner.getByRole('button', { name: 'Hand', exact: true }).click({ trial: true });
         await owner.screenshot({ path: testInfo.outputPath(`${state.replaceAll(' ', '-')}-${width}.png`) });
       }
       if (state === 'E1 populated') {

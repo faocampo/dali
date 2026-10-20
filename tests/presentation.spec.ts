@@ -22,7 +22,7 @@ test('@06-04-01 D-05 D-06 D-07 D-08 D-09 native Start and opt-in Viewer Join', a
   const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
   try {
     const { owner, editor, viewer } = h.pages;
-    const independent = await readNativeCamera(viewer), revision = h.revision();
+    const independent = await readNativeCamera(viewer), independentEditor = await readNativeCamera(editor), revision = h.revision();
     await viewer.getByRole('button', { name: 'People on this board: 3', exact: true }).click();
     await expect(viewer.getByText('Owners and Editors can present. You can follow anyone or join a presentation.', { exact: true })).toBeVisible();
     await viewer.keyboard.press('Escape'); const focus = await viewer.evaluate(() => document.activeElement?.getAttribute('aria-label'));
@@ -31,7 +31,9 @@ test('@06-04-01 D-05 D-06 D-07 D-08 D-09 native Start and opt-in Viewer Join', a
     await expect(owner.getByRole('button', { name: 'Stop presenting', exact: true })).toBeVisible();
     await expect(editor.getByRole('button', { name: 'Start presenting', exact: true })).toBeDisabled();
     await expect(viewer.getByText('Synthetic Owner is presenting', { exact: true })).toBeVisible();
+    await viewer.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     expect(await readNativeCamera(viewer)).toEqual(independent); expect(await fullscreen(viewer)).toBe(false);
+    expect(await readNativeCamera(editor)).toEqual(independentEditor); expect(await fullscreen(editor)).toBe(false);
     expect(await viewer.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe(focus);
     await viewer.getByRole('button', { name: 'Join', exact: true }).click(); await expect.poll(() => fullscreen(viewer)).toBe(true);
     await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toBeVisible();

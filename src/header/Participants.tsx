@@ -35,9 +35,13 @@ export function Participants({ boardId, loading = false }: { boardId: string; lo
   useEffect(() => {
     const element = strip.current, header = element?.closest<HTMLElement>('.djai-header');
     if (!element || !header) return;
-    const observer = new ResizeObserver(() => header.style.setProperty('--follow-strip-height', `${element.getBoundingClientRect().height + 8}px`));
-    observer.observe(element);
-    return () => { observer.disconnect(); header.style.removeProperty('--follow-strip-height'); };
+    // Status changes must not resize an independent participant's canvas.
+    // Anchor below the header and scroll within the available viewport instead.
+    const sizeStrip = () => { element.style.maxHeight = `${Math.max(44, window.innerHeight - header.getBoundingClientRect().bottom - 16)}px`; };
+    const observer = new ResizeObserver(sizeStrip);
+    observer.observe(header); sizeStrip();
+    window.addEventListener('resize', sizeStrip);
+    return () => { observer.disconnect(); window.removeEventListener('resize', sizeStrip); element.style.removeProperty('max-height'); };
   }, [boardId, !!presence]);
   useEffect(() => { if (following?.targetConnectionId) stop.current?.focus(); }, [following?.targetConnectionId]);
   useEffect(() => {

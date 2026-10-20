@@ -1,7 +1,9 @@
 .board-participants { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; gap: 8px; }
 .participant-follow { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; background: transparent; border: 0; border-radius: 8px; cursor: pointer; }
-.djai-header:has(.board-participants) { position: relative; padding-bottom: max(68px, var(--follow-strip-height, 0px)); }
-.participant-status-strip { position: absolute; bottom: 0; right: 16px; left: 16px; display: flex; justify-content: flex-end; align-items: flex-start; flex-wrap: wrap; gap: 8px; padding-block: 8px; }
+.djai-header:has(.board-participants) { position: relative; }
+.participant-status-strip { position: absolute; top: 100%; right: 16px; left: 16px; display: flex; justify-content: flex-end; align-items: flex-start; flex-wrap: wrap; gap: 8px; padding-block: 8px; overflow-y: auto; box-sizing: border-box; pointer-events: none; }
+.participant-status-strip > :not(.follow-announcement) { pointer-events: auto; }
+.board-participants:has(> .presentation-controls) > .participant-status-strip { left: 88px; }
 .follow-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px; background: var(--dali-surface); border: 1px solid var(--dali-line); border-radius: 8px; max-width: 100%; box-sizing: border-box; font-size: 14px; }
 .follow-status-name { position: relative; display: block; overflow-wrap: anywhere; max-width: 100%; font-weight: 600; }
 .participant-truncated { display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -9,7 +11,7 @@
 .follow-notice:empty { display: none; }
 .follow-notice { max-width: 320px; font-size: 14px; overflow-wrap: anywhere; }
 .follow-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (max-width: 480px) { .djai-header:has(.board-participants) { padding-bottom: max(100px, var(--follow-strip-height, 0px)); } .follow-status { width: 100%; } }
+@media (max-width: 480px) { .follow-status { width: 100%; } }
 .board-connection { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; max-width: min(320px, 45vw); font-size: 12px; line-height: 1.4; }
 .board-connection span { overflow-wrap: anywhere; }
 .board-connection button { min-height: 32px; white-space: normal; }
