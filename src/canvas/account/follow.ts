@@ -1,4 +1,6 @@
 import type { CameraSnapshot, FollowIntent, PresenceParticipant } from '../../../server/boards/presence';
+import type { EditorHost } from '@blocksuite/affine/std';
+import type { GfxController } from '@blocksuite/affine/std/gfx';
 export type { CameraSnapshot };
 type Viewport = { width: number; height: number; viewScale: number; minZoom: number; maxZoom: number; setViewport(zoom: number, center: number[], smooth: boolean): void };
 type Target = { connectionId: string; name: string; accountId?: string; camera?: CameraSnapshot | null };
@@ -35,6 +37,31 @@ export function onPresentationManualNavigation(handler: () => boolean) {
 export function beforeManualCanvasNavigation() {
   if (presentationNavigation?.()) return;
   session?.stop();
+}
+/** Install after native handlers: the pinned dispatcher prepends newly added
+ * handlers. These events have already passed native gesture classification. */
+export function installFollowNavigation(host: EditorHost, gfx: GfxController) {
+  const navigate = () => { if (!gfx.viewport.locked) beforeManualCanvasNavigation(); };
+  const releases = [
+    host.std.event.add('wheel', navigate),
+    host.std.event.add('pan', navigate),
+    host.std.event.add('pinch', navigate),
+    host.std.event.add('dragMove', () => {
+      if (gfx.tool.currentToolName$.peek() === 'pan') navigate();
+    }),
+  ];
+  // Native hotkeys are scoped to blocks and execute before global dispatcher
+  // handlers, so observe their canvas key events during capture.
+  const key = (event: KeyboardEvent) => {
+    if (gfx.viewport.locked || gfx.selection.editing || event.isComposing ||
+      event.composedPath().some(node => node instanceof Element && node.matches('input,textarea,select,[contenteditable="true"],button,[role="dialog"]'))) return;
+    const modifier = navigator.platform.includes('Mac') ? event.metaKey : event.ctrlKey;
+    const step = modifier && !event.altKey && !event.shiftKey && ['-', '='].includes(event.key);
+    const fit = event.altKey && !modifier && !event.shiftKey && ['0', '1', '2'].includes(event.key);
+    if (step || (fit && (event.key !== '2' || gfx.selection.selectedElements.length > 0))) navigate();
+  };
+  host.addEventListener('keydown', key, true);
+  return () => { releases.forEach(release => release()); host.removeEventListener('keydown', key, true); };
 }
 function createSession(options: Options) {
   let disposed = false, target: Target | undefined, accepted = false, intentSequence = 0;

@@ -1,4 +1,5 @@
 import { createPreviewScheduler } from './preview-scheduler';
+import { beforeManualCanvasNavigation } from './account/follow';
 import { CanvasMeasurements } from './CanvasMeasurements';
 import { isPersonalHistoryBusy } from './account/reservations';
 import { ConnectorQuickAdd } from './ConnectorQuickAdd';
@@ -57,8 +58,8 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
       if (!accessScopeCurrent(runtime.scope)) return;
       const gfx = host.std.get(GfxControllerIdentifier); if (gfx.viewport.locked) return;
       const action = (event as CustomEvent<string>).detail;
-      if (action === 'fit') gfx.fitToScreen();
-      if (action === 'reset-zoom') gfx.viewport.smoothZoom(1);
+      if (action === 'fit') { beforeManualCanvasNavigation(); gfx.fitToScreen(); }
+      if (action === 'reset-zoom') { beforeManualCanvasNavigation(); gfx.viewport.smoothZoom(1); }
     };
     window.addEventListener('dali:board-command', command);
     return () => window.removeEventListener('dali:board-command', command);

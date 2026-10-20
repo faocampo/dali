@@ -18,11 +18,11 @@ test('@06-02-01 D-01 D-02 D-04 D-06 Viewer source, contain camera, Stop and revi
   } finally { await h.close(); }
 });
 
-for (const gesture of ['wheel', 'hand', 'space-drag', 'middle-drag', 'zoom-control'] as const)
+for (const gesture of ['wheel', 'hand', 'space-drag', 'middle-drag', 'zoom-control', 'fit-control', 'keyboard-reset', 'native-keyboard-fit', 'touch-pan', 'touch-pinch'] as const)
   test(`@06-02-02 D-03 ${gesture} detaches before its first camera delta`, async ({ browser, baseURL }) => {
     const h = await setupFollowBoard(browser, baseURL!);
     try {
-      const { owner, viewer } = h.pages; await setNativeCamera(viewer, 500); await follow(owner, 'Synthetic Viewer'); await expectCameraCenter(owner, 500);
+      const { owner, viewer } = h.pages; await setNativeCamera(viewer, 500, 200, 0.8); await follow(owner, 'Synthetic Viewer'); await expectCameraCenter(owner, 500);
       const before = await readNativeCamera(owner), revision = h.revision();
       await owner.mouse.move(700, 500);
       if (gesture === 'wheel') await owner.mouse.wheel(0, 120);
@@ -30,8 +30,19 @@ for (const gesture of ['wheel', 'hand', 'space-drag', 'middle-drag', 'zoom-contr
         await owner.getByRole('button', { name: /^Zoom, current/ }).click();
         await owner.getByRole('menuitemradio', { name: '50%', exact: true }).click();
       }
+      if (gesture === 'fit-control') await owner.getByRole('button', { name: 'Fit to screen', exact: true }).click();
+      if (gesture === 'keyboard-reset') await owner.keyboard.press('ControlOrMeta+0');
+      if (gesture === 'native-keyboard-fit') { await owner.mouse.click(700, 500); await owner.keyboard.press('Alt+1'); }
+      if (gesture.startsWith('touch-')) {
+        const cdp = await owner.context().newCDPSession(owner);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 600, y: 450, id: 1 }, { x: 750, y: 450, id: 2 }] });
+        for (let step = 1; step <= 5; step++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove',
+          touchPoints: [{ x: 600 + (gesture === 'touch-pan' ? 15 : -15) * step, y: 450, id: 1 }, { x: 750 + 15 * step, y: 450, id: 2 }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await cdp.detach();
+      }
       if (gesture.includes('drag') || gesture === 'hand') {
-        if (gesture === 'hand') await owner.getByRole('button', { name: 'Hand', exact: true }).click();
+        if (gesture === 'hand') { await owner.getByRole('button', { name: 'Hand', exact: true }).click(); await owner.mouse.move(700, 500); }
         if (gesture === 'space-drag') await owner.keyboard.down('Space');
         const button = gesture === 'middle-drag' ? 'middle' : 'left';
         await owner.mouse.down({ button }); await owner.mouse.move(760, 540, { steps: 5 }); await owner.mouse.up({ button });
@@ -39,10 +50,32 @@ for (const gesture of ['wheel', 'hand', 'space-drag', 'middle-drag', 'zoom-contr
       }
       await expect(owner.getByRole('button', { name: 'Stop following', exact: true })).toHaveCount(0);
       await expect.poll(() => readNativeCamera(owner)).not.toEqual(before);
+      // Native smoothZoom runs ten animation steps. Check its actual final
+      // target before testing that later remote packets leave it unchanged.
+      if (gesture === 'zoom-control') await expect.poll(async () => (await readNativeCamera(owner)).zoom).toBe(0.5);
+      if (gesture === 'keyboard-reset') await expect.poll(async () => (await readNativeCamera(owner)).zoom).toBe(1);
       const independent = await readNativeCamera(owner); await setNativeCamera(viewer, 1600); await expectCameraCenter(viewer, 1600);
       expect(await readNativeCamera(owner)).toEqual(independent); expect(h.revision()).toBe(revision);
     } finally { await h.close(); }
   });
+
+test('@06-02-02 remote updates, resize, outer scale and People scrolling retain following', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!);
+  try {
+    const { owner, viewer } = h.pages;
+    await setNativeCamera(viewer, 500); await follow(owner, 'Synthetic Viewer'); await expectCameraCenter(owner, 500);
+    await owner.setViewportSize({ width: 1100, height: 850 });
+    await owner.locator('.affine-edgeless-viewport').evaluate(element => { (element as HTMLElement).style.zoom = '1.25'; });
+    await setNativeCamera(viewer, 650); await expectCameraCenter(owner, 650);
+    const source = await readNativeCamera(viewer), contained = await readNativeCamera(owner);
+    expect(contained.width).toBeGreaterThanOrEqual(source.width - 1); expect(contained.height).toBeGreaterThanOrEqual(source.height - 1);
+    await owner.getByRole('button', { name: /^People on this board:/ }).click();
+    await owner.getByRole('dialog', { name: 'People on this board', exact: true }).hover(); await owner.mouse.wheel(0, 100);
+    await expect(owner.getByRole('button', { name: 'Stop following', exact: true })).toBeVisible();
+    await owner.keyboard.press('Escape');
+    await setNativeCamera(viewer, 750); await expectCameraCenter(owner, 750);
+  } finally { await h.close(); }
+});
 
 test('@06-03-01 D-02 pinned tabs and canonical three-person chain', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);

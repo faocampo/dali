@@ -1,4 +1,5 @@
 import { installPresence } from './account/presence';
+import { installFollowNavigation } from './account/follow';
 import { installLiveShapeGesture } from './account/reservations';
 /**
  * Mounts the infinite canvas view onto the shared runtime.
@@ -122,6 +123,7 @@ export async function mountEdgelessEditor(
   let disposePointer = () => {};
   let disposeLiveGesture = () => {};
   let disposePresence = () => {};
+  let disposeNavigation = () => {};
   const destroy = () => {
     if (destroyed) return;
     destroyed = true;
@@ -131,6 +133,7 @@ export async function mountEdgelessEditor(
     disposePointer();
     disposeLiveGesture();
     disposePresence();
+    disposeNavigation();
     viewport.removeEventListener('mousedown', preventMiddleMouseDefault, true);
     viewport.removeEventListener('auxclick', preventMiddleMouseDefault, true);
     // Removing the viewport disconnects the host and unmounts its scope once.
@@ -183,6 +186,7 @@ export async function mountEdgelessEditor(
     // their capture listeners, as well as before the native pointer handlers.
     disposeLiveGesture = installLiveShapeGesture(host, runtime);
     disposePresence = installPresence(host, runtime);
+    disposeNavigation = installFollowNavigation(host, std.get(GfxControllerIdentifier));
     disposePointer = () => {
       pointerEvents.forEach(name => host.removeEventListener(name, refreshPointerRect, true));
       selection.setCursor = setCursor;
