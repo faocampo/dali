@@ -1,8 +1,8 @@
 ---
 phase: 06-follow-me
 status: automated-gate-blocked
-candidate: 29116a3
-product_candidate: 287d175
+candidate: 1ae4a49
+product_candidate: 126ed71
 requirement: FOLLOW-01
 human_acceptance: pending
 ---
@@ -13,11 +13,11 @@ FOLLOW-01 remains open. This record covers the bounded candidate and retains the
 
 ## Candidate and execution boundary
 
-Candidate `29116a3` contains product `287d175`. Existing uncommitted changes were preserved: roadmap and public documentation, application-assets/durability fixture code, collaboration/durability fixture code and load-test work. Thus browser evidence describes that working tree, rather than a clean checkout. Phase 6 source and its two browser suites have no additional dirty changes.
+Current candidate `1ae4a49` contains corrected product/tests `126ed71`. Initial candidate `29116a3` contained product `287d175`; its failed results remain below. Existing uncommitted changes were preserved: roadmap and public documentation, application-assets/durability fixture code, collaboration/durability fixture code and load-test work. Thus browser evidence describes that working tree, rather than a clean checkout. Phase 6 source and its browser suites have no additional dirty changes.
 
 Only one browser project and worker run at a time, with small synthetic contexts. Test ports 5493–5497 had no listeners before the first browser run. Fixture processes and contexts are owned by the runner. No packages were installed. No Phase 5 backlog 999.9–999.12 gate was run.
 
-## Automated evidence
+## Initial automated evidence — retained history
 
 | Gate | Result | Timing |
 |---|---|---|
@@ -47,7 +47,39 @@ Reused evidence is recorded in [06-06-SUMMARY.md](06-06-SUMMARY.md) (final candi
 
 Commands used: planned five client files together; planned four server files together with `--maxWorkers=1`; collaboration routes with `-t 'follow lifecycle|presentation|role'`; combined Chromium files with `--grep '@06-02|@06-03|@06-04|@06-05|@05-03-01'`; then the two Phase 6 files with `--grep '@06-02|@06-03|@06-04|@06-05'`; then all Phase 6 cases separately in `prod-firefox` and `prod-webkit`. Every browser execution used `--workers=1 --max-failures=1` and the installed external browser cache. Inventory used `--project=prod --list`. Raw logs are private ignored runtime artifacts; this document contains synthetic facts and repository-relative references only.
 
-This acceptance-only plan requires a scoped corrective task for repairs. The automated gate is blocked, and a running human-review candidate has not been prepared while that gate fails.
+## Scoped correction and resumed acceptance
+
+The authorized corrective task is complete in `126ed71`, with evidence in [06-follow-acceptance.md](../../debug/06-follow-acceptance.md) (resolved layout diagnosis, strict regression and restored runtime evidence). Status-strip measurements changed header padding and therefore the canvas rectangle. The correction anchors a bounded nonmodal strip below the header, preserves the editable toolbar gutter, removes geometry feedback and updates the stale presence expectation. Strict tests now compare the full pre-Stop camera and rectangle across eight widths, preserve independent Viewer/Editor cameras on invitation, and trial-click Hand at narrow widths.
+
+Both typechecks and 55 focused client tests pass on the corrected candidate. The unchanged server implementation retains 41 planned plus 8 authenticated route passes. Six focused cases pass in each of Chromium, Firefox and WebKit (18 total); these overlap the final sweep and are not added to its unique-case totals. The earlier 46-case Chromium pass preceded the last toolbar-gutter adjustment and is historical evidence only.
+
+The installed pinned Firefox 1538 and WebKit 2336 runtimes were restored to a fresh external cache during the corrective task. Original caches and failed-launch records remain preserved. No dependency versions changed.
+
+The resumed sweep selects all 45 Phase 6 Chromium cases plus the presence tracer. Firefox and WebKit explicitly exclude `touch-pan|touch-pinch`, selecting the remaining 43 Phase 6 cases each. Their two native touch cases per engine remain pending device/human disposition; excluded cases are never counted as passes. All executions use one worker and a first-failure bound.
+
+| Final-candidate gate | Result | Runner time including build/setup |
+|---|---|---|
+| Chromium `prod`, both Phase 6 files plus presence tracer, `--grep '@06-\|@05-03-01'` | 46 passed, zero failed/skipped | 3.8 min |
+| Firefox `prod-firefox`, both Phase 6 files, `--grep-invert 'touch-pan\|touch-pinch'` | 37 passed, 1 failed, 5 unrun; two additional touch cases excluded and pending | 6.1 min |
+| WebKit `prod-webkit`, same explicit exclusion | Full run not started after the new Firefox failure; 43 compatible cases unrun in this sweep, two touch cases pending | Not run |
+
+Final logs are retained in ignored `.gsd/06-07-final-chromium.log` and corresponding engine files. Each test line retains its full identity, project and duration. Final-candidate results supersede initial failures only for the same executed behavior; original failures remain in the preceding historical section.
+
+### New Firefox gate failure
+
+`@06-06-02 E4 overflow` fails in [presentation.spec.ts](../../../tests/presentation.spec.ts) (line 236 fullscreen control boundary assertion). On the first requested width, 320 CSS pixels with requested height 900, `.presentation-fullscreen` has observed right edge `bounds.x + bounds.width = 1350`; the assertion requires `<= 305`. Actual fullscreen entry and focused Leave had passed immediately before this assertion. Actual `window.innerWidth`, screen dimensions and fullscreen-root dimensions were not captured. Cause remains unproven; requested viewport versus browser fullscreen dimensions is a hypothesis requiring a scoped diagnosis. No assertion was relaxed and no source repair or retry occurred in this acceptance run.
+
+Exact installed-package invocation:
+
+```sh
+npm exec playwright test -- tests/follow-me.spec.ts tests/presentation.spec.ts \
+  --project=prod-firefox --workers=1 \
+  --grep-invert 'touch-pan|touch-pinch' --max-failures=1
+```
+
+The runtime used the freshly restored external cache. Failure report/context are preserved in ignored `.gsd/06-07-final-firefox.log` and `.gsd/06-07-final-firefox-error-context.md`. The failed case did not reach its screenshot statement. Remaining selected Firefox cases are E4 long-text and E5 loading/error/overflow/long-text; their current sweep results are unrun, not successful. WebKit retains its earlier six focused passes (five Phase 6 cases plus presence) at `126ed71`, without a full-sweep claim.
+
+The automated gate is blocked. A temporary ignored native-review launcher was prepared but not started; human review is **not ready**. Final port inspection found no remaining listeners on fixture ports 5493–5499. Route the Firefox dimensional assertion to a scoped corrective diagnosis before resuming affected acceptance and human review.
 
 ## Decision and threat traceability
 

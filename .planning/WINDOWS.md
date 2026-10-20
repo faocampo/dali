@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 13
+open_count: 14
 waived_count: 5
 fixed_count: 12
-total_count: 30
-last_updated: 2026-10-20T12:31:21.941Z
+total_count: 31
+last_updated: 2026-10-20T14:00:24.650Z
 ---
 
 # Broken Windows Ledger
@@ -45,6 +45,7 @@ last_updated: 2026-10-20T12:31:21.941Z
 | 28 | 06 | deviation | src/header/PresentationControls.tsx |  | Root-mounted shared controls replace the planned portal; native reachable controls pass. | fixed |  | 2026-10-20T11:49:38.662Z | 2026-10-20T11:50:23.058Z |
 | 29 | 06 | deviation | src/canvas/BlockSuiteCanvas.tsx |  | Plan 06-05 required Join/Leave attempt identity integration and exact retry eligibility. | fixed |  | 2026-10-20T12:01:13.624Z | 2026-10-20T12:01:46.492Z |
 | 30 | 06 | unrun-verify | tests/follow-me.spec.ts |  | 06-07 bounded browser acceptance blocked; retained-camera assertion fails and remaining selected cases remain unrun | open |  | 2026-10-20T12:31:21.941Z |  |
+| 31 | 06 | unmet-truth | tests/presentation.spec.ts | 236 | Firefox E4 fullscreen overflow: requested width 320 requires right edge at most 305, observed 1350; 37 pass, 1 fail, 5 unrun; full WebKit sweep not started | open |  | 2026-10-20T14:00:24.650Z |  |
 
 ````json
 [
@@ -425,6 +426,19 @@ last_updated: 2026-10-20T12:31:21.941Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-10-20T12:31:21.941Z",
+    "resolved_at": null,
+    "milestone": null
+  },
+  {
+    "id": 31,
+    "kind": "unmet-truth",
+    "phase": "06",
+    "file": "tests/presentation.spec.ts",
+    "line": 236,
+    "description": "Firefox E4 fullscreen overflow: requested width 320 requires right edge at most 305, observed 1350; 37 pass, 1 fail, 5 unrun; full WebKit sweep not started",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-10-20T14:00:24.650Z",
     "resolved_at": null,
     "milestone": null
   }

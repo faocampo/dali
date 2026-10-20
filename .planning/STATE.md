@@ -2,10 +2,10 @@
 gsd_state_version: "1.0"
 current_plan: 7
 status: blocked
-stopped_at: 06-07 automated gate blocked; scoped corrective task required before native human acceptance
-last_updated: "2026-10-20T12:32:22.011Z"
+stopped_at: 06-07 blocked on Firefox E4 overflow; Chromium 46 pass; native human review not ready
+last_updated: "2026-10-20T14:00:25.741Z"
 last_activity: 2026-10-20
-state_head: 29116a3c97ce971856fc11522922987f14e529a1
+state_head: 1ae4a495bcb1dc7a6adbc456591388f9fa9e82ff
 progress:
   total_phases: 13
   completed_phases: 4
@@ -23,7 +23,7 @@ current_phase_name: Follow Me
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-07).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 6 plans 06-01 through 06-06 complete; 06-07 bounded acceptance is blocked. Fresh checks pass 55 client tests, 41 planned server tests and 8 scoped authenticated route tests. Chromium retained-camera and presence-copy assertions fail; Firefox fails browser launch; WebKit's executable is absent. Native human acceptance and FOLLOW-01 remain open. Phase 5 verification remains deferred in backlogs 999.9–999.12. See [06-ACCEPTANCE.md](phases/06-follow-me/06-ACCEPTANCE.md) (exact candidate, retained failures, unrun cases and required disposition).
+**Current focus:** Phase 6 acceptance remains blocked after scoped correction `126ed71`. Final Chromium passes 46/46 including presence. Firefox passes 37, fails E4 fullscreen overflow, leaves 5 selected cases unrun and explicitly excludes 2 touch cases pending native review. WebKit full sweep was not started after the new failure; earlier 6 focused passes remain. Client 55, server 49 and both typechecks retain their scoped evidence. Native human acceptance and FOLLOW-01 remain open. Phase 5 backlogs 999.9–999.12 remain deferred. See [06-ACCEPTANCE.md](phases/06-follow-me/06-ACCEPTANCE.md) (exact candidate, new dimensional failure and retained historical evidence).
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. Next action is checkpoint disposition; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -187,10 +187,10 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 **Resume file:** .planning/phases/06-follow-me/06-ACCEPTANCE.md
 
-Last session: 2026-10-20T12:32:21.327Z
-Stopped at: 06-07 automated gate blocked; scoped corrective task required before native human acceptance
+Last session: 2026-10-20T14:00:24.808Z
+Stopped at: 06-07 blocked on Firefox E4 overflow; Chromium 46 pass; native human review not ready
 Handoff file: [HANDOFF.md](../HANDOFF.md)
-Next action: Scope corrections for the 06-07 recorded failures, rerun affected gates, then prepare the native blocking-human review. Phase 5 acceptance remains deferred in backlogs 999.9–999.12.
+Next action: Diagnose Firefox E4 overflow requested-versus-fullscreen bounds, rerun affected acceptance, then prepare native blocking-human review. Human review is not ready. Phase 5 acceptance remains deferred in backlogs 999.9–999.12.
 
 ## Phase 1 verification outcome
 

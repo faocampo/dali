@@ -17,18 +17,18 @@ Plans 06-01–06-06 completed their assigned checks as documented in their summa
 
 | Tasks | Execution status |
 |---|---|
-| 06-01-01/02 | Complete: 29 named RED contracts, seven artifacts and 37 original browser cases; current collection has 44 cases |
+| 06-01-01/02 | Complete: 29 named RED contracts, seven artifacts and 37 original browser cases; corrected suite has 45 Phase 6 cases |
 | 06-02-01/02 | Complete: ordinary-follow/navigation implementation and Chromium evidence |
 | 06-03-01/02 | Complete: graph/session retirement and authenticated authority evidence |
 | 06-04-01/02 | Complete: admission, native Start/Join and editing inhibition evidence |
 | 06-05-01/02 | Complete: cancellation/authority evidence; global prohibition dispositions remain open |
 | 06-06-01/02 | Complete: all 24 UI pairs pass in Chromium at product `287d175`; both typechecks pass |
-| 06-07-01 | Evidence recorded; gate blocked. 55 client and 41 server tests pass, plus 8 scoped route tests. Chromium copy and retained-camera assertions fail; Firefox launch fails; WebKit executable absent |
+| 06-07-01 | Final candidate `126ed71`: Chromium 46/46 including presence; Firefox 37 passed, E4 overflow failed, 5 unrun and 2 touch cases excluded/pending. WebKit full sweep not started after failure; earlier 6 focused passes retained. Scoped diagnosis required |
 | 06-07-02 | Pending blocking-human review; native platform, device, zoom and prohibition outcomes unrecorded |
 
 Pure focused feedback measured 900 ms client, 3.05 s planned server and 3.35 s scoped route selector. Chromium UI evidence retained from 06-06 took 2.0 minutes including setup. Browser and build startup are outside the pure-feedback target.
 
-The presence regression expects `Only you are here.` while the current approved UI renders `Only you are here`. This exact assertion mismatch blocks the scoped regression gate; no repair is included in this acceptance-only plan.
+Initial retained-viewport, presence-copy and runtime failures were repaired in the separate scoped correction `126ed71`; [06-follow-acceptance.md](../../debug/06-follow-acceptance.md) (resolved diagnosis and strengthened regression) preserves their evidence. Original 06-07 failures remain in the acceptance record. Native touch/trackpad, real page zoom and human fullscreen/control judgments remain pending; `nyquist_compliant` stays false while required sampling is incomplete.
 
 ## Test Infrastructure
 
