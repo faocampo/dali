@@ -3,6 +3,24 @@ import * as Y from 'yjs';
 import { RecoveryEpochError, SourceAccessError, type SourceOptions } from './doc-source';
 export type LiveSnapshot = { role?: 'owner' | 'editor' | 'viewer'; connectionId?: string; revision: number; epoch: string; root?: string; content?: string; title?: string; presence?: PresenceParticipant[]; presenceVersion?: string };
 const decode = (value: string) => Uint8Array.from(atob(value), character => character.charCodeAt(0));
+const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;
+function validParticipant(value: unknown): boolean {
+  if (!object(value) || !id(value.accountId) || typeof value.name !== 'string' ||
+    !['owner', 'editor', 'viewer'].includes(value.role as string) || !Array.isArray(value.cameraSessions)) return false;
+  return value.cameraSessions.every(session => {
+    if (!object(session) || !id(session.connectionId) || (session.targetConnectionId !== null && !id(session.targetConnectionId)) ||
+      !Number.isSafeInteger(session.independentNavigationRank) || (session.independentNavigationRank as number) < 0 ||
+      !Number.isSafeInteger(session.intentSequence) || (session.intentSequence as number) < -1 ||
+      (session.requestId !== null && !id(session.requestId))) return false;
+    const camera = session.camera;
+    if (camera === null) return true;
+    return object(camera) && id(camera.originConnectionId) && Number.isSafeInteger(camera.sequence) && (camera.sequence as number) >= 0 &&
+      ['centerX', 'centerY'].every(key => typeof camera[key] === 'number' && Number.isFinite(camera[key]) && Math.abs(camera[key] as number) <= 10_000_000) &&
+      ['width', 'height'].every(key => typeof camera[key] === 'number' && Number.isFinite(camera[key]) && (camera[key] as number) > 0 && (camera[key] as number) <= 20_000_000) &&
+      typeof camera.zoom === 'number' && camera.zoom >= 0.1 && camera.zoom <= 6;
+  });
+}
 /** A connection belongs to exactly one runtime; recovery creates a fresh one. */
 export class BoardLiveSource {
   connectionState: 'connecting' | 'connected' | 'disconnected' | 'checking' = 'connecting';
@@ -95,6 +113,7 @@ export class BoardLiveSource {
     });
     this.current();
     const result = await response.json() as Record<string, unknown>;
+    this.current();
     if (!response.ok) {
       if (result.code === 'RECOVERY_EPOCH_MISMATCH') { this.interrupted = true; throw new RecoveryEpochError('RECOVERY_EPOCH_MISMATCH'); }
       if ([401, 403, 404].includes(response.status) || result.code === 'IDENTITY_CHANGED') {
@@ -114,12 +133,14 @@ export class BoardLiveSource {
       this.options.onAuthorizationLost?.(error);
       throw error;
     }
-    if (snapshot.presence && typeof snapshot.presenceVersion === 'string') {
+    if (snapshot.presence !== undefined) {
+      if (typeof snapshot.presenceVersion !== 'string' || !Array.isArray(snapshot.presence) || snapshot.presence.some(person => !validParticipant(person))) throw new Error('Invalid camera presence');
       this.presenceVersion = snapshot.presenceVersion;
       this.latestParticipants = snapshot.presence;
       // Reading the roster does not acknowledge our failed cursor publication.
       // Keep retry available until a publication actually succeeds.
       this.publishPresence(this.presencePublishFailed ? { state: 'error', participants: [] } : { state: 'ready', participants: snapshot.presence });
+      this.current();
     }
     if (this.epoch && snapshot.revision <= this.revision) return;
     if (snapshot.title !== undefined && (typeof snapshot.title !== 'string' || snapshot.title.length > 4000)) throw new Error('Invalid live title');

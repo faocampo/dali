@@ -28,7 +28,7 @@ export const applyFollowCamera = (camera: CameraSnapshot) => session?.apply(came
 export const resizeFollowCamera = () => session?.resize();
 export const publishLocalCamera = () => session?.queue();
 export const updateFollowParticipants = (people: PresenceParticipant[]) => session?.refresh(people);
-export const followConnectionLost = () => session?.stop('Following stopped because the connection was lost. Reconnect, then choose whom to follow.');
+export const followConnectionLost = () => session?.disconnect();
 let presentationNavigation: (() => boolean) | undefined;
 export function onPresentationManualNavigation(handler: () => boolean) {
   presentationNavigation = handler;
@@ -140,5 +140,10 @@ function createSession(options: Options) {
   }, 100);
   state();
   return { start, stop, apply, refresh, resize: () => { if (latest) apply(latest, true); }, queue: () => { if (!target) queued = true; },
+    disconnect: () => {
+      const following = !!target;
+      ++intentSequence; target = undefined; accepted = false; latest = undefined; applied = ''; queued = false;
+      if (following) state('Following stopped because the connection was lost. Reconnect, then choose whom to follow.');
+    },
     dispose: () => { disposed = true; ++intentSequence; clearInterval(timer); emit(null); } };
 }

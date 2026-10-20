@@ -88,7 +88,16 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
   const presence = new PresenceRegistry(broker, (boardId, accountId) =>
     presenceIdentity.get(boardId, accountId) as PresenceIdentity | undefined, now,
     (boardId, ids) => new Map((rosterIdentities.all(JSON.stringify(ids), boardId) as (PresenceIdentity & { accountId: string })[]).map(person => [person.accountId, person])));
+  const connectionSessions = new WeakMap<LiveConnection, { sessionId: string; role: string }>();
+  const liveSession = database.prepare('SELECT 1 FROM sessions WHERE id=? AND member_id=? AND expires_at>?');
   const presenceSnapshot = (boardId: string) => {
+    for (const connection of broker.list()) {
+      if (connection.boardId !== boardId) continue;
+      const bound = connectionSessions.get(connection);
+      const identity = presenceIdentity.get(boardId, connection.accountId) as PresenceIdentity | undefined;
+      if (!bound || !liveSession.get(bound.sessionId, connection.accountId, now()) || identity?.role !== bound.role)
+        broker.disconnect(connection);
+    }
     const participants = presence.roster(boardId);
     return { presence: participants, presenceVersion: createHash('sha256').update(JSON.stringify(participants)).digest('hex') };
   };
@@ -109,6 +118,7 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
     }
     const accountId = request.headers['x-dali-account'] as string;
     const connection = broker.connect(board.id, accountId, request.body.tabId);
+    connectionSessions.set(connection, { sessionId: request.session.sessionId, role: board.role });
     // Synchronous reads and revision capture share one SQLite transaction.
     return database.transaction(() => ({ connectionId: connection.id, epoch: readRecoveryEpoch(database), revision: board.revision, title: board.title,
       root: documentBytes(database, board, board.root_doc_id)!.toString('base64'), content: documentBytes(database, board, board.content_doc_id)!.toString('base64') }))();
@@ -205,6 +215,7 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
       if (request.body.epoch !== epoch) { broker.disconnect(connection); return reply.code(409).send({ code: 'RECOVERY_EPOCH_MISMATCH' }); }
       try { broker.touch(connection); } catch { return reply.code(409).send({ code: 'CONNECTION_EXPIRED' }); }
       const delivery = presenceSnapshot(board.id);
+      if (broker.find(connection.id, board.id, connection.accountId) !== connection) return reply.code(409).send({ code: 'CONNECTION_EXPIRED' });
       if (board.revision !== request.body.revision) return { role: board.role, revision: board.revision, epoch, ...delivery, title: board.title,
         root: documentBytes(database, board, board.root_doc_id)!.toString('base64'), content: documentBytes(database, board, board.content_doc_id)!.toString('base64') };
       if (Date.now() >= deadline || (typeof request.body.presenceVersion === 'string' && request.body.presenceVersion !== delivery.presenceVersion)) return { role: board.role, revision: board.revision, epoch, ...delivery };

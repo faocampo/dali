@@ -8,6 +8,24 @@ function pending(signal?: AbortSignal | null) {
   return new Promise<Response>((_resolve, reject) => signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
 }
 describe('generation-scoped live snapshots', () => {
+  it('rejects malformed camera metadata before delivering names at an equal revision', async () => {
+    let resolvePoll!: (response: Response) => void;
+    const request = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/connect')) return Response.json({ connectionId: 'original', revision: 3, epoch, root: update, content: update });
+      if (String(url).endsWith('/disconnect')) return Response.json({ acknowledged: true });
+      if (!resolvePoll) return new Promise<Response>(resolve => { resolvePoll = resolve; });
+      return pending(init?.signal);
+    });
+    const live = new BoardLiveSource({ ...scope, fetch: request });
+    try {
+      await live.start(() => {}, () => {});
+      resolvePoll(Response.json({ revision: 3, epoch, presenceVersion: 'malformed', presence: [{
+        accountId: 'viewer', name: 'Synthetic Viewer', role: 'viewer', cameraSessions: [{ connectionId: 'target', camera: { width: -1 } }],
+      }] }));
+      await vi.waitFor(() => expect(live.connectionState).toBe('disconnected'));
+      expect(live.presenceState).toEqual({ state: 'error', participants: [] });
+    } finally { live.dispose(); }
+  });
   it('fences authority callbacks after asynchronous response parsing changes scope', async () => {
     let current = true;
     const onAuthorizationLost = vi.fn();

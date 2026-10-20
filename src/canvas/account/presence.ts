@@ -33,6 +33,7 @@ export function installPresence(host: EditorHost, runtime: CanvasRuntime) {
   };
   const render = () => {
     if (stopped) return;
+    if (!accessScopeCurrent(runtime.scope)) { overlay.replaceChildren(); return; }
     // The shell can move without resizing (for example when native focus
     // scrolls it). BlockSuite's boundingClientRect cache only tracks resize;
     // use the live shell origin shared by the overlay and pointer controllers.
@@ -65,6 +66,7 @@ export function installPresence(host: EditorHost, runtime: CanvasRuntime) {
   };
   const refresh = () => {
     if (owner !== key || stopped) return;
+    if (!accessScopeCurrent(runtime.scope)) { disposeFollow?.(); overlay.replaceChildren(); publish(null); return; }
     if (!live.connected) {
       followConnectionLost();
     } else if (followConnection !== live.transportConnectionId) {
