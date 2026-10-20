@@ -1,27 +1,39 @@
-.board-participants { display: flex; align-items: center; }
+.board-participants { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; gap: 8px; }
 .participant-follow { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; background: transparent; border: 0; border-radius: 8px; cursor: pointer; }
 .djai-header:has(.board-participants) { position: relative; padding-bottom: 68px; }
 .follow-status { position: absolute; bottom: 0; right: 16px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; background: #fff; border-radius: 8px; max-width: calc(100vw - 32px); font-size: 14px; }
-.follow-status span { overflow: hidden; text-overflow: ellipsis; max-width: 220px; white-space: nowrap; }
+.follow-status-name { position: relative; display: block; overflow-wrap: anywhere; max-width: 100%; font-weight: 600; }
+.participant-truncated { display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .follow-status button { min-height: 44px; white-space: normal; }
 .follow-notice:empty { display: none; }
 .follow-notice { max-width: 320px; font-size: 14px; overflow-wrap: anywhere; }
+.follow-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 480px) { .djai-header:has(.board-participants) { padding-bottom: 100px; } .follow-status { width: calc(100% - 32px); } }
 .board-connection { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; max-width: min(320px, 45vw); font-size: 12px; line-height: 1.4; }
 .board-connection span { overflow-wrap: anywhere; }
 .board-connection button { min-height: 32px; white-space: normal; }
-.participants-trigger { min-height: 40px; padding: 6px 8px; }
+.participants-trigger { min-width: 44px; min-height: 44px; padding: 8px; }
 .participants-avatars, .participants-compact { display: flex; align-items: center; gap: 4px; }
 .participants-compact { display: none; }
-.participant-avatar { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: 0 0 30px; border: 2px solid; border-radius: 50%; background: var(--color-surface, #fff); color: var(--color-text, #211830); font-size: 11px; font-weight: 600; }
+.participant-avatar { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: 0 0 32px; box-sizing: border-box; border: 2px solid; border-radius: 50%; background: var(--dali-surface); color: var(--dali-ink); font-size: 12px; font-weight: 600; }
 .participants-panel { position: fixed; z-index: 100; width: min(320px, calc(100vw - 32px)); max-height: min(480px, calc(100vh - 120px)); overflow: auto; padding: 16px; border: 1px solid var(--color-border, #ddd4ed); border-radius: 16px; background: var(--color-surface, #fff); box-shadow: 0 12px 32px #21183024; color: var(--color-text, #211830); box-sizing: border-box; }
-.participants-panel h2 { font-size: 16px; margin: 0 0 12px; }
+.participants-panel h2 { font-size: 20px; font-weight: 600; line-height: 1.2; margin: 0 0 16px; }
 .participants-panel p { font-size: 14px; line-height: 1.5; }
 .participants-panel ul { list-style: none; padding: 0; margin: 0; }
-.participants-panel li { display: flex; gap: 12px; align-items: center; padding: 10px 0; }
+.participants-panel li { display: flex; gap: 8px; align-items: center; padding: 16px 0; }
 .participants-panel li div { min-width: 0; overflow-wrap: anywhere; }
 .participants-panel small { display: block; margin-top: 4px; color: var(--color-text-secondary, #63596e); }
-.participants-panel button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; white-space: normal; }
+.participants-panel button { display: inline-flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; white-space: normal; }
+.participant-row { width: 100%; }
+.participant-identity { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; font: 400 16px/1.5 var(--dali-font); color: var(--dali-ink); background: transparent; border: 0; border-radius: 8px; padding: 4px; box-sizing: border-box; }
+.participant-identity span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.participant-identity[aria-pressed=true] { background: var(--dali-accent-soft); }
+.participants-panel small { font: 400 12px/1.5 var(--dali-font); }
+.board-participants button:focus-visible, .follow-status-name:focus-visible { outline: 2px solid var(--dali-accent); outline-offset: 2px; }
+.participant-follow { position: relative; }
+.participant-tooltip { display: none; position: absolute; z-index: 1100; top: 100%; right: 0; width: max-content; max-width: min(280px, calc(100vw - 32px)); padding: 8px; white-space: normal; overflow-wrap: anywhere; background: var(--dali-ink); color: var(--dali-surface); border-radius: 8px; font: 400 14px/1.5 var(--dali-font); }
+.participant-follow:is(:hover, :focus-visible) > .participant-tooltip, .follow-status-name:is(:hover, :focus-visible) > .participant-tooltip { display: block; }
+@media (prefers-reduced-motion: reduce) { .board-participants *, .presentation-controls * { transition: none; animation: none; } }
 .participant-placeholder { height: 40px; border-radius: 8px; margin: 8px 0; background: #f0ebf8; }
 .participant-overlays { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
 .participant-selection { position: absolute; border: 2px solid; box-shadow: 0 0 0 1px #fff; box-sizing: border-box; pointer-events: none; }

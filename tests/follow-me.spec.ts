@@ -107,8 +107,9 @@ test('@06-03-02 D-13 D-14 target loss and reconnect retain view and require expl
 
 // The twelve E1/E2 state pairs each have a discoverable acceptance case.
 const ordinaryStates = ['E1 empty', 'E1 loading', 'E1 error', 'E1 populated', 'E1 partial', 'E1 overflow', 'E1 zero-one-many', 'E1 long-text', 'E2 loading', 'E2 error', 'E2 overflow', 'E2 long-text'] as const;
-for (const state of ordinaryStates) test(`@06-06-01 ${state}`, async ({ browser, baseURL }) => {
-  const h = await setupFollowBoard(browser, baseURL!);
+for (const state of ordinaryStates) test(`@06-06-01 ${state}`, async ({ browser, baseURL }, testInfo) => {
+  const many = state === 'E1 zero-one-many' || state === 'E1 overflow';
+  const h = await setupFollowBoard(browser, baseURL!, many ? ['owner', 'editor', 'viewer'] : ['owner', 'viewer']);
   try {
     const { owner, viewer } = h.pages;
     let cameraBarrier: Awaited<ReturnType<typeof h.barrier>> | undefined;
@@ -118,16 +119,26 @@ for (const state of ordinaryStates) test(`@06-06-01 ${state}`, async ({ browser,
       cameraBarrier = await h.barrier(viewer, 'presence'); await h.open(viewer);
     }
     if (state === 'E1 empty' || state === 'E1 zero-one-many') {
+      if (many) await h.pages.editor.goto('/');
       await viewer.goto('/'); await owner.getByRole('button', { name: 'People on this board: 1', exact: true }).click();
       await expect(owner.getByText('Only you are here', { exact: true })).toBeVisible(); await owner.keyboard.press('Escape');
-      if (state === 'E1 zero-one-many') { await h.open(viewer); await expect(owner.getByRole('button', { name: 'Follow Synthetic Viewer', exact: true })).toBeVisible(); }
+      if (state === 'E1 zero-one-many') {
+        await h.open(viewer); await expect(owner.getByRole('button', { name: 'Follow Synthetic Viewer', exact: true })).toBeVisible();
+        await h.open(h.pages.editor); await owner.getByRole('button', { name: 'People on this board: 3', exact: true }).click();
+        await expect(owner.getByRole('dialog', { name: 'People on this board', exact: true }).getByRole('button', { name: /^Follow / })).toHaveCount(2);
+      }
     } else if (state === 'E1 loading') {
       await viewer.goto('/'); const barrier = await h.barrier(owner, 'poll'); await owner.reload(); await barrier.arrived;
-      await expect(owner.getByRole('button', { name: 'People loading', exact: true })).toBeVisible(); barrier.release();
+      await owner.getByRole('button', { name: 'People loading', exact: true }).click();
+      await expect(owner.getByText('Only you are here', { exact: true })).toHaveCount(0);
+      await expect(owner.locator('.participant-placeholder')).toHaveCount(3);
+      await expect(owner.getByRole('button', { name: /^Follow / })).toHaveCount(0); barrier.release();
+      await expect(owner.getByRole('button', { name: 'People on this board: 1', exact: true })).toBeVisible();
     } else if (state === 'E1 error') {
       await owner.route('**/live/presence', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{' }));
       await owner.mouse.move(450, 400); await owner.getByRole('button', { name: 'People unavailable', exact: true }).click();
       await expect(owner.getByRole('button', { name: 'Retry presence', exact: true })).toBeVisible();
+      await expect(owner.getByRole('button', { name: /^Follow / })).toHaveCount(0);
     } else if (state === 'E1 partial') {
       h.service.database.prepare("UPDATE members SET display_name='' WHERE id=?").run(h.accounts.viewer);
       await viewer.mouse.move(430, 410); await expect(owner.getByRole('button', { name: 'Follow Participant', exact: true }).first()).toBeVisible();
@@ -138,7 +149,7 @@ for (const state of ordinaryStates) test(`@06-06-01 ${state}`, async ({ browser,
         await viewer.mouse.move(430, 410); await expect(owner.getByRole('button', { name: `Follow ${name}`, exact: true }).first()).toBeVisible();
       }
       if (state.includes('overflow') || state.includes('long-text')) await owner.setViewportSize({ width: 390, height: 740 });
-      await owner.getByRole('button', { name: 'People on this board: 2', exact: true }).click();
+      await owner.getByRole('button', { name: `People on this board: ${many ? 3 : 2}`, exact: true }).click();
       const roster = owner.getByRole('dialog', { name: 'People on this board', exact: true });
       await expect(roster).toContainText('You'); await expect(roster).toContainText('Viewer');
       const target = roster.getByRole('button', { name: /^Follow / }).first(); await expect(target).toBeVisible();
@@ -150,12 +161,27 @@ for (const state of ordinaryStates) test(`@06-06-01 ${state}`, async ({ browser,
         await expect(roster.locator('button button')).toHaveCount(0);
       }
       if (state.startsWith('E2')) {
-        await target.click(); await expect(owner.getByRole('button', { name: 'Stop following', exact: true })).toBeVisible();
+        await target.click(); await expect(owner.getByRole('button', { name: 'Stop following', exact: true })).toBeFocused();
         if (state === 'E2 loading') await expect(owner.getByText(/Waiting for .+view/)).toBeVisible();
         if (state === 'E2 error') { await viewer.goto('/'); await expect(owner.getByText(/left the board/)).toBeVisible(); }
         cameraBarrier?.release();
-      } else await owner.keyboard.press('Escape');
-      expect(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        if (cameraBarrier) await expect(owner.locator('.follow-status')).toContainText('Following Synthetic Viewer');
+      }
+      if (/overflow|long-text/.test(state)) for (const width of [320, 390, 640, 1280]) {
+        await owner.setViewportSize({ width, height: 900 });
+        const surface = state.startsWith('E1') ? roster : owner.locator('.follow-status');
+        await expect(surface).toBeVisible();
+        const bounds = (await surface.boundingBox())!;
+        expect(bounds.x).toBeGreaterThanOrEqual(15); expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 15);
+        expect(await surface.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+        await owner.screenshot({ path: testInfo.outputPath(`${state.replaceAll(' ', '-')}-${width}.png`) });
+      }
+      if (state === 'E1 populated') {
+        await target.press('Enter');
+        await expect(owner.getByRole('button', { name: 'Stop following', exact: true })).toBeFocused();
+        await owner.keyboard.press('Enter');
+        await expect(owner.getByRole('button', { name: /^People on this board:/ })).toBeFocused();
+      } else if (state.startsWith('E1')) await owner.keyboard.press('Escape');
     }
     expect(h.revision()).toBeGreaterThan(0);
   } finally { await h.close(); }
