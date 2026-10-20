@@ -1,8 +1,9 @@
 ---
 phase: 06-follow-me
 status: automated-gate-blocked
-candidate: 1ae4a49
+candidate: 9a0ea4a
 product_candidate: 126ed71
+test_candidate: e904a30
 requirement: FOLLOW-01
 human_acceptance: pending
 ---
@@ -13,7 +14,7 @@ FOLLOW-01 remains open. This record covers the bounded candidate and retains the
 
 ## Candidate and execution boundary
 
-Current candidate `1ae4a49` contains corrected product/tests `126ed71`. Initial candidate `29116a3` contained product `287d175`; its failed results remain below. Existing uncommitted changes were preserved: roadmap and public documentation, application-assets/durability fixture code, collaboration/durability fixture code and load-test work. Thus browser evidence describes that working tree, rather than a clean checkout. Phase 6 source and its browser suites have no additional dirty changes.
+Current candidate `9a0ea4a` contains product `126ed71` and test correction `e904a30`. Previous candidate `1ae4a49` contained corrected product/tests `126ed71`. Initial candidate `29116a3` contained product `287d175`; all failed results remain below. Existing uncommitted changes were preserved: roadmap and public documentation, application-assets/durability fixture code, collaboration/durability fixture code and load-test work. Thus browser evidence describes that working tree, rather than a clean checkout. Phase 6 source and its browser suites have no additional dirty changes.
 
 Only one browser project and worker run at a time, with small synthetic contexts. Test ports 5493–5497 had no listeners before the first browser run. Fixture processes and contexts are owned by the runner. No packages were installed. No Phase 5 backlog 999.9–999.12 gate was run.
 
@@ -65,7 +66,7 @@ The resumed sweep selects all 45 Phase 6 Chromium cases plus the presence tracer
 
 Final logs are retained in ignored `.gsd/06-07-final-chromium.log` and corresponding engine files. Each test line retains its full identity, project and duration. Final-candidate results supersede initial failures only for the same executed behavior; original failures remain in the preceding historical section.
 
-### New Firefox gate failure
+### Previous Firefox gate failure — retained history
 
 `@06-06-02 E4 overflow` fails in [presentation.spec.ts](../../../tests/presentation.spec.ts) (line 236 fullscreen control boundary assertion). On the first requested width, 320 CSS pixels with requested height 900, `.presentation-fullscreen` has observed right edge `bounds.x + bounds.width = 1350`; the assertion requires `<= 305`. Actual fullscreen entry and focused Leave had passed immediately before this assertion. Actual `window.innerWidth`, screen dimensions and fullscreen-root dimensions were not captured. Cause remains unproven; requested viewport versus browser fullscreen dimensions is a hypothesis requiring a scoped diagnosis. No assertion was relaxed and no source repair or retry occurred in this acceptance run.
 
@@ -80,6 +81,39 @@ npm exec playwright test -- tests/follow-me.spec.ts tests/presentation.spec.ts \
 The runtime used the freshly restored external cache. Failure report/context are preserved in ignored `.gsd/06-07-final-firefox.log` and `.gsd/06-07-final-firefox-error-context.md`. The failed case did not reach its screenshot statement. Remaining selected Firefox cases are E4 long-text and E5 loading/error/overflow/long-text; their current sweep results are unrun, not successful. WebKit retains its earlier six focused passes (five Phase 6 cases plus presence) at `126ed71`, without a full-sweep claim.
 
 The automated gate is blocked. A temporary ignored native-review launcher was prepared but not started; human review is **not ready**. Final port inspection found no remaining listeners on fixture ports 5493–5499. Route the Firefox dimensional assertion to a scoped corrective diagnosis before resuming affected acceptance and human review.
+
+## Native geometry correction and current continuation
+
+Scoped diagnosis established Firefox's actual fullscreen root and inner viewport as 1366×768 while the requested emulated viewport remained 320×900. The control strip was correctly 16 pixels inside that actual root. Test correction `e904a30` records requested and actual geometry separately, verifies root/viewport agreement, actual fullscreen containment, vertical bounds, 15-pixel margins and horizontal content fit. Ordinary E3/E5 states still require the exact requested narrow viewport. Product source remains `126ed71`.
+
+The exact corrected Firefox E4 overflow case and both typechecks passed during diagnosis. A separate adjacent E3 long-text case failed at the owner's fullscreen-entry predicate before reaching changed geometry code; that original result remains preserved in [06-follow-acceptance.md](../../debug/06-follow-acceptance.md) (scoped geometry diagnosis and adjacent-run limitation). The current full sweep checks its reproducibility. True 320/390-pixel native fullscreen remains pending manual/platform acceptance.
+
+Current continuation runs Firefox 43, then WebKit 43, followed by the six affected Chromium E3/E4/E5 overflow/long-text cases. Chromium's prior 46-case pass retains unchanged-product coverage; changed geometry assertions require their own new pass. Two CDP touch cases per non-Chromium engine remain explicitly excluded and pending. No retry erases an initial failed attempt.
+
+| Current candidate gate | Result | Time including build/setup |
+|---|---|---|
+| Firefox compatible cases | 43 passed, zero failures/skips; two native-touch cases excluded/pending | 6.6 min |
+| WebKit compatible cases | 27 passed, 1 failed, 15 unrun; two native-touch cases excluded/pending | 3.7 min |
+| WebKit exact failure reproduction with trace | 1 failed again; no behavior assertion failure | Separate bounded run |
+| Chromium changed geometry assertions | Six cases unrun after reproduced WebKit blocker; earlier unchanged-product 46 passes retained | Not run |
+
+The earlier E3 long-text native-entry failure did not recur in the complete Firefox sweep; its original failure remains recorded. Both E4 overflow and long-text pass with measured actual native fullscreen bounds. Firefox log: ignored `.gsd/06-07-geometry-firefox.log`.
+
+### Reproduced WebKit protocol/console gate failure
+
+`@06-05-01 D-11 native fullscreen exit during pending admission cannot activate later`, [presentation.spec.ts](../../../tests/presentation.spec.ts) (line 80 pending-admission exit scenario), reaches its teardown after behavioral assertions complete. The strict console check in [follow-me-fixtures.ts](../../../tests/follow-me-fixtures.ts) (line 23 owned-context error check) rejects `Failed to load resource: the server responded with a status of 409 (Conflict)`.
+
+The original compatible sweep has 27 passes, one failure and 15 unrun selected cases. One exact reproduction with `--trace=on` fails the same way. Its network trace establishes this order: `POST …/live/presentation/cancel` returns 200, then the held `POST …/live/presentation/start` returns 409 with `{"code":"PRESENTATION_RETIRED"}`. This confirms a retired late admission response; the required treatment of its browser console error needs a scoped test/protocol diagnosis. No error filter, assertion relaxation, source change or automatic retry was introduced.
+
+Exact reproduction:
+
+```sh
+npm exec playwright test -- tests/presentation.spec.ts --project=prod-webkit \
+  --workers=1 --grep 'D-11 native fullscreen exit during pending admission' \
+  --max-failures=1 --trace=on
+```
+
+Both WebKit runs used the freshly restored external cache. Preserved ignored artifacts: `.gsd/06-07-geometry-webkit.log`, `.gsd/06-07-webkit-admission-error-context.md`, `.gsd/06-07-webkit-reproduce.log`, `.gsd/06-07-webkit-reproduce-trace.zip`. The remaining 15 WebKit cases and six changed Chromium geometry assertions were not run after reproduction. The temporary human-review launcher remains unstarted. Human review is **not ready**; FOLLOW-01 and native acceptance remain open.
 
 ## Decision and threat traceability
 

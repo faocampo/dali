@@ -2,9 +2,9 @@
 schema_version: 1
 open_count: 14
 waived_count: 5
-fixed_count: 12
-total_count: 31
-last_updated: 2026-10-20T14:00:24.650Z
+fixed_count: 13
+total_count: 32
+last_updated: 2026-10-20T14:30:12.927Z
 ---
 
 # Broken Windows Ledger
@@ -45,7 +45,8 @@ last_updated: 2026-10-20T14:00:24.650Z
 | 28 | 06 | deviation | src/header/PresentationControls.tsx |  | Root-mounted shared controls replace the planned portal; native reachable controls pass. | fixed |  | 2026-10-20T11:49:38.662Z | 2026-10-20T11:50:23.058Z |
 | 29 | 06 | deviation | src/canvas/BlockSuiteCanvas.tsx |  | Plan 06-05 required Join/Leave attempt identity integration and exact retry eligibility. | fixed |  | 2026-10-20T12:01:13.624Z | 2026-10-20T12:01:46.492Z |
 | 30 | 06 | unrun-verify | tests/follow-me.spec.ts |  | 06-07 bounded browser acceptance blocked; retained-camera assertion fails and remaining selected cases remain unrun | open |  | 2026-10-20T12:31:21.941Z |  |
-| 31 | 06 | unmet-truth | tests/presentation.spec.ts | 236 | Firefox E4 fullscreen overflow: requested width 320 requires right edge at most 305, observed 1350; 37 pass, 1 fail, 5 unrun; full WebKit sweep not started | open |  | 2026-10-20T14:00:24.650Z |  |
+| 31 | 06 | unmet-truth | tests/presentation.spec.ts | 236 | Firefox E4 fullscreen overflow: requested width 320 requires right edge at most 305, observed 1350; 37 pass, 1 fail, 5 unrun; full WebKit sweep not started | fixed |  | 2026-10-20T14:00:24.650Z | 2026-10-20T14:24:45.869Z |
+| 32 | 06 | unmet-truth | tests/follow-me-fixtures.ts | 23 | WebKit pending-admission exit console gate fails twice: cancel200 precedes delayed start409 PRESENTATION_RETIRED; 15 compatible WebKit and six Chromium geometry cases remain unrun | open |  | 2026-10-20T14:30:12.927Z |  |
 
 ````json
 [
@@ -436,9 +437,22 @@ last_updated: 2026-10-20T14:00:24.650Z
     "file": "tests/presentation.spec.ts",
     "line": 236,
     "description": "Firefox E4 fullscreen overflow: requested width 320 requires right edge at most 305, observed 1350; 37 pass, 1 fail, 5 unrun; full WebKit sweep not started",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-10-20T14:00:24.650Z",
+    "resolved_at": "2026-10-20T14:24:45.869Z",
+    "milestone": null
+  },
+  {
+    "id": 32,
+    "kind": "unmet-truth",
+    "phase": "06",
+    "file": "tests/follow-me-fixtures.ts",
+    "line": 23,
+    "description": "WebKit pending-admission exit console gate fails twice: cancel200 precedes delayed start409 PRESENTATION_RETIRED; 15 compatible WebKit and six Chromium geometry cases remain unrun",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-10-20T14:30:12.927Z",
     "resolved_at": null,
     "milestone": null
   }
