@@ -1,13 +1,14 @@
 ---
 status: resolved
 trigger: Phase 6 exact-candidate acceptance failures during authorized autonomous execution
+updated: 2026-10-20
 ---
 
 # Phase 6 acceptance corrections
 
 ## Scope
 
-Correct the retained-viewport failure after Stop and stale presence-copy assertion, then restore the required local test-browser runtimes without deleting existing files. Preserve Phase 5 deferrals and unrelated working changes. Repairs must retain approved D-01–D-14 and strict behavior assertions.
+Correct the retained-viewport failure after Stop and stale presence-copy assertion, restore the required local test-browser runtimes without deleting existing files, and diagnose the subsequent Firefox E4 geometry failure. Preserve Phase 5 deferrals and unrelated working changes. Repairs must retain approved D-01–D-14 and strict behavior assertions.
 
 ## Symptoms
 
@@ -23,32 +24,43 @@ Diagnose before editing the camera behavior. Fix the smallest proved cause, keep
 
 ## Current Focus
 
-bug_class: Bohrbug (deterministic layout transition; runtime failures are environment faults)
-hypothesis: Feeding status-strip measurements into header padding resizes the canvas on both Stop and invitation insertion.
-test: Completed strict native camera and actionability checks for the final candidate in Chromium, Firefox and WebKit.
-expecting: Scoped automated corrections are resolved; human Phase 6 acceptance and broader cross-engine coverage remain separate acceptance work.
-next_action: Return the completed correction to plan 06-07 acceptance; no further debug action is pending. Retain this resolved record at its original path.
+bug_class: Bohrbug (requested-versus-native geometry mismatch in Firefox fullscreen)
+hypothesis: Firefox native fullscreen changes the actual layout viewport to 1366 by 768 while the test compares against the stale requested 320 by 900 viewport.
+test: Exact Firefox E4 overflow passes with native geometry attached; both typechecks pass.
+expecting: Scoped test correction is committed; broader engine/reproducibility gates and the distinct E3 native Start issue remain with the acceptance executor.
+next_action: Return corrected test candidate e904a30 with the separate E3 failure and explicit narrow-native/full acceptance limitations.
 candidate_causes:
-  - code: dynamic header padding changes canvas size when follow controls disappear
-  - code: a late accepted camera packet changes the stopped camera
-  - environment: browser resize observation is delayed
-  - data: stale expected presence copy differs by punctuation
-and_gate: no; the header geometry alone would account for the camera-extent symptom
+  - code: fullscreen strip escapes its containing root
+  - code: the test compares against a stale requested viewport
+  - environment: native fullscreen replaces the layout dimensions
+and_gate: yes; native Firefox resizing combines with the stale requested-width oracle
 reasoning_checkpoint:
-  hypothesis: The measured status strip changes header padding, so any difference between idle and active content height resizes the native canvas.
+  hypothesis: The E4 test falsely reports overflow because Firefox changes the native fullscreen layout to 1366 by 768 while the test still uses the requested width of 320.
   confirming_evidence:
-    - Native before/after measurements show exactly 86-to-68 padding and an 18-pixel canvas increase.
-    - Reverted baseline also fails independent Viewer invitation retention; Join description and Editor conflict copy add variable height.
-  falsification_test: If settled native canvas dimensions or camera still change when the strip no longer writes header padding, the geometry hypothesis is incomplete.
-  fix_rationale: Anchoring the nonmodal strip immediately below the header preserves header access and removes the layout feedback; available-height scrolling keeps long content reachable.
-  blind_spots: Narrow wrapping, native pointer hit testing and cross-engine overlays require explicit browser coverage; physical-device touch remains unverified.
+    - Exact native application reproduction measures inner/root/fullscreen bounds at 1366 by 768 and strip right at 1350.
+    - The pre-entry values are all 320 by 900; the requested size and emulated screen stay 320 by 900 after entry.
+  falsification_test: A strip outside the actual fullscreen root, or a mismatch between root and inner viewport bounds, would disprove a pure stale-width test diagnosis.
+  fix_rationale: Compare the strip to the independently measured native viewport and require the actual fullscreen root to match it and contain the controls. Retain strict requested-width assertions in ordinary narrow states.
+  blind_spots: Firefox cannot retain the requested 320-pixel width in this native fullscreen environment; true 320/390-pixel native fullscreen and physical-device behavior remain manual acceptance items.
   candidate_causes:
-    - code: strip-to-header height feedback
-    - environment: delayed resize observation changes when the post-click test snapshot is captured
-  and_gate: no; observation timing explains the old test variability, while the geometry defect itself is deterministic
+    - code: incorrect strip positioning escapes its containing fullscreen root
+    - environment: native Firefox fullscreen replaces the emulated layout dimensions
+    - code: the test assumes requested viewport equals actual native fullscreen viewport
+  and_gate: yes; Firefox native resizing and the stale requested-width oracle combine to cause the false failure
+
+## Continued acceptance finding
+
+The final Firefox sweep after the initial correction reports 37 passes, one E4 overflow failure and five unrun cases. At the requested 320 by 900 viewport, the assertion expects a right edge at most 305 pixels and observes 1350 after native fullscreen. Actual inner width, root bounds and screen dimensions were not captured in that run. The continuation below establishes a stale requested-width test oracle through native measurements. The previous correction and its evidence remain valid within their recorded scope.
 
 ## Evidence
 
+- Firefox E4 exact reproduction fails again: before Join, requested viewport, inner dimensions, root client dimensions and emulated screen all equal 320 by 900. After Join, actual inner/root/fullscreen element equal 1366 by 768 while requested viewport and emulated screen remain 320 by 900. The strip bounds are x=962.8333129882812, y=16, width=387.16668701171875, height=78, right=1350: exactly 16 pixels inside the actual fullscreen root. Raw synthetic geometry is retained in ignored local logs.
+- Context7 Playwright API documentation states that setViewportSize updates viewport and screen emulation; actual native measurements establish that these requested/emulated values do not describe this Firefox fullscreen layout. No product source changed for this reproduction.
+- Bounded native-runtime experiments: reapplying setViewportSize after entry exits native Firefox fullscreen; requesting a 320 by 900 headless screen at launch produces an actual 500 by 900 fullscreen root. Neither experiment establishes 320-pixel native fullscreen coverage. Preserve ordinary 320/390-pixel layout checks and leave true narrow native fullscreen acceptance explicit and pending.
+- Corrected bounded Firefox selection: E3 overflow passes all four actual ordinary widths (320, 390, 640, 1280); E3 long-text fails at the unchanged Start/fullscreen predicate before the modified geometry branch. Native owner fullscreen remains false through the 20-second predicate timeout. Result: one pass, one failure, four unrun; E4 and E5 corrected cases were not executed. This distinct failure stops the correction loop for supervisor disposition.
+- Both client and server TypeScript checks pass with the uncommitted E4 test correction. Product source remains at the earlier corrected candidate. Raw reproduction, bounded-runtime measurements, corrected-run log and copied error context remain ignored local artifacts.
+- Supervisor bounded the continuation to exact Firefox E4 overflow only and retained E3 long-text native Start as a separate acceptance issue. That exact case passes in 15.9 seconds (65.8 seconds including setup/reporting): all four requested-width iterations have actual inner/root/fullscreen size 1366 by 768, native fullscreen contains the controls, and the strip right remains 1350 with no horizontal overflow. Requested widths 320/390/640/1280 are recorded separately and do not count as four native fullscreen sizes.
+- Scoped commit e904a30 contains only the corrected presentation browser test. Both typechecks and whitespace checks pass. Staged review found generic native geometry and synthetic evidence only; no host paths, credentials, organization data or production settings were added. Product source and unrelated dirty files remain unchanged.
 - Initial acceptance evidence records exact stable center, zoom and width with an 18 CSS pixel equivalent visible-height increase.
 - Source inspection: follow.stop clears target/latest before any asynchronous command. The status-strip observer writes measured height plus 8 pixels; CSS reserves only 68 pixels by default.
 - Knowledge-base recall: no local knowledge-base file or configured project agent skills. Prior Phase 5 deferrals remain separately recorded.
@@ -73,6 +85,8 @@ reasoning_checkpoint:
 ## Eliminated
 
 - Late camera packet changes the stopped camera: the whole observed change is accounted for by the 18-pixel header shrink; source center and camera zoom remain exact.
+- Product strip escapes Firefox native fullscreen: measured right edge is exactly 16 pixels inside the actual fullscreen root; root and inner viewport agree.
+- Reapply viewport after fullscreen to retain narrow native coverage: the isolated experiment observes native fullscreen exit on that resize.
 
 ## Resolution
 
@@ -126,3 +140,24 @@ Installed Playwright remains 1.62.1; dependency manifests and old browser cache 
 Native multi-touch remains available to this test harness only through Chromium CDP. The complete Chromium root-correction run passes both native touch cases. The focused final-candidate runs select five Phase 6 cases and the presence tracer per engine; the other 40 Phase 6 cases per engine, including both CDP touch selectors, are outside those focused runs. Portable DOM dispatch would generate untrusted synthetic events, so it was not substituted for native touch evidence. Full Firefox/WebKit Phase 6 coverage and physical-device touch acceptance remain pending.
 
 Sources: [Playwright browser installation](https://playwright.dev/docs/browsers) (version-bound runtime caches), [Playwright touch-event guidance](https://playwright.dev/docs/touch-events) (synthetic pan/pinch limitations), and [Playwright CDP session API](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-cdp-session) (Chromium-only protocol support).
+
+## E4 continuation resolution — scoped correction complete
+
+root_cause: Firefox native fullscreen changes the actual inner viewport and fullscreen root to 1366 by 768 while the test compares against the stale requested width of 320. The strip remains exactly 16 pixels inside the actual fullscreen root.
+oracle_type: derived (controls are contained by the actual native fullscreen root; ordinary narrow layouts retain exact requested dimensions)
+fix: Test-only correction captures and attaches actual geometry, verifies root/viewport agreement and native fullscreen containment, retains 15-pixel horizontal margins and overflow checks, and adds vertical fullscreen containment. E3/E5 ordinary narrow dimensions remain exact.
+files_changed:
+  - tests/presentation.spec.ts
+code_commit: e904a30
+verification:
+  target_test: { result: pass, evidence: exact native Firefox E4 overflow passes all four iterations with actual root and viewport geometry attached }
+  mutation_check: { result: skipped, reason_if_skipped: no Stryker configuration }
+  no_op_deletion: { result: pass, deletion_justified_by_rca: true, evidence: replace proved stale dimension with independent measured native bounds; preserve margins and horizontal overflow; add root and vertical checks }
+  adjacent_tests: { result: fail, evidence: E3 overflow passed; E3 long-text failed before changed code at native Start/fullscreen predicate; E4/E5 four cases unrun }
+  revert_and_reconfirm: { result: not_run, evidence: original exact E4 failure reproduced with native geometry and corrected exact case passes; supervisor bounded follow-up to that one run and delegated remaining reproducibility acceptance }
+  typechecks: { result: pass, evidence: client and server TypeScript checks }
+  guardrail_verdict: scoped_target_verified; broader_acceptance_pending
+debug_disposition: resolved for the scoped E4 test correction under supervisor direction; separate E3 native-entry failure, cross-engine refresh and remaining reproducibility acceptance belong to the executor. Human Phase 6 acceptance remains pending.
+native_narrow_boundary: Ordinary 320/390-pixel UI remains directly measured. True 320/390-pixel native fullscreen remains pending manual/platform acceptance.
+
+Sources: [Playwright Page.setViewportSize](https://playwright.dev/docs/api/class-page#page-set-viewport-size) (requested viewport and screen emulation) and retained native measurements above.
