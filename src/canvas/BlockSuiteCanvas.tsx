@@ -70,11 +70,11 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
       },
       finishEditing: () => finishCanvasEditing(host),
       admit: async (kind, id, attempt) => {
-        const claim = kind === 'start' ? await live.startPresentation(attempt) : await live.joinPresentation(id!);
+        const claim = kind === 'start' ? await live.startPresentation(attempt) : await live.joinPresentation(id!, attempt);
         if (!claim) throw new Error('Missing presentation'); return claim;
       },
       confirm: async (id, attempt) => { await live.confirmPresentation(attempt, id); },
-      release: async (id, kind, attempt) => { if (kind === 'start') await live.stopPresentation(attempt!, id); else await live.leavePresentation(id); },
+      release: async (id, kind, attempt) => { if (kind === 'start') await live.stopPresentation(attempt!, id); else await live.leavePresentation(id, attempt); },
       cancelAttempt: async attempt => { await live.cancelPresentation(attempt); },
       inhibit: active => { if (active) releaseInhibition ??= acquirePresentationInhibition(host.store, runtime.scope); else { releaseInhibition?.(); releaseInhibition = undefined; } },
       activated: (kind, claim) => {

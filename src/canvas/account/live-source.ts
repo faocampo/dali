@@ -39,15 +39,22 @@ export class BoardLiveSource {
   }
   startPresentation(attemptId: string) { return this.presentationAction('start', { attemptId }); }
   confirmPresentation(attemptId: string, presentationId: string) { return this.presentationAction('confirm', { attemptId, presentationId }); }
-  joinPresentation(presentationId: string) { return this.presentationAction('join', { presentationId }); }
-  leavePresentation(presentationId: string) { return this.presentationAction('leave', { presentationId }); }
+  joinPresentation(presentationId: string, attemptId?: string) { return this.presentationAction('join', { presentationId, ...(attemptId ? { attemptId } : {}) }); }
+  leavePresentation(presentationId: string, attemptId?: string) { return this.presentationAction('leave', { presentationId, ...(attemptId ? { attemptId } : {}) }); }
   stopPresentation(attemptId: string, presentationId: string) { return this.presentationAction('stop', { attemptId, presentationId }); }
   cancelPresentation(attemptId: string) { return this.presentationAction('cancel', { attemptId }); }
   connectionState: 'connecting' | 'connected' | 'disconnected' | 'checking' = 'connecting';
   connectionError?: string;
   private connectionListeners = new Set<() => void>();
   subscribeConnection = (listener: () => void) => { this.connectionListeners.add(listener); return () => { this.connectionListeners.delete(listener); }; };
-  private connectionChanged(state: typeof this.connectionState) { this.connectionState = state; this.connectionListeners.forEach(listener => listener()); }
+  private connectionChanged(state: typeof this.connectionState) {
+    this.connectionState = state;
+    if (state !== 'connected') {
+      this.presentationState = { active: null, version: 0, enrollments: [] };
+      this.presentationListeners.forEach(listener => listener());
+    }
+    this.connectionListeners.forEach(listener => listener());
+  }
   private receive?: (docId: string, bytes: Uint8Array) => void;
   private disconnected?: (reason: string) => void;
   private reconnecting?: Promise<void>;

@@ -119,7 +119,7 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
     }, async (request, reply) => {
       const board = requireBoardCapability(database, request, reply, request.params.boardId, action === 'start' || action === 'confirm' ? 'write' : 'read', now); if (!board) return;
       const keys = action === 'start' || action === 'cancel' ? ['connectionId', 'attemptId'] :
-        action === 'join' || action === 'leave' ? ['connectionId', 'presentationId'] : ['connectionId', 'attemptId', 'presentationId'];
+        action === 'join' || action === 'leave' ? ['connectionId', 'presentationId', ...(request.body?.attemptId !== undefined ? ['attemptId'] : [])] : ['connectionId', 'attemptId', 'presentationId'];
       const body = request.body;
       if (!body || Object.keys(body).length !== keys.length || !keys.every(key => bounded(body[key]))) return reply.code(400).send({ code: 'INVALID_PRESENTATION' });
       presenceSnapshot(board.id);
@@ -130,8 +130,8 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
         const attempt = body.attemptId as string, id = body.presentationId as string;
         const claim = action === 'start' ? presentation.start(connection, attempt) :
           action === 'confirm' ? presentation.confirm(connection, attempt, id) :
-          action === 'join' ? presentation.join(connection, id) :
-          action === 'leave' ? presentation.leave(connection, id) :
+          action === 'join' ? presentation.join(connection, id, attempt) :
+          action === 'leave' ? presentation.leave(connection, id, attempt) :
           action === 'stop' ? presentation.stop(connection, attempt, id) : presentation.cancel(connection, attempt);
         return { acknowledged: true, claim: claim ?? null };
       } catch (error) { return reply.code(409).send({ code: error instanceof Error ? error.message : 'PRESENTATION_FAILED' }); }
@@ -245,6 +245,12 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
       if (board.role === 'viewer') broker.releaseAll(connection);
       const epoch = readRecoveryEpoch(database);
       if (request.body.epoch !== epoch) { broker.disconnect(connection); return reply.code(409).send({ code: 'RECOVERY_EPOCH_MISMATCH' }); }
+      if (connectionSessions.get(connection)?.role !== board.role) {
+        // A still-readable role change replaces the client runtime through its
+        // existing authority path before any presence or document is delivered.
+        broker.disconnect(connection);
+        return { role: board.role, revision: board.revision, epoch };
+      }
       try { broker.touch(connection); } catch { return reply.code(409).send({ code: 'CONNECTION_EXPIRED' }); }
       const delivery = presenceSnapshot(board.id);
       if (broker.find(connection.id, board.id, connection.accountId) !== connection) return reply.code(409).send({ code: 'CONNECTION_EXPIRED' });

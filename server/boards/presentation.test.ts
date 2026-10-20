@@ -6,8 +6,8 @@ type Registry = {
   confirm(connection: LiveConnection, attemptId: string, presentationId: string): Claim;
   cancel(connection: LiveConnection, attemptId: string): void;
   stop(connection: LiveConnection, attemptId: string, presentationId: string): void;
-  join(connection: LiveConnection, presentationId: string): Claim;
-  leave(connection: LiveConnection, presentationId: string): void;
+  join(connection: LiveConnection, presentationId: string, attemptId?: string): Claim;
+  leave(connection: LiveConnection, presentationId: string, attemptId?: string): void;
   snapshot(boardId: string): Claim | null;
   delivery(boardId: string): { active: Claim | null; enrollments: { connectionId: string; presentationId: string }[] };
   dispose(): void;
@@ -72,6 +72,19 @@ describe('admission', () => {
   });
 });
 describe('authority', () => {
+  it('canceled join cannot enroll late or release a successor on the same presentation', async () => {
+    const h = await setup(); try {
+      const claim = h.registry.start(h.a, 'owner'); h.registry.confirm(h.a, 'owner', claim.presentationId);
+      h.registry.cancel(h.c, 'canceled-join');
+      expect(() => h.registry.join(h.c, claim.presentationId, 'canceled-join')).toThrow();
+      h.registry.join(h.c, claim.presentationId, 'first-join');
+      h.registry.join(h.c, claim.presentationId, 'next-join');
+      h.registry.leave(h.c, claim.presentationId, 'first-join'); h.registry.cancel(h.c, 'first-join');
+      expect(h.registry.delivery('board').enrollments.length).toBe(1);
+      h.registry.leave(h.c, claim.presentationId, 'next-join');
+      expect(h.registry.delivery('board').enrollments.length).toBe(0);
+    } finally { h.registry.dispose(); }
+  });
   it('fresh delivery removes revoked enrollment even while its presenter remains eligible', async () => {
     const h = await setup(); try {
       const claim = h.registry.start(h.a, 'first'); h.registry.confirm(h.a, 'first', claim.presentationId);

@@ -7,7 +7,7 @@ export class PresentationRegistry {
   private claims = new Map<string, PresentationClaim>();
   private attempts = new Map<LiveConnection, Set<string>>();
   private retired = new Map<LiveConnection, Set<string>>();
-  private joined = new Map<LiveConnection, string>();
+  private joined = new Map<LiveConnection, { presentationId: string; attemptId?: string }>();
   private revision = 0;
   private unsubscribe: () => void;
   constructor(private broker: CollaborationBroker, private eligible: (connection: LiveConnection) => 'owner' | 'editor' | 'viewer' | undefined, private now: () => number) {
@@ -19,6 +19,9 @@ export class PresentationRegistry {
     });
   }
   private require(connection: LiveConnection, write = false) {
+    // Failed confirmation must also retire the provisional ownership; restoring
+    // the role later cannot revive an attempt rejected under lost authority.
+    this.prune(connection.boardId);
     const role = this.eligible(connection);
     if (this.broker.find(connection.id, connection.boardId, connection.accountId) !== connection || !role || (write && role === 'viewer')) throw new Error('PRESENTATION_DENIED');
   }
@@ -32,7 +35,7 @@ export class PresentationRegistry {
     this.claims.delete(claim.boardId);
     const connection = this.broker.list().find(item => item.id === claim.ownerConnectionId);
     if (connection) { const retired = this.retired.get(connection) ?? new Set<string>(); retired.add(claim.attemptId); this.retired.set(connection, retired); }
-    for (const [connection, id] of this.joined) if (id === claim.presentationId) this.joined.delete(connection);
+    for (const [connection, enrollment] of this.joined) if (enrollment.presentationId === claim.presentationId) this.joined.delete(connection);
     this.revision++;
   }
   private prune(boardId: string) {
@@ -61,6 +64,7 @@ export class PresentationRegistry {
   cancel(connection: LiveConnection, attemptId: string) {
     this.require(connection); this.remember(connection, attemptId);
     const retired = this.retired.get(connection) ?? new Set<string>(); retired.add(attemptId); this.retired.set(connection, retired);
+    if (this.joined.get(connection)?.attemptId === attemptId) { this.joined.delete(connection); this.revision++; }
     const claim = this.claims.get(connection.boardId);
     if (claim?.ownerConnectionId === connection.id && claim.attemptId === attemptId) this.retire(claim);
   }
@@ -69,15 +73,21 @@ export class PresentationRegistry {
     const claim = this.claims.get(connection.boardId);
     if (claim?.ownerConnectionId === connection.id && claim.attemptId === attemptId && claim.presentationId === presentationId) this.cancel(connection, attemptId);
   }
-  join(connection: LiveConnection, presentationId: string): PresentationClaim {
+  join(connection: LiveConnection, presentationId: string, attemptId?: string): PresentationClaim {
     this.require(connection); const claim = this.snapshot(connection.boardId);
+    if (attemptId) {
+      this.remember(connection, attemptId);
+      if (this.retired.get(connection)?.has(attemptId)) throw new Error('PRESENTATION_RETIRED');
+    }
     if (!claim || claim.presentationId !== presentationId || claim.ownerConnectionId === connection.id) throw new Error('PRESENTATION_ENDED');
-    if (this.joined.get(connection) !== presentationId) { this.joined.set(connection, presentationId); this.revision++; }
+    const prior = this.joined.get(connection);
+    if (prior?.presentationId !== presentationId || prior.attemptId !== attemptId) { this.joined.set(connection, { presentationId, attemptId }); this.revision++; }
     return claim;
   }
-  leave(connection: LiveConnection, presentationId: string) {
+  leave(connection: LiveConnection, presentationId: string, attemptId?: string) {
     this.require(connection);
-    if (this.joined.get(connection) === presentationId) { this.joined.delete(connection); this.revision++; }
+    const enrollment = this.joined.get(connection);
+    if (enrollment?.presentationId === presentationId && enrollment.attemptId === attemptId) { this.joined.delete(connection); this.revision++; }
   }
   snapshot(boardId: string): PresentationClaim | null {
     this.prune(boardId); const claim = this.claims.get(boardId);
@@ -85,7 +95,13 @@ export class PresentationRegistry {
   }
   delivery(boardId: string): PresentationSnapshot {
     const active = this.snapshot(boardId);
-    return { active, version: this.revision, enrollments: [...this.joined].filter(([connection]) => connection.boardId === boardId).map(([connection, presentationId]) => ({ connectionId: connection.id, presentationId })) };
+    for (const [connection] of this.joined) {
+      if (connection.boardId === boardId && (!this.eligible(connection) ||
+          this.broker.find(connection.id, boardId, connection.accountId) !== connection)) {
+        this.joined.delete(connection); this.revision++;
+      }
+    }
+    return { active, version: this.revision, enrollments: [...this.joined].filter(([connection]) => connection.boardId === boardId).map(([connection, enrollment]) => ({ connectionId: connection.id, presentationId: enrollment.presentationId })) };
   }
   dispose() { this.unsubscribe(); this.claims.clear(); this.joined.clear(); this.attempts.clear(); this.retired.clear(); }
 }

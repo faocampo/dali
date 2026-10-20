@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { installPresentation } from './presentation';
 
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: Error) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
-type View = { state: string; name?: string };
-type Controller = { start(): Promise<void>; join(id: string): Promise<void>; cancel(): void; leave(): void; get(): View; dispose(): void };
+type View = { state: string; name?: string; invitation?: { id: string; name: string } };
+type Controller = { start(): Promise<void>; join(id: string): Promise<void>; cancel(): void; leave(): void; get(): View; update(next: { name?: string; invitation?: { id: string; name: string } }): void; dispose(): void };
 type Options = {
   fullscreen: { request(): Promise<void>; exit(): Promise<void>; current(): object | null; subscribe(listener: () => void): () => void };
   root: object; isCurrent(): boolean; canWrite(): boolean; finishEditing(): Promise<void>;
@@ -139,6 +139,17 @@ describe('races', () => {
   });
 });
 describe('authority', () => {
+  it('scope replacement purges invitations and rejects stale metadata updates in exit recovery', async () => {
+    const h = await setup();
+    try {
+      const pending = h.controller.join('presentation-a'); h.editing.resolve(); h.actual(true); h.fullscreen.resolve(); h.accepted(); await pending;
+      h.controller.update({ name: 'Synthetic Presenter', invitation: { id: 'presentation-a', name: 'Synthetic Presenter' } });
+      h.revoke();
+      h.controller.update({ name: 'Stale Presenter', invitation: { id: 'presentation-a', name: 'Stale Presenter' } });
+      expect(h.controller.get().state).toBe('exit-recovery');
+      expect(h.controller.get().name).toBeUndefined(); expect(h.controller.get().invitation).toBeUndefined();
+    } finally { h.controller.dispose(); }
+  });
   it('D-14 scope replacement fences late admission and purges protected names', async () => {
     const h = await setup();
     try {

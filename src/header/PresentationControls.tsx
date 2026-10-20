@@ -18,7 +18,7 @@ export function PresentationControls({ fullscreen = false }: { fullscreen?: bool
       <>
         {view.canStart && <button disabled={!!view.invitation} title={view.invitation ? `${view.invitation.name} is already presenting. Join their presentation or wait until it ends.` : undefined} onClick={() => { void startPresenting(); }}>Start presenting</button>}
         {view.invitation && <div className="presentation-invitation"><span>{view.invitation.name} is presenting</span><button onClick={() => { void joinPresentation(view.invitation!.id); }}>Join</button><small>Join enters full screen and follows {view.invitation.name}.</small></div>}
-        {view.state === 'error' && view.message !== 'This presentation has ended.' && <button onClick={() => { void retryPresentation(); }}>Try again</button>}
+        {view.canRetry && <button onClick={() => { void retryPresentation(); }}>Try again</button>}
       </>}
   </div>;
 }
