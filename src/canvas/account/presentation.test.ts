@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { installPresentation } from './presentation';
 
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: Error) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
 type View = { state: string; name?: string };
@@ -65,6 +66,47 @@ describe('fullscreen', () => {
   });
 });
 describe('races', () => {
+  it('late confirmation from a canceled attempt cannot retire its successor', async () => {
+    const root = {}; let actual: object | null = root;
+    const confirmation = deferred<void>(); let confirms = 0;
+    const releases: string[] = [];
+    const controller = installPresentation({
+      root, isCurrent: () => true, canWrite: () => true,
+      fullscreen: { request: async () => { actual = root; }, exit: async () => { actual = null; }, current: () => actual, subscribe: () => () => {} },
+      finishEditing: async () => {},
+      admit: async (_kind, _id, attemptId) => ({ presentationId: attemptId, ownerConnectionId: 'owner' }),
+      confirm: () => ++confirms === 1 ? confirmation.promise : Promise.resolve(),
+      release: async id => { releases.push(id); }, inhibit: () => {},
+    });
+    try {
+      const first = controller.start();
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+      expect(confirms).toBe(1);
+      controller.cancel();
+      await controller.start();
+      expect(controller.get().state).toBe('presenting');
+      confirmation.resolve(); await first;
+      expect(controller.get().state).toBe('presenting');
+      expect(releases).toHaveLength(1);
+    } finally { controller.dispose(); }
+  });
+  it('fullscreen observed by the request promise makes a later native exit permanent', async () => {
+    const root = {}; let actual: object | null = root; let event!: () => void;
+    const admission = deferred<{ presentationId: string; ownerConnectionId: string }>();
+    const controller = installPresentation({
+      root, isCurrent: () => true, canWrite: () => true,
+      fullscreen: { request: async () => {}, exit: async () => { actual = null; }, current: () => actual, subscribe: fn => { event = fn; return () => {}; } },
+      finishEditing: async () => {}, admit: () => admission.promise, confirm: async () => {}, release: async () => {}, inhibit: () => {},
+    });
+    try {
+      const pending = controller.start(); await Promise.resolve(); await Promise.resolve();
+      actual = null; event();
+      expect(controller.get().state).toBe('idle');
+      actual = root;
+      admission.resolve({ presentationId: 'old', ownerConnectionId: 'owner' }); await pending;
+      expect(controller.get().state).not.toBe('presenting');
+    } finally { controller.dispose(); }
+  });
   for (const first of ['fullscreen', 'admission', 'neither'] as const)
     it(`D-11 cancellation after ${first} wins over every delayed success`, async () => {
       const h = await setup();
