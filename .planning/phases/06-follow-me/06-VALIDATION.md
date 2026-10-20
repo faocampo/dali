@@ -1,0 +1,97 @@
+---
+phase: "06"
+slug: "follow-me"
+status: planned
+nyquist_compliant: false
+wave_0_complete: false
+created: "2026-10-20"
+---
+
+# Phase 06 — Validation Strategy
+
+> Planned feedback contract for FOLLOW-01. Seven plans and fourteen tasks are assigned below. No implementation checks have been run for Phase 6; execution and native acceptance remain pending.
+
+## Test Infrastructure
+
+| Property | Value |
+|---|---|
+| **Framework** | Existing Vitest 4.1.11; Playwright declared ^1.62.1 |
+| **Config files** | `vite.config.ts` for client tests; `vitest.server.config.ts` for server tests; `playwright.config.ts` for browser projects |
+| **Quick run command** | `npm test -- src/canvas/account/follow.test.ts src/canvas/account/presentation.test.ts` — proposed Wave 0 files |
+| **Server run command** | `npm run test:server -- server/boards/follow.test.ts server/boards/presentation.test.ts --maxWorkers=1` — proposed Wave 0 files |
+| **Full Phase 6 suite command** | Run the quick and server commands, then `npm run test:browser -- tests/follow-me.spec.ts tests/presentation.spec.ts --project=prod --workers=1`; repeat the browser command sequentially for `prod-firefox` and `prod-webkit` |
+| **Static checks** | `npm run typecheck` and `npm run typecheck:server`; build once per relevant final candidate |
+| **Estimated runtime** | Unmeasured. Pure feedback target under 30 seconds; native integration includes build/startup and uses a separately measured budget |
+
+Sources: [package.json](../../../package.json) (dependency versions and scripts), [vite.config.ts](../../../vite.config.ts) (client test discovery), [vitest.server.config.ts](../../../vitest.server.config.ts) (server test discovery), [playwright.config.ts](../../../playwright.config.ts) (serialized browser projects), and [06-RESEARCH.md](06-RESEARCH.md) (source-verified architecture and validation rationale).
+
+## Sampling Rate
+
+- **After every task commit:** Run the relevant focused unit/server command and affected typecheck. Each plan must select the exact test matching its change.
+- **After every plan wave:** Run accumulated Phase 6 unit/server coverage and the wave's changed native browser surfaces.
+- **Before `$gsd-verify-work`:** Run both typechecks, relevant build, and all Phase 6 browser suites sequentially across the three production projects. Require green Phase 6 acceptance coverage and report any failures explicitly.
+- **Max feedback latency:** Target 30 seconds for pure unit/server feedback; measure and report actual duration. Browser verification is a separate integration gate.
+- **Resource boundary:** One browser worker, one project at a time, small two/three-context scenarios. Check test-port ownership and clean up only owned processes/contexts.
+
+Phase 5 backlogs 999.9–999.12 remain deferred by user direction. Do not run the broad repository browser matrix, heavy-load suite, parked roster-overflow check, parked measurement gate, or remaining Phase 5 acceptance sweep as part of this contract. Scoped tests of changed Phase 6 surfaces do not claim closure of those backlogs. Source: [06-CONTEXT.md](06-CONTEXT.md) (approved phase scope and deferrals).
+
+## Per-Task Verification Map
+
+All new test paths are explicit Wave 0 outputs in 06-01. Threat references match the phase-unique PLAN registers. A passing inventory/RED scaffold result proves readiness only; later tasks must make their assigned behavior green.
+
+| Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| 06-01-01 | 06-01 | 0 | FOLLOW-01 | T-06-01, T-06-02 | Collected synthetic contracts distinguish named missing behavior from setup failure | unit/server RED | `npm test -- src/canvas/account/follow.test.ts src/canvas/account/presentation.test.ts`; `npm run test:server -- server/boards/follow.test.ts server/boards/presentation.test.ts --maxWorkers=1` | ❌ creates W0 | ⬜ pending |
+| 06-01-02 | 06-01 | 0 | FOLLOW-01 | T-06-01, T-06-02 | Native observations, owned teardown and labeled mocked-fullscreen cases | inventory | `npm exec playwright test -- tests/follow-me.spec.ts tests/presentation.spec.ts --project=prod --list` | ❌ creates W0 | ⬜ pending |
+| 06-02-01 | 06-02 | 1 | FOLLOW-01 | T-06-03, T-06-04 | Validated camera, Viewer publication, same-board identity and real native tracer | unit/browser | `npm test -- src/canvas/account/follow.test.ts -t camera`; `npm exec playwright test -- tests/follow-me.spec.ts --project=prod --workers=1 --grep @06-02-01` | ❌ W0 dependency | ⬜ pending |
+| 06-02-02 | 06-02 | 1 | FOLLOW-01 | T-06-05 | Provenance-aware detach before manual delta; resize/remote preserved | unit/browser | `npm test -- src/canvas/account/follow.test.ts -t gestures`; `npm exec playwright test -- tests/follow-me.spec.ts --project=prod --workers=1 --grep @06-02-02` | ❌ W0 dependency | ⬜ pending |
+| 06-03-01 | 06-03 | 2 | FOLLOW-01 | T-06-06 | Atomic cycle rejection, canonical root, pinned sessions and every-path retirement | server/browser | `npm run test:server -- server/boards/follow.test.ts -t topology --maxWorkers=1`; `npm exec playwright test -- tests/follow-me.spec.ts --project=prod --workers=1 --grep @06-03-01` | ❌ W0 dependency | ⬜ pending |
+| 06-03-02 | 06-03 | 2 | FOLLOW-01 | T-06-07 | Fresh session/read authority before snapshots and scope-safe parsing | server/browser | `npm run test:server -- server/boards/follow.test.ts -t lifecycle --maxWorkers=1`; `npm exec playwright test -- tests/follow-me.spec.ts --project=prod --workers=1 --grep @06-03-02` | ❌ W0 dependency | ⬜ pending |
+| 06-04-01 | 06-04 | 3 | FOLLOW-01 | T-06-08, T-06-10 | One writer presenter, attempts, expiry, stale stop and exact Join | server integration | `npm run test:server -- server/boards/presentation.test.ts -t admission --maxWorkers=1` | ❌ W0 dependency | ⬜ pending |
+| 06-04-02 | 06-04 | 3 | FOLLOW-01 | T-06-09 | Real activation plus authority, safe editor completion and composable inhibition | unit/browser | `npm test -- src/canvas/account/presentation.test.ts -t fullscreen`; production presentation selectors @06-04-01 and @06-04-02 in 06-04-PLAN.md | ❌ W0 dependency | ⬜ pending |
+| 06-05-01 | 06-05 | 4 | FOLLOW-01 | T-06-11 | Attempt/root fencing and immediate logical exit with truthful recovery | unit/browser | `npm test -- src/canvas/account/presentation.test.ts -t races`; `npm exec playwright test -- tests/presentation.spec.ts --project=prod --workers=1 --grep @06-05-01` | ❌ W0 dependency | ⬜ pending |
+| 06-05-02 | 06-05 | 4 | FOLLOW-01 | T-06-12 | Access/session loss removes protected names and cannot restore editing | unit/server/browser | `npm run test:server -- server/boards/presentation.test.ts -t authority --maxWorkers=1`; `npm test -- src/canvas/account/presentation.test.ts -t authority`; `npm exec playwright test -- tests/presentation.spec.ts --project=prod --workers=1 --grep @06-05-02` | ❌ W0 dependency | ⬜ pending |
+| 06-06-01 | 06-06 | 5 | FOLLOW-01 | T-06-13, T-06-14 | E1/E2 twelve states, names, focus and reachable controls | browser | `npm exec playwright test -- tests/follow-me.spec.ts --project=prod --workers=1 --grep @06-06-01` | ❌ W0 dependency | ⬜ pending |
+| 06-06-02 | 06-06 | 5 | FOLLOW-01 | T-06-13, T-06-14 | E3/E4/E5 twelve states, safe fullscreen exits and neutral replacement | browser/static | `npm exec playwright test -- tests/presentation.spec.ts --project=prod --workers=1 --grep @06-06-02`; `npm run typecheck` | ❌ W0 dependency | ⬜ pending |
+| 06-07-01 | 06-07 | 6 | FOLLOW-01 | T-06-15 | Exact candidate and bounded evidence, preserved failed/unrun scope | aggregate | Exact sequential commands in 06-07-PLAN.md, including both typechecks, all Phase 6 files and scoped existing regressions | ❌ W0 dependency | ⬜ pending |
+| 06-07-02 | 06-07 | 6 | FOLLOW-01 | T-06-15 | Actual native behavior and participation control explicitly accepted | native human + inventory | `npm exec playwright test -- tests/follow-me.spec.ts tests/presentation.spec.ts --project=prod --list`; explicit human outcome | ❌ W0 dependency | ⬜ pending |
+
+*Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+
+## Wave 0 Requirements
+
+- [ ] Create camera math/sequence tests in `src/canvas/account/follow.test.ts`, with unequal viewport aspect ratios, outer scale, clamping, target disappearance and duplicate updates.
+- [ ] Create `server/boards/follow.test.ts` for exact-key validation, same-board fences, two/three-node cycles, concurrent edge requests, Viewer publication and multiple sessions.
+- [ ] Create `server/boards/presentation.test.ts` for concurrent writer claims, Viewer denial, permission downgrade, disconnection, expiry, idempotent attempts and stale release.
+- [ ] Create `src/canvas/account/presentation.test.ts` with an injected fullscreen adapter and deferred responses covering every cancellation/order permutation.
+- [ ] Create `tests/follow-me.spec.ts` and `tests/presentation.spec.ts` using existing synthetic account contexts and native viewport observations.
+- [ ] Add targeted mutation inhibition checks with an active editor and pending saves; preserve existing recovery semantics.
+- [ ] Include actual fullscreen activation/exit checks separately from mocked API rejection checks.
+- [ ] Record viewport before/after detach, transport publication counts, unchanged durable revision, focus destination and cleanup.
+- [x] Planner assigns final task IDs, waves, threat mappings and exact test selectors; each runnable PLAN command has an observable `fails_when` sibling. Wave 0 RED commands explicitly require named missing-capability failures.
+
+No framework installation is planned. Existing source fixtures are documented in [06-RESEARCH.md](06-RESEARCH.md) (integration inventory and current test infrastructure).
+
+## Manual-Only Verifications
+
+| Behavior | Requirement | Why Manual | Test Instructions |
+|---|---|---|---|
+| Browser/OS fullscreen entry, native Escape, exit failure recovery | FOLLOW-01 / D-05, D-09–11 | Headless and mocked fullscreen cannot establish the actual supported browser/OS experience | In each supported native browser, activate Start and Join with real controls; verify full screen, persistent Stop/Leave, native exit, and truthful refusal/unsupported state where applicable |
+| Native touch and trackpad pan/pinch | FOLLOW-01 / D-03 | Synthetic events cover logic but may not reproduce platform gesture dispatch | Follow, then pan/pinch; confirm immediate detach and continuation of that gesture; presenter retains navigation |
+| Native 200% page zoom and keyboard focus | FOLLOW-01 / approved accessibility contract | Browser-native zoom and OS focus need actual interaction evidence | Verify avatar/disclosure separation, Stop/Leave visibility, wrapping, focus restoration and permission-replacement focus |
+
+Manual acceptance is recorded independently from automated passes; unsupported browser behavior must use the approved failure path rather than being counted as successful fullscreen participation.
+
+## Validation Sign-Off
+
+- [ ] All tasks have `<automated>` verification or Wave 0 dependencies
+- [ ] Sampling continuity: no three consecutive tasks without automated verification
+- [ ] Wave 0 covers all missing references
+- [ ] No watch-mode flags
+- [ ] Pure feedback latency measured against the 30-second target
+- [ ] Browser gates run sequentially within the declared resource boundary
+- [ ] Phase 5 deferred verification provenance retained
+- [ ] Real fullscreen/manual acceptance recorded
+- [ ] `nyquist_compliant: true` set only after validation requirements are satisfied
+
+**Planning disposition:** assignments complete; execution and human approval pending. All 24 UI state pairs are mapped in [COVERAGE.md](COVERAGE.md) (multi-source/UI/probe audit). FOLLOW-01 remains unclassified/unresolved in the deterministic fallback; two descriptor-less participation prohibitions remain flagged-unverified in 06-05. Do not silently mark any of these resolved from ordinary test passes.

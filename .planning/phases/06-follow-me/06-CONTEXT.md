@@ -14,24 +14,24 @@ Participants follow another participant's viewport and return to independent nav
 ## Implementation Decisions
 
 ### Ordinary following
-- D-01: Clicking a participant's avatar starts following that person's viewport at any time during collaboration, regardless of whether they are presenting. Any participant may follow; ordinary follow targets are not restricted to presenters or writers.
-- D-02: Different participants may independently follow different people. The single-presenter restriction applies only to explicit presentation.
-- D-03: Manual pan or zoom immediately stops following and allows independent navigation.
-- D-04: Show Following {Name} and a Stop following control. Stopping keeps the current viewport.
+- **D-01:** Clicking a participant's avatar starts following that person's viewport at any time during collaboration, regardless of whether they are presenting. Any participant may follow; ordinary follow targets are not restricted to presenters or writers.
+- **D-02:** Different participants may independently follow different people. The single-presenter restriction applies only to explicit presentation.
+- **D-03:** Manual pan or zoom immediately stops following and allows independent navigation.
+- **D-04:** Show Following {Name} and a Stop following control. Stopping keeps the current viewport.
 
 ### Explicit presentation
-- D-05: Start presenting is a separate action. It enters full screen for the presenter and hides editing controls.
-- D-06: Only Owners and Editors can present. Viewers may follow anyone and join presentations.
-- D-07: Only one presenter may be active per board. Other participants' Start presenting control is disabled and identifies the current presenter; the presenter must stop before another person starts.
-- D-08: Others see {Name} is presenting with Join. Each person opts in; no automatic enrollment.
-- D-09: Join automatically requests full screen and starts following the presenter. Full screen is part of joining, not an optional additional action.
-- D-10: Hide editing controls for the presenter and joined participants. Keep compact Stop presenting or Leave presentation controls available.
-- D-11: Exiting full screen ends that person's presentation participation. For the presenter this ends the presentation; for a joined participant this leaves it.
-- D-12: When presentation ends, end presentation-linked following and keep current viewports. Ordinary avatar-based following remains independent.
+- **D-05:** Start presenting is a separate action. It enters full screen for the presenter and hides editing controls.
+- **D-06:** Only Owners and Editors can present. Viewers may follow anyone and join presentations.
+- **D-07:** Only one presenter may be active per board. Other participants' Start presenting control is disabled and identifies the current presenter; the presenter must stop before another person starts.
+- **D-08:** Others see {Name} is presenting with Join. Each person opts in; no automatic enrollment.
+- **D-09:** Join automatically requests full screen and starts following the presenter. Full screen is part of joining, not an optional additional action.
+- **D-10:** Hide editing controls for the presenter and joined participants. Keep compact Stop presenting or Leave presentation controls available.
+- **D-11:** Exiting full screen ends that person's presentation participation. For the presenter this ends the presentation; for a joined participant this leaves it.
+- **D-12:** When presentation ends, end presentation-linked following and keep current viewports. Ordinary avatar-based following remains independent.
 
 ### Disconnection and authority
-- D-13: Stop following when the followed participant disconnects. If the presenter disconnects, end the presentation and release joined followers from full screen. Rejoining requires an explicit action.
-- D-14: Preserve existing board authorization, account isolation, permission-loss handling and session expiry. Research and plans must revalidate eligibility for presenter actions and avoid exposing revoked board state.
+- **D-13:** Stop following when the followed participant disconnects. If the presenter disconnects, end the presentation and release joined followers from full screen. Rejoining requires an explicit action.
+- **D-14:** Preserve existing board authorization, account isolation, permission-loss handling and session expiry. Research and plans must revalidate eligibility for presenter actions and avoid exposing revoked board state.
 
 ### Agent discretion
 - Choose implementation details, layout and accessible semantics consistent with existing canvas/presence controls.

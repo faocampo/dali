@@ -344,7 +344,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 
 ### Phase 6: Follow Me
 
-**Goal**: Participants can navigate a board together by following a presenter while retaining control over their own participation.
+**Goal**: As a board participant, I want to follow another participant or join their presentation, so that I can navigate the canvas with them and return to independent navigation when I choose.
 **Mode:** mvp
 **Depends on**: Phase 5 implementation; user authorized progression with verification deferred to 999.12
 **Requirements**: FOLLOW-01
@@ -353,7 +353,26 @@ All three tasks are complete within the accepted local scope. The local Kubernet
   1. A participant can choose to follow a presenter and see their viewport track the presenter's navigation across the board. (FOLLOW-01)
   2. A participant can leave following and pan or zoom independently while the presenter continues navigating. (FOLLOW-01)
 
-**Plans**: TBD
+**Plans**: 7
+**Wave 1**
+- [ ] 06-01-PLAN.md — Test contracts and native scenario selectors
+- [ ] 06-02-PLAN.md — Ordinary following and independent navigation
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 06-03-PLAN.md — Pinned sessions, cycles and connection cleanup
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 06-04-PLAN.md — Presenter arbitration and fullscreen admission
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 06-05-PLAN.md — Cancellation and authority lifecycle races
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 06-06-PLAN.md — Compact controls and UI states
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 06-07-PLAN.md — Bounded regression and native acceptance
+
 **UI hint**: yes
 
 ### Phase 7: Entity Comments
