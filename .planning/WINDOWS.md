@@ -2,9 +2,9 @@
 schema_version: 1
 open_count: 12
 waived_count: 5
-fixed_count: 11
-total_count: 28
-last_updated: 2026-10-20T11:50:23.058Z
+fixed_count: 12
+total_count: 29
+last_updated: 2026-10-20T12:01:46.492Z
 ---
 
 # Broken Windows Ledger
@@ -43,6 +43,7 @@ last_updated: 2026-10-20T11:50:23.058Z
 | 26 | 06 | deviation | .planning/phases/06-follow-me/06-01-SUMMARY.md |  | Wave 0 keeps FOLLOW-01 open until later production and native acceptance gates. | open |  | 2026-10-20T11:08:55.333Z |  |
 | 27 | 06 | unrun-verify | .planning/phases/06-follow-me/06-02-SUMMARY.md |  | Machine-parsed tdd-red-evidence artifact was not recorded; observed RED assertions were inspected directly. | open |  | 2026-10-20T11:24:50.556Z |  |
 | 28 | 06 | deviation | src/header/PresentationControls.tsx |  | Root-mounted shared controls replace the planned portal; native reachable controls pass. | fixed |  | 2026-10-20T11:49:38.662Z | 2026-10-20T11:50:23.058Z |
+| 29 | 06 | deviation | src/canvas/BlockSuiteCanvas.tsx |  | Plan 06-05 required Join/Leave attempt identity integration and exact retry eligibility. | fixed |  | 2026-10-20T12:01:13.624Z | 2026-10-20T12:01:46.492Z |
 
 ````json
 [
@@ -398,6 +399,19 @@ last_updated: 2026-10-20T11:50:23.058Z
     "reason": "",
     "recorded_at": "2026-10-20T11:49:38.662Z",
     "resolved_at": "2026-10-20T11:50:23.058Z",
+    "milestone": null
+  },
+  {
+    "id": 29,
+    "kind": "deviation",
+    "phase": "06",
+    "file": "src/canvas/BlockSuiteCanvas.tsx",
+    "line": null,
+    "description": "Plan 06-05 required Join/Leave attempt identity integration and exact retry eligibility.",
+    "status": "fixed",
+    "reason": "",
+    "recorded_at": "2026-10-20T12:01:13.624Z",
+    "resolved_at": "2026-10-20T12:01:46.492Z",
     "milestone": null
   }
 ]
