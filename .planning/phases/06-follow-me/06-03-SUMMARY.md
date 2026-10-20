@@ -33,11 +33,11 @@ key-decisions:
   - Bind each live connection to its original authenticated session and effective role; retire changed authority before outbound delivery.
 requirements-completed: []
 actuals:
-  tokens: 8556
+  tokens: 12628
   tasks: 2
-  commits: 4
+  commits: 7
 plan_head_before: 7d2a943113f94efd5b2d4e16977fc26f19106542
-plan_head_after: 7e4c0c69e5f85366515e107decf78ce640cf81ae
+plan_head_after: db9873efde0f0cce704add22f56064f8977a3acc
 duration: approximately 12min
 completed: 2026-10-20
 status: complete
@@ -62,6 +62,9 @@ status: complete
 2. `2ac3313` — feat(06-03): stabilize canonical follow chains and exact retirement.
 3. `f2c0381` — test(06-03): expose expired source sessions and stale parsing callbacks.
 4. `7e4c0c6` — feat(06-03): fence follow delivery by current session and authority.
+5. `db9873e` — test(06-03): require fresh connection after roster role changes.
+
+Metadata commits `16683f3` and `fe24c1e` recorded the summary/state and the isolated roadmap progress hunks. The final measured count includes those two commits before this summary refresh.
 
 ## Verification
 
@@ -69,6 +72,7 @@ status: complete
 |---|---|
 | Follow graph and presence server files, serialized | 20/20 passed |
 | Authenticated route lifecycle selector | 5 passed; 37 unrelated cases excluded by selector |
+| Existing roster role-change regression | 1 passed; 41 unrelated cases excluded by selector |
 | Follow controller and live-source client files | 22/22 passed |
 | Native production `@06-03-01`, one worker | 1/1 passed; 4.9 seconds test, 46.4 seconds including setup |
 | Native production `@06-03-02`, one worker | 1/1 passed; 3.7 seconds test, 36.7 seconds including setup |
@@ -92,6 +96,7 @@ Raw reports remain ignored local runtime artifacts because test output can inclu
 
 1. **[Rule 2 - Critical] Authenticated integration tests.** Added source-session freshness coverage to `server/boards/collaboration.test.ts` and parsing coverage to `src/canvas/account/live-source.test.ts`, where the real route/session and transport contracts are available. The planned registry-only lifecycle cases cannot prove database session expiry.
 2. **[Rule 2 - Critical] Own-edge retirement.** Passed the local connection identity through the existing presence installation so followers detect a server-retired dependent edge even when their immediate target still has a live connection.
+3. **[Rule 1 - Bug] Existing roster expectation.** Updated the existing role-change test to require retirement followed by explicit reconnect before asserting the new role. Its old expectation assumed automatic reuse of a connection across authority replacement. The focused case and both static checks passed after this test-only adjustment.
 
 ## Boundaries
 
@@ -101,4 +106,4 @@ No packages, endpoints, schema changes or new trust-boundary categories were int
 
 ## Self-Check: PASSED
 
-All ten changed source/test files exist. All four task commits are ancestors of HEAD. The four-commit count is measured from the persisted plan ledger before the metadata commit.
+All ten changed source/test files exist. The five task/test commits and two metadata commits are ancestors of the recorded final code HEAD. The seven-commit count is measured from the persisted plan ledger before this summary refresh.
