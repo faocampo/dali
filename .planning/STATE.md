@@ -1,16 +1,16 @@
 ---
 gsd_state_version: "1.0"
-current_plan: 4
+current_plan: 5
 status: ready_to_execute
-stopped_at: Completed 06-03-PLAN.md; next 06-04 presentation ownership
-last_updated: "2026-10-20T11:35:31.970Z"
+stopped_at: Completed 06-04-PLAN.md; next 06-05 lifecycle hardening
+last_updated: "2026-10-20T11:49:38.379Z"
 last_activity: 2026-10-20
-state_head: 7e4c0c69e5f85366515e107decf78ce640cf81ae
+state_head: 25cf4182c7e7e4fc54b5990c58ea0ff6de45d41a
 progress:
   total_phases: 13
   completed_phases: 4
   total_plans: 59
-  completed_plans: 54
+  completed_plans: 55
   percent: 31
 current_phase: 06
 current_phase_name: Follow Me
@@ -23,7 +23,7 @@ current_phase_name: Follow Me
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-07).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 6 plans 06-01 through 06-03 complete. Canonical follow topology and fresh authority lifecycle pass 2 focused production browser cases, 22 client tests, 26 targeted server tests and both typechecks. Next is plan 06-04's presentation ownership. FOLLOW-01 and native acceptance remain open. Phase 5 verification remains explicitly deferred in backlogs 999.9–999.12. See [06-03-SUMMARY.md](phases/06-follow-me/06-03-SUMMARY.md) (graph, retirement, session freshness and exact verification evidence).
+**Current focus:** Phase 6 plans 06-01 through 06-04 complete. Start/Join presentation passes 2 native Chromium cases, 41 targeted client tests, 11 targeted server tests and both typechecks. Next is plan 06-05's cancellation and authority lifecycle hardening. FOLLOW-01 and human acceptance remain open. Phase 5 verification remains explicitly deferred in backlogs 999.9–999.12. See [06-04-SUMMARY.md](phases/06-follow-me/06-04-SUMMARY.md) (presentation ownership, real fullscreen, safe editor completion and exact evidence).
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. Next action is checkpoint disposition; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -35,13 +35,13 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 7
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 canonical verification passed.
-Next implementation: 06 — Follow Me, plan 06-04.
+Next implementation: 06 — Follow Me, plan 06-05.
 Status: in_progress
 Progress: 4/13 phases accepted ([███░░░░░░░] 31%); Phase 01–04 freshness passed; 51/52 currently planned plans dispositioned ([██████████████████░░] 96%); eight of nine Phase 5 plans verified.
 
@@ -115,6 +115,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | Phase 06 P01 | 12min | 2 tasks | 7 files |
 | Phase 06 P02 | 15min | 2 tasks | 12 files |
 | Phase 06 P03 | 12min | 2 tasks | 10 files |
+| Phase 06 P04 | 12min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -154,6 +155,7 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 - [Phase 06]: Wave 0 records 29 named RED contracts and 37 browser inventory cases; FOLLOW-01 and native acceptance remain open.
 - [Phase 06]: Expose pending live camera sessions and reserve Follow status space; native dispatcher observers detach before camera deltas.
 - [Phase 06]: Live follow connections retain server-only original session and effective role bindings; outgoing snapshots retire changed authority before camera delivery.
+- [Phase 06]: Render compact presentation controls directly inside the mounted fullscreen root; use the reserved header status area for invitations to preserve independent viewport dimensions.
 
 ### Pending Todos
 
@@ -179,8 +181,8 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 **Resume file:** None
 
-Last session: 2026-10-20T11:34:27.745Z
-Stopped at: Completed 06-03-PLAN.md; next 06-04 presentation ownership
+Last session: 2026-10-20T11:49:13.030Z
+Stopped at: Completed 06-04-PLAN.md; next 06-05 lifecycle hardening
 Handoff file: [HANDOFF.md](../HANDOFF.md)
 Next action: Execute Plan 06-02's ordinary-follow tracer using the collected Wave 0 contracts. Phase 5 acceptance remains deferred in backlogs 999.9–999.12.
 

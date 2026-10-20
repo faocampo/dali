@@ -2,9 +2,9 @@
 schema_version: 1
 open_count: 12
 waived_count: 5
-fixed_count: 10
-total_count: 27
-last_updated: 2026-10-20T11:24:50.556Z
+fixed_count: 11
+total_count: 28
+last_updated: 2026-10-20T11:50:23.058Z
 ---
 
 # Broken Windows Ledger
@@ -42,6 +42,7 @@ last_updated: 2026-10-20T11:24:50.556Z
 | 25 | 05 | unmet-truth | tests/shape-text-lifecycle.spec.ts | 83 | Writable deferred native shape measurement called CRUD but emitted zero Yjs updates in development Chromium; assertion or product cause remains unproven. Plan 05-09 task 02 checkpoint after two renewed repairs. | waived | User authorized advancing to Phase 6; follow-up retained in backlog 999.11. Unverified evidence remains preserved. | 2026-10-16T23:36:47.810Z | 2026-10-17T03:09:03.926932+00:00 |
 | 26 | 06 | deviation | .planning/phases/06-follow-me/06-01-SUMMARY.md |  | Wave 0 keeps FOLLOW-01 open until later production and native acceptance gates. | open |  | 2026-10-20T11:08:55.333Z |  |
 | 27 | 06 | unrun-verify | .planning/phases/06-follow-me/06-02-SUMMARY.md |  | Machine-parsed tdd-red-evidence artifact was not recorded; observed RED assertions were inspected directly. | open |  | 2026-10-20T11:24:50.556Z |  |
+| 28 | 06 | deviation | src/header/PresentationControls.tsx |  | Root-mounted shared controls replace the planned portal; native reachable controls pass. | fixed |  | 2026-10-20T11:49:38.662Z | 2026-10-20T11:50:23.058Z |
 
 ````json
 [
@@ -384,6 +385,19 @@ last_updated: 2026-10-20T11:24:50.556Z
     "reason": "",
     "recorded_at": "2026-10-20T11:24:50.556Z",
     "resolved_at": null,
+    "milestone": null
+  },
+  {
+    "id": 28,
+    "kind": "deviation",
+    "phase": "06",
+    "file": "src/header/PresentationControls.tsx",
+    "line": null,
+    "description": "Root-mounted shared controls replace the planned portal; native reachable controls pass.",
+    "status": "fixed",
+    "reason": "",
+    "recorded_at": "2026-10-20T11:49:38.662Z",
+    "resolved_at": "2026-10-20T11:50:23.058Z",
     "milestone": null
   }
 ]
