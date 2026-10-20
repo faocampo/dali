@@ -31,7 +31,7 @@
     {
       "number": "6",
       "name": "Follow Me",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "7",
@@ -74,5 +74,5 @@
     "label": "Show progress",
     "reason": "Unsure of state — showing progress"
   },
-  "updated_at": "2026-10-20T11:08:45.170Z"
+  "updated_at": "2026-10-20T11:24:51.298Z"
 }
