@@ -165,6 +165,15 @@ All 24 UI pairs retain Chromium passes: E1 empty/loading/error/populated/partial
 
 ## Required human disposition
 
+The first human review reported missing participants. The manual fixture had
+not enabled live collaboration; canvas mounting alone had been an insufficient
+readiness check. The existing synthetic board is now enabled, and the launcher
+checks all three participant lists plus peer Follow actions before reporting
+ready. All three roles passed Follow/camera propagation/Stop checks. See
+[06-review-participants.md](../../debug/06-review-participants.md) (reproduction,
+fixture correction and readiness checks). This resolves the setup defect;
+native human acceptance remains pending.
+
 Manual review setup correction: the original headed contexts kept Playwright's
 fixed default viewport when their OS windows grew. Native review now uses
 `viewport: null`; an actual window growth/shrink regression reproduced the old
