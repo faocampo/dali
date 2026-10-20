@@ -24,9 +24,19 @@ function setup() {
 }
 
 describe('camera', () => {
+  it('exposes every live tab before its first camera and fences expired, forged and revoked senders', () => {
+    const h = setup();
+    expect(h.sessions()).toHaveLength(3);
+    expect(h.sessions().every(session => session.camera === null)).toBe(true);
+    expect(() => h.presence.update({ ...h.a }, { camera: camera() })).toThrow('Connection expired');
+    h.broker.disconnect(h.a);
+    expect(() => h.presence.update(h.a, { camera: camera() })).toThrow('Connection expired');
+    h.identities.delete('b');
+    expect(() => h.presence.update(h.b, { camera: camera() })).toThrow('Access changed');
+  });
   it('D-01/D-06 publishes Viewer camera with server-owned origin while filtering cursor decoration', () => {
     const h = setup(); h.send(h.b);
-    expect(h.sessions()[0]).toMatchObject({ connectionId: h.b.id, camera: { ...camera(), originConnectionId: h.b.id } });
+    expect(h.sessions().find(session => session.connectionId === h.b.id)).toMatchObject({ connectionId: h.b.id, camera: { ...camera(), originConnectionId: h.b.id } });
     expect(h.presence.roster('board').find(p => p.accountId === 'b')).toMatchObject({ role: 'viewer', cursor: null, selection: [] });
     expect(() => h.presence.update(h.b, { camera: { ...camera(2), originConnectionId: h.a.id } })).toThrow();
   });
@@ -37,6 +47,15 @@ describe('camera', () => {
       expect(() => h.presence.update(h.a, { camera: invalid })).toThrow();
     expect(h.sessions()).toEqual(before);
     expect(h.presence.roster('board').find(p => p.accountId === 'a')).toMatchObject({ cursor: { x: 1, y: 2 }, selection: ['shape'] });
+  });
+  it('rejects camera bounds and malformed follow payloads before applying any compound update', () => {
+    const h = setup(); h.send(h.a);
+    const before = h.presence.roster('board');
+    for (const value of [{ ...camera(2), zoom: 0.09 }, { ...camera(2), zoom: 6.01 }, { ...camera(2), sequence: Number.MAX_SAFE_INTEGER + 1 }])
+      expect(() => h.presence.update(h.a, { camera: value, cursor: { x: 9, y: 9 } })).toThrow();
+    for (const follow of [null, {}, { requestId: '', intentSequence: 1, targetConnectionId: h.b.id }, { requestId: 'x', intentSequence: 0.5, targetConnectionId: h.b.id }, { requestId: 'x', intentSequence: 1, targetConnectionId: h.b.id, owner: 'a' }])
+      expect(() => h.presence.update(h.a, { camera: camera(2, 999), follow })).toThrow();
+    expect(h.presence.roster('board')).toEqual(before);
   });
 });
 describe('topology', () => {
@@ -61,6 +80,18 @@ describe('topology', () => {
     expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
     const foreign = h.broker.connect('foreign', 'c', 'foreign');
     expect(() => h.follow(h.a, foreign, 2)).toThrow();
+  });
+  it('retains canonical camera on detach and ranks only independent navigation', () => {
+    const h = setup(); h.send(h.a); h.send(h.b, camera(1, 900)); h.follow(h.a, h.b);
+    const rank = () => h.presence.roster('board').find(person => person.accountId === 'a')!.cameraSessions[0]!.independentNavigationRank;
+    const initial = rank();
+    h.presence.update(h.a, { cursor: { x: 4, y: 5 }, camera: camera(2, 2000) });
+    expect(rank()).toBe(initial);
+    expect(h.sessions().find(session => session.connectionId === h.a.id)?.camera.centerX).toBe(900);
+    h.follow(h.a, null, 2);
+    expect(h.sessions().find(session => session.connectionId === h.a.id)).toMatchObject({ targetConnectionId: null, camera: { centerX: 900 } });
+    h.send(h.a, camera(3, 1200));
+    expect(rank()).toBeGreaterThan(initial);
   });
 });
 describe('lifecycle', () => {

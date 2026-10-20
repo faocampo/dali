@@ -1,4 +1,12 @@
 .board-participants { display: flex; align-items: center; }
+.participant-follow { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; background: transparent; border: 0; border-radius: 8px; cursor: pointer; }
+.djai-header:has(.board-participants) { position: relative; padding-bottom: 68px; }
+.follow-status { position: absolute; bottom: 0; right: 16px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; background: #fff; border-radius: 8px; max-width: calc(100vw - 32px); font-size: 14px; }
+.follow-status span { overflow: hidden; text-overflow: ellipsis; max-width: 220px; white-space: nowrap; }
+.follow-status button { min-height: 44px; white-space: normal; }
+.follow-notice:empty { display: none; }
+.follow-notice { max-width: 320px; font-size: 14px; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .djai-header:has(.board-participants) { padding-bottom: 100px; } .follow-status { width: calc(100% - 32px); } }
 .board-connection { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; max-width: min(320px, 45vw); font-size: 12px; line-height: 1.4; }
 .board-connection span { overflow-wrap: anywhere; }
 .board-connection button { min-height: 32px; white-space: normal; }

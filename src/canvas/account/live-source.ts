@@ -1,4 +1,4 @@
-import type { PresenceParticipant } from '../../../server/boards/presence';
+import type { PresenceParticipant, CameraSnapshot, FollowIntent } from '../../../server/boards/presence';
 import * as Y from 'yjs';
 import { RecoveryEpochError, SourceAccessError, type SourceOptions } from './doc-source';
 export type LiveSnapshot = { role?: 'owner' | 'editor' | 'viewer'; connectionId?: string; revision: number; epoch: string; root?: string; content?: string; title?: string; presence?: PresenceParticipant[]; presenceVersion?: string };
@@ -38,6 +38,15 @@ export class BoardLiveSource {
     }
   }
   private connectionId?: string;
+  get transportConnectionId() { return this.connectionId; }
+  async updateFollowPresence(data: { camera?: Omit<CameraSnapshot, 'originConnectionId'>; follow?: FollowIntent }) {
+    this.current();
+    if (!this.connected) throw new Error('Live source unavailable');
+    const connection = this.connectionId;
+    await this.request('presence', { connectionId: connection, presence: data });
+    this.current();
+    if (!this.connected || connection !== this.connectionId) throw new Error('Follow response is stale');
+  }
   private revision = 0;
   private reservation?: string;
   private localAction?: string;

@@ -79,7 +79,9 @@ export async function deferredLiveRequest(page: Page, suffix: string) {
   return { arrived, release, async dispose() { release(); await page.unroute(pattern, handler); } };
 }
 export async function follow(page: Page, name: string) {
-  const trigger = page.getByRole('button', { name: `Follow ${name}`, exact: true }).first();
+  const avatars = page.getByRole('button', { name: `Follow ${name}`, exact: true });
+  if (!await avatars.first().isVisible()) await page.getByRole('button', { name: /^People on this board:/ }).click();
+  const trigger = avatars.filter({ visible: true }).first();
   await expect(trigger, 'D-01 avatar follow capability').toBeVisible(); await trigger.click();
   await expect(page.getByRole('button', { name: 'Stop following', exact: true })).toBeFocused();
 }

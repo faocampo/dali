@@ -1,5 +1,7 @@
 import type { EditorHost } from '@blocksuite/affine/std';
-import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
+import { GfxControllerIdentifier, ZOOM_MIN, ZOOM_MAX } from '@blocksuite/affine/std/gfx';
+import { accessScopeCurrent } from './mutation-guard';
+import { installFollow, publishLocalCamera, resizeFollowCamera, updateFollowParticipants, followConnectionLost } from './follow';
 import type { PresenceParticipant } from '../../../server/boards/presence';
 import type { CanvasRuntime } from '../runtime';
 export type PresenceView = { boardId: string; accountId: string; state: 'loading' | 'ready' | 'error'; participants: PresenceParticipant[]; retry: () => void;
@@ -16,6 +18,8 @@ export function installPresence(host: EditorHost, runtime: CanvasRuntime) {
   const live = runtime.workspace.live; if (!live) return () => {};
   const key = Symbol('presence'); owner = key;
   const gfx = host.std.get(GfxControllerIdentifier);
+  let followConnection: string | undefined;
+  let disposeFollow: (() => void) | undefined;
   const overlay = document.createElement('div'); overlay.className = 'participant-overlays'; overlay.setAttribute('aria-hidden', 'true');
   host.parentElement?.append(overlay);
   let cursor: { x: number; y: number } | null = null;
@@ -61,6 +65,27 @@ export function installPresence(host: EditorHost, runtime: CanvasRuntime) {
   };
   const refresh = () => {
     if (owner !== key || stopped) return;
+    if (!live.connected) {
+      followConnectionLost();
+    } else if (followConnection !== live.transportConnectionId) {
+      disposeFollow?.();
+      followConnection = live.transportConnectionId;
+      const connection = followConnection;
+      const viewport = gfx.viewport;
+      disposeFollow = installFollow({
+        boardId: runtime.scope.boardId,
+        isCurrent: () => !stopped && owner === key && accessScopeCurrent(runtime.scope) && live.connected && live.transportConnectionId === connection,
+        viewport: {
+          get width() { return viewport.width; }, get height() { return viewport.height; }, get viewScale() { return viewport.viewScale; },
+          minZoom: ZOOM_MIN, maxZoom: ZOOM_MAX,
+          setViewport: (zoom, center, smooth) => viewport.setViewport(zoom, [center[0]!, center[1]!], smooth),
+        },
+        readCamera: () => ({ centerX: viewport.center.x, centerY: viewport.center.y, width: viewport.width / viewport.viewScale / viewport.zoom,
+          height: viewport.height / viewport.viewScale / viewport.zoom, zoom: viewport.zoom }),
+        publish: data => live.updateFollowPresence(data), sendIntent: follow => live.updateFollowPresence({ follow }),
+      });
+    }
+    if (live.presenceState.state === 'ready') updateFollowParticipants(live.presenceState.participants);
     publish({ boardId: runtime.scope.boardId, accountId: runtime.scope.accountId, ...live.presenceState,
       connection: live.connectionState, connectionError: live.connectionError, reconnect: () => { void live.reconnect().catch(() => {}); },
       retry: () => { if (live.connected) void send(); else void live.reconnect().catch(() => {}); } }); render();
@@ -73,13 +98,15 @@ export function installPresence(host: EditorHost, runtime: CanvasRuntime) {
   const activity = () => { queued = true; };
   host.addEventListener('pointermove', pointer, true); host.addEventListener('pointerleave', leave); host.addEventListener('keydown', activity, true);
   const selection = gfx.selection.slots.updated.subscribe(activity);
-  const viewport = gfx.viewport.viewportUpdated.subscribe(render);
+  const viewport = gfx.viewport.viewportUpdated.subscribe(() => { render(); publishLocalCamera(); });
+  const resize = new ResizeObserver(() => { resizeFollowCamera(); publishLocalCamera(); });
+  resize.observe(host.parentElement!);
   const unsubscribe = live.subscribePresence(refresh);
   const unsubscribeConnection = live.subscribeConnection(refresh);
   const timer = setInterval(() => { if (queued) void send(); render(); }, 100);
   refresh();
   return () => {
-    stopped = true; clearInterval(timer); unsubscribe(); unsubscribeConnection(); selection.unsubscribe(); viewport.unsubscribe(); overlay.remove();
+    stopped = true; disposeFollow?.(); resize.disconnect(); clearInterval(timer); unsubscribe(); unsubscribeConnection(); selection.unsubscribe(); viewport.unsubscribe(); overlay.remove();
     host.removeEventListener('pointermove', pointer, true); host.removeEventListener('pointerleave', leave); host.removeEventListener('keydown', activity, true);
     if (owner === key) { owner = undefined; publish(null); }
   };
