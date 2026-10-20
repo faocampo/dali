@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 12
+open_count: 13
 waived_count: 5
 fixed_count: 12
-total_count: 29
-last_updated: 2026-10-20T12:01:46.492Z
+total_count: 30
+last_updated: 2026-10-20T12:31:21.941Z
 ---
 
 # Broken Windows Ledger
@@ -44,6 +44,7 @@ last_updated: 2026-10-20T12:01:46.492Z
 | 27 | 06 | unrun-verify | .planning/phases/06-follow-me/06-02-SUMMARY.md |  | Machine-parsed tdd-red-evidence artifact was not recorded; observed RED assertions were inspected directly. | open |  | 2026-10-20T11:24:50.556Z |  |
 | 28 | 06 | deviation | src/header/PresentationControls.tsx |  | Root-mounted shared controls replace the planned portal; native reachable controls pass. | fixed |  | 2026-10-20T11:49:38.662Z | 2026-10-20T11:50:23.058Z |
 | 29 | 06 | deviation | src/canvas/BlockSuiteCanvas.tsx |  | Plan 06-05 required Join/Leave attempt identity integration and exact retry eligibility. | fixed |  | 2026-10-20T12:01:13.624Z | 2026-10-20T12:01:46.492Z |
+| 30 | 06 | unrun-verify | tests/follow-me.spec.ts |  | 06-07 bounded browser acceptance blocked; retained-camera assertion fails and remaining selected cases remain unrun | open |  | 2026-10-20T12:31:21.941Z |  |
 
 ````json
 [
@@ -412,6 +413,19 @@ last_updated: 2026-10-20T12:01:46.492Z
     "reason": "",
     "recorded_at": "2026-10-20T12:01:13.624Z",
     "resolved_at": "2026-10-20T12:01:46.492Z",
+    "milestone": null
+  },
+  {
+    "id": 30,
+    "kind": "unrun-verify",
+    "phase": "06",
+    "file": "tests/follow-me.spec.ts",
+    "line": null,
+    "description": "06-07 bounded browser acceptance blocked; retained-camera assertion fails and remaining selected cases remain unrun",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-10-20T12:31:21.941Z",
+    "resolved_at": null,
     "milestone": null
   }
 ]
