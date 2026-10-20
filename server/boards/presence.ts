@@ -1,10 +1,11 @@
+import { FollowRegistry } from "./follow.js";
 import type { CollaborationBroker, LiveConnection } from './reservations.js';
 export type PresenceIdentity = { name: string; role: 'owner' | 'editor' | 'viewer' };
 export type CameraSnapshot = { centerX: number; centerY: number; width: number; height: number; zoom: number; sequence: number; originConnectionId: string };
 export type FollowIntent = { requestId: string; intentSequence: number; targetConnectionId: string | null };
 export type CameraSession = { connectionId: string; camera: CameraSnapshot | null; targetConnectionId: string | null; independentNavigationRank: number; intentSequence: number; requestId: string | null };
 export type PresenceParticipant = PresenceIdentity & { accountId: string; idle: boolean; activity: number; cursor: { x: number; y: number } | null; selection: string[]; cameraSessions: CameraSession[] };
-type Activity = { at: number; sequence: number; cursor: PresenceParticipant['cursor']; selection: string[]; session?: CameraSession; cameraSequence?: number };
+type Activity = { at: number; sequence: number; cursor: PresenceParticipant['cursor']; selection: string[] };
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const finite = (value: unknown, min: number, max: number): value is number => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 const sequence = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -12,8 +13,10 @@ const sequence = (value: unknown): value is number => typeof value === 'number' 
 export class PresenceRegistry {
   private activity = new Map<string, Activity>();
   private sequence = 0;
-  private navigationRank = 0;
-  constructor(private broker: CollaborationBroker, private identity: (boardId: string, accountId: string) => PresenceIdentity | undefined, private now: () => number, private identities?: (boardId: string, accountIds: string[]) => Map<string, PresenceIdentity>) {}
+  private follow = new FollowRegistry();
+  constructor(private broker: CollaborationBroker, private identity: (boardId: string, accountId: string) => PresenceIdentity | undefined, private now: () => number, private identities?: (boardId: string, accountIds: string[]) => Map<string, PresenceIdentity>) {
+    broker.subscribeDisconnect(connection => { this.follow.retireConnection(connection); this.activity.delete(connection.id); });
+  }
   update(connection: LiveConnection, input: unknown) {
     if (!record(input) || Object.keys(input).some(key => !['cursor', 'selection', 'camera', 'follow'].includes(key))) throw new Error('Invalid presence');
     const previous = this.activity.get(connection.id);
@@ -32,32 +35,10 @@ export class PresenceRegistry {
     if (this.broker.find(connection.id, connection.boardId, connection.accountId) !== connection) throw new Error('Connection expired');
     // Reconcile expiry and authorization before validating the entire proposed edge.
     this.roster(connection.boardId);
-    const current = this.activity.get(connection.id);
-    const intent = follow as FollowIntent | undefined;
-    const newerIntent = intent && intent.intentSequence > (current?.session?.intentSequence ?? -1);
-    if (newerIntent && intent.targetConnectionId !== null) {
-      const target = this.broker.list().find(item => item.id === intent.targetConnectionId && item.boardId === connection.boardId);
-      if (!target || !this.identity(target.boardId, target.accountId)) throw new Error('Follow target unavailable');
-      const visited = new Set([connection.id]);
-      let next: string | null = target.id;
-      while (next !== null) {
-        if (visited.has(next)) throw new Error('Follow cycle');
-        visited.add(next);
-        next = this.activity.get(next)?.session?.targetConnectionId ?? null;
-      }
-    }
+    if (follow) this.follow.setTarget(connection, follow as FollowIntent, this.broker.list());
+    if (camera) this.follow.updateCamera(connection, camera as Omit<CameraSnapshot, 'originConnectionId'>);
     this.broker.touch(connection);
-    let session = current?.session && { ...current.session };
-    if (camera || intent) session ??= { connectionId: connection.id, camera: null, targetConnectionId: null, independentNavigationRank: 0, intentSequence: -1, requestId: null };
-    if (session && newerIntent) Object.assign(session, intent);
-    const snapshot = camera as Omit<CameraSnapshot, 'originConnectionId'> | undefined;
-    const newerCamera = snapshot && snapshot.sequence > (current?.cameraSequence ?? -1);
-    if (session && newerCamera && session.targetConnectionId === null) {
-      session.camera = { ...snapshot, originConnectionId: connection.id };
-      session.independentNavigationRank = ++this.navigationRank;
-    }
-    this.activity.set(connection.id, { at: this.now(), sequence: ++this.sequence, session,
-      cameraSequence: newerCamera ? snapshot.sequence : current?.cameraSequence,
+    this.activity.set(connection.id, { at: this.now(), sequence: ++this.sequence,
       cursor: identity.role === 'viewer' ? null : cursor as PresenceParticipant['cursor'], selection: identity.role === 'viewer' ? [] : [...selection] });
   }
   roster(boardId: string): PresenceParticipant[] {
@@ -71,33 +52,15 @@ export class PresenceRegistry {
       if (identity) authorized.set(connection.id, identity);
       else { this.broker.disconnect(connection); this.activity.delete(connection.id); }
     }
-    for (const connection of boardConnections) {
-      const session = this.activity.get(connection.id)?.session;
-      if (session?.targetConnectionId && !authorized.has(session.targetConnectionId)) session.targetConnectionId = null;
-    }
-    const resolveCamera = (id: string): CameraSnapshot | null => {
-      const visited = new Set<string>();
-      let session = this.activity.get(id)?.session;
-      while (session?.targetConnectionId) {
-        if (visited.has(session.connectionId)) return null;
-        visited.add(session.connectionId);
-        session = this.activity.get(session.targetConnectionId)?.session;
-      }
-      return session?.camera ?? null;
-    };
     const people = new Map<string, PresenceParticipant>();
     for (const connection of boardConnections) {
       const identity = authorized.get(connection.id);
       if (!identity) continue;
       let activity = this.activity.get(connection.id);
       if (!activity) { activity = { at: this.now(), sequence: 0, cursor: null, selection: [] }; this.activity.set(connection.id, activity); }
-      activity.session ??= { connectionId: connection.id, camera: null, targetConnectionId: null, independentNavigationRank: 0, intentSequence: -1, requestId: null };
       const previous = people.get(connection.accountId);
       const cameraSessions = previous?.cameraSessions ?? [];
-      if (activity.session) {
-        activity.session.camera = resolveCamera(connection.id);
-        cameraSessions.push({ ...activity.session, camera: activity.session.camera && { ...activity.session.camera } });
-      }
+      cameraSessions.push(this.follow.snapshot(connection));
       if (previous && previous.activity > activity.sequence) continue;
       people.set(connection.accountId, { accountId: connection.accountId, name: identity.name.trim() || 'Participant', role: identity.role,
         idle: this.now() - activity.at >= 30_000, activity: activity.sequence,

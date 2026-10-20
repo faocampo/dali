@@ -7,6 +7,11 @@ const CONNECTION_TIMEOUT = 30_000;
 const MAX_OBJECTS = 10_000;
 /** Ephemeral fencing state. Durable document receipts remain in SQLite. */
 export class CollaborationBroker {
+  private disconnectListeners = new Set<(connection: LiveConnection) => void>();
+  subscribeDisconnect(listener: (connection: LiveConnection) => void): () => void {
+    this.disconnectListeners.add(listener);
+    return () => { this.disconnectListeners.delete(listener); };
+  }
   private heldPolls = new Set<LiveConnection>();
   private connections = new Map<string, ConnectionState>();
   private reservations = new Map<string, Reservation>();
@@ -125,6 +130,7 @@ export class CollaborationBroker {
     if (this.connections.get(connection.id)?.connection !== connection) return;
     this.releaseAll(connection);
     this.connections.delete(connection.id); this.heldPolls.delete(connection);
+    for (const listener of [...this.disconnectListeners]) listener(connection);
   }
   private sweep() {
     for (const state of this.connections.values()) if (!this.heldPolls.has(state.connection) && this.now() - state.seen >= CONNECTION_TIMEOUT) this.disconnect(state.connection);

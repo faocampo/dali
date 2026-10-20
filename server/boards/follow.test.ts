@@ -110,6 +110,18 @@ describe('topology', () => {
     expect(h.sessions().find(session => session.connectionId === h.a.id)).toMatchObject({ targetConnectionId: null, camera: { centerX: 900 } });
     h.send(h.a, camera(3, 1200));
     expect(rank()).toBeGreaterThan(initial);
+    const movedRank = rank();
+    h.presence.update(h.a, { camera: { ...camera(4, 1200), width: 1200 } });
+    expect(rank()).toBe(movedRank);
+  });
+  it('retires a whole dependent chain with its last canonical rectangle and evicts abandoned tabs exactly once', () => {
+    const h = setup(); h.send(h.a); h.send(h.b); h.send(h.c, camera(1, 900));
+    h.follow(h.b, h.c); h.follow(h.a, h.b);
+    h.broker.disconnect(h.c);
+    for (const id of [h.a.id, h.b.id]) expect(h.sessions().find(s => s.connectionId === id)).toMatchObject({ targetConnectionId: null, camera: { centerX: 900 } });
+    const removed: string[] = []; h.broker.subscribeDisconnect(connection => removed.push(connection.id));
+    for (let i = 0; i < 64; i++) h.broker.connect('board', 'b', `tab-${i}`);
+    expect(removed.filter(id => id === h.b.id)).toHaveLength(1);
   });
 });
 describe('lifecycle', () => {

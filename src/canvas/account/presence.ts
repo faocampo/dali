@@ -74,6 +74,7 @@ export function installPresence(host: EditorHost, runtime: CanvasRuntime) {
       const viewport = gfx.viewport;
       disposeFollow = installFollow({
         boardId: runtime.scope.boardId,
+        connectionId: connection,
         isCurrent: () => !stopped && owner === key && accessScopeCurrent(runtime.scope) && live.connected && live.transportConnectionId === connection,
         viewport: {
           get width() { return viewport.width; }, get height() { return viewport.height; }, get viewScale() { return viewport.viewScale; },

@@ -6,7 +6,7 @@ type Viewport = { width: number; height: number; viewScale: number; minZoom: num
 type Target = { connectionId: string; name: string; accountId?: string; camera?: CameraSnapshot | null };
 export type FollowView = { boardId?: string; targetConnectionId: string | null; name: string; pending: boolean; message?: string };
 type Options = {
-  viewport: Viewport; boardId?: string; isCurrent(): boolean;
+  viewport: Viewport; boardId?: string; connectionId?: string; isCurrent(): boolean;
   publish(value: { camera: Omit<CameraSnapshot, 'originConnectionId'> }): Promise<void>;
   sendIntent?(intent: FollowIntent): Promise<void>;
   readCamera?(): Omit<CameraSnapshot, 'originConnectionId' | 'sequence'>;
@@ -118,6 +118,11 @@ function createSession(options: Options) {
     if (!source) {
       const stillPresent = people.some(p => p.accountId === target?.accountId);
       stop(stillPresent ? "This participant's view is unavailable. Try following them again." : `${target.name} left the board. You are navigating independently.`);
+      return;
+    }
+    const own = people.flatMap(person => person.cameraSessions).find(item => item.connectionId === options.connectionId);
+    if (accepted && own && own.intentSequence >= intentSequence && own.targetConnectionId === null) {
+      stop("This participant's view is unavailable. Try following them again.");
       return;
     }
     if (source.camera) apply(source.camera);
