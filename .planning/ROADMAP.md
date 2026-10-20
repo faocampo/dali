@@ -356,7 +356,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 **Plans**: 7
 **Wave 1**
 - [x] 06-01-PLAN.md — Test contracts and native scenario selectors
-- [ ] 06-02-PLAN.md — Ordinary following and independent navigation
+- [x] 06-02-PLAN.md — Ordinary following and independent navigation
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 06-03-PLAN.md — Pinned sessions, cycles and connection cleanup
@@ -521,7 +521,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 3. Okta and Board Access | 12/12 | Complete    | 2026-09-25 |
 | 4. Durable Boards and Recovery | 17/17 | Complete    | 2026-09-29 |
 | 5. Real-Time Collaborative Editing | 7/9 | In progress | - |
-| 6. Follow Me | 1/7 | In Progress | - |
+| 6. Follow Me | 2/7 | In Progress | - |
 | 7. Entity Comments | 0/TBD | Not started | - |
 | 8. Shared Timer | 0/TBD | Not started | - |
 | 9. Voting | 0/TBD | Not started | - |
