@@ -1,9 +1,9 @@
 ---
 phase: 06-follow-me
-status: automated-gate-blocked
-candidate: 9a0ea4a
+status: awaiting-human-acceptance
+candidate: 05c10e2
 product_candidate: 126ed71
-test_candidate: e904a30
+test_candidate: 028fbcd
 requirement: FOLLOW-01
 human_acceptance: pending
 ---
@@ -12,9 +12,24 @@ human_acceptance: pending
 
 FOLLOW-01 remains open. This record covers the bounded candidate and retains the required native human gate.
 
+## Current disposition
+
+All compatible planned scenarios have passing evidence, composed at unchanged product `126ed71` with scoped test corrections through `028fbcd`. Earlier failed attempts remain below. Native acceptance, four explicitly excluded Firefox/WebKit touch cases, true narrow native fullscreen, and the unclassified/prohibition dispositions remain pending.
+
+| Engine | Final evidence composition | Limits |
+|---|---|---|
+| Chromium | 45 Phase 6 cases plus presence tracer passed; six changed geometry cases pass separately in 1.1 min; corrected D11 and adjacent E3 loading pass separately | Overlapping runs are not added to unique-case totals |
+| Firefox | 43 compatible Phase 6 cases passed in 6.6 min; shared-fixture correction separately verified in targeted engines | Touch-pan/touch-pinch excluded; native narrow fullscreen pending |
+| WebKit | 27 unchanged passes + corrected D11 + 10 remaining passes + exact E4 long-text reproduction + four E5 passes = 43 compatible scenarios with passing evidence | Initial long-text 120-second timeout retained; exact reproduction passed in 9.2 s, cause unproven; two touch cases excluded |
+| Unit/static | 55 client, 49 scoped server and both typechecks retained at their documented unchanged-source scope | Does not replace native human observations |
+
+The four final E5 WebKit cases pass in 1.0 minute. Logs are in ignored `.gsd/06-07-webkit-final4.log` and `.gsd/06-07-chromium-geometry6.log`. There are no remaining unrun compatible cases in the composed evidence. Sampling remains incomplete for required native/manual scenarios, so `nyquist_compliant` stays false.
+
+A synthetic native-review environment is running on the built candidate with three isolated headed Chromium windows signed in as Synthetic Owner, Synthetic Editor and Synthetic Viewer. They share a synthetic board containing three colored rectangles. The current session's review URL is supplied in the checkpoint; its temporary fixture lifecycle is owned by the review launcher. Two initial setup attempts failed on a missing account header and cleaned up their owned services; only the ignored temporary launcher was corrected. The final launcher reports ready with all three accounts on the board. Native Firefox/Safari/platform observations remain for human review and are not implied by these Chromium windows.
+
 ## Candidate and execution boundary
 
-Current candidate `9a0ea4a` contains product `126ed71` and test correction `e904a30`. Previous candidate `1ae4a49` contained corrected product/tests `126ed71`. Initial candidate `29116a3` contained product `287d175`; all failed results remain below. Existing uncommitted changes were preserved: roadmap and public documentation, application-assets/durability fixture code, collaboration/durability fixture code and load-test work. Thus browser evidence describes that working tree, rather than a clean checkout. Phase 6 source and its browser suites have no additional dirty changes.
+Current candidate `05c10e2` contains product `126ed71` and test corrections through `028fbcd`. Previous candidate `9a0ea4a` contained test correction `e904a30`; `1ae4a49` contained corrected product/tests `126ed71`. Initial candidate `29116a3` contained product `287d175`; all failed results remain below. Existing uncommitted changes were preserved: roadmap and public documentation, application-assets/durability fixture code, collaboration/durability fixture code and load-test work. Thus browser evidence describes that working tree, rather than a clean checkout. Phase 6 source and its browser suites have no additional dirty changes.
 
 Only one browser project and worker run at a time, with small synthetic contexts. Test ports 5493–5497 had no listeners before the first browser run. Fixture processes and contexts are owned by the runner. No packages were installed. No Phase 5 backlog 999.9–999.12 gate was run.
 
@@ -114,6 +129,14 @@ npm exec playwright test -- tests/presentation.spec.ts --project=prod-webkit \
 ```
 
 Both WebKit runs used the freshly restored external cache. Preserved ignored artifacts: `.gsd/06-07-geometry-webkit.log`, `.gsd/06-07-webkit-admission-error-context.md`, `.gsd/06-07-webkit-reproduce.log`, `.gsd/06-07-webkit-reproduce-trace.zip`. The remaining 15 WebKit cases and six changed Chromium geometry assertions were not run after reproduction. The temporary human-review launcher remains unstarted. Human review is **not ready**; FOLLOW-01 and native acceptance remain open.
+
+## Precise cancellation contract correction and final composition
+
+Scoped test correction `028fbcd` validates the held Start request identity, its exact owned endpoint/body, matching successful cancellation before release, and the delayed 409 `PRESENTATION_RETIRED` response. Only one corresponding resource console message on that page/URL may be accepted; unrelated and duplicate errors and all page errors remain failures. Final fullscreen exit remains asserted. See [06-follow-acceptance.md](../../debug/06-follow-acceptance.md) (resolved precise cancellation-response contract and negative boundary checks).
+
+Corrected D11 passes once in WebKit; D11 plus adjacent E3 loading pass in Chromium. Both typechecks pass. Product source is unchanged. Final acceptance composes the 27 unaffected WebKit passes, corrected D11 and the remaining 15 cases, rather than rerunning already verified scenarios. Firefox's 43 compatible passes retain their scope with shared-fixture changes separately verified by the targeted correction. Chromium retains its earlier full 46 passes; the six changed geometry cases require separate verification.
+
+The remaining-15 WebKit run passed 10, timed out on E4 long-text after 120 seconds, and left four E5 cases unrun. One exact E4 long-text reproduction with tracing passed in 9.2 seconds (49.7 seconds including setup), including all four width iterations and screenshots. The initial timeout remains a nonreproduced reliability observation with unknown cause; the original run had no trace identifying a stalled step. Logs/context: ignored `.gsd/06-07-webkit-remaining15.log`, `.gsd/06-07-webkit-longtext-error-context.md`, `.gsd/06-07-webkit-longtext-reproduce.log` and `.gsd/06-07-webkit-longtext-reproduce-trace.zip`. No source edits, increased timeout or assertion relaxation accompanied the passing reproduction.
 
 ## Decision and threat traceability
 

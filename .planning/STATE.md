@@ -1,11 +1,11 @@
 ---
 gsd_state_version: "1.0"
 current_plan: 7
-status: blocked
-stopped_at: 06-07 WebKit canceled-admission console gate reproduced; Firefox43 pass; human review not ready
-last_updated: "2026-10-20T14:30:13.885Z"
+status: awaiting_human_verification
+stopped_at: 06-07 automated composition recorded; synthetic review ready; blocking-human native acceptance pending
+last_updated: "2026-10-20T14:55:01.616Z"
 last_activity: 2026-10-20
-state_head: 9a0ea4a1803922f21e1229e9b809d9e2fa6072b6
+state_head: 05c10e2d2bdcbfb385ec5b3e29bda65fb1a3dd3b
 progress:
   total_phases: 13
   completed_phases: 4
@@ -23,7 +23,7 @@ current_phase_name: Follow Me
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-07).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 6 acceptance remains blocked at candidate `9a0ea4a` (product `126ed71`, tests `e904a30`). Firefox passes all 43 compatible cases. WebKit passes 27, fails the strict console gate on a canceled late Start response (409 PRESENTATION_RETIRED), and leaves 15 selected cases unrun; exact traced reproduction fails again. Two touch cases per non-Chromium engine remain pending. Earlier Chromium 46 passes remain; six changed geometry assertions await execution. Client 55, server 49 and both typechecks retain scoped evidence. Human review is not ready; FOLLOW-01 and Phase 5 backlogs 999.9–999.12 remain open. See [06-ACCEPTANCE.md](phases/06-follow-me/06-ACCEPTANCE.md) (protocol trace, exact counts and retained failures).
+**Current focus:** Phase 6 is awaiting the blocking-human gate on candidate `05c10e2` (product `126ed71`, tests `028fbcd`). Compatible evidence: Chromium 45 Phase 6 cases plus presence, Firefox 43, WebKit 43 composed passing scenarios; six changed Chromium geometry assertions pass separately. The initial WebKit long-name timeout remains recorded; exact traced reproduction passes. Client 55, server 49 and both typechecks retain scope. Three synthetic Chromium account windows are ready for review. Four non-Chromium touch cases, true narrow fullscreen, native device/zoom and product-constraint disposition remain pending. FOLLOW-01 and Phase 5 backlogs 999.9–999.12 remain open. See [06-ACCEPTANCE.md](phases/06-follow-me/06-ACCEPTANCE.md) (composition, historical failures and native review).
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. Next action is checkpoint disposition; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -187,10 +187,10 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 **Resume file:** .planning/phases/06-follow-me/06-ACCEPTANCE.md
 
-Last session: 2026-10-20T14:30:13.168Z
-Stopped at: 06-07 WebKit canceled-admission console gate reproduced; Firefox43 pass; human review not ready
+Last session: 2026-10-20T14:55:00.843Z
+Stopped at: 06-07 automated composition recorded; synthetic review ready; blocking-human native acceptance pending
 Handoff file: [HANDOFF.md](../HANDOFF.md)
-Next action: Diagnose the WebKit canceled-admission response versus strict console contract, run remaining WebKit and changed Chromium assertions, then prepare native blocking-human review. Human review is not ready. Phase 5 acceptance remains deferred in backlogs 999.9–999.12.
+Next action: Record explicit native human observations and disposition for 06-07-02. Do not create the completion summary or close FOLLOW-01 before the gate is satisfied. Phase 5 acceptance remains deferred in backlogs 999.9–999.12.
 
 ## Phase 1 verification outcome
 
