@@ -1,5 +1,5 @@
 ---
-status: awaiting_human_verify
+status: resolved
 trigger: Phase 6 exact-candidate acceptance failures during authorized autonomous execution
 ---
 
@@ -26,8 +26,8 @@ Diagnose before editing the camera behavior. Fix the smallest proved cause, keep
 bug_class: Bohrbug (deterministic layout transition; runtime failures are environment faults)
 hypothesis: Feeding status-strip measurements into header padding resizes the canvas on both Stop and invitation insertion.
 test: Completed strict native camera and actionability checks for the final candidate in Chromium, Firefox and WebKit.
-expecting: Automated corrections are complete; human Phase 6 acceptance and broader cross-engine coverage remain explicitly pending.
-next_action: Use the existing Phase 6 acceptance checklist for human verification; retain this session at its original path until that verification is recorded.
+expecting: Scoped automated corrections are resolved; human Phase 6 acceptance and broader cross-engine coverage remain separate acceptance work.
+next_action: Return the completed correction to plan 06-07 acceptance; no further debug action is pending. Retain this resolved record at its original path.
 candidate_causes:
   - code: dynamic header padding changes canvas size when follow controls disappear
   - code: a late accepted camera packet changes the stopped camera
@@ -94,6 +94,13 @@ verification:
   revert_and_reconfirm: { result: pass, bug_returned_on_revert: true, fixed_on_reapply: true, evidence: reverting the initial correction to original CSS and original presence expectation reproduces all three failures; replacing the layout feedback with the root correction makes all three pass }
   guardrail_verdict: accepted
 human_acceptance: pending; automated correction verification does not complete Phase 6 native human acceptance
+debug_disposition: resolved; scoped corrections are committed, pinned browser runtimes are restored, and focused native verification passes in all three engines. The separate plan 06-07 acceptance gate owns broader coverage and human acceptance.
+
+## Prevention
+
+Why not caught: the original Stop assertion captured its camera baseline after the click, allowing the layout transition to occur before comparison; invitation insertion also changed status-strip height.
+
+Guard: the corrected native regressions compare the full camera and canvas rectangle before and after Stop across eight viewport widths, assert complete independent Viewer and Editor cameras before Join, and check native Hand actionability in narrow layouts.
 
 ## Reproduction and verification commands
 
