@@ -12,6 +12,8 @@ type Options = {
   detached?(): void;
 };
 const listeners = new Set<() => void>();
+// Ownership spans controller replacement as well as attempts on the same root.
+const rootOwners = new WeakMap<object, object>();
 type Controller = { start(): Promise<void>; join(id: string): Promise<void>; cancel(): void; leave(): void; exit(): void; retry(): Promise<void> | undefined; get(): PresentationView; update(next: Pick<PresentationView, 'canStart' | 'invitation' | 'name'>): void; reconcile(activeId: string | undefined): void; dispose(): void };
 let installed: Controller | undefined;
 let view: PresentationView | null = null;
@@ -29,6 +31,7 @@ export function installPresentation(options: Options): Controller {
   installed?.dispose();
   type Attempt = { id: string; kind: 'start' | 'join'; target?: string; claim?: Claim; retired: boolean; entered: boolean; activated?: boolean };
   let attempt: Attempt | undefined, disposed = false;
+  let exiting: Promise<void> | undefined;
   let retry: { kind: 'start' | 'join'; target?: string } | undefined;
   let state: PresentationView = { state: 'idle', root: options.root, boardId: options.boardId, suspended: false };
   const emit = (next: Partial<PresentationView>) => {
@@ -36,26 +39,29 @@ export function installPresentation(options: Options): Controller {
     view = state; listeners.forEach(fn => fn());
   };
   const current = (a: Attempt) => !disposed && options.isCurrent() && attempt === a && !a.retired;
-  const exit = () => {
+  const exit = (owner = attempt) => {
+    if (!owner || rootOwners.get(options.root) !== owner || exiting) return;
     if (options.fullscreen.current() !== options.root) { emit({ state: 'idle', suspended: false }); return; }
     emit({ state: 'exit-recovery', suspended: false, name: undefined, message: "Presentation participation ended. Use your browser's full screen control to exit." });
-    void options.fullscreen.exit().then(() => {
-      if (options.fullscreen.current() !== options.root && state.state === 'exit-recovery') emit({ state: 'idle', message: undefined });
-    }).catch(() => {});
+    try {
+      exiting = options.fullscreen.exit().then(() => {
+        if (rootOwners.get(options.root) === owner && options.fullscreen.current() !== options.root && state.state === 'exit-recovery') emit({ state: 'idle', message: undefined });
+      }).catch(() => {}).finally(() => { exiting = undefined; });
+    } catch { /* A synchronous browser refusal retains the same recovery action. */ }
   };
-  const retire = () => {
-    const a = attempt; if (!a || a.retired) return;
+  const retire = (a = attempt) => {
+    if (!a || a !== attempt || a.retired) return;
     a.retired = true;
     options.inhibit(false);
     if (a.activated) options.detached?.();
     if (a.claim) void options.release(a.claim.presentationId, a.kind, a.id).catch(() => {});
     if (a.kind === 'start') void options.cancelAttempt?.(a.id).catch(() => {});
-    emit({ state: 'idle', suspended: false, name: undefined }); exit();
+    emit({ state: 'idle', suspended: false, name: undefined }); exit(a);
   };
   const enter = async (kind: 'start' | 'join', target?: string) => {
-    if (disposed || !options.isCurrent() || (attempt && !attempt.retired) || state.state === 'exit-recovery' || (kind === 'start' && !options.canWrite())) return;
+    if (disposed || !options.isCurrent() || exiting || (attempt && !attempt.retired) || state.state === 'exit-recovery' || (kind === 'start' && !options.canWrite())) return;
     const a: Attempt = { id: crypto.randomUUID(), kind, target, retired: false, entered: false };
-    attempt = a; retry = { kind, target };
+    attempt = a; rootOwners.set(options.root, a); retry = { kind, target };
     emit({ state: kind === 'start' ? 'starting' : 'joining', message: undefined, suspended: false });
     let requested: Promise<void>;
     try { requested = options.fullscreen.request(); }
@@ -63,7 +69,8 @@ export function installPresentation(options: Options): Controller {
     let stage = 'fullscreen';
     try {
       await requested;
-      if (!current(a)) { if (attempt === a) exit(); return; }
+      if (!current(a)) { exit(a); return; }
+      a.entered = options.fullscreen.current() === options.root;
       stage = 'editing';
       await options.finishEditing();
       if (!current(a)) return;
@@ -72,10 +79,10 @@ export function installPresentation(options: Options): Controller {
       stage = 'admission';
       const claim = await options.admit(kind, target, a.id); a.claim = claim;
       if (!current(a) || options.fullscreen.current() !== options.root) {
-        void options.release(claim.presentationId, kind, a.id).catch(() => {}); if (current(a)) retire(); return;
+        void options.release(claim.presentationId, kind, a.id).catch(() => {}); if (current(a)) retire(a); return;
       }
       if (kind === 'start') await options.confirm(claim.presentationId, a.id);
-      if (!current(a) || options.fullscreen.current() !== options.root) { retire(); return; }
+      if (!current(a) || options.fullscreen.current() !== options.root) { retire(a); return; }
       a.activated = true; options.activated?.(kind, claim);
       emit({ state: kind === 'start' ? 'presenting' : 'joined', suspended: true });
     } catch (error) {
@@ -85,9 +92,9 @@ export function installPresentation(options: Options): Controller {
         code === 'PRESENTATION_ENDED' ? 'This presentation has ended.' :
         code === 'PRESENTATION_CONFLICT' ? 'Another participant is already presenting. Join their presentation or wait until it ends.' :
         kind === 'start' ? 'Presentation could not start. Check your connection and try again.' : 'The presentation could not be joined. Check your connection and try again.';
-      retire();
+      retire(a);
       if (options.fullscreen.current() !== options.root) emit({ state: 'error', message, suspended: false });
-      else void Promise.resolve().then(() => { if (options.fullscreen.current() !== options.root) emit({ state: 'error', message, suspended: false }); });
+      else void Promise.resolve().then(() => { if (!disposed && attempt === a && options.fullscreen.current() !== options.root) emit({ state: 'error', message, suspended: false }); });
     }
   };
   const unsubscribe = options.fullscreen.subscribe(() => {

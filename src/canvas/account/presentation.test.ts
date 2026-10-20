@@ -83,6 +83,7 @@ describe('races', () => {
       await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
       expect(confirms).toBe(1);
       controller.cancel();
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
       await controller.start();
       expect(controller.get().state).toBe('presenting');
       confirmation.resolve(); await first;

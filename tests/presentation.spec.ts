@@ -90,6 +90,29 @@ test('@06-05-01 D-09 mocked-fullscreen refusal preserves ordinary following and 
   } finally { await h.close(); }
 });
 
+test('@06-05-01 D-03 D-12 native manual leave preserves its gesture and ordinary followers survive Stop', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
+  try {
+    const { owner, editor, viewer } = h.pages;
+    await follow(editor, 'Synthetic Owner');
+    await owner.getByRole('button', { name: 'Start presenting', exact: true }).click();
+    await expect(owner.getByRole('button', { name: 'Stop presenting', exact: true })).toBeVisible();
+    await viewer.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toBeVisible();
+    await setNativeCamera(owner, 510); await expectCameraCenter(viewer, 510);
+    await viewer.mouse.move(600, 450); await viewer.mouse.wheel(180, 90);
+    await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toHaveCount(0);
+    await expect.poll(() => fullscreen(viewer)).toBe(false);
+    await expect.poll(async () => Math.round((await readNativeCamera(viewer)).centerX!)).not.toBe(510);
+    const detached = await readNativeCamera(viewer);
+    await owner.getByRole('button', { name: 'Stop presenting', exact: true }).click();
+    await expect.poll(() => fullscreen(owner)).toBe(false);
+    await setNativeCamera(owner, 910); await expectCameraCenter(editor, 910);
+    expect(await readNativeCamera(viewer)).toEqual(detached);
+    await expect(editor.getByRole('button', { name: 'Stop following', exact: true })).toBeVisible();
+  } finally { await h.close(); }
+});
+
 test('@06-05-02 D-13 D-14 presenter permission loss releases followers and does not re-enroll', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
   try {
