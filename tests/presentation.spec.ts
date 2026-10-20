@@ -131,29 +131,40 @@ test('@06-05-02 D-13 D-14 presenter permission loss releases followers and does 
 });
 
 const presentationStates = ['E3 loading', 'E3 error', 'E3 overflow', 'E3 long-text', 'E4 loading', 'E4 error', 'E4 overflow', 'E4 long-text', 'E5 loading', 'E5 error', 'E5 overflow', 'E5 long-text'] as const;
-for (const state of presentationStates) test(`@06-06-02 ${state}${state === 'E3 error' ? ' mocked-fullscreen refusal' : /loading|error/.test(state) && !state.startsWith('E3') ? ' mocked-fullscreen exit recovery' : ''}`, async ({ browser, baseURL }) => {
+for (const state of presentationStates) test(`@06-06-02 ${state}${state === 'E3 error' ? ' mocked-fullscreen refusal' : /loading|error/.test(state) && !state.startsWith('E3') ? ' mocked-fullscreen exit recovery' : ''}`, async ({ browser, baseURL }, testInfo) => {
   const h = await setupFollowBoard(browser, baseURL!);
   try {
     const { owner, viewer } = h.pages;
     if (state.includes('long-text')) {
-      h.service.database.prepare('UPDATE members SET display_name=? WHERE id=?').run('Synthetic presenter with a long display name '.repeat(4).trim(), h.accounts.owner);
+      const name = 'Synthetic presenter with a long display name '.repeat(4).trim();
+      h.service.database.prepare('UPDATE members SET display_name=? WHERE id=?').run(name, h.accounts.owner);
       await owner.mouse.move(450, 400);
+      await expect(viewer.getByRole('button', { name: `Follow ${name}`, exact: true }).first()).toBeVisible();
     }
     if (state.includes('overflow') || state.includes('long-text')) await viewer.setViewportSize({ width: 390, height: 740 });
     if (state === 'E3 loading') {
       const barrier = await h.barrier(owner, 'presentation/start');
       await owner.getByRole('button', { name: 'Start presenting', exact: true }).click(); await barrier.arrived;
       await expect(owner.getByText('Starting presentation…', { exact: true })).toBeVisible();
+      await expect(owner.getByRole('button', { name: 'Cancel presentation start', exact: true })).toBeFocused();
       await owner.getByRole('button', { name: 'Cancel presentation start', exact: true }).click(); barrier.release();
       await expect(owner.getByRole('button', { name: 'Stop presenting', exact: true })).toHaveCount(0);
     } else if (state === 'E3 error') {
       await refuseFullscreen(owner); await owner.getByRole('button', { name: 'Start presenting', exact: true }).click();
       await expect(owner.getByText('Full screen could not start. Allow full screen in your browser, then try again.', { exact: true })).toBeVisible();
     } else {
+      if (state === 'E3 overflow') await follow(viewer, 'Synthetic Owner');
       await owner.getByRole('button', { name: 'Start presenting', exact: true }).click(); await expect.poll(() => fullscreen(owner)).toBe(true);
       const join = viewer.getByRole('button', { name: 'Join', exact: true }); await expect(join).toBeVisible();
       if (state.startsWith('E3')) {
         await expect(viewer.getByText(/is presenting$/, { exact: false })).toBeVisible();
+        if (state === 'E3 overflow') {
+          const ordinary = (await viewer.locator('.follow-status').boundingBox())!;
+          const invitation = (await viewer.locator('.presentation-invitation').boundingBox())!;
+          expect(ordinary.y + ordinary.height <= invitation.y || invitation.y + invitation.height <= ordinary.y ||
+            ordinary.x + ordinary.width <= invitation.x || invitation.x + invitation.width <= ordinary.x,
+          'simultaneous follow and invitation groups must not overlap').toBe(true);
+        }
       } else {
         await join.click(); await expect.poll(() => fullscreen(viewer)).toBe(true);
         const leave = viewer.getByRole('button', { name: 'Leave presentation', exact: true }); await expect(leave).toBeVisible();
@@ -173,7 +184,17 @@ for (const state of presentationStates) test(`@06-06-02 ${state}${state === 'E3 
           await expect(viewer.getByText('The presentation ended. You are navigating independently.', { exact: true })).toBeVisible();
         }
       }
-      expect(await viewer.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (/overflow|long-text/.test(state)) for (const width of [320, 390, 640, 1280]) {
+        await viewer.setViewportSize({ width, height: 900 });
+        const surface = state.startsWith('E3') ? viewer.locator('.presentation-invitation') :
+          state.startsWith('E5') ? viewer.locator('.presentation-notice') : viewer.locator('.presentation-fullscreen');
+        await expect(surface).toBeVisible();
+        const bounds = (await surface.boundingBox())!;
+        expect(bounds.x).toBeGreaterThanOrEqual(15); expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 15);
+        expect(await surface.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+        await viewer.screenshot({ path: testInfo.outputPath(`${state.replaceAll(' ', '-')}-${width}.png`) });
+      }
     }
+    await (state === 'E3 loading' || state === 'E3 error' ? owner : viewer).screenshot({ path: testInfo.outputPath('state.png') });
   } finally { await h.close(); }
 });
