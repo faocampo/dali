@@ -2,10 +2,10 @@
 gsd_state_version: "1.0"
 current_plan: 7
 status: awaiting_human_verification
-stopped_at: 06-07 automated composition recorded; synthetic review ready; blocking-human native acceptance pending
-last_updated: "2026-10-20T14:55:01.616Z"
+stopped_at: Native collaboration review fixes verified; Phase 6 human acceptance pending
+last_updated: "2026-10-20T23:15:11.961568+00:00"
 last_activity: 2026-10-20
-state_head: 05c10e2d2bdcbfb385ec5b3e29bda65fb1a3dd3b
+state_head: a1df6ed6270851ff8eee89535e5c112fdf75c1a0
 progress:
   total_phases: 13
   completed_phases: 4
@@ -23,7 +23,7 @@ current_phase_name: Follow Me
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-07).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 6 is awaiting the blocking-human gate on candidate `05c10e2` (product `126ed71`, tests `028fbcd`). Compatible evidence: Chromium 45 Phase 6 cases plus presence, Firefox 43, WebKit 43 composed passing scenarios; six changed Chromium geometry assertions pass separately. The initial WebKit long-name timeout remains recorded; exact traced reproduction passes. Client 55, server 49 and both typechecks retain scope. Three synthetic Chromium account windows are ready for review. Four non-Chromium touch cases, true narrow fullscreen, native device/zoom and product-constraint disposition remain pending. FOLLOW-01 and Phase 5 backlogs 999.9–999.12 remain open. See [06-ACCEPTANCE.md](phases/06-follow-me/06-ACCEPTANCE.md) (composition, historical failures and native review).
+**Current focus:** Native review fixes are committed in `a1df6ed`: gentler snapping, live presenter edits, one avatar per account, follow eye badges, follower counts and compact presentation controls. Both static checks, production build and 35 focused unit tests pass. Chromium has 49 scoped scenarios with passing evidence across the recorded runs; each engine has 10 focused native-review/UI cases with passing evidence. The final nine-case Chromium/Firefox/WebKit confirmation passes. Phase 6 native human acceptance, physical input and the existing deferred scenarios remain open. See [06-native-collaboration-review.md](debug/06-native-collaboration-review.md) (diagnosis, requested behavior and scoped validation) and [06-ACCEPTANCE.md](phases/06-follow-me/06-ACCEPTANCE.md) (historical and current evidence).
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. Next action is checkpoint disposition; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 

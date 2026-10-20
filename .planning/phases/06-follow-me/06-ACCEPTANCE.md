@@ -1,9 +1,9 @@
 ---
 phase: 06-follow-me
 status: awaiting-human-acceptance
-candidate: 05c10e2
-product_candidate: 126ed71
-test_candidate: 028fbcd
+candidate: a1df6ed
+product_candidate: a1df6ed
+test_candidate: a1df6ed
 requirement: FOLLOW-01
 human_acceptance: pending
 ---
@@ -12,7 +12,15 @@ human_acceptance: pending
 
 FOLLOW-01 remains open. This record covers the bounded candidate and retains the required native human gate.
 
-## Current disposition
+## Current disposition — native review fixes
+
+Candidate `a1df6ed` addresses all six user-reported native-review issues. Presenter edits now use normal editing reservations and acknowledgments, and reach joined viewers. Snapping is limited to four CSS pixels with Alt/Option bypass. Avatar controls replace the persistent following banner, deduplicate the current account, show unique-person follower counts and preserve accessible Stop behavior. Presentation styling and long-name tooltips use the existing design system.
+
+Both static checks, the production build and 35 focused unit tests pass. Chromium has passing evidence for 49 scoped scenarios, composed from the 47-case passing portion of the full run plus its corrected focus assertion and the added editing-while-following case. Each engine has 10 distinct focused review/UI scenarios with passing evidence. The final nine-case Chromium/Firefox/WebKit run passes, including avatar descriptions/hover, long names and repeated Join. Earlier failed assertions are retained in the diagnosis record.
+
+See [06-native-collaboration-review.md](../../debug/06-native-collaboration-review.md) (root causes, user-authorized amendments, final checks and working-tree limitations). The latest fixes are ready for native review. The human acceptance gate and previously excluded device/platform scenarios remain open; FOLLOW-01 stays open.
+
+## Historical disposition before native review
 
 All compatible planned scenarios have passing evidence, composed at unchanged product `126ed71` with scoped test corrections through `028fbcd`. Earlier failed attempts remain below. Native acceptance, four explicitly excluded Firefox/WebKit touch cases, true narrow native fullscreen, and the unclassified/prohibition dispositions remain pending.
 
@@ -27,9 +35,9 @@ The four final E5 WebKit cases pass in 1.0 minute. Logs are in ignored `.gsd/06-
 
 A synthetic native-review environment is running on the built candidate with three isolated headed Chromium windows signed in as Synthetic Owner, Synthetic Editor and Synthetic Viewer. They share a synthetic board containing three colored rectangles. The current session's review URL is supplied in the checkpoint; its temporary fixture lifecycle is owned by the review launcher. Two initial setup attempts failed on a missing account header and cleaned up their owned services; only the ignored temporary launcher was corrected. The final launcher reports ready with all three accounts on the board. Native Firefox/Safari/platform observations remain for human review and are not implied by these Chromium windows.
 
-## Candidate and execution boundary
+## Historical candidate and execution boundary
 
-Current candidate `05c10e2` contains product `126ed71` and test corrections through `028fbcd`. Previous candidate `9a0ea4a` contained test correction `e904a30`; `1ae4a49` contained corrected product/tests `126ed71`. Initial candidate `29116a3` contained product `287d175`; all failed results remain below. Existing uncommitted changes were preserved: roadmap and public documentation, application-assets/durability fixture code, collaboration/durability fixture code and load-test work. Thus browser evidence describes that working tree, rather than a clean checkout. Phase 6 source and its browser suites have no additional dirty changes.
+The previous candidate `05c10e2` contains product `126ed71` and test corrections through `028fbcd`. Previous candidate `9a0ea4a` contained test correction `e904a30`; `1ae4a49` contained corrected product/tests `126ed71`. Initial candidate `29116a3` contained product `287d175`; all failed results remain below. Existing uncommitted changes were preserved: roadmap and public documentation, application-assets/durability fixture code, collaboration/durability fixture code and load-test work. Thus browser evidence describes that working tree, rather than a clean checkout. Phase 6 source and its browser suites have no additional dirty changes.
 
 Only one browser project and worker run at a time, with small synthetic contexts. Test ports 5493–5497 had no listeners before the first browser run. Fixture processes and contexts are owned by the runner. No packages were installed. No Phase 5 backlog 999.9–999.12 gate was run.
 

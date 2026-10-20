@@ -17,7 +17,7 @@ Participants follow another participant's viewport and return to independent nav
 - **D-01:** Clicking a participant's avatar starts following that person's viewport at any time during collaboration, regardless of whether they are presenting. Any participant may follow; ordinary follow targets are not restricted to presenters or writers.
 - **D-02:** Different participants may independently follow different people. The single-presenter restriction applies only to explicit presentation.
 - **D-03:** Manual pan or zoom immediately stops following and allows independent navigation.
-- **D-04:** Show Following {Name} and a Stop following control. Stopping keeps the current viewport.
+- **D-04 (amended by native review, 2026-10-20):** Show an eye badge on the followed avatar and a tooltip with the participant name. Clicking that avatar again stops following and keeps the current viewport. Use one header avatar per account, names in tooltips, and a unique-person follower count on the current account avatar.
 
 ### Explicit presentation
 - **D-05:** Start presenting is a separate action. It enters full screen for the presenter and hides editing controls.
@@ -25,7 +25,7 @@ Participants follow another participant's viewport and return to independent nav
 - **D-07:** Only one presenter may be active per board. Other participants' Start presenting control is disabled and identifies the current presenter; the presenter must stop before another person starts.
 - **D-08:** Others see {Name} is presenting with Join. Each person opts in; no automatic enrollment.
 - **D-09:** Join automatically requests full screen and starts following the presenter. Full screen is part of joining, not an optional additional action.
-- **D-10:** Hide editing controls for the presenter and joined participants. Keep compact Stop presenting or Leave presentation controls available.
+- **D-10 (amended by native review, 2026-10-20):** Hide editing tool rails in fullscreen and keep compact Stop presenting or Leave presentation controls available. Authorized presenter edits must use normal reservations, saving and live delivery to the audience. Admission finishes pending edits; joined participants retain presentation viewing mode. Fresh write authority still governs every presenter edit.
 - **D-11:** Exiting full screen ends that person's presentation participation. For the presenter this ends the presentation; for a joined participant this leaves it.
 - **D-12:** When presentation ends, end presentation-linked following and keep current viewports. Ordinary avatar-based following remains independent.
 

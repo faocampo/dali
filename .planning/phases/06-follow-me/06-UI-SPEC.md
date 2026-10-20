@@ -12,6 +12,14 @@ created: "2026-10-20"
 
 FOLLOW-01 adds ordinary avatar-based following and a separately joined, single-presenter fullscreen mode. Decisions D-01–D-14 in [06-CONTEXT.md](06-CONTEXT.md) (accepted follow, presentation, disconnection and authority behavior) are binding. Visual choices below are implementation defaults within the accepted discretion. Covered states mean specified behavior; execution must provide runtime evidence.
 
+## Native-review amendment — 2026-10-20
+
+The user's six native-review requests supersede the earlier following-banner and duplicated-account presentation below. The implementation uses one header avatar per account; participant names appear in hover/focus tooltips. The followed avatar carries a violet eye badge and doubles as Stop following, with a 44px target and visible keyboard focus. The current-account avatar shows a unique-person follower count, including follow chains and deduplicated tabs. Disconnected participants stop contributing immediately when presence updates.
+
+Present uses the existing 18px outlined icon family and violet-tinted action styling. Invitations keep the participant announcement and Join action concise, with fullscreen details available to assistive technology. Fullscreen uses compact controls, a presenter avatar and follower badge; joined participants see the followed avatar and Leave. Controls use existing 12/13/14px type tokens and 8/12/16px spacing. No additional package or replacement design system is introduced.
+
+Presenter edits must be acknowledged and delivered live to viewers. Entry still finishes pending edits before admission, and joined participants remain in viewing mode. The existing authority and cancellation boundaries continue to apply. New movement regression coverage bounds snap correction to four CSS pixels across zoom levels; Alt/Option bypasses snapping.
+
 ## Sources and Scope
 
 - [REQUIREMENTS.md](../../REQUIREMENTS.md) (FOLLOW-01 and existing board authorization requirements).
