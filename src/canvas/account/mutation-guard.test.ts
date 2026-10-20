@@ -4,8 +4,22 @@ import type { Store } from '@blocksuite/affine/store';
 import type { AccessScope } from '../runtime';
 const access = vi.hoisted(() => ({ scope: null as AccessScope | null, listeners: new Set<() => void>() }));
 vi.mock('../runtime', () => ({ getActiveAccessScope: () => access.scope, subscribeAccessScope: (fn: () => void) => { access.listeners.add(fn); return () => access.listeners.delete(fn); } }));
-import { installMutationGuard, canExportRecoveryScope, canMutateCurrentScope, accessScopeCurrent } from './mutation-guard';
+import { installMutationGuard, acquirePresentationInhibition, canExportRecoveryScope, canMutateCurrentScope, accessScopeCurrent } from './mutation-guard';
 describe('account mutation lifetime', () => {
+  it('presentation tokens inhibit local mutation while remote hydration survives and never restore stale authority', () => {
+    const scope: AccessScope = { accountId: 'synthetic-a', boardId: 'synthetic-b', generation: 1, role: 'editor', canWrite: true, phase: 'active' };
+    access.scope = scope; const doc = new Y.Doc(), remote = new Y.Doc();
+    const map = doc.getMap('elements');
+    const store = { spaceDoc: doc, readonly: false, history: { undoManager: {} } } as unknown as Store;
+    const dispose = installMutationGuard(store, scope);
+    const one = acquirePresentationInhibition(store, scope), two = acquirePresentationInhibition(store, scope);
+    store.readonly = false; map.set('local', 'blocked'); expect(map.has('local')).toBe(false);
+    remote.getMap('elements').set('remote', 'visible'); Y.applyUpdate(doc, Y.encodeStateAsUpdate(remote));
+    expect(map.get('remote')).toBe('visible'); one(); expect(store.readonly).toBe(true);
+    access.scope = { ...scope, role: 'viewer', canWrite: false }; two(); expect(store.readonly).toBe(true);
+    map.set('late', 'blocked'); expect(map.has('late')).toBe(false);
+    dispose(); doc.destroy(); remote.destroy();
+  });
   it('@04-04-02 storage pause preserves read and export authority separately from mutation', () => {
     const scope: AccessScope = { accountId: 'synthetic-a', boardId: 'synthetic-b', generation: 1, role: 'editor', canWrite: true, phase: 'active' };
     access.scope = { ...scope, canWrite: false, recoveryState: 'storage-paused' };

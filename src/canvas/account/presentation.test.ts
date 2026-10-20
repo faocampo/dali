@@ -34,6 +34,16 @@ async function setup() {
     accepted: () => admission.resolve({ presentationId: 'presentation-a', ownerConnectionId: 'owner' }) };
 }
 describe('fullscreen', () => {
+  it('duplicate Start clicks cannot request a second fullscreen or admission', async () => {
+    const h = await setup();
+    try {
+      const pending = h.controller.start();
+      await h.controller.start(); expect(h.events).toEqual(['request']);
+      h.actual(true); h.fullscreen.resolve(); h.editing.resolve(); h.accepted(); await pending;
+      expect(h.events.filter(event => event === 'request')).toHaveLength(1);
+      expect(h.events.filter(event => event === 'admit')).toHaveLength(1);
+    } finally { h.controller.dispose(); }
+  });
   it('D-05 requests fullscreen synchronously and requires actual root plus safe editing and server success', async () => {
     const h = await setup();
     try {
