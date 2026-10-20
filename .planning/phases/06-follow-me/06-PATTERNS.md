@@ -1,7 +1,7 @@
 # Phase 6: Follow Me - Pattern Map
 
-**Mapped:** 2026-10-20  
-**Scope:** FOLLOW-01; ordinary follow, explicit presentation and associated lifecycle/tests.  
+**Mapped:** 2026-10-20
+**Scope:** FOLLOW-01; ordinary follow, explicit presentation and associated lifecycle/tests.
 **Inputs:** [06-CONTEXT.md](06-CONTEXT.md) (accepted D-01–D-14), [06-RESEARCH.md](06-RESEARCH.md) (transport, camera and admission design), [06-UI-SPEC.md](06-UI-SPEC.md) (approved interaction and accessibility contract).
 
 New file names below are planning recommendations. Existing integration files are modification candidates. Keep implementation within these responsibilities; the planner may consolidate helpers. Phase 5 deferred acceptance remains unchanged.
