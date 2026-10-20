@@ -4,6 +4,7 @@ import { MenuIcon } from './MenuIcon';
 import './participants.css';
 import { getFollow, subscribeFollow, startFollowing, stopFollowing } from '../canvas/account/follow';
 import type { PresenceParticipant } from '../../server/boards/presence';
+import { PresentationControls } from './PresentationControls';
 
 export function LiveConnectionStatus({ boardId }: { boardId: string }) {
   const presence = useSyncExternalStore(subscribePresence, getPresence);
@@ -50,6 +51,7 @@ export function Participants({ boardId, loading = false }: { boardId: string; lo
   const label = presence.state === 'ready' ? `People on this board: ${people.length}` : presence.state === 'loading' ? 'People loading' : 'People unavailable';
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase();
   return <div className="board-participants">
+    <PresentationControls />
     <div className="participants-avatars">{presence.state === 'ready' && people.slice(0, 3).map(person =>
       person.accountId === presence.accountId
         ? <span key={person.accountId} title={`${person.name} · You`} aria-label={`${person.name} · You`} className="participant-avatar">{initials(person.name)}</span>
@@ -60,6 +62,7 @@ export function Participants({ boardId, loading = false }: { boardId: string; lo
     </button>
     {open && <div ref={panel} id="board-participants-panel" role="dialog" aria-label="People on this board" className="participants-panel" style={position}>
       <h2>People on this board</h2>
+      {people.find(person => person.accountId === presence.accountId)?.role === 'viewer' && <p>Owners and Editors can present. You can follow anyone or join a presentation.</p>}
       {presence.state === 'loading' ? <><p>People loading</p>{[1, 2, 3].map(id => <div key={id} className="participant-placeholder" aria-hidden="true" />)}</>
         : presence.state === 'error' ? <><p>People could not be loaded. Check your connection and try again.</p><button onClick={presence.retry}><MenuIcon name="refresh" />Retry presence</button></>
         : <>{people.length === 1 && <><p>Only you are here</p><p>Invite someone using Share board.</p></>}<ul>{people.map(person => <li key={person.accountId}>

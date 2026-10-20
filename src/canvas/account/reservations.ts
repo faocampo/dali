@@ -14,6 +14,11 @@ const actions = new WeakMap<EditorHost, ReservationAction>();
 const busyHistory = new WeakSet<EditorHost>();
 const liveAvailability = new WeakMap<EditorHost, () => boolean>();
 const coverage = new WeakMap<EditorHost, (ids: string[]) => boolean>();
+const finishers = new WeakMap<EditorHost, () => Promise<void>>();
+export async function finishCanvasEditing(host: EditorHost) {
+  const finish = finishers.get(host);
+  if (finish) await finish();
+}
 export const canvasReservationCovers = (host: EditorHost, ids: string[]) => coverage.get(host)?.(ids) ?? true;
 export const isPersonalHistoryBusy = (host: EditorHost) => busyHistory.has(host) || liveAvailability.get(host)?.() === false;
 export async function withCanvasReservation<T>(host: EditorHost, ids: string[], create: boolean, operation: () => T | Promise<T>, structural = true): Promise<T> {
@@ -460,6 +465,17 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
     } catch { /* The reservation helper presents the failure; selection remains intact. */ }
   };
   const actionEvents = ['click', 'input', 'change', 'select', 'pickFillColor', 'pickStrokeColor'] as const;
+  finishers.set(host, async () => {
+    pending = undefined; pointerId = undefined; queuedHistory = undefined;
+    if (pendingAction || busyHistory.has(host)) throw new Error('Finish the current action first');
+    if (gfx.selection.editing) gfx.selection.set({ elements: gfx.selection.selectedElements.map(model => model.id), editing: false });
+    await host.updateComplete;
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    finished();
+    if (releaseWork) await releaseWork;
+    await runtime.workspace.waitForSynced();
+    if (disposed || !live.connected || token || pending || pendingAction || gfx.selection.editing) throw new Error('Editing could not finish safely');
+  });
   const disposeConnection = live.subscribeConnection(() => {
     if (disposed) return;
     if (!live.connected) {
@@ -485,6 +501,7 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
   window.addEventListener('pointerup', captureEnd, true); window.addEventListener('pointercancel', captureEnd, true);
   window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end); host.addEventListener('focusout', blur);
   return () => {
+    finishers.delete(host);
     clearInterval(layoutTimer); pendingLayouts.clear(); disposeLayoutGate();
     statusResize.disconnect(); statusViewport.unsubscribe(); window.removeEventListener('resize', positionStatus);
     disposed = true; pending = undefined; status.remove(); selection.unsubscribe(); actions.delete(host); busyHistory.delete(host); liveAvailability.delete(host); coverage.delete(host); disposeConnection();

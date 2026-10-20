@@ -1,5 +1,7 @@
 import { createPreviewScheduler } from './preview-scheduler';
-import { beforeManualCanvasNavigation } from './account/follow';
+import { beforeManualCanvasNavigation, onPresentationManualNavigation, startFollowing, stopFollowing } from './account/follow';
+import { installPresentation, getPresentation, subscribePresentation } from './account/presentation';
+import { PresentationControls } from '../header/PresentationControls';
 import { CanvasMeasurements } from './CanvasMeasurements';
 import { isPersonalHistoryBusy } from './account/reservations';
 import { ConnectorQuickAdd } from './ConnectorQuickAdd';
@@ -14,11 +16,11 @@ import type { EditorHost } from '@blocksuite/affine/std';
 import { mountEdgelessEditor, type EdgelessEditorHandle } from './blocksuite-editor';
 import { getActiveAccessScope, subscribeAccessScope, type CanvasRuntime } from './runtime';
 import { captureArchive, LocalBoardCopy, LocalCopyOutcomeUnknown } from '../boards/import-local';
-import { accessScopeCurrent } from './account/mutation-guard';
+import { accessScopeCurrent, acquirePresentationInhibition } from './account/mutation-guard';
 import { StickyNoteTool } from './StickyNoteTool';
 import { TextBoxTool } from './text';
 import { insertMindmap } from './mindmap';
-import { withCanvasReservation } from './account/reservations';
+import { withCanvasReservation, finishCanvasEditing } from './account/reservations';
 import { installMindmapCompatibility } from './mindmap-compatibility';
 import { installMindmapShortcuts } from './mindmap-keyboard';
 import { MindMapInspector } from './MindMapInspector';
@@ -35,7 +37,8 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
   const callbacks = useRef({ onReady, onMountError }); callbacks.current = { onReady, onMountError };
   const ref = useRef<HTMLDivElement>(null);
   const scope = useSyncExternalStore(subscribeAccessScope, getActiveAccessScope);
-  const writable = scope?.canWrite && scope.phase === 'active';
+  const presentation = useSyncExternalStore(subscribePresentation, getPresentation);
+  const writable = scope?.canWrite && scope.phase === 'active' && !presentation?.suspended;
   const [error, setError] = useState<Error | null>(null);
   // The mounted host is what the image picker needs; it only exists after a
   // successful mount, so the control is rendered from it rather than always.
@@ -52,6 +55,55 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
 
   // Wider grab zones on the resize handles, for as long as the canvas is up.
   useEffect(() => widenResizeHandles(), []);
+  useEffect(() => {
+    const root = ref.current, live = runtime.workspace.live;
+    if (!host || !root || !live) return;
+    let releaseInhibition: (() => void) | undefined;
+    const controller = installPresentation({
+      root, boardId: runtime.scope.boardId,
+      isCurrent: () => accessScopeCurrent(runtime.scope) && live.connected,
+      canWrite: () => accessScopeCurrent(runtime.scope, true),
+      fullscreen: {
+        request: () => { if (!root.requestFullscreen) throw new Error('Fullscreen unavailable'); return root.requestFullscreen(); },
+        exit: () => document.exitFullscreen(), current: () => document.fullscreenElement,
+        subscribe: listener => { document.addEventListener('fullscreenchange', listener); return () => document.removeEventListener('fullscreenchange', listener); },
+      },
+      finishEditing: () => finishCanvasEditing(host),
+      admit: async (kind, id, attempt) => {
+        const claim = kind === 'start' ? await live.startPresentation(attempt) : await live.joinPresentation(id!);
+        if (!claim) throw new Error('Missing presentation'); return claim;
+      },
+      confirm: async (id, attempt) => { await live.confirmPresentation(attempt, id); },
+      release: async (id, kind, attempt) => { if (kind === 'start') await live.stopPresentation(attempt!, id); else await live.leavePresentation(id); },
+      cancelAttempt: async attempt => { await live.cancelPresentation(attempt); },
+      inhibit: active => { if (active) releaseInhibition ??= acquirePresentationInhibition(host.store, runtime.scope); else { releaseInhibition?.(); releaseInhibition = undefined; } },
+      activated: (kind, claim) => {
+        stopFollowing();
+        if (kind === 'join') {
+          const person = live.presenceState.participants.find(person => person.cameraSessions.some(session => session.connectionId === claim.ownerConnectionId));
+          const camera = person?.cameraSessions.find(session => session.connectionId === claim.ownerConnectionId)?.camera;
+          startFollowing({ connectionId: claim.ownerConnectionId, name: person?.name || 'Participant', accountId: person?.accountId, camera });
+        }
+      },
+      detached: stopFollowing,
+    });
+    const refresh = () => {
+      if (!accessScopeCurrent(runtime.scope) || !live.connected) { controller.update({ canStart: false, name: undefined, invitation: undefined }); return; }
+      const active = live.presentationState.active;
+      const person = active && live.presenceState.participants.find(person => person.cameraSessions.some(session => session.connectionId === active.ownerConnectionId));
+      controller.update({ canStart: live.connected && accessScopeCurrent(runtime.scope, true), name: person?.name || undefined,
+        invitation: active && active.ownerConnectionId !== live.transportConnectionId ? { id: active.presentationId, name: person?.name || 'Participant' } : undefined });
+    };
+    const disposeSnapshot = live.subscribePresentation(() => { refresh(); controller.reconcile(live.presentationState.active?.presentationId); });
+    const disposePresence = live.subscribePresence(refresh);
+    const disposeScope = subscribeAccessScope(() => { if (!accessScopeCurrent(runtime.scope) || (!accessScopeCurrent(runtime.scope, true) && controller.get().state === 'presenting')) controller.leave(); refresh(); });
+    const disposeConnection = live.subscribeConnection(() => { if (!live.connected) controller.leave(); refresh(); });
+    const disposeNavigation = onPresentationManualNavigation(() => {
+      if (controller.get().state === 'joined') { controller.leave(); return true; } return false;
+    });
+    refresh();
+    return () => { disposeSnapshot(); disposePresence(); disposeScope(); disposeConnection(); disposeNavigation(); controller.dispose(); };
+  }, [host, runtime]);
   useEffect(() => {
     if (!host) return;
     const command = (event: Event) => {
@@ -110,7 +162,8 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
   if (error) return <StartupFailure error={error} onRetry={retry} />;
 
   return (
-    <div ref={ref} style={{ position: 'absolute', inset: 0 }}>
+    <div ref={ref} data-presentation-root style={{ position: 'absolute', inset: 0, background: 'white' }}>
+      {host && <PresentationControls fullscreen />}
       {!host && <p role="status" className="mindmap-opening">Opening board…</p>}
       {host && (writable ? <BoardControls host={host} onOpenLayers={() => setLayersOpen(true)} /> : <ViewportControls host={host} />)}
       {host && <AccountImagesAndPreview host={host} runtime={runtime} />}

@@ -3,6 +3,18 @@ import * as Y from 'yjs';
 import type { Store } from '@blocksuite/affine/store';
 import { getActiveAccessScope, subscribeAccessScope, type AccessScope } from '../runtime';
 const guards = new WeakMap<Store, { references: number; release: () => void }>();
+const inhibitors = new WeakMap<Store, Set<symbol>>();
+const inhibited = (store: Store) => !!inhibitors.get(store)?.size;
+export function acquirePresentationInhibition(store: Store, scope: AccessScope): () => void {
+  if (!accessScopeCurrent(scope)) throw new Error('Presentation scope changed');
+  const tokens = inhibitors.get(store) ?? new Set<symbol>(), token = Symbol('presentation');
+  tokens.add(token); inhibitors.set(store, tokens); store.readonly = true;
+  let released = false;
+  return () => {
+    if (released) return; released = true; tokens.delete(token);
+    store.readonly = tokens.size > 0 || !accessScopeCurrent(scope, true);
+  };
+}
 export const recoveryBlocksMutation = (scope: AccessScope) => ['choice', 'storage-paused', 'corrupt', 'epoch-mismatch', 'expired', 'denied'].includes(scope.recoveryState ?? '');
 export function canMutateCurrentScope(expected: AccessScope) { return accessScopeCurrent(expected, true); }
 export function canExportRecoveryScope(expected: AccessScope) { const current = getActiveAccessScope(); return accessScopeCurrent(expected) && current?.role !== 'viewer' && !['expired', 'denied', 'corrupt'].includes(current?.recoveryState ?? ''); }
@@ -25,7 +37,7 @@ export function installMutationGuard(store: Store, scope: AccessScope, live?: Bo
   const existing = guards.get(store);
   if (existing) { existing.references++; return existing.release; }
   let active = true;
-  const writable = () => active && !store.readonly && accessScopeCurrent(scope, true);
+  const writable = () => active && !inhibited(store) && !store.readonly && accessScopeCurrent(scope, true);
   const restores: (() => void)[] = [];
   const visited = new WeakSet<object>();
   const nativeIds = new WeakMap<object, string>();
@@ -87,7 +99,7 @@ export function installMutationGuard(store: Store, scope: AccessScope, live?: Bo
 /** Read-only navigation keeps pointer, wheel, select-all and copy dispatch. */
 export function installReadOnlyInputs(host: HTMLElement, store: Store, scope: AccessScope): () => void {
   const stop = (event: Event) => {
-    if (!store.readonly && accessScopeCurrent(scope, true)) return;
+    if (!inhibited(store) && !store.readonly && accessScopeCurrent(scope, true)) return;
     const target = event.composedPath()[0];
     if (!event.composedPath().includes(host) && target instanceof Element && target.closest('input, textarea, button, select, [role=dialog]')) return;
     if (event instanceof KeyboardEvent) {

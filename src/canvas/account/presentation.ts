@@ -1,0 +1,114 @@
+export type FullscreenAdapter = { request(): Promise<void>; exit(): Promise<void>; current(): object | null; subscribe(listener: () => void): () => void };
+type Claim = { presentationId: string; ownerConnectionId: string };
+export type PresentationView = { state: 'idle' | 'starting' | 'joining' | 'presenting' | 'joined' | 'error' | 'exit-recovery'; root: object; boardId?: string; name?: string; message?: string; suspended: boolean; canStart?: boolean; invitation?: { id: string; name: string } };
+type Options = {
+  fullscreen: FullscreenAdapter; root: object; boardId?: string; isCurrent(): boolean; canWrite(): boolean; finishEditing(): Promise<void>;
+  admit(kind: 'start' | 'join', id: string | undefined, attemptId: string): Promise<Claim>;
+  confirm(id: string, attemptId: string): Promise<void>;
+  release(id: string, kind?: 'start' | 'join', attemptId?: string): Promise<void>;
+  cancelAttempt?(attemptId: string): Promise<void>;
+  inhibit(active: boolean): void;
+  activated?(kind: 'start' | 'join', claim: Claim): void;
+  detached?(): void;
+};
+const listeners = new Set<() => void>();
+type Controller = { start(): Promise<void>; join(id: string): Promise<void>; cancel(): void; leave(): void; exit(): void; retry(): Promise<void> | undefined; get(): PresentationView; update(next: Pick<PresentationView, 'canStart' | 'invitation' | 'name'>): void; reconcile(activeId: string | undefined): void; dispose(): void };
+let installed: Controller | undefined;
+let view: PresentationView | null = null;
+export const getPresentation = () => view;
+export const subscribePresentation = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+export const startPresenting = () => installed?.start();
+export const joinPresentation = (id: string) => installed?.join(id);
+export const leavePresentation = () => installed?.leave();
+export const cancelPresentation = () => installed?.cancel();
+export const retryPresentation = () => installed?.retry();
+export const exitPresentationFullscreen = () => installed?.exit();
+
+/** Fullscreen activation is called in the initiating event, before any await. */
+export function installPresentation(options: Options): Controller {
+  installed?.dispose();
+  type Attempt = { id: string; kind: 'start' | 'join'; target?: string; claim?: Claim; retired: boolean; entered: boolean; activated?: boolean };
+  let attempt: Attempt | undefined, disposed = false;
+  let retry: { kind: 'start' | 'join'; target?: string } | undefined;
+  let state: PresentationView = { state: 'idle', root: options.root, boardId: options.boardId, suspended: false };
+  const emit = (next: Partial<PresentationView>) => {
+    state = { ...state, ...next }; if (disposed) return;
+    view = state; listeners.forEach(fn => fn());
+  };
+  const current = (a: Attempt) => !disposed && options.isCurrent() && attempt === a && !a.retired;
+  const exit = () => {
+    if (options.fullscreen.current() !== options.root) { emit({ state: 'idle', suspended: false }); return; }
+    emit({ state: 'exit-recovery', suspended: false, name: undefined, message: "Presentation participation ended. Use your browser's full screen control to exit." });
+    void options.fullscreen.exit().then(() => {
+      if (options.fullscreen.current() !== options.root && state.state === 'exit-recovery') emit({ state: 'idle', message: undefined });
+    }).catch(() => {});
+  };
+  const retire = () => {
+    const a = attempt; if (!a || a.retired) return;
+    a.retired = true;
+    options.inhibit(false);
+    if (a.activated) options.detached?.();
+    if (a.claim) void options.release(a.claim.presentationId, a.kind, a.id).catch(() => {});
+    if (a.kind === 'start') void options.cancelAttempt?.(a.id).catch(() => {});
+    emit({ state: 'idle', suspended: false, name: undefined }); exit();
+  };
+  const enter = async (kind: 'start' | 'join', target?: string) => {
+    if (disposed || !options.isCurrent() || (attempt && !attempt.retired) || state.state === 'exit-recovery' || (kind === 'start' && !options.canWrite())) return;
+    const a: Attempt = { id: crypto.randomUUID(), kind, target, retired: false, entered: false };
+    attempt = a; retry = { kind, target };
+    emit({ state: kind === 'start' ? 'starting' : 'joining', message: undefined, suspended: false });
+    let requested: Promise<void>;
+    try { requested = options.fullscreen.request(); }
+    catch { emit({ state: 'error', message: 'This browser cannot enter full screen. Use a browser that supports full screen to present or join.' }); a.retired = true; return; }
+    let stage = 'fullscreen';
+    try {
+      await requested;
+      if (!current(a)) { if (attempt === a) exit(); return; }
+      stage = 'editing';
+      await options.finishEditing();
+      if (!current(a)) return;
+      if (options.fullscreen.current() !== options.root) throw new Error('Fullscreen lost');
+      options.inhibit(true); emit({ suspended: true });
+      stage = 'admission';
+      const claim = await options.admit(kind, target, a.id); a.claim = claim;
+      if (!current(a) || options.fullscreen.current() !== options.root) {
+        void options.release(claim.presentationId, kind, a.id).catch(() => {}); if (current(a)) retire(); return;
+      }
+      if (kind === 'start') await options.confirm(claim.presentationId, a.id);
+      if (!current(a) || options.fullscreen.current() !== options.root) { retire(); return; }
+      a.activated = true; options.activated?.(kind, claim);
+      emit({ state: kind === 'start' ? 'presenting' : 'joined', suspended: true });
+    } catch (error) {
+      if (!current(a)) return;
+      const code = (error as { code?: string }).code;
+      const message = stage === 'fullscreen' ? 'Full screen could not start. Allow full screen in your browser, then try again.' :
+        code === 'PRESENTATION_ENDED' ? 'This presentation has ended.' :
+        code === 'PRESENTATION_CONFLICT' ? 'Another participant is already presenting. Join their presentation or wait until it ends.' :
+        kind === 'start' ? 'Presentation could not start. Check your connection and try again.' : 'The presentation could not be joined. Check your connection and try again.';
+      retire();
+      if (options.fullscreen.current() !== options.root) emit({ state: 'error', message, suspended: false });
+      else void Promise.resolve().then(() => { if (options.fullscreen.current() !== options.root) emit({ state: 'error', message, suspended: false }); });
+    }
+  };
+  const unsubscribe = options.fullscreen.subscribe(() => {
+    const a = attempt;
+    if (a && !a.retired) {
+      if (options.fullscreen.current() === options.root) a.entered = true;
+      if (!options.isCurrent() || (a.entered && options.fullscreen.current() !== options.root)) retire();
+    }
+    if (state.state === 'exit-recovery' && options.fullscreen.current() !== options.root) emit({ state: 'idle', message: undefined });
+  });
+  const controller: Controller = {
+    start: () => enter('start'), join: (id: string) => enter('join', id), cancel: retire, leave: retire, exit,
+    retry: () => retry && enter(retry.kind, retry.target),
+    get: () => state,
+    update: (next: Pick<PresentationView, 'canStart' | 'invitation' | 'name'>) => emit(next),
+    reconcile: (activeId: string | undefined) => {
+      if (attempt?.claim && ['presenting', 'joined'].includes(state.state) && activeId !== attempt.claim.presentationId) {
+        retire(); if (state.state !== 'exit-recovery') emit({ message: 'The presentation ended. You are navigating independently.' });
+      }
+    },
+    dispose: () => { retire(); disposed = true; unsubscribe(); if (installed === controller) { installed = undefined; view = null; listeners.forEach(fn => fn()); } },
+  };
+  installed = controller; emit({}); return controller;
+}
