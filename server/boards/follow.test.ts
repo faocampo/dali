@@ -59,6 +59,24 @@ describe('camera', () => {
   });
 });
 describe('topology', () => {
+  it('notifies multiple exact retirement subscribers once and preserves replacements', () => {
+    const h = setup();
+    const subscribe = (h.broker as typeof h.broker & { subscribeDisconnect?: (fn: (connection: typeof h.a) => void) => () => void }).subscribeDisconnect;
+    expect(subscribe, 'exact retirement subscription is available').toBeTypeOf('function');
+    const first: string[] = [], second: string[] = [];
+    const unsubscribe = subscribe!.call(h.broker, connection => first.push(connection.id));
+    subscribe!.call(h.broker, connection => second.push(connection.id));
+    h.broker.disconnect({ ...h.a });
+    expect(first).toEqual([]);
+    const replacement = h.broker.connect('board', 'a', 'a');
+    h.broker.disconnect(h.a);
+    expect(first).toEqual([h.a.id]); expect(second).toEqual([h.a.id]);
+    unsubscribe(); h.broker.disconnect(replacement);
+    expect(first).toEqual([h.a.id]); expect(second).toEqual([h.a.id, replacement.id]);
+    h.advance(30_001); h.broker.list();
+    expect(new Set(second).size).toBe(second.length);
+    expect(second).toContain(h.b.id);
+  });
   it('D-02 carries the original rectangle through a three-node chain and rejects two/three-node cycles', () => {
     const h = setup(); h.send(h.a); h.send(h.b); h.send(h.c, camera(1, 900));
     h.follow(h.b, h.c); h.follow(h.a, h.b);
