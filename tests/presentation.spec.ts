@@ -81,11 +81,18 @@ test('@06-05-01 D-11 native fullscreen exit during pending admission cannot acti
   const h = await setupFollowBoard(browser, baseURL!);
   try {
     const { owner } = h.pages; const held = await h.barrier(owner, 'presentation/start');
-    await owner.getByRole('button', { name: 'Start presenting', exact: true }).click(); await held.arrived;
+    await owner.getByRole('button', { name: 'Start presenting', exact: true }).click(); const start = await held.arrived;
     await expect.poll(() => fullscreen(owner)).toBe(true);
     await expect(owner.getByRole('button', { name: 'Cancel presentation start', exact: true })).toBeVisible();
+    const cancelled = owner.waitForResponse(response => response.url() === `${h.service.origin}/api/boards/${h.boardId}/live/presentation/cancel` &&
+      response.request().method() === 'POST');
     await owner.evaluate(() => document.exitFullscreen()); await expect.poll(() => fullscreen(owner)).toBe(false);
-    held.release();
+    const cancellation = await cancelled;
+    expect(cancellation.status()).toBe(200);
+    expect(cancellation.request().postDataJSON()).toEqual(start.postDataJSON());
+    const rejected = h.expectRetiredPresentationStart(start);
+    held.release(); await rejected;
+    expect(await fullscreen(owner)).toBe(false);
     await expect(owner.getByRole('button', { name: 'Start presenting', exact: true })).toBeEnabled();
     await expect(owner.getByRole('button', { name: 'Stop presenting', exact: true })).toHaveCount(0);
   } finally { await h.close(); }

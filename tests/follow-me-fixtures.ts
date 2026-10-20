@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Browser, BrowserContext, Page, Route } from '@playwright/test';
+import type { Browser, BrowserContext, Page, Request, Route } from '@playwright/test';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { acceptanceService, accessIdentityLabels } from './access-fixtures';
 import { seedCollaborationShapes } from './collaboration-fixtures';
@@ -13,21 +13,29 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
   const contexts = {} as Record<FollowRole, BrowserContext>;
   const pages = {} as Record<FollowRole, Page>;
   const accounts = {} as Record<FollowRole, string>;
-  const errors: string[] = [];
+  const errors: { page: Page; text: string; resourceUrl?: string }[] = [];
+  const retiredStartErrors: { page: Page; url: string; after: number }[] = [];
   const barriers: { dispose(): Promise<void> }[] = [];
   const close = async () => {
     try {
       await Promise.all(barriers.map(barrier => barrier.dispose()));
       await Promise.all(Object.values(contexts).map(context => context.close()));
     } finally { await service.close(); }
-    expect(errors, 'unexpected console/page errors in owned contexts').toEqual([]);
+    const unexpected = errors.filter((error, index) => {
+      const allowed = retiredStartErrors.findIndex(item => index >= item.after && error.page === item.page &&
+        error.resourceUrl === item.url && error.text === 'Failed to load resource: the server responded with a status of 409 (Conflict)');
+      if (allowed < 0) return true;
+      retiredStartErrors.splice(allowed, 1); // At most one browser message per proved rejected request.
+      return false;
+    });
+    expect(unexpected.map(({ text, resourceUrl }) => ({ text, resourceUrl })), 'unexpected console/page errors in owned contexts').toEqual([]);
   };
   try {
     for (const role of roles) {
       const context = await browser.newContext({ baseURL: service.origin }); contexts[role] = context;
       context.on('page', page => {
-        page.on('pageerror', error => errors.push(error.message));
-        page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+        page.on('pageerror', error => errors.push({ page, text: error.message }));
+        page.on('console', message => { if (message.type() === 'error') errors.push({ page, text: message.text(), resourceUrl: message.location().url }); });
       });
       const page = await context.newPage(); pages[role] = page;
       await page.goto('/auth/start');
@@ -47,7 +55,19 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
     const shapeIds = await seedCollaborationShapes(pages.owner, service.database, board.summary.id);
     const open = async (page: Page) => { await page.goto(`/?board=${board.summary.id}`); await expect(page.locator('affine-edgeless-root')).toBeVisible(); };
     for (const role of roles) await open(pages[role]);
+    /** Only D11's deliberate cancel-before-start may produce this resource error. */
+    const expectRetiredPresentationStart = async (request: Request) => {
+      const page = request.frame().page(), url = `${service.origin}/api/boards/${board.summary.id}/live/presentation/start`;
+      expect(page).toBe(pages.owner); expect(request.url()).toBe(url); expect(request.method()).toBe('POST');
+      const after = errors.length;
+      const response = await page.waitForResponse(value => value.request() === request);
+      expect(response.status()).toBe(409);
+      expect(await response.json()).toEqual({ code: 'PRESENTATION_RETIRED' });
+      await response.finished();
+      retiredStartErrors.push({ page, url, after });
+    };
     return { service, contexts, pages, accounts, boardId: board.summary.id, shapeIds, close, open,
+      expectRetiredPresentationStart,
       revision: () => readBoardRevision(service.database, board.summary.id),
       barrier: async (page: Page, suffix: string) => { const value = await deferredLiveRequest(page, suffix); barriers.push(value); return value; } };
   } catch (error) { await close(); throw error; }
@@ -70,11 +90,11 @@ export async function setNativeCamera(page: Page, centerX: number, centerY = 200
 }
 /** A request barrier signals arrival independently of release; no sleep-based race setup. */
 export async function deferredLiveRequest(page: Page, suffix: string) {
-  let entered!: () => void, release!: () => void;
-  const arrived = new Promise<void>(resolve => { entered = resolve; });
+  let entered!: (request: Request) => void, release!: () => void;
+  const arrived = new Promise<Request>(resolve => { entered = resolve; });
   const gate = new Promise<void>(resolve => { release = resolve; });
   const pattern = `**/live/${suffix}`;
-  const handler = async (route: Route) => { entered(); await gate; await route.continue(); };
+  const handler = async (route: Route) => { entered(route.request()); await gate; await route.continue(); };
   await page.route(pattern, handler);
   return { arrived, release, async dispose() { release(); await page.unroute(pattern, handler); } };
 }
