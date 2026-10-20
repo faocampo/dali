@@ -1,0 +1,156 @@
+import { test, expect } from './fixtures';
+import { setupFollowBoard, follow, setNativeCamera, readNativeCamera, expectCameraCenter, fullscreen, refuseFullscreen } from './follow-me-fixtures';
+import { shapeBounds } from './collaboration-fixtures';
+import type { GfxController } from '@blocksuite/affine/std/gfx';
+import type { ShapeElementModel } from '@blocksuite/affine/model';
+
+test('@06-04-01 D-05 D-06 D-07 D-08 D-09 native Start and opt-in Viewer Join', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
+  try {
+    const { owner, editor, viewer } = h.pages;
+    const independent = await readNativeCamera(viewer), revision = h.revision();
+    await viewer.getByRole('button', { name: 'People on this board: 3', exact: true }).click();
+    await expect(viewer.getByText('Owners and Editors can present. You can follow anyone or join a presentation.', { exact: true })).toBeVisible();
+    await viewer.keyboard.press('Escape'); const focus = await viewer.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    await owner.getByRole('button', { name: 'Start presenting', exact: true }).click();
+    await expect.poll(() => fullscreen(owner)).toBe(true);
+    await expect(owner.getByRole('button', { name: 'Stop presenting', exact: true })).toBeVisible();
+    await expect(editor.getByRole('button', { name: 'Start presenting', exact: true })).toBeDisabled();
+    await expect(viewer.getByText('Synthetic Owner is presenting', { exact: true })).toBeVisible();
+    expect(await readNativeCamera(viewer)).toEqual(independent); expect(await fullscreen(viewer)).toBe(false);
+    expect(await viewer.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe(focus);
+    await viewer.getByRole('button', { name: 'Join', exact: true }).click(); await expect.poll(() => fullscreen(viewer)).toBe(true);
+    await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toBeVisible();
+    await setNativeCamera(owner, 950); await expectCameraCenter(viewer, 950);
+    await viewer.getByRole('button', { name: 'Leave presentation', exact: true }).click(); await expect.poll(() => fullscreen(viewer)).toBe(false);
+    await expect(owner.getByRole('button', { name: 'Stop presenting', exact: true })).toBeVisible();
+    await owner.getByRole('button', { name: 'Stop presenting', exact: true }).click(); await expect.poll(() => fullscreen(owner)).toBe(false);
+    expect(h.revision()).toBe(revision);
+  } finally { await h.close(); }
+});
+
+test('@06-04-02 D-10 native editor completion and mutation inhibition retain pending content', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor']);
+  try {
+    const { owner, editor } = h.pages;
+    // Edit a real native shape text before entry; browser tests retain the native save boundary.
+    const id = h.shapeIds[0]!;
+    const point = await owner.locator('affine-edgeless-root').evaluate((element, id) => {
+      const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+      const shape = gfx.getElementById(id) as ShapeElementModel;
+      const [x, y] = gfx.viewport.toViewCoord(shape.x + shape.w / 2, shape.y + shape.h / 2);
+      const rect = element.closest('.affine-edgeless-viewport')!.getBoundingClientRect();
+      return { x: x + rect.left, y: y + rect.top };
+    }, id);
+    await owner.mouse.dblclick(point.x, point.y);
+    await expect(owner.locator('edgeless-shape-text-editor [contenteditable=true]')).toBeFocused();
+    await owner.keyboard.insertText('Synthetic pending presentation note');
+    await owner.getByRole('button', { name: 'Start presenting', exact: true }).click();
+    await expect.poll(() => fullscreen(owner)).toBe(true);
+    await expect(owner.getByRole('button', { name: 'Stop presenting', exact: true })).toBeVisible();
+    await expect(owner.getByRole('button', { name: 'Rectangle', exact: true })).toHaveCount(0);
+    const before = await shapeBounds(owner, id);
+    await owner.locator('editor-host').focus(); await owner.keyboard.press('ControlOrMeta+a'); await owner.keyboard.press('Delete');
+    expect(await shapeBounds(owner, id)).toBe(before);
+    await owner.getByRole('button', { name: 'Stop presenting', exact: true }).click();
+    await expect.poll(() => fullscreen(owner)).toBe(false);
+    await expect(owner.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
+    await editor.reload();
+    await expect.poll(() => editor.locator('affine-edgeless-root').evaluate((element, id) =>
+      ((element as HTMLElement & { gfx: GfxController }).gfx.getElementById(id) as ShapeElementModel).text?.toString(), id)).toBe('Synthetic pending presentation note');
+  } finally { await h.close(); }
+});
+
+test('@06-05-01 D-11 native fullscreen exit during pending admission cannot activate later', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!);
+  try {
+    const { owner } = h.pages; const held = await h.barrier(owner, 'presentation/start');
+    await owner.getByRole('button', { name: 'Start presenting', exact: true }).click(); await held.arrived;
+    await expect.poll(() => fullscreen(owner)).toBe(true);
+    await expect(owner.getByRole('button', { name: 'Cancel presentation start', exact: true })).toBeVisible();
+    await owner.evaluate(() => document.exitFullscreen()); await expect.poll(() => fullscreen(owner)).toBe(false);
+    held.release();
+    await expect(owner.getByRole('button', { name: 'Start presenting', exact: true })).toBeEnabled();
+    await expect(owner.getByRole('button', { name: 'Stop presenting', exact: true })).toHaveCount(0);
+  } finally { await h.close(); }
+});
+
+test('@06-05-01 D-09 mocked-fullscreen refusal preserves ordinary following and never auto-retries', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
+  try {
+    const { owner, editor, viewer } = h.pages;
+    await setNativeCamera(editor, 700); await follow(viewer, 'Synthetic Editor'); await expectCameraCenter(viewer, 700);
+    await owner.getByRole('button', { name: 'Start presenting', exact: true }).click(); await expect.poll(() => fullscreen(owner)).toBe(true);
+    await refuseFullscreen(viewer); await viewer.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(viewer.getByText('Full screen could not start. Allow full screen in your browser, then try again.', { exact: true })).toBeVisible();
+    await expect(viewer.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+    await setNativeCamera(editor, 800); await expectCameraCenter(viewer, 800);
+    await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toHaveCount(0);
+    expect(await fullscreen(viewer)).toBe(false);
+  } finally { await h.close(); }
+});
+
+test('@06-05-02 D-13 D-14 presenter permission loss releases followers and does not re-enroll', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
+  try {
+    const { editor, viewer } = h.pages;
+    await editor.getByRole('button', { name: 'Start presenting', exact: true }).click(); await expect.poll(() => fullscreen(editor)).toBe(true);
+    await viewer.getByRole('button', { name: 'Join', exact: true }).click(); await expect.poll(() => fullscreen(viewer)).toBe(true);
+    await setNativeCamera(editor, 500); await expectCameraCenter(viewer, 500);
+    h.service.database.prepare("UPDATE board_grants SET role='viewer' WHERE board_id=? AND member_id=?").run(h.boardId, h.accounts.editor);
+    await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toHaveCount(0);
+    await expect.poll(() => fullscreen(viewer)).toBe(false); await expectCameraCenter(viewer, 500);
+    await expect(editor.getByRole('button', { name: 'Stop presenting', exact: true })).toHaveCount(0);
+    h.service.database.prepare("UPDATE board_grants SET role='editor' WHERE board_id=? AND member_id=?").run(h.boardId, h.accounts.editor);
+    await h.open(editor); await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toHaveCount(0);
+    expect(await fullscreen(viewer)).toBe(false);
+  } finally { await h.close(); }
+});
+
+const presentationStates = ['E3 loading', 'E3 error', 'E3 overflow', 'E3 long-text', 'E4 loading', 'E4 error', 'E4 overflow', 'E4 long-text', 'E5 loading', 'E5 error', 'E5 overflow', 'E5 long-text'] as const;
+for (const state of presentationStates) test(`@06-06-02 ${state}${state === 'E3 error' ? ' mocked-fullscreen refusal' : /loading|error/.test(state) && !state.startsWith('E3') ? ' mocked-fullscreen exit recovery' : ''}`, async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!);
+  try {
+    const { owner, viewer } = h.pages;
+    if (state.includes('long-text')) {
+      h.service.database.prepare('UPDATE members SET display_name=? WHERE id=?').run('Synthetic presenter with a long display name '.repeat(4).trim(), h.accounts.owner);
+      await owner.mouse.move(450, 400);
+    }
+    if (state.includes('overflow') || state.includes('long-text')) await viewer.setViewportSize({ width: 390, height: 740 });
+    if (state === 'E3 loading') {
+      const barrier = await h.barrier(owner, 'presentation/start');
+      await owner.getByRole('button', { name: 'Start presenting', exact: true }).click(); await barrier.arrived;
+      await expect(owner.getByText('Starting presentation…', { exact: true })).toBeVisible();
+      await owner.getByRole('button', { name: 'Cancel presentation start', exact: true }).click(); barrier.release();
+      await expect(owner.getByRole('button', { name: 'Stop presenting', exact: true })).toHaveCount(0);
+    } else if (state === 'E3 error') {
+      await refuseFullscreen(owner); await owner.getByRole('button', { name: 'Start presenting', exact: true }).click();
+      await expect(owner.getByText('Full screen could not start. Allow full screen in your browser, then try again.', { exact: true })).toBeVisible();
+    } else {
+      await owner.getByRole('button', { name: 'Start presenting', exact: true }).click(); await expect.poll(() => fullscreen(owner)).toBe(true);
+      const join = viewer.getByRole('button', { name: 'Join', exact: true }); await expect(join).toBeVisible();
+      if (state.startsWith('E3')) {
+        await expect(viewer.getByText(/is presenting$/, { exact: false })).toBeVisible();
+      } else {
+        await join.click(); await expect.poll(() => fullscreen(viewer)).toBe(true);
+        const leave = viewer.getByRole('button', { name: 'Leave presentation', exact: true }); await expect(leave).toBeVisible();
+        if (/loading|error/.test(state)) {
+          // Deliberately injected exit failure; actual fullscreen root remains observable.
+          await viewer.evaluate(pending => {
+            document.exitFullscreen = () => pending ? new Promise<void>(() => {}) : Promise.reject(new Error('Synthetic exit refusal'));
+          }, state.includes('loading'));
+          if (state.startsWith('E5')) await owner.goto('/');
+          else await leave.click();
+          await expect(leave).toHaveCount(0);
+          await expect(viewer.getByText('Presentation participation ended. Use your browser\'s full screen control to exit.', { exact: true })).toBeVisible();
+          await expect(viewer.getByRole('button', { name: 'Exit full screen', exact: true })).toBeVisible();
+          expect(await fullscreen(viewer)).toBe(true);
+        } else if (state.startsWith('E5')) {
+          await owner.goto('/'); await expect(leave).toHaveCount(0);
+          await expect(viewer.getByText('The presentation ended. You are navigating independently.', { exact: true })).toBeVisible();
+        }
+      }
+      expect(await viewer.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  } finally { await h.close(); }
+});

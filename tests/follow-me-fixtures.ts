@@ -1,0 +1,93 @@
+import { randomUUID } from 'node:crypto';
+import type { Browser, BrowserContext, Page, Route } from '@playwright/test';
+import type { GfxController } from '@blocksuite/affine/std/gfx';
+import { acceptanceService, accessIdentityLabels } from './access-fixtures';
+import { seedCollaborationShapes } from './collaboration-fixtures';
+import { readRecoveryEpoch } from '../server/storage/recovery-state';
+import { expect } from './fixtures';
+
+export type FollowRole = 'owner' | 'editor' | 'viewer';
+/** Each scenario owns just its chosen accounts, all authenticated through synthetic OIDC. */
+export async function setupFollowBoard(browser: Browser, baseURL: string, roles: FollowRole[] = ['owner', 'viewer']) {
+  const service = await acceptanceService(baseURL);
+  const contexts = {} as Record<FollowRole, BrowserContext>;
+  const pages = {} as Record<FollowRole, Page>;
+  const accounts = {} as Record<FollowRole, string>;
+  const errors: string[] = [];
+  const barriers: { dispose(): Promise<void> }[] = [];
+  const close = async () => {
+    try {
+      await Promise.all(barriers.map(barrier => barrier.dispose()));
+      await Promise.all(Object.values(contexts).map(context => context.close()));
+    } finally { await service.close(); }
+    expect(errors, 'unexpected console/page errors in owned contexts').toEqual([]);
+  };
+  try {
+    for (const role of roles) {
+      const context = await browser.newContext({ baseURL: service.origin }); contexts[role] = context;
+      context.on('page', page => {
+        page.on('pageerror', error => errors.push(error.message));
+        page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+      });
+      const page = await context.newPage(); pages[role] = page;
+      await page.goto('/auth/start');
+      await page.getByRole('link', { name: accessIdentityLabels[role], exact: true }).click();
+      await page.waitForURL(url => url.origin === service.origin && !url.pathname.startsWith('/auth/'));
+      const session = await context.request.get('/api/session'); expect(session.status(), 'fixture authenticated session').toBe(200);
+      accounts[role] = (await session.json()).accountId;
+    }
+    const response = await contexts.owner.request.post('/api/boards', {
+      headers: { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': accounts.owner, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(service.database) },
+      data: { operationId: randomUUID(), title: 'Synthetic follow board' },
+    });
+    expect(response.status(), 'fixture board creation').toBe(201);
+    const board = await response.json() as { summary: { id: string } };
+    for (const role of roles.filter(role => role !== 'owner'))
+      service.database.prepare('INSERT INTO board_grants(board_id,member_id,role) VALUES(?,?,?)').run(board.summary.id, accounts[role], role);
+    const shapeIds = await seedCollaborationShapes(pages.owner, service.database, board.summary.id);
+    const open = async (page: Page) => { await page.goto(`/?board=${board.summary.id}`); await expect(page.locator('affine-edgeless-root')).toBeVisible(); };
+    for (const role of roles) await open(pages[role]);
+    return { service, contexts, pages, accounts, boardId: board.summary.id, shapeIds, close, open,
+      revision: () => readBoardRevision(service.database, board.summary.id),
+      barrier: async (page: Page, suffix: string) => { const value = await deferredLiveRequest(page, suffix); barriers.push(value); return value; } };
+  } catch (error) { await close(); throw error; }
+}
+export function readBoardRevision(database: Awaited<ReturnType<typeof acceptanceService>>['database'], boardId: string) {
+  const row = database.prepare('SELECT revision FROM boards WHERE id=?').get(boardId) as { revision: number } | undefined;
+  if (!row) throw new Error('Fixture board missing'); return row.revision;
+}
+export async function readNativeCamera(page: Page) {
+  return page.locator('affine-edgeless-root').evaluate(element => {
+    const viewport = (element as HTMLElement & { gfx: GfxController }).gfx.viewport;
+    return { centerX: viewport.center.x, centerY: viewport.center.y, zoom: viewport.zoom,
+      width: viewport.width / viewport.zoom / viewport.viewScale, height: viewport.height / viewport.zoom / viewport.viewScale };
+  });
+}
+export async function setNativeCamera(page: Page, centerX: number, centerY = 200, zoom = 1) {
+  await page.locator('affine-edgeless-root').evaluate((element, value) => {
+    (element as HTMLElement & { gfx: GfxController }).gfx.viewport.setViewport(value.zoom, [value.centerX, value.centerY], false);
+  }, { centerX, centerY, zoom });
+}
+/** A request barrier signals arrival independently of release; no sleep-based race setup. */
+export async function deferredLiveRequest(page: Page, suffix: string) {
+  let entered!: () => void, release!: () => void;
+  const arrived = new Promise<void>(resolve => { entered = resolve; });
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const pattern = `**/live/${suffix}`;
+  const handler = async (route: Route) => { entered(); await gate; await route.continue(); };
+  await page.route(pattern, handler);
+  return { arrived, release, async dispose() { release(); await page.unroute(pattern, handler); } };
+}
+export async function follow(page: Page, name: string) {
+  const trigger = page.getByRole('button', { name: `Follow ${name}`, exact: true }).first();
+  await expect(trigger, 'D-01 avatar follow capability').toBeVisible(); await trigger.click();
+  await expect(page.getByRole('button', { name: 'Stop following', exact: true })).toBeFocused();
+}
+export async function expectCameraCenter(page: Page, centerX: number, centerY = 200) {
+  await expect.poll(async () => { const c = await readNativeCamera(page); return [Math.round(c.centerX!), Math.round(c.centerY!)]; }).toEqual([centerX, centerY]);
+}
+export const fullscreen = (page: Page) => page.evaluate(() => document.fullscreenElement !== null);
+/** Explicitly mocked-fullscreen cases exercise refusal only; they never establish native activation evidence. */
+export async function refuseFullscreen(page: Page) {
+  await page.evaluate(() => { Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Synthetic fullscreen refusal', 'NotAllowedError')); });
+}
