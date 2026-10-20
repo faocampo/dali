@@ -165,6 +165,14 @@ All 24 UI pairs retain Chromium passes: E1 empty/loading/error/populated/partial
 
 ## Required human disposition
 
+Manual review setup correction: the original headed contexts kept Playwright's
+fixed default viewport when their OS windows grew. Native review now uses
+`viewport: null`; an actual window growth/shrink regression reproduced the old
+behavior and verified matching canvas/renderer resizing. Use the newly opened
+native-sized windows for review. See [06-native-window-resize.md](../../debug/06-native-window-resize.md)
+(cause, measured dimensions and reusable review launcher). Human acceptance is
+still pending; this setup correction does not change the product revision.
+
 Pending on the exact candidate, with browser/platform and actual outcomes recorded:
 
 1. Owner/Editor Start and Viewer Join enter actual fullscreen; presenter movement follows; each user's controls and native Escape leave with the current viewport retained.
