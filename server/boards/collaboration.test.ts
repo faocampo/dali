@@ -170,6 +170,8 @@ describe('authenticated live collaboration', () => {
       for (let i = 0; i < 3; i++) expect((await poll()).json().presence).toEqual(expect.arrayContaining([expect.objectContaining({ accountId: actors.editor!.accountId, role: 'editor' })]));
       expect(prepare.mock.calls.filter(([sql]) => sql.includes('SELECT m.display_name AS name'))).toHaveLength(0);
       database.prepare("UPDATE board_grants SET role='viewer' WHERE board_id=? AND member_id=?").run(board.summary.id, actors.editor!.accountId);
+      expect((await poll()).json().presence.some((person: { accountId: string }) => person.accountId === actors.editor!.accountId)).toBe(false);
+      await call('editor', 'connect', { tabId: 'roster-editor' });
       expect((await poll()).json().presence).toEqual(expect.arrayContaining([expect.objectContaining({ accountId: actors.editor!.accountId, role: 'viewer' })]));
       database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(board.summary.id, actors.editor!.accountId);
       expect((await poll()).json().presence.some((person: { accountId: string }) => person.accountId === actors.editor!.accountId)).toBe(false);
