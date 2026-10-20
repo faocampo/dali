@@ -1,7 +1,8 @@
 import type { PresenceParticipant, CameraSnapshot, FollowIntent } from '../../../server/boards/presence';
+import type { PresentationClaim, PresentationSnapshot } from '../../../server/boards/presentation';
 import * as Y from 'yjs';
 import { RecoveryEpochError, SourceAccessError, type SourceOptions } from './doc-source';
-export type LiveSnapshot = { role?: 'owner' | 'editor' | 'viewer'; connectionId?: string; revision: number; epoch: string; root?: string; content?: string; title?: string; presence?: PresenceParticipant[]; presenceVersion?: string };
+export type LiveSnapshot = { role?: 'owner' | 'editor' | 'viewer'; connectionId?: string; revision: number; epoch: string; root?: string; content?: string; title?: string; presence?: PresenceParticipant[]; presenceVersion?: string; presentation?: PresentationSnapshot };
 const decode = (value: string) => Uint8Array.from(atob(value), character => character.charCodeAt(0));
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;
@@ -23,6 +24,25 @@ function validParticipant(value: unknown): boolean {
 }
 /** A connection belongs to exactly one runtime; recovery creates a fresh one. */
 export class BoardLiveSource {
+  presentationState: PresentationSnapshot = { active: null, version: 0, enrollments: [] };
+  private presentationListeners = new Set<() => void>();
+  subscribePresentation = (listener: () => void) => { this.presentationListeners.add(listener); return () => { this.presentationListeners.delete(listener); }; };
+  private async presentationAction(action: string, body: Record<string, unknown>): Promise<PresentationClaim | null> {
+    this.current(); const connection = this.connectionId;
+    if (!this.connected) throw new Error('Live source unavailable');
+    const result = await this.request(`presentation/${action}`, { connectionId: connection, ...body });
+    this.current();
+    if (!this.connected || connection !== this.connectionId) throw new Error('Presentation response is stale');
+    const claim = result.claim;
+    if (claim !== null && (!object(claim) || !id(claim.presentationId) || !id(claim.ownerConnectionId) || !id(claim.attemptId) || claim.boardId !== this.options.boardId || !['active', 'provisional'].includes(claim.state as string))) throw new Error('Invalid presentation response');
+    return claim as PresentationClaim | null;
+  }
+  startPresentation(attemptId: string) { return this.presentationAction('start', { attemptId }); }
+  confirmPresentation(attemptId: string, presentationId: string) { return this.presentationAction('confirm', { attemptId, presentationId }); }
+  joinPresentation(presentationId: string) { return this.presentationAction('join', { presentationId }); }
+  leavePresentation(presentationId: string) { return this.presentationAction('leave', { presentationId }); }
+  stopPresentation(attemptId: string, presentationId: string) { return this.presentationAction('stop', { attemptId, presentationId }); }
+  cancelPresentation(attemptId: string) { return this.presentationAction('cancel', { attemptId }); }
   connectionState: 'connecting' | 'connected' | 'disconnected' | 'checking' = 'connecting';
   connectionError?: string;
   private connectionListeners = new Set<() => void>();
@@ -141,6 +161,13 @@ export class BoardLiveSource {
       // Keep retry available until a publication actually succeeds.
       this.publishPresence(this.presencePublishFailed ? { state: 'error', participants: [] } : { state: 'ready', participants: snapshot.presence });
       this.current();
+    }
+    if (snapshot.presentation !== undefined) {
+      const p = snapshot.presentation;
+      if (!object(p) || !Number.isSafeInteger(p.version) || p.version < 0 || !Array.isArray(p.enrollments) ||
+          p.enrollments.some(e => !object(e) || !id(e.connectionId) || !id(e.presentationId)) ||
+          (p.active !== null && (!object(p.active) || p.active.state !== 'active' || !id(p.active.presentationId) || !id(p.active.ownerConnectionId) || !id(p.active.attemptId) || p.active.boardId !== this.options.boardId))) throw new Error('Invalid presentation snapshot');
+      this.presentationState = p; this.presentationListeners.forEach(listener => listener()); this.current();
     }
     if (this.epoch && snapshot.revision <= this.revision) return;
     if (snapshot.title !== undefined && (typeof snapshot.title !== 'string' || snapshot.title.length > 4000)) throw new Error('Invalid live title');

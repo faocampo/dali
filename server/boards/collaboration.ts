@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { PresenceRegistry, type PresenceIdentity } from './presence.js';
+import { PresentationRegistry } from './presentation.js';
 import type { FastifyInstance } from 'fastify';
 import type { AuthConfig } from '../app.js';
 import { runMigrations, type AccountDatabase } from '../storage/database.js';
@@ -90,6 +91,13 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
     (boardId, ids) => new Map((rosterIdentities.all(JSON.stringify(ids), boardId) as (PresenceIdentity & { accountId: string })[]).map(person => [person.accountId, person])));
   const connectionSessions = new WeakMap<LiveConnection, { sessionId: string; role: string }>();
   const liveSession = database.prepare('SELECT 1 FROM sessions WHERE id=? AND member_id=? AND expires_at>?');
+  const presentation = new PresentationRegistry(broker, connection => {
+    const bound = connectionSessions.get(connection);
+    if (!bound || !liveSession.get(bound.sessionId, connection.accountId, now())) return undefined;
+    const identity = presenceIdentity.get(connection.boardId, connection.accountId) as PresenceIdentity | undefined;
+    return identity?.role === bound.role ? identity.role : undefined;
+  }, now);
+  app.addHook('onClose', async () => { presentation.dispose(); });
   const presenceSnapshot = (boardId: string) => {
     for (const connection of broker.list()) {
       if (connection.boardId !== boardId) continue;
@@ -99,11 +107,35 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
         broker.disconnect(connection);
     }
     const participants = presence.roster(boardId);
-    return { presence: participants, presenceVersion: createHash('sha256').update(JSON.stringify(participants)).digest('hex') };
+    const presentationSnapshot = presentation.delivery(boardId);
+    return { presence: participants, presentation: presentationSnapshot, presenceVersion: createHash('sha256').update(JSON.stringify([participants, presentationSnapshot])).digest('hex') };
   };
   const polling = new WeakSet<LiveConnection>();
   type Params = { boardId: string };
   const bounded = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;
+  for (const action of ['start', 'confirm', 'join', 'leave', 'stop', 'cancel'] as const)
+    app.post<{ Params: Params; Body: Record<string, unknown> }>(`/api/boards/:boardId/live/presentation/${action}`, {
+      bodyLimit: 4096, onRequest: async (request, reply) => { requireMutation(request, reply, config, ['application/json']); },
+    }, async (request, reply) => {
+      const board = requireBoardCapability(database, request, reply, request.params.boardId, action === 'start' || action === 'confirm' ? 'write' : 'read', now); if (!board) return;
+      const keys = action === 'start' || action === 'cancel' ? ['connectionId', 'attemptId'] :
+        action === 'join' || action === 'leave' ? ['connectionId', 'presentationId'] : ['connectionId', 'attemptId', 'presentationId'];
+      const body = request.body;
+      if (!body || Object.keys(body).length !== keys.length || !keys.every(key => bounded(body[key]))) return reply.code(400).send({ code: 'INVALID_PRESENTATION' });
+      presenceSnapshot(board.id);
+      const connection = broker.find(body.connectionId as string, board.id, request.headers['x-dali-account'] as string);
+      if (!connection || connectionSessions.get(connection)?.sessionId !== request.session.sessionId) return reply.code(409).send({ code: 'CONNECTION_EXPIRED' });
+      try {
+        broker.touch(connection);
+        const attempt = body.attemptId as string, id = body.presentationId as string;
+        const claim = action === 'start' ? presentation.start(connection, attempt) :
+          action === 'confirm' ? presentation.confirm(connection, attempt, id) :
+          action === 'join' ? presentation.join(connection, id) :
+          action === 'leave' ? presentation.leave(connection, id) :
+          action === 'stop' ? presentation.stop(connection, attempt, id) : presentation.cancel(connection, attempt);
+        return { acknowledged: true, claim: claim ?? null };
+      } catch (error) { return reply.code(409).send({ code: error instanceof Error ? error.message : 'PRESENTATION_FAILED' }); }
+    });
   app.post<{ Params: Params; Body: { tabId?: unknown; activate?: unknown } }>('/api/boards/:boardId/live/connect', {
     bodyLimit: 4096, onRequest: async (request, reply) => { requireMutation(request, reply, config, ['application/json']); },
   }, async (request, reply) => {
