@@ -20,7 +20,7 @@ export function PresentationControls({ fullscreen = false, status = false }: { f
     // A missing view means protected content was replaced; that surface owns focus.
     if (view && !fullscreen && wasEngaged && !engaged && !document.fullscreenElement) {
       if (status && view.invitation) join.current?.focus();
-      else if (!status) (start.current && !start.current.disabled ? start.current : document.querySelector<HTMLElement>('.participant-follow, .board-account summary'))?.focus();
+      else if (!status && !view.invitation) (start.current && !start.current.disabled ? start.current : document.querySelector<HTMLElement>('.participant-follow, .board-account summary'))?.focus();
     }
     previous.current = view?.state;
   }, [fullscreen, status, view?.state]);

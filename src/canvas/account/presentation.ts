@@ -137,7 +137,7 @@ export function installPresentation(options: Options): Controller {
       if (!options.isCurrent()) {
         retry = undefined; retire();
         emit({ canStart: false, name: undefined, invitation: undefined });
-      } else emit(state.state === 'exit-recovery' ? { ...next, name: undefined, invitation: undefined } : next);
+      } else emit(state.state === 'exit-recovery' ? { ...next, name: undefined } : next);
     },
     reconcile: (activeId: string | undefined) => {
       if (attempt?.claim && ['presenting', 'joined'].includes(state.state) && activeId !== attempt.claim.presentationId) {

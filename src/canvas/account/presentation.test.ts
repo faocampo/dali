@@ -52,9 +52,11 @@ describe('UI recovery outcomes', () => {
       await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
       expect(controller.get().state).toBe('exit-recovery');
       expect(controller.get().message).toBe('Full screen is still open.');
+      controller.update({ invitation: { id: 'synthetic', name: 'Synthetic Presenter' } });
       refuse = false; controller.exit();
       await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
       expect(controller.get().state).toBe('idle'); expect(controller.get().message).toBeUndefined();
+      expect(controller.get().invitation?.id).toBe('synthetic');
       expect(controller.get().suspended).toBe(false);
       controller.update({ invitation: { id: 'synthetic', name: 'Synthetic Presenter' } });
       expect(controller.get().message).toBeUndefined();
