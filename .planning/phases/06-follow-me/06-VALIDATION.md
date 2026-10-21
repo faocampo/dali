@@ -1,7 +1,7 @@
 ---
 phase: "06"
 slug: "follow-me"
-status: awaiting-native-platform-disposition
+status: accepted-with-recorded-deferrals
 nyquist_compliant: false
 wave_0_complete: true
 created: "2026-10-20"
@@ -24,7 +24,7 @@ Plans 06-01–06-06 completed their assigned checks as documented in their summa
 | 06-05-01/02 | Complete: cancellation/authority evidence; both global prohibitions explicitly confirmed by the user on 2026-10-20 |
 | 06-06-01/02 | Complete: all 24 UI pairs pass in Chromium at product `287d175`; both typechecks pass |
 | 06-07-01 | Product f69d677 / test 47108b7: 66 client, 87 scoped server, both typechecks, 63 broad Chromium scenarios and affected confirmations pass. Firefox/WebKit each have 46 compatible cases with composed passing evidence; original failures retained |
-| 06-07-02 | User passed all four native groups and both prohibitions in prepared Chromium windows on macOS. Native Firefox/Safari and physical-touch-specific observations remain unreported |
+| 06-07-02 | User passed all four native groups and both prohibitions in prepared Chromium windows on macOS. Native Firefox/Safari and physical-touch-specific observations remain unreported and are explicitly deferred to 999.13 by the user on 2026-10-21 |
 
 Pure focused feedback measured 900 ms client, 3.05 s planned server and 3.35 s scoped route selector. Chromium UI evidence retained from 06-06 took 2.0 minutes including setup. Browser and build startup are outside the pure-feedback target.
 
@@ -73,7 +73,7 @@ All new test paths are explicit Wave 0 outputs in 06-01. Threat references match
 | 06-06-01 | 06-06 | 5 | FOLLOW-01 | T-06-13, T-06-14 | E1/E2 twelve states, names, focus and reachable controls | browser | `npm exec playwright test -- tests/follow-me.spec.ts --project=prod --workers=1 --grep @06-06-01` | ✅ exists | ✅ passed; see current evidence |
 | 06-06-02 | 06-06 | 5 | FOLLOW-01 | T-06-13, T-06-14 | E3/E4/E5 twelve states, safe fullscreen exits and neutral replacement | browser/static | `npm exec playwright test -- tests/presentation.spec.ts --project=prod --workers=1 --grep @06-06-02`; `npm run typecheck` | ✅ exists | ✅ passed; see current evidence |
 | 06-07-01 | 06-07 | 6 | FOLLOW-01 | T-06-15 | Exact candidate and bounded evidence, preserved failed/unrun scope | aggregate | Exact sequential commands in 06-07-PLAN.md, including both typechecks, all Phase 6 files and scoped existing regressions | ✅ exists | ✅ bounded automated gate passed; retained failures in acceptance record |
-| 06-07-02 | 06-07 | 6 | FOLLOW-01 | T-06-15 | Actual native behavior and participation control explicitly accepted | native human + inventory | `npm exec playwright test -- tests/follow-me.spec.ts tests/presentation.spec.ts --project=prod --list`; explicit human outcome | ✅ exists | ⚠ Chromium/macOS passed; other native platforms pending |
+| 06-07-02 | 06-07 | 6 | FOLLOW-01 | T-06-15 | Actual native behavior and participation control explicitly accepted | native human + inventory | `npm exec playwright test -- tests/follow-me.spec.ts tests/presentation.spec.ts --project=prod --list`; explicit human outcome | ✅ exists | ✅ scoped review and automated follow-up accepted; other native platforms deferred to 999.13 |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -128,3 +128,13 @@ The three resolved gaps are the independently reviewed presentation lifecycle de
 ## Scoped regression disposition
 
 The approved 06-07 contract limits prior-phase regression to the changed presence, personal-history and authority seams. The current evidence includes all five personal-history cases, live-source and mutation-guard coverage, the complete collaboration route suite, collaboration-access and presence server suites, and the Chromium presence/UI regressions. This explicit phase scope takes precedence over a repository-wide regression sweep. Phase 5 backlogs 999.9–999.12 remain deferred, with their original failures and unrun cases preserved. No full-milestone regression claim is made.
+
+## User closure decision — 2026-10-21
+
+The user explicitly accepted the scoped prepared-Chromium/macOS human review together with the final automated follow-up, deferred remaining native browser/touch checks, accepted the unavailable original early test-discovery log as a historical evidence limitation, and authorized continuing to Phase 7.
+
+This closes active Phase 6 acceptance on product `f69d677` with test follow-up `47108b7`. The final amendments are accepted through their recorded automated checks; no new human observation of those commits is asserted. Native Firefox/Safari and remaining physical-touch coverage stay unverified in backlog 999.13. The missing original Wave 0 collection/RED output remains unavailable; test-first commits and current collected behavior evidence are preserved, and this historical claim is not relabeled as proved.
+
+This explicit scope amendment supersedes the earlier blocking native-platform/provenance disposition for active Phase 6 completion. Both participation prohibitions remain human-confirmed. Prior failures, the unproven original WebKit metadata-request console error, UI advisories and Phase 5 backlogs 999.9–999.12 retain their recorded scope.
+
+`nyquist_compliant` remains false because the original full native/device sampling is incomplete. This is retained validation debt under explicit user acceptance, not an undisclosed Phase 6 blocker.

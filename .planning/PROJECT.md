@@ -10,7 +10,7 @@ Product and engineering teams can collaboratively turn ideas into clear product 
 
 ## Current prerequisite refresh
 
-Canonical prerequisite verification passed for Phases 01–04 on 2026-10-07. Phase 03 repairs preserve one operation and destination through unreadable responses and uncertain dialogs. Phase 04 independent review found and corrected volatile production SQLite configuration in c0da28a; production requires an absolute persistent database path. Fresh evidence includes 273 server tests, 135 client tests, 24 Chromium cases and 14 Firefox/WebKit cases, both static checks and a production build. [04-PREREQUISITE-REFRESH.md](phases/04-durable-boards-and-recovery/04-PREREQUISITE-REFRESH.md) (current bounded evidence and retained exceptions) records the scope. The independent verifier confirmed four requirements and 15 decisions within the existing acceptance. Partial Phase 05 plan 05-06 resumes next. Independent storage/capacity 999.6, historical WebKit 999.7, actual-provider 999.4 and spoken assistive-technology 999.3 remain deferred.
+Canonical prerequisite verification passed for Phases 01–04 on 2026-10-07. Phase 03 repairs preserve one operation and destination through unreadable responses and uncertain dialogs. Phase 04 independent review found and corrected volatile production SQLite configuration in c0da28a; production requires an absolute persistent database path. Fresh evidence includes 273 server tests, 135 client tests, 24 Chromium cases and 14 Firefox/WebKit cases, both static checks and a production build. [04-PREREQUISITE-REFRESH.md](phases/04-durable-boards-and-recovery/04-PREREQUISITE-REFRESH.md) (current bounded evidence and retained exceptions) records the scope. The independent verifier confirmed four requirements and 15 decisions within the existing acceptance. That historical refresh enabled Phase 5; the current phase is recorded in STATE.md. Independent storage/capacity 999.6, historical WebKit 999.7, actual-provider 999.4 and spoken assistive-technology 999.3 remain deferred.
 
 ## Requirements
 
@@ -40,6 +40,10 @@ Evidence: [Phase 1 verification](phases/01-editable-canvas-and-image-portability
 - ✓ SAVE-01 / SAVE-02: Durable reopening and acknowledged save-state behavior — Phase 4, user-validated with WebKit follow-up 999.7.
 - ✓ OPS-01 / OPS-02: Deployment, backup and restoration — Phase 4, within accepted local evidence; independent storage/capacity remains 999.6.
 
+- ✓ FOLLOW-01: Avatar-based following, explicit single-presenter fullscreen participation, independent exit/navigation and protected access lifecycle — Phase 6. Accepted prepared Chromium/macOS review and final automated follow-up; native browser/touch follow-up remains 999.13 and original early collection output remains unavailable.
+
+Evidence: [Phase 6 verification](phases/06-follow-me/06-VERIFICATION.md) (scoped passed verdict with two explicit user-accepted exceptions).
+
 ### Active
 
 These are the agreed capabilities to scope into requirements and phases, rather than a commitment to deliver all capabilities in the first development phase.
@@ -47,7 +51,6 @@ These are the agreed capabilities to scope into requirements and phases, rather 
 #### Collaboration and facilitation
 
 - [ ] Participants can edit a board together in real time with no product-enforced concurrent-user cap; validate with 20 simultaneous users on one canvas.
-- [ ] Participants can follow a presenter's viewport using a Follow Me interaction.
 - [ ] Users can attach persistent comments to specific canvas entities, using Miro's entity-anchored comments as an interaction reference.
 - [ ] Facilitators can run a shared timer.
 - [ ] Facilitators select eligible cards, invite participants into voting, assign configurable vote allowances per participant, and reveal results after voting.
@@ -151,6 +154,9 @@ Keep the repository and its entire publishable history organization-neutral. Nev
 | Include roadmap composition and the Gantt widget in the initial release | User confirmed both are needed at launch | Confirmed direction |
 | Build roadmaps from ordinary shapes and templates; implement Gantt as a task/date-driven widget | User clarified the distinct editing models | Confirmed direction |
 | Defer Plane integration | User explicitly chose a later iteration | Confirmed direction |
+| Separate ordinary avatar-following from explicit fullscreen presentation | Users choose a target freely; presentation has one writer presenter and explicit Join | Accepted in Phase 6 |
+| Retain compact avatar controls, eye/follower badges and tooltips; clear successful-exit notices | Explicit native-review refinements | Accepted with automated follow-up |
+| Accept scoped Phase 6 review and defer remaining native browser/touch checks | Direct user closure decision; original collection-log limitation accepted | Complete within scope; backlog 999.13 remains |
 
 ### Execution preferences
 
@@ -185,9 +191,9 @@ After each milestone:
 4. Update context with actual usage and feedback.
 
 ---
-*Last updated: 2026-10-07 after Phase 04 prerequisite refresh*
+*Last updated: 2026-10-21 after Phase 6 scoped acceptance; Phase 7 discussion begins*
 
-Phase 3 accepted on 2026-09-25 with its approved scope and explicit deferred follow-ups. Phase 4 discussion is next.
+Phase 6 accepted on 2026-10-21 within its recorded scope. Phase 7 Entity Comments discussion is next; Phase 5 acceptance and existing operator/native follow-ups remain deferred.
 
 ## Autonomous verification refresh — 2026-10-07
 

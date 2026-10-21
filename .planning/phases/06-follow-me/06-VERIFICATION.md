@@ -1,23 +1,37 @@
 ---
 phase: 06-follow-me
-verified: 2026-10-21T03:25:19Z
-status: human_needed
-score: 40/42 must-haves verified
-covered_files: [".planning/debug/06-acceptance-polish.md",".planning/phases/06-follow-me/06-01-PLAN.md",".planning/phases/06-follow-me/06-01-SUMMARY.md",".planning/phases/06-follow-me/06-02-PLAN.md",".planning/phases/06-follow-me/06-02-SUMMARY.md",".planning/phases/06-follow-me/06-03-PLAN.md",".planning/phases/06-follow-me/06-03-SUMMARY.md",".planning/phases/06-follow-me/06-04-PLAN.md",".planning/phases/06-follow-me/06-04-SUMMARY.md",".planning/phases/06-follow-me/06-05-PLAN.md",".planning/phases/06-follow-me/06-05-SUMMARY.md",".planning/phases/06-follow-me/06-06-PLAN.md",".planning/phases/06-follow-me/06-06-SUMMARY.md",".planning/phases/06-follow-me/06-07-PLAN.md",".planning/phases/06-follow-me/06-ACCEPTANCE.md",".planning/phases/06-follow-me/06-CONTEXT.md",".planning/phases/06-follow-me/06-REVIEW-DISPOSITION.md",".planning/phases/06-follow-me/06-REVIEW.md",".planning/phases/06-follow-me/06-SECURITY.md",".planning/phases/06-follow-me/06-UI-REVIEW.md",".planning/phases/06-follow-me/06-UI-SPEC.md",".planning/phases/06-follow-me/06-VALIDATION.md",".planning/phases/06-follow-me/COVERAGE.md","package.json","playwright.config.ts","server/boards/collaboration-access.test.ts","server/boards/collaboration.test.ts","server/boards/collaboration.ts","server/boards/follow.test.ts","server/boards/follow.ts","server/boards/presence.test.ts","server/boards/presence.ts","server/boards/presentation.test.ts","server/boards/presentation.ts","server/boards/reservations.ts","src/canvas/BlockSuiteCanvas.tsx","src/canvas/ViewportControls.tsx","src/canvas/account/follow.test.ts","src/canvas/account/follow.ts","src/canvas/account/live-source.test.ts","src/canvas/account/live-source.ts","src/canvas/account/mutation-guard.test.ts","src/canvas/account/mutation-guard.ts","src/canvas/account/personal-history.test.ts","src/canvas/account/presence.ts","src/canvas/account/presentation.test.ts","src/canvas/account/presentation.ts","src/canvas/account/reservations.ts","src/canvas/blocksuite-editor.ts","src/canvas/canvas-affordances.ts","src/canvas/gentle-snapping.ts","src/header/AccountMenu.tsx","src/header/Header.tsx","src/header/MenuIcon.tsx","src/header/ParticipantTooltip.tsx","src/header/Participants.tsx","src/header/PresentationControls.tsx","src/header/participant-view.test.ts","src/header/participant-view.ts","src/header/participants.css","tests/collaboration-offline-editing.spec.ts","tests/collaboration-presence.spec.ts","tests/collaboration-recovery.spec.ts","tests/collaboration-review.spec.ts","tests/collaboration-ui.spec.ts","tests/follow-me-fixtures.ts","tests/follow-me.spec.ts","tests/native-window-resize.mjs","tests/presentation.spec.ts"]
-covered_digest: "v3:sha256:8b52e8a9b438f63b2f5da772cd2feedb438a994de4ec734911ae2d6bc8fc9804"
+verified: 2026-10-21T03:40:49Z
+status: passed
+score: 42/42 must-haves verified (includes 2 accepted overrides)
+covered_files: [".planning/debug/06-acceptance-polish.md",".planning/phases/06-follow-me/06-01-PLAN.md",".planning/phases/06-follow-me/06-01-SUMMARY.md",".planning/phases/06-follow-me/06-02-PLAN.md",".planning/phases/06-follow-me/06-02-SUMMARY.md",".planning/phases/06-follow-me/06-03-PLAN.md",".planning/phases/06-follow-me/06-03-SUMMARY.md",".planning/phases/06-follow-me/06-04-PLAN.md",".planning/phases/06-follow-me/06-04-SUMMARY.md",".planning/phases/06-follow-me/06-05-PLAN.md",".planning/phases/06-follow-me/06-05-SUMMARY.md",".planning/phases/06-follow-me/06-06-PLAN.md",".planning/phases/06-follow-me/06-06-SUMMARY.md",".planning/phases/06-follow-me/06-07-PLAN.md",".planning/phases/06-follow-me/06-07-SUMMARY.md",".planning/phases/06-follow-me/06-ACCEPTANCE.md",".planning/phases/06-follow-me/06-CONTEXT.md",".planning/phases/06-follow-me/06-REVIEW-DISPOSITION.md",".planning/phases/06-follow-me/06-REVIEW.md",".planning/phases/06-follow-me/06-SECURITY.md",".planning/phases/06-follow-me/06-UI-REVIEW.md",".planning/phases/06-follow-me/06-UI-SPEC.md",".planning/phases/06-follow-me/06-VALIDATION.md",".planning/phases/06-follow-me/COVERAGE.md","package.json","playwright.config.ts","server/boards/collaboration-access.test.ts","server/boards/collaboration.test.ts","server/boards/collaboration.ts","server/boards/follow.test.ts","server/boards/follow.ts","server/boards/presence.test.ts","server/boards/presence.ts","server/boards/presentation.test.ts","server/boards/presentation.ts","server/boards/reservations.ts","src/canvas/BlockSuiteCanvas.tsx","src/canvas/ViewportControls.tsx","src/canvas/account/follow.test.ts","src/canvas/account/follow.ts","src/canvas/account/live-source.test.ts","src/canvas/account/live-source.ts","src/canvas/account/mutation-guard.test.ts","src/canvas/account/mutation-guard.ts","src/canvas/account/personal-history.test.ts","src/canvas/account/presence.ts","src/canvas/account/presentation.test.ts","src/canvas/account/presentation.ts","src/canvas/account/reservations.ts","src/canvas/blocksuite-editor.ts","src/canvas/canvas-affordances.ts","src/canvas/gentle-snapping.ts","src/header/AccountMenu.tsx","src/header/Header.tsx","src/header/MenuIcon.tsx","src/header/ParticipantTooltip.tsx","src/header/Participants.tsx","src/header/PresentationControls.tsx","src/header/participant-view.test.ts","src/header/participant-view.ts","src/header/participants.css","tests/collaboration-offline-editing.spec.ts","tests/collaboration-presence.spec.ts","tests/collaboration-recovery.spec.ts","tests/collaboration-review.spec.ts","tests/collaboration-ui.spec.ts","tests/follow-me-fixtures.ts","tests/follow-me.spec.ts","tests/native-window-resize.mjs","tests/presentation.spec.ts"]
+covered_digest: "v3:sha256:ff660c4dd71c9a66f2a4404a7beb8d7ffb3d02324b56e0800cc713d7995e9cc2"
 behavior_unverified: 0
-overrides_applied: 0
+overrides_applied: 2
+overrides:
+  - must_have: "Every new Phase 6 acceptance file is collected before its production slice is implemented."
+    reason: "The user explicitly accepted unavailable original Wave 0 collection/RED output as a historical evidence limitation. Test-first commits and current collected behavior evidence remain established; original execution timing is not newly proved."
+    accepted_by: user
+    accepted_at: "2026-10-21"
+  - must_have: "Actual supported-browser fullscreen, native exit, touch navigation and page zoom have separately recorded human evidence."
+    reason: "The user accepted the scoped Chromium/macOS human review and final automated follow-up, deferred remaining native browser/touch checks to backlog 999.13, and authorized Phase 7. No final-commit native review or deferred-platform pass is inferred."
+    accepted_by: user
+    accepted_at: "2026-10-21"
+re_verification:
+  previous_status: human_needed
+  previous_score: 40/42
+  gaps_closed:
+    - "Active native acceptance gate disposed by explicit scoped acceptance and deferral to 999.13."
+    - "Historical Wave 0 evidence limitation explicitly accepted."
+  gaps_remaining: []
+  regressions: []
+deferred:
+  - truth: "Remaining native Firefox/Safari, physical-touch and final-candidate native observations."
+    addressed_in: "Backlog 999.13"
+    evidence: "Explicit user scope amendment on 2026-10-21; prior Chromium/macOS review and final automated follow-up accepted."
 decision_coverage:
   honored: 14
   total: 14
   not_honored: []
-human_verification:
-  - test: Complete exact-candidate native acceptance and explicitly disposition platform/device scope.
-    expected: Final product f69d677 with test follow-up 47108b7 satisfies Start/Join, controls/Escape, retained view, navigation, zoom/focus and truthful exit recovery in each supported native browser; record unsupported or unrun cases explicitly.
-    why_human: Existing human review covers Chromium on macOS before the final amendments and lifecycle repairs. Native Firefox/Safari and physical-touch observations are unreported; automated engines do not substitute for native human observations.
-  - test: Supply original Wave 0 collection evidence or explicitly accept the historical provenance limitation.
-    expected: Record the decision about the claim that every new acceptance file was collected before production implementation.
-    why_human: Git proves test-first commits and current execution proves collection, but original collection/RED output is unavailable. Re-running current tests cannot prove historical timing.
 prohibition_disposition:
   - statement: MUST NOT silently enroll or re-enroll a participant into following or presentation after invitation, disconnect, cancellation or exit.
     status: human_confirmed
@@ -31,15 +45,17 @@ prohibition_disposition:
 
 **Phase Goal:** As a board participant, I want to follow another participant or join their presentation, so that I can navigate the canvas with them and return to independent navigation when I choose.
 
-**Status:** human_needed
-**Verified:** 2026-10-21T03:25:19Z
-**Re-verification:** No — initial goal verification; no previous Phase 6 verification report existed.
+**Status:** passed — scoped acceptance with two explicit overrides
+**Verified:** 2026-10-21T03:40:49Z
+**Re-verification:** Yes — bounded acceptance amendment of the prior 40/42 human_needed verdict. The initial source/log audit remains the behavioral evidence; no new implementation audit or test run was needed.
 **Candidate:** product `f69d677`; test-only follow-up and HEAD `47108b7`.
-**Scope:** Implementation/source tracing, supplied raw test output inspection, one fresh named behavioral test, and existing direct human results. No new browser/build, service, repository-wide or Phase 5 acceptance run.
+**Scope:** The initial verification performed source tracing, raw test-output inspection and one named behavioral test. This amendment evaluates only the direct user acceptance and consistent phase records. Product/test candidates remain unchanged; no additional tests, browser/build or services were started.
+
+**User decision:** “Accept the scoped review and automated follow-up; defer remaining native browser/touch checks, accept the historical log limitation, and continue to Phase 7 (Recommended).” The decision is recorded in [06-ACCEPTANCE.md](06-ACCEPTANCE.md) (explicit closure scope) and [06-07-PLAN.md](06-07-PLAN.md) (accepted checkpoint amendment).
 
 ## User Flow Coverage
 
-The MVP goal passes `query user-story.validate`. Core user flow is supported by code, browser behavior evidence and the user's scoped review. Final native-platform acceptance remains open.
+The MVP goal passes `query user-story.validate`. Core user flow is supported by code, browser behavior evidence and the user's scoped review. The user accepted the scoped review and automated follow-up; remaining native observations are deferred to 999.13.
 
 | Step | Expected | Evidence | Status |
 |---|---|---|---|
@@ -48,11 +64,11 @@ The MVP goal passes `query user-story.validate`. Core user flow is supported by 
 | Click Stop or pan/pinch/zoom | Retain the view and apply the same independent gesture; later source movement has no effect | beforeManualCanvasNavigation; @06-02-02; fresh D-03 named unit pass; human physical trackpad pass | VERIFIED |
 | Present or explicitly Join | Current writer owns one presentation; Join enters fullscreen and follows exact owner | PresentationRegistry, fullscreen/attempt fences, awaited camera admission; @06-04-01 and CR-02 browser test | VERIFIED |
 | Stop, Leave or exit fullscreen | Logical participation ends, viewport retained, explicit re-entry required; failed exit remains recoverable | @06-05-01/02, E4/E5 recovery tests; scoped Chromium/macOS human review | VERIFIED |
-| Accept the final native experience | Final amended candidate observed on the supported native platforms | Existing human review predates final changes; Firefox/Safari outcomes unreported | UNCERTAIN — WARNING |
+| Accept the final candidate within the amended scope | Scoped Chromium/macOS review and final automated follow-up accepted; further native checks tracked separately | Explicit user decision, 06-07 amendment and backlog 999.13; no new native observation asserted | PASSED (override) |
 
 ## Goal Achievement
 
-The two roadmap success criteria plus all 40 PLAN truth declarations are retained below. Latest explicit native-review amendments in [06-CONTEXT.md](06-CONTEXT.md) (accepted D-04/D-10 and compact control changes) and [06-UI-SPEC.md](06-UI-SPEC.md) (amended UI contract) supersede older literal copy/layout and presenter-editing prescriptions. These are accepted requirement changes, not inferred overrides. No override was applied.
+The two roadmap success criteria plus all 40 PLAN truth declarations are retained below. Latest explicit native-review amendments in [06-CONTEXT.md](06-CONTEXT.md) (accepted D-04/D-10 and compact control changes) and [06-UI-SPEC.md](06-UI-SPEC.md) (amended UI contract) supersede older literal copy/layout and presenter-editing prescriptions. Those product amendments remain accepted requirement changes. Two explicit acceptance overrides now dispose the prior native-platform and historical-provenance warnings, as declared in frontmatter; neither changes the underlying evidence.
 
 Evidence shorthand: source basenames identify their complete paths in the artifact/wiring tables; @06 selectors identify executable tests in the two Phase 6 browser files. “Pass” below means inspected actual runner output plus inspected assertions, except the fresh D-03 run explicitly identified below. SUMMARY narration is not used as runtime proof.
 
@@ -62,7 +78,7 @@ Evidence shorthand: source basenames identify their complete paths in the artifa
 |---|---|---|---|
 | 1 | A participant can choose to follow a presenter and see their viewport track the presenter's navigation across the board. | ✓ VERIFIED | @06-02-01 and @06-04-01 inspect actual gfx center/framing and explicit enrollment; source path traced end to end. |
 | 2 | A participant can leave following and pan or zoom independently while the presenter continues navigating. | ✓ VERIFIED | @06-02-02 and @06-05-01 verify first gesture, retained camera and later source fencing; fresh D-03 test passed. |
-| 3 | Every new Phase 6 acceptance file is collected before its production slice is implemented. (06-01) | ⚠ UNCERTAIN — WARNING | Git test commits 7a1f0f4/e774b65/190ae96 precede production 993a026; current runners collect the files. Original pre-production collection/RED output is unavailable. Historical timing remains uncorroborated. |
+| 3 | Every new Phase 6 acceptance file is collected before its production slice is implemented. (06-01) | PASSED (override) | Git test commits 7a1f0f4/e774b65/190ae96 precede production 993a026; current runners collect the files. Original pre-production collection/RED output is unavailable; historical timing remains uncorroborated. Override: user explicitly accepted that limitation on 2026-10-21. |
 | 4 | Synthetic scenarios distinguish missing behavior from fixture, authentication and runner failures. (06-01) | ✓ VERIFIED | tests/follow-me-fixtures.ts:11–83 checks authenticated session, board creation, real camera/revision and unexpected errors; test-local missing-module catches match only intended absent modules. |
 | 5 | Native fullscreen evidence remains distinguishable from injected browser-adapter evidence. (06-01) | ✓ VERIFIED | tests/presentation.spec.ts:112,170 use actual fullscreen; @06-06-02 failure names explicitly label injected refusal/exit recovery. Reviewed browser logs preserve these identities. |
 | 6 | Each remote participant has an avatar follow action and role/idle text; own row shows You. (06-02) | ✓ VERIFIED | Participants.tsx:62–72,97–138; AccountMenu owns the single You avatar. @06-06-01 E1 populated passes; latest accepted avatar-only amendment governs presentation. |
@@ -100,10 +116,10 @@ Evidence shorthand: source basenames identify their complete paths in the artifa
 | 38 | E4 long-text: Status names expose full accessible text; notices and actions wrap with expanding height. (06-06) | ✓ VERIFIED | PresentationControls.tsx:49–65 provides complete status/tooltip and wrapping actions. E4 long-text passes. |
 | 39 | E5 long-text: Status names expose full accessible text; notices and actions wrap with expanding height. (06-06) | ✓ VERIFIED | Neutral end/recovery notice clears active name; E5 long-text passes. |
 | 40 | FOLLOW-01 and D-01–D-14 have exact-candidate automated evidence or an explicitly unresolved acceptance item. (06-07) | ✓ VERIFIED | 06-ACCEPTANCE.md current disposition identifies product f69d677/test 47108b7, composed results and outstanding native scope; raw outputs corroborate current results. |
-| 41 | Actual supported-browser fullscreen, native exit, touch navigation and page zoom have separately recorded human evidence. (06-07) | ⚠ UNCERTAIN — WARNING | Human evidence covers prepared Chromium/macOS before final amendments. Exact-candidate native Firefox/Safari and final-delta human confirmation are unreported; physical touch applicability/outcome remains open. |
+| 41 | Actual supported-browser fullscreen, native exit, touch navigation and page zoom have separately recorded human evidence. (06-07) | PASSED (override) | Human evidence covers prepared Chromium/macOS before final amendments. Override: user accepted this scoped review plus final automated follow-up on 2026-10-21 and deferred remaining native browser/touch checks to 999.13; those observations remain unreported. |
 | 42 | Phase 5 backlogs 999.9–999.12 retain their deferred status and historical failures. (06-07) | ✓ VERIFIED | ROADMAP backlogs 999.9–999.12 and current acceptance retain deferred failures/unrun scope; no status mutation or Phase 5 matrix performed. |
 
-**Score:** 40/42 truths verified. Two UNCERTAIN warnings: historical collection timing and final native-platform acceptance. **Behavior-unverified: 0** — runtime transitions have behavioral test evidence; the remaining native review is an additional human/platform obligation. This score does not certify a final human review or a complete milestone.
+**Score:** 42/42, comprising 40 VERIFIED truths and 2 PASSED (override) truths. **Behavior-unverified: 0.** The two accepted exceptions carry explicit scope/provenance limits. Remaining native observations are unverified in backlog 999.13, and missing historical output remains unavailable. The score does not assert those checks passed or certify a complete milestone.
 
 ### Required Artifacts
 
@@ -175,13 +191,13 @@ Browser results establish tested engine behavior, with actual fullscreen disting
 
 ### Probe Execution
 
-No executable shell probe is declared by this feature phase. The “unclassified — review manually” FOLLOW-01 fallback is a missing classification descriptor, not a runnable probe path. The verifier explicitly disposes it in [COVERAGE.md](COVERAGE.md) (final fallback/prohibition disposition) as behavioral follow/detach plus native human acceptance. Classification is resolved; FOLLOW-01 remains pending its human gate. No fabricated probe PASS is asserted.
+No executable shell probe is declared by this feature phase. The “unclassified — review manually” FOLLOW-01 fallback is a missing classification descriptor, not a runnable probe path. The verifier explicitly disposes it in [COVERAGE.md](COVERAGE.md) (final fallback/prohibition disposition) as behavioral follow/detach plus native human acceptance. Classification is resolved; FOLLOW-01 is accepted within the explicitly amended scope, with native follow-up in 999.13. No fabricated probe PASS is asserted.
 
 ### Requirements Coverage
 
 | Requirement | Source plans | Description | Status | Evidence |
 |---|---|---|---|---|
-| FOLLOW-01 | 06-01 through 06-07 | Follow viewport; leave to independent navigation | NEEDS HUMAN for final acceptance; automated behavior verified | Both roadmap truths, D-01–D-14 tests and source links; final native gate remains |
+| FOLLOW-01 | 06-01 through 06-07 | Follow viewport; leave to independent navigation | SATISFIED within explicit scoped acceptance; two overrides retained | Both roadmap truths, D-01–D-14 tests/source links and explicit user closure; remaining native checks deferred to 999.13 |
 | Orphaned requirements | REQUIREMENTS phase mapping | Additional IDs assigned to Phase 6 | None | Only FOLLOW-01 maps to Phase 6 and every plan declares it |
 
 ### Decision Coverage
@@ -203,8 +219,8 @@ No unreferenced TBD/FIXME/XXX marker was found in the committed Phase 6 source/t
 
 | Finding | Severity | Disposition |
 |---|---|---|
-| Required native platform/exact-candidate review incomplete | WARNING | Human gate below |
-| Original Wave 0 collection timing lacks retained raw output | WARNING | Historical provenance decision; completed implementation remains intact |
+| Remaining native platform/exact-candidate observations | Accepted deferral | User accepted scoped review and automated follow-up; backlog 999.13 remains unverified |
+| Original Wave 0 collection timing lacks retained raw output | Accepted historical limitation | Explicit user override; original timing remains uncorroborated |
 | Original WebKit metadata-request console error cause unproven | WARNING | Preserve failed run and passing unchanged/strengthened follow-ups; no claim of explained root cause |
 | Disabled camera action explanation; tooltip placement/dismissal; idle contrast; 10px follower count | WARNING/advisory | Five Phase 6 recommendations retained from UI review; no task-blocking defect established |
 | Inherited global-header Share clipping | Retained prior-phase warning | User-deferred Phase 5 overflow scope; not reopened |
@@ -213,23 +229,23 @@ No unreferenced TBD/FIXME/XXX marker was found in the committed Phase 6 source/t
 
 ### Human Verification Required
 
-1. **Final native candidate and supported platforms.** Review the final product candidate using the existing synthetic Owner/Editor/Viewer flow: Start/Join; presenter navigation/live edits; Stop/Leave/native Escape with retained view; deliberate navigation; native 200% zoom and focus; canceled enrollment and reachable truthful exit recovery. Record outcomes in each supported native browser, including native Firefox/Safari, or explicitly disposition any supported-platform scope change. Confirm the requested compact-avatar and successful-exit amendments on the final candidate. Existing Chromium/macOS results remain accepted at their original scope; a broad repeat of already accepted product decisions is unnecessary. Physical trackpad is proven. Record physical-touch applicability/outcome or an explicit scope disposition; absence of that observation is not a failed behavior.
+None remains active for Phase 6 after the explicit user decision. The prior requested decisions are retained as the two frontmatter overrides. Both descriptor-less participation prohibitions remain human-confirmed.
 
-   **Expected:** Real native interaction satisfies the approved control/viewport contract, and unsupported/unrun cases are recorded faithfully.
-   **Why human:** Plan 06-07-02 explicitly requires native observation on the exact candidate; automated engine and injected API passes cannot provide it.
+### Deferred Native Evidence and Accepted Historical Limit
 
-2. **Historical Wave 0 provenance.** Provide retained original collection/RED output, if available, or explicitly accept that the timing claim cannot be corroborated. Git establishes test-first ordering and current passing runner output establishes executable collection.
+Backlog **999.13** retains native Firefox/Safari, remaining physical-touch coverage and final-candidate native observations. Prepared Chromium/macOS fullscreen, physical-trackpad, zoom/focus and deliberate-participation observations retain their original scope. The user accepted final amendments and lifecycle repairs through their automated follow-up; no new human observation of those commits is asserted.
 
-   **Expected:** A recorded evidence/disposition decision, without rewriting historical results or reopening implementation solely for unavailable output.
-   **Why human:** Present-day runs cannot establish an earlier execution timestamp. The orchestrator confirms no additional independently preserved output is available in this verification context.
+Original Wave 0 collection/RED output remains unavailable. Git establishes test-first ordering, and current runner output establishes executable collection. The user accepted the historical timing limitation explicitly; it is recorded as an override rather than relabeled as verified historical execution.
 
-The two descriptor-less prohibitions have already received explicit user confirmation; they require no repeated product-decision approval. Their current implementation/tests were inspected, and the original human platform/candidate scope remains preserved.
+### Advisory (New Scope, Unevidenced)
+
+None added during this bounded acceptance amendment. Previously retained UI recommendations, unexplained original WebKit console failure, and Phase 5 deferrals keep their established scope.
 
 ### Final Disposition
 
-**human_needed**, with zero established implementation blockers. Core follow/presentation/independent-navigation behavior is verified within the bounded source and automated evidence. Final Phase 6 acceptance remains open under 06-07's native gate; the historical provenance warning also requires explicit disposition.
+**passed**, with **42/42 including two accepted overrides** and zero active implementation or human-acceptance blockers. The unchanged implementation and established behavioral evidence support the goal within the user's explicit amended scope.
 
-Later roadmap phases do not specifically cover these remaining Phase 6 acceptance obligations, so none are moved into deferred closure. Phase 5 backlogs 999.9–999.12 retain their existing user-approved deferrals and failures. The intentionally absent 06-07 summary is consistent with its output gate. This verification does not close Phase 6, create that summary, start Phase 7, or commit changes.
+[06-07-SUMMARY.md](06-07-SUMMARY.md) (completed scoped acceptance and retained deferrals) now exists consistently with the resolved checkpoint. Remaining native checks are tracked in 999.13; Phase 5 backlogs 999.9–999.12 remain deferred. This verifier updates only the verification/disposition artifacts, makes no commit, and leaves Phase 7 execution to the orchestrator.
 
 ---
 _Verifier: gsd-verifier_

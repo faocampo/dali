@@ -1,31 +1,32 @@
 ---
 gsd_state_version: "1.0"
-current_plan: 7
-status: awaiting_human_verification
-stopped_at: Phase 6 verified with human_needed; final native/platform scope and historical provenance await disposition
-last_updated: "2026-10-21T03:20:48.936117+00:00"
+current_plan: Not started
+status: discussing
+stopped_at: Phase 6 accepted with recorded deferrals; Phase 7 discussion area 1 awaiting user choices
+last_updated: "2026-10-21T03:45:37.736764+00:00"
 last_activity: 2026-10-21
-state_head: 47108b78c73d59c9fae4b5505739e32149976ea0
+last_activity_desc: Phase 6 closed; Phase 7 Entity Comments discussion started
+state_head: 2dca93ae346fb9bf9014b2c30f69b6f06d761a59
 progress:
   total_phases: 13
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 59
-  completed_plans: 57
-  percent: 31
-current_phase: 06
-current_phase_name: Follow Me
+  completed_plans: 58
+  percent: 38
+current_phase: 07
+current_phase_name: Entity Comments
 ---
 
 # Project State
 
 ## Project Reference
 
-See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-07).
+See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-21).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** The user passed the four native review groups in prepared Chromium windows on macOS and confirmed both participation prohibitions. The two requested UI amendments are implemented: avatar-only participant controls with conditional overflow, and removal of the stale successful-exit notice with stable invitation alignment. Independent review CR-01–CR-03 is resolved. Product candidate `f69d677`, test amendment `47108b7`: both typechecks, 66 focused client tests, 87 scoped server tests, 63 broad Chromium scenarios and affected confirmations pass; Firefox/WebKit each have 46 compatible scenarios with composed passing evidence. Initial failures, the unproven original WebKit metadata-request error, and non-Chromium synthetic touch exclusions remain recorded. The independent verifier reports `human_needed`: 40/42 must-haves verified, no established implementation blocker. Remaining judgments cover exact-candidate native/platform acceptance and unavailable original Wave 0 collection output; native Firefox/Safari human results are unreported. The human review predates the final amendments. See [06-acceptance-polish.md](debug/06-acceptance-polish.md) (repairs and precise retained results) and [06-ACCEPTANCE.md](phases/06-follow-me/06-ACCEPTANCE.md) (scoped native review and composed evidence).
+**Current focus:** Phase 7 — Entity Comments. Phase 6 is complete within the user-accepted scope: prepared Chromium/macOS review plus final automated follow-up. The final verifier passes 42/42 including two explicit acceptance overrides, with 40 evidence-supported truths. Remaining native browser/touch checks are backlog 999.13; the original early collection log remains unavailable. The user authorized advancing to Phase 7. Discussion area 1 covers comment entry points, eligible entities, thread-panel placement and canvas markers; its recommendations await user choices. See [06-07-SUMMARY.md](phases/06-follow-me/06-07-SUMMARY.md) (completion and retained limitations) and [06-VERIFICATION.md](phases/06-follow-me/06-VERIFICATION.md) (fresh scoped verdict).
 
-**Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. Next action is checkpoint disposition; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
+**Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
 Plan 05-06 is complete with Chromium 20/20, Firefox/WebKit 40/40, client 304/304, targeted server 21/21 and both typechecks. User accepted native 200% zoom on 2026-10-08 and authorized Plan 05-07. See [05-06-SUMMARY.md](phases/05-real-time-collaborative-editing/05-06-SUMMARY.md) (implementation and acceptance evidence). Phase 5 remains open.
 
@@ -35,15 +36,15 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 7
-Total Plans in Phase: 7
+Current Plan: Not started
+Total Plans in Phase: 0 (discussion in progress)
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
-Current prerequisites: Phases 01–04 canonical verification passed.
-Next implementation: 06 — Follow Me, plan 06-07.
-Status: in_progress
-Progress: 4/13 phases accepted ([███░░░░░░░] 31%); Phase 01–04 freshness passed; 51/52 currently planned plans dispositioned ([██████████████████░░] 96%); eight of nine Phase 5 plans verified.
+Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
+Next phase: 07 — Entity Comments; discuss, then research and plan.
+Status: Discussing
+Progress: 5/13 phases accepted (38%); 58/59 existing plans have completion summaries. Eight of nine Phase 5 plans are complete; its remaining acceptance stays deferred.
 
 ## Historical prerequisite verification
 
@@ -53,7 +54,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 
 **Velocity:**
 
-- Total plans with completion summaries: 51
+- Total plans with completion summaries: 58
 - Average duration: —
 - Total execution time: not consistently recorded across sessions.
 
@@ -66,11 +67,12 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | 02 | 9 | - | - |
 | 03 | 12 | - | - |
 | 4 | 17 | - | - |
+| 6 | 7 | - | - |
 
 **Recent Trend:**
 
-- Last 5 plans: 04-06, 04-09, 04-14, 04-07, 04-08
-- Trend: Phase 3 accepted; Phase 4 has verified restart durability, epoch fencing, reconstructable local capture, backup publication, authorized recovery, scheduled retention, freshness admission, current save coverage and selected fresh-target restore with native cold access; remaining plans execute sequentially in dependency order.
+- Last 5 plans: 06-03, 06-04, 06-05, 06-06, 06-07
+- Trend: Phase 6 accepted with retained native-platform and provenance limitations. Phase 7 Entity Comments discussion has begun; Phase 5 deferrals remain unchanged.
 
 **Per-Plan Metrics:**
 
@@ -125,7 +127,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 
 See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) and [REQUIREMENTS.md](REQUIREMENTS.md) (42 approved requirements and acceptance obligations).
 
-- Deliver the 13 phases sequentially; next research and plan the approved Phase 4 durability, recovery, Kubernetes deployment and backup/restore decisions.
+- Deliver the approved phases sequentially, respecting explicit user-authorized deferrals. Phase 6 is accepted; next discuss, research and plan Phase 7 Entity Comments.
 - Actual-provider acceptance is deferred to 999.4; spoken assistive-technology acceptance is deferred to 999.3. Neither is claimed as tested.
 - Creators retain Owner privileges on existing boards. System Viewers remain read-only on shared boards and cannot create boards/imports. Owner/Editor copies are privately owned by the copier.
 - Library Import accepts a Dalí archive by picker or drop and creates a new private canvas; optional Copy local boards was removed by user request.
@@ -154,24 +156,26 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 - [Phase 04]: Present active authorized Viewers as Read only while preserving coordinator write isolation; scope Save details and local previews to the current account, board and generation.
 - [Phase 04]: Title intent uses scoped journal metadata and exact operation receipts; title replay failures retain visible intent independently of document hydration.
 - [Phase 04]: Failed or stalled in-app leaving requires Stay or explicit Leave; browser-controlled warnings are conditional and recovery data remains preserved where possible.
-- [Phase 06]: Wave 0 records 29 named RED contracts and 37 browser inventory cases; FOLLOW-01 and native acceptance remain open.
+- [Phase 06]: Wave 0 records 29 named RED contracts and 37 browser inventory cases; the user accepted missing original collection output as a historical limitation at closure.
 - [Phase 06]: Expose pending live camera sessions and reserve Follow status space; native dispatcher observers detach before camera deltas.
 - [Phase 06]: Live follow connections retain server-only original session and effective role bindings; outgoing snapshots retire changed authority before camera delivery.
 - [Phase 06]: Render compact presentation controls directly inside the mounted fullscreen root; use the reserved header status area for invitations to preserve independent viewport dimensions.
 - [Phase 06]: Join and Leave carry exact attempt identity; stale enrollment cleanup cannot remove a successor.
 - [Phase 06]: Readable role changes replace the runtime before protected live snapshot delivery.
 - [Phase 06]: Share a measured reserved strip for independently wrapping ordinary-follow and presentation invitation groups.
-- [Phase 06]: Keep terminal presentation copy in the controller through asynchronous browser exit.
+- [Phase 06]: Keep necessary exit recovery controls reachable; successful exit clears stale notices and retains invitation alignment.
+- [Phase 06]: Scoped Chromium/macOS human review plus final automated follow-up is accepted; remaining native checks are deferred to 999.13.
+- [Phase 07]: Carry existing board-role and read-only protections into comment discussion; proposed interaction choices remain unapproved until answered.
 
 ### Pending Todos
 
-- Refresh prerequisite verification for Phase 04, then finish 05-06 through 05-09 sequentially.
+- Resolve Phase 7 comment discussion, then prepare its design contract and checked implementation plans. Phase 5 acceptance remains parked.
 - Preserve the distinction between engineering acceptance and actual-provider, storage and native UI follow-ups in [the internal release runbook](../docs/internal-release.md).
 
 ### Blockers/Concerns
 
 - No remaining Phase 3 blocker within approved scope. Real-provider and spoken assistive-technology acceptance have explicit backlog follow-ups.
-- Cross-browser/service-restart durability, deployment and backup/restore require Phase 4 evidence. Simultaneous collaboration and reconnect convergence require Phase 5 evidence.
+- Phase 4 durability/deployment acceptance retains its recorded limits. Full Phase 5 collaboration/load acceptance remains deferred in 999.9–999.12; Phase 6 native-platform follow-up is 999.13.
 - Resolved 04-13 prerequisite: operator reported ready; elevated rechecks confirmed Docker server 29.6.2 and pinned package provenance. Production packaging execution resumed.
 - Local Kubernetes deployment smoke passed; storage/capacity validation deferred to backlog 999.6; production ingress remains separately tracked in WINDOWS entry 18.
 - 04-15-02 local API recovery passed; independent storage/capacity validation deferred to backlog 999.6 (WINDOWS 20 waived), and cold read-only native rendering is fixed with six passing browser scenarios (WINDOWS 22). Task 3 passes Chromium/Firefox/WebKit; WINDOWS 21 is fixed.
@@ -185,12 +189,12 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ## Session Continuity
 
-**Resume file:** .planning/phases/06-follow-me/06-ACCEPTANCE.md
+**Resume file:** [07-DISCUSSION.md](phases/07-entity-comments/07-DISCUSSION.md) (unaccepted proposals and discussion position).
 
-Last session: 2026-10-20T14:55:00.843Z
-Stopped at: 06-07 automated composition recorded; synthetic review ready; blocking-human native acceptance pending
+Last session: 2026-10-21T03:45:37.736764+00:00
+Stopped at: Phase 6 complete; Phase 7 discussion area 1 awaiting user choices
 Handoff file: [HANDOFF.md](../HANDOFF.md)
-Next action: Record explicit native human observations and disposition for 06-07-02. Do not create the completion summary or close FOLLOW-01 before the gate is satisfied. Phase 5 acceptance remains deferred in backlogs 999.9–999.12.
+Next action: Continue Phase 7 smart discussion after the user answers area 1. Do not lock a CONTEXT.md or start implementation before its product decisions and plans are established. Preserve Phase 5 backlogs 999.9–999.12 and Phase 6 backlog 999.13.
 
 ## Phase 1 verification outcome
 
@@ -202,7 +206,7 @@ Complete: nine plans, four requirements (MIND-01 through MIND-04), five accepted
 
 ### Quick Tasks Completed
 
-Last activity: 2026-10-20
+Last activity: 2026-10-21 — Phase 6 closed; Phase 7 discussion started under explicit user authorization
 
 | # | Description | Date | Commit | Status | Directory |
 | --- | ------------- | ------ | -------- | -------- | ----------- |
@@ -332,3 +336,9 @@ The user requested parking the text-shape measurement failure and continuing wit
 | Phase | State | Resume |
 |-------|-------|--------|
 | 05 | verification_deferred_gaps | $gsd-execute-phase 5 (backlogs 999.9–999.12) |
+
+## User-authorized advance to Phase 7 — 2026-10-21
+
+The user accepted the scoped Phase 6 review and automated follow-up, deferred remaining native browser/touch checks to 999.13, accepted the historical collection-log limitation, and authorized Phase 7. The completion helper initially selected incomplete Phase 5; that derived route is superseded by the preserved Phase 5 deferral and this direct user instruction. Phase 6 has seven completion summaries and a fresh passed verifier. COMMENT-01 remains pending.
+
+The completion scanner reported three command strings from earlier Phase 6 summaries as missing file paths. These are test-command labels, not missing implementation files; the verifier already inspected the real test paths. No additional runtime evidence is inferred.

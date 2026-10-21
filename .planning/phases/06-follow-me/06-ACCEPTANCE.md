@@ -1,16 +1,24 @@
 ---
 phase: 06-follow-me
-status: awaiting-native-platform-disposition
+status: accepted-with-recorded-deferrals
 candidate: 47108b7
 product_candidate: f69d677
 test_candidate: 47108b7
 requirement: FOLLOW-01
-human_acceptance: passed-chromium-macos
+human_acceptance: accepted-scoped-review-and-automated-follow-up
 ---
 
 # Phase 6 acceptance evidence
 
-The user accepted the native review in prepared Chromium windows on macOS. The final two UI amendments and additional lifecycle repairs are implemented and have passing composed automated evidence across all three engines. Final phase disposition remains subject to the native-platform boundary. Native Firefox/Safari human outcomes remain unreported.
+The user accepted the native review in prepared Chromium windows on macOS. The final two UI amendments and additional lifecycle repairs are implemented and have passing composed automated evidence across all three engines. The user accepted this scope on 2026-10-21 and authorized Phase 7; remaining native browser/touch coverage is tracked in backlog 999.13. Native Firefox/Safari human outcomes remain unreported.
+
+## User closure decision — 2026-10-21
+
+The user explicitly accepted the scoped prepared-Chromium/macOS human review together with the final automated follow-up, deferred remaining native browser/touch checks, accepted the unavailable original early test-discovery log as a historical evidence limitation, and authorized continuing to Phase 7.
+
+This closes active Phase 6 acceptance on product `f69d677` with test follow-up `47108b7`. The final amendments are accepted through their recorded automated checks; no new human observation of those commits is asserted. Native Firefox/Safari and remaining physical-touch coverage stay unverified in backlog 999.13. The missing original Wave 0 collection/RED output remains unavailable; test-first commits and current collected behavior evidence are preserved, and this historical claim is not relabeled as proved.
+
+This explicit scope amendment supersedes the earlier blocking native-platform/provenance disposition for active Phase 6 completion. Both participation prohibitions remain human-confirmed. Prior failures, the unproven original WebKit metadata-request console error, UI advisories and Phase 5 backlogs 999.9–999.12 retain their recorded scope.
 
 ## Human review — 2026-10-20
 

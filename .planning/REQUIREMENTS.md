@@ -44,7 +44,7 @@ Initial release includes the capabilities below. Delivery proceeds through small
 
 ### Facilitation
 
-- [ ] **FOLLOW-01**: Participants can follow a presenter's viewport and leave following to navigate independently.
+- [x] **FOLLOW-01**: Participants can follow a presenter's viewport and leave following to navigate independently.
 - [ ] **COMMENT-01**: Authorized participants can add and read persistent user comments attached to a specific canvas entity, following the entity-anchored interaction described by the user with Miro as a reference.
 - [ ] **TIMER-01**: A facilitator can run a shared timer whose remaining time stays consistent for participants, including those who refresh or join late.
 - [ ] **VOTE-01**: A facilitator can choose eligible cards and invite participants to a voting session.
@@ -148,7 +148,7 @@ The phase allocation below is approved in [ROADMAP.md](ROADMAP.md) (sequential M
 | MIND-03 | Phase 2 | Complete |
 | MIND-04 | Phase 2 | Complete |
 | MIND-05 | Phase 5 | Pending |
-| FOLLOW-01 | Phase 6 | Pending |
+| FOLLOW-01 | Phase 6 | Complete |
 | COMMENT-01 | Phase 7 | Pending |
 | TIMER-01 | Phase 8 | Pending |
 | VOTE-01 | Phase 9 | Pending |
@@ -190,5 +190,6 @@ User scope decisions supersede earlier research proposals, particularly the defe
 
 **Phase 4 acceptance (2026-09-29):** User accepted Phase 4 as validated on 2026-09-29 and explicitly deferred the remaining WebKit Save Details runtime-error fix to backlog 999.7. The observed full run remains 2,051/2,052 passed, one failed, zero skips/retries; this is acceptance with an explicit exception. Independent storage/capacity remains deferred to 999.6.
 
-
 **Approved load-validation deferral (2026-10-16):** The remaining high-concurrency collaboration stability and cross-browser load checks are parked in backlog 999.9 by user direction. Local resource contention is suspected, not established. Preserve existing failures and the earlier complete Chromium pass. Continue ordinary functional/UI acceptance; no full 20-user cross-browser or whole-phase validation is asserted by this disposition.
+
+**Phase 6 scoped acceptance (2026-10-21):** The user accepted the prepared Chromium/macOS review and final automated follow-up for FOLLOW-01, accepted the missing original early test-discovery log as a historical limitation, and authorized advancing to Phase 7. Remaining native browser/touch checks are explicitly deferred to backlog 999.13. This scope does not imply native Firefox/Safari or physical-touch validation, or completion of deferred Phase 5 acceptance.

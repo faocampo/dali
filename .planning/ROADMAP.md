@@ -21,7 +21,7 @@ All 42 v1 requirements are approved; the phase allocation and order below are us
 - [x] **Phase 3: Okta and Board Access** - Sign in, discover authorized boards, and manage owner/editor/viewer access. (completed 2026-09-25)
 - [x] **Phase 4: Durable Boards and Recovery** - Reopen saved work across browsers and service restarts, and deploy, back up, and restore it.
 - [ ] **Phase 5: Real-Time Collaborative Editing** - Coedit with presence, personal undo, safe reconnect, and active access revocation.
-- [ ] **Phase 6: Follow Me** - Follow a presenter's viewport and return to independent navigation.
+- [x] **Phase 6: Follow Me** - Follow a presenter's viewport and return to independent navigation. (completed 2026-10-21)
 - [ ] **Phase 7: Entity Comments** - Keep persistent discussion attached to specific canvas entities.
 - [ ] **Phase 8: Shared Timer** - Run a timer that remains consistent across participants, refreshes, and late joins.
 - [ ] **Phase 9: Voting** - Invite participants to vote on selected cards with individual allowances and reveal results.
@@ -371,7 +371,9 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 - [x] 06-06-PLAN.md — Compact controls and UI states
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 06-07-PLAN.md — Bounded regression and native acceptance
+- [x] 06-07-PLAN.md — Bounded regression and native acceptance
+
+**Scoped acceptance (2026-10-21):** The user accepted the Chromium/macOS review and final automated follow-up, accepted the historical collection-log limitation, and authorized Phase 7. Remaining native browser/touch checks are deferred to 999.13; their outcomes remain unverified.
 
 **UI hint**: yes
 
@@ -521,7 +523,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 3. Okta and Board Access | 12/12 | Complete    | 2026-09-25 |
 | 4. Durable Boards and Recovery | 17/17 | Complete    | 2026-09-29 |
 | 5. Real-Time Collaborative Editing | 7/9 | In progress | - |
-| 6. Follow Me | 6/7 | In Progress | - |
+| 6. Follow Me | 7/7 | Complete    | 2026-10-21 |
 | 7. Entity Comments | 0/TBD | Not started | - |
 | 8. Shared Timer | 0/TBD | Not started | - |
 | 9. Voting | 0/TBD | Not started | - |
@@ -697,6 +699,20 @@ Plans:
 **Disposition:** User explicitly requested moving to the next phase with the current failure parked. Phase 5 remains verification-deferred, without a full pass or human acceptance claim.
 **Evidence:** 623 distinct ordinary cases passed; one observed unresolved failure is tracked in 999.11; 2,063 selected cases were not run. High-concurrency and viewport follow-ups remain 999.9 and 999.10. Earlier unit/static and focused-browser passes retain their revision scopes.
 **Acceptance:** Reconcile exact test identities and current source, execute the remaining applicable cases, refresh changed coverage, resolve or explicitly disposition failures, and obtain human phase acceptance. Resume with `$gsd-execute-phase 5`; do not fabricate a completed 05-09 summary.
+
+Plans:
+- [ ] TBD (promote with $gsd-review-backlog when ready)
+
+### Phase 999.13: Follow Me native browser and touch validation (BACKLOG)
+
+**Goal:** Complete remaining native-platform observations for Follow Me and presentation on the then-current candidate.
+**Requirements:** Deferred native-browser/device sampling for FOLLOW-01.
+**Plans:** 0 plans
+**Disposition:** On 2026-10-21 the user accepted Phase 6's scoped prepared-Chromium/macOS human review and final automated follow-up, deferred remaining native browser/touch checks, and authorized Phase 7. Original historical collection-log unavailability is an accepted evidence limitation, not a claim of recovered proof.
+**Evidence:** [06-ACCEPTANCE.md](phases/06-follow-me/06-ACCEPTANCE.md) (direct human outcomes, final candidate, composed automated runs and original failures). Native Chromium/macOS trackpad, 200% page zoom, fullscreen controls and participation judgments passed before the final amendments; the user accepted the automated amendment checks. Native Firefox/Safari and remaining physical-touch observations remain unreported. Two synthetic CDP touch cases per non-Chromium engine remain excluded.
+**Resume trigger:** Explicit native-platform validation with supported browsers and applicable physical input devices available.
+**Acceptance:** Record exact candidate/browser/OS and actual Start/Join fullscreen, controls/Escape, retained view, physical pan/pinch, 200% native zoom, focus/tooltips, truthful exit recovery and explicit re-entry. Mark unsupported or unrun cases explicitly. Preserve previously accepted outcomes and failures; automation alone does not prove native OS interaction.
+**Scope:** This follow-up is excluded from active Phase 6 acceptance and does not reopen the accepted implementation or Phase 5 deferrals.
 
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)

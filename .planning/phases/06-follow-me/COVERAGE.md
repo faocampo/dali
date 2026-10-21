@@ -128,3 +128,15 @@ Both descriptor-less prohibitions have **explicit human-confirmed disposition**,
 The verifier also retains a historical provenance WARNING: Git establishes test-first commits and current runner evidence establishes collection, but original Wave 0 collection/RED output is unavailable to this verification. The exact claim that every file was collected before production is therefore UNCERTAIN. This does not reopen completed implementation; the remaining choice is to supply original evidence or explicitly accept the historical evidence limitation.
 
 See [06-VERIFICATION.md](06-VERIFICATION.md) (goal-backward truth, wiring, evidence and remaining-gate report). Phase 5 backlogs 999.9–999.12 retain their user-deferred status and historical failures.
+
+## User closure decision — 2026-10-21
+
+The user explicitly accepted the scoped prepared-Chromium/macOS human review together with the final automated follow-up, deferred remaining native browser/touch checks, accepted the unavailable original early test-discovery log as a historical evidence limitation, and authorized continuing to Phase 7.
+
+This closes active Phase 6 acceptance on product `f69d677` with test follow-up `47108b7`. The final amendments are accepted through their recorded automated checks; no new human observation of those commits is asserted. Native Firefox/Safari and remaining physical-touch coverage stay unverified in backlog 999.13. The missing original Wave 0 collection/RED output remains unavailable; test-first commits and current collected behavior evidence are preserved, and this historical claim is not relabeled as proved.
+
+This explicit scope amendment supersedes the earlier blocking native-platform/provenance disposition for active Phase 6 completion. Both participation prohibitions remain human-confirmed. Prior failures, the unproven original WebKit metadata-request console error, UI advisories and Phase 5 backlogs 999.9–999.12 retain their recorded scope.
+
+## Verifier acceptance-amendment disposition — 2026-10-21
+
+The final verifier applies the user's explicit acceptance to the two prior UNCERTAIN truths as **PASSED (override)**: native-platform breadth is deferred to 999.13, and unavailable original Wave 0 collection output is an accepted historical limitation. Active Phase 6 verification is **passed: 42/42 including 2 accepted overrides**, with no remaining active human gate. Forty truths retain their established code/behavior evidence. The deferred native checks remain unverified and original historical logs remain unavailable. Product `f69d677` and test `47108b7` are unchanged; this amendment adds acceptance disposition, not new runtime evidence. See [06-VERIFICATION.md](06-VERIFICATION.md) (amended verdict, overrides and refreshed covered-input fingerprint).
