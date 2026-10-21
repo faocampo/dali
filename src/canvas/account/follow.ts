@@ -97,19 +97,21 @@ function createSession(options: Options) {
     } else ++intentSequence;
   };
   const start = (next: Target) => {
-    if (!valid()) return;
+    if (!valid()) return Promise.resolve(false);
     target = next; accepted = false; latest = undefined; applied = ''; queued = false; state();
     const { sequence, promise } = command(next.connectionId);
     const activate = () => {
-      if (!valid() || sequence !== intentSequence || target !== next) return;
+      if (!valid() || sequence !== intentSequence || target !== next) return false;
       accepted = true;
       if (next.camera) apply(next.camera);
+      return true;
     };
-    if (promise) void promise.then(activate).catch(() => {
-      if (!valid() || sequence !== intentSequence) return;
+    if (promise) return promise.then(activate).catch(() => {
+      if (!valid() || sequence !== intentSequence) return false;
       stop("This participant's view is unavailable. Try following them again.");
+      return false;
     });
-    else activate();
+    return Promise.resolve(activate());
   };
   const refresh = (people: PresenceParticipant[]) => {
     if (!valid() || !target) return;

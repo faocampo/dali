@@ -77,16 +77,14 @@ test('@05-09-01 compact participant roster preserves keyboard focus with reduced
     await seedCollaborationShapes(owner, service.database, board);
     await owner.setViewportSize({ width: 320, height: 700 }); await owner.emulateMedia({ reducedMotion: 'reduce' });
     await owner.goto(`/?board=${board}`); await expect(owner.locator('affine-edgeless-root')).toBeVisible();
-    const onlySelf = owner.getByRole('button', { name: 'People on this board: 1', exact: true });
-    await onlySelf.click(); await expect(owner.getByText('Only you are here.', { exact: true })).toBeVisible();
-    await owner.keyboard.press('Escape'); await expect(onlySelf).toBeFocused();
+    await expect(owner.getByRole('group', { name: 'Board participants: 1', exact: true })).toBeAttached();
+    await expect(owner.locator('.participants-avatars button')).toHaveCount(0);
     await editor.goto(`/?board=${board}`); await expect(editor.locator('affine-edgeless-root')).toBeVisible();
-    const trigger = owner.getByRole('button', { name: 'People on this board: 2', exact: true });
-    await trigger.focus(); await owner.keyboard.press('Enter');
-    const roster = owner.getByRole('dialog', { name: 'People on this board', exact: true });
-    await expect(roster).toContainText('Synthetic Editor'); await expect(roster).toContainText('You');
-    const box = await roster.boundingBox(); expect(box).not.toBeNull(); expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x + box!.width).toBeLessThanOrEqual(320);
-    await owner.keyboard.press('Escape'); await expect(trigger).toBeFocused();
+    const avatar = owner.getByRole('button', { name: 'Follow Synthetic Editor', exact: true });
+    await avatar.focus(); await expect(avatar).toBeFocused(); await avatar.hover();
+    await expect(avatar.getByRole('tooltip')).toContainText('Synthetic Editor');
+    const box = await avatar.getByRole('tooltip').boundingBox(); expect(box).not.toBeNull(); expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+    await expect(owner.getByRole('button', { name: /^People on this board/ })).toHaveCount(0);
     expect(actors.runtimeErrors).toEqual([]);
   } finally { await actors.close(); await service.close(); }
 });
@@ -123,7 +121,7 @@ test('@05-09-02 connection failure and held reconnect preserve readable status a
     await reconnect.evaluate(el => (el as HTMLButtonElement).click());
     expect(requests).toBe(1);
     release(); await expect(status).toHaveCount(0);
-    await expect(owner.getByRole('button', { name: 'People on this board: 1', exact: true })).toBeVisible();
+    await expect(owner.getByRole('group', { name: 'Board participants: 1', exact: true })).toBeAttached();
     expect(actors.runtimeErrors).toEqual([]);
   } finally { interrupt(); release(); await actors.close(); await service.close(); }
 });

@@ -8,6 +8,92 @@ function pending(signal?: AbortSignal | null) {
   return new Promise<Response>((_resolve, reject) => signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
 }
 describe('generation-scoped live snapshots', () => {
+  it('announces interrupted polling even when the request already invalidated authority', async () => {
+    const disconnected = vi.fn(), lost = vi.fn();
+    const request = vi.fn<typeof fetch>().mockImplementation(async url => {
+      if (String(url).endsWith('/connect')) return Response.json({ connectionId: 'original', revision: 3, epoch, root: update, content: update });
+      if (String(url).endsWith('/poll')) return Response.json({ code: 'ACCESS_DENIED' }, { status: 403 });
+      return Response.json({ acknowledged: true });
+    });
+    const live = new BoardLiveSource({ ...scope, fetch: request, onAuthorizationLost: lost });
+    try {
+      await live.start(() => {}, disconnected);
+      await vi.waitFor(() => expect(disconnected).toHaveBeenCalledOnce());
+      expect(lost).toHaveBeenCalledOnce(); expect(live.connectionState).toBe('disconnected');
+      expect(live.connected).toBe(false); expect(live.presenceState.state).toBe('error');
+    } finally { live.dispose(); }
+  });
+  for (const recovery of ['acknowledged-stop', 'successor-admission'] as const) it(`obsolete cleanup never interrupts ${recovery}`, async () => {
+    vi.useFakeTimers();
+    const disconnected = vi.fn();
+    const request = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/connect')) return Response.json({ connectionId: 'original', revision: 3, epoch, root: update, content: update });
+      if (String(url).endsWith('/presentation/cancel')) throw new Error('Synthetic interruption');
+      if (String(url).endsWith('/presentation/stop')) return Response.json({ claim: null });
+      if (String(url).endsWith('/presentation/start')) return Response.json({ claim: { boardId: 'board', presentationId: 'successor', ownerConnectionId: 'original', attemptId: JSON.parse(init!.body as string).attemptId, state: 'provisional' } });
+      if (String(url).endsWith('/disconnect')) return Response.json({ acknowledged: true });
+      return pending(init?.signal);
+    });
+    const live = new BoardLiveSource({ ...scope, fetch: request });
+    try {
+      await live.start(() => {}, disconnected);
+      const old = live.nextPresentationAttemptId(), cleanup = live.cancelPresentation(old);
+      await vi.advanceTimersByTimeAsync(1);
+      if (recovery === 'acknowledged-stop') await live.stopPresentation(old, 'old-presentation');
+      else await live.startPresentation(live.nextPresentationAttemptId());
+      await vi.advanceTimersByTimeAsync(5000); await cleanup;
+      expect(live.connected).toBe(true); expect(disconnected).not.toHaveBeenCalled();
+      expect(request.mock.calls.filter(([url]) => String(url).endsWith('/presentation/cancel'))).toHaveLength(1);
+      expect(request.mock.calls.filter(([url]) => String(url).endsWith('/disconnect'))).toHaveLength(0);
+    } finally { live.dispose(); vi.useRealTimers(); }
+  });
+  it('retries exact presentation cancellation while polls remain healthy', async () => {
+    vi.useFakeTimers();
+    let cancellations = 0; const bodies: unknown[] = [];
+    const request = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/connect')) return Response.json({ connectionId: 'original', revision: 3, epoch, root: update, content: update });
+      if (String(url).endsWith('/presentation/cancel')) {
+        bodies.push(JSON.parse(init!.body as string));
+        if (++cancellations < 3) throw new Error('Synthetic interruption');
+        return Response.json({ claim: null });
+      }
+      if (String(url).endsWith('/disconnect')) return Response.json({ acknowledged: true });
+      return pending(init?.signal);
+    });
+    const live = new BoardLiveSource({ ...scope, fetch: request });
+    try {
+      await live.start(() => {}, () => {});
+      const id = live.nextPresentationAttemptId(), cleanup = live.cancelPresentation(id);
+      await vi.advanceTimersByTimeAsync(1300); await cleanup;
+      expect(bodies).toEqual(Array.from({ length: 3 }, () => ({ connectionId: 'original', attemptId: id })));
+      expect(live.connected).toBe(true);
+      expect(live.nextPresentationAttemptId()).toMatch(/^ordered:2:/);
+    } finally { live.dispose(); vi.useRealTimers(); }
+  });
+  it('exhausted cleanup stops healthy polls and requires explicit safe reconnection', async () => {
+    vi.useFakeTimers();
+    const disconnected = vi.fn(), canReconnect = vi.fn(async () => false);
+    let pollAborted = false;
+    const request = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/connect')) return Response.json({ connectionId: 'original', revision: 3, epoch, root: update, content: update });
+      if (String(url).endsWith('/presentation/cancel')) throw new Error('Synthetic interruption');
+      if (String(url).endsWith('/disconnect')) return Response.json({ acknowledged: true });
+      init?.signal?.addEventListener('abort', () => { pollAborted = true; });
+      return pending(init?.signal);
+    });
+    const live = new BoardLiveSource({ ...scope, fetch: request, canReconnectLive: canReconnect });
+    try {
+      await live.start(() => {}, disconnected);
+      const cleanup = live.cancelPresentation(live.nextPresentationAttemptId());
+      await vi.advanceTimersByTimeAsync(4500); await cleanup;
+      expect(live.connected).toBe(false); expect(pollAborted).toBe(true); expect(disconnected).toHaveBeenCalledOnce();
+      expect(request.mock.calls.filter(([url]) => String(url).endsWith('/connect'))).toHaveLength(1);
+      expect(request.mock.calls.filter(([url]) => String(url).endsWith('/poll'))).toHaveLength(1);
+      await expect(live.reconnect()).rejects.toThrow('Local changes are pending');
+      expect(canReconnect).toHaveBeenCalledOnce();
+      expect(request.mock.calls.filter(([url]) => String(url).endsWith('/connect'))).toHaveLength(1);
+    } finally { live.dispose(); vi.useRealTimers(); }
+  });
   it('rejects malformed camera metadata before delivering names at an equal revision', async () => {
     let resolvePoll!: (response: Response) => void;
     const request = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {

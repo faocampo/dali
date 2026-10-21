@@ -100,7 +100,9 @@ export async function deferredLiveRequest(page: Page, suffix: string) {
 }
 export async function follow(page: Page, name: string) {
   const avatars = page.getByRole('button', { name: `Follow ${name}`, exact: true });
-  if (!await avatars.first().isVisible()) await page.getByRole('button', { name: /^People on this board:/ }).click();
+  const overflow = page.getByRole('button', { name: /^\d+ more participants$/ });
+  await expect.poll(async () => await avatars.first().isVisible() || await overflow.isVisible(), 'wait for the participant projection before choosing an avatar or overflow').toBe(true);
+  if (!await avatars.first().isVisible()) await overflow.click();
   const trigger = avatars.filter({ visible: true }).first();
   await expect(trigger, 'D-01 avatar follow capability').toBeVisible(); await trigger.click();
   await expect(page.getByRole('button', { name: 'Stop following', exact: true })).toBeFocused();

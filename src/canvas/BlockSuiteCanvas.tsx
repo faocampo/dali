@@ -73,6 +73,7 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
         const claim = kind === 'start' ? await live.startPresentation(attempt) : await live.joinPresentation(id!, attempt);
         if (!claim) throw new Error('Missing presentation'); return claim;
       },
+      nextAttemptId: () => live.nextPresentationAttemptId(),
       confirm: async (id, attempt) => { await live.confirmPresentation(attempt, id); },
       release: async (id, kind, attempt) => { if (kind === 'start') await live.stopPresentation(attempt!, id); else await live.leavePresentation(id, attempt); },
       cancelAttempt: async attempt => { await live.cancelPresentation(attempt); },
@@ -82,7 +83,7 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
         if (kind === 'join') {
           const person = live.presenceState.participants.find(person => person.cameraSessions.some(session => session.connectionId === claim.ownerConnectionId));
           const camera = person?.cameraSessions.find(session => session.connectionId === claim.ownerConnectionId)?.camera;
-          startFollowing({ connectionId: claim.ownerConnectionId, name: person?.name || 'Participant', accountId: person?.accountId, camera });
+          return startFollowing({ connectionId: claim.ownerConnectionId, name: person?.name || 'Participant', accountId: person?.accountId, camera });
         }
       },
       detached: stopFollowing,

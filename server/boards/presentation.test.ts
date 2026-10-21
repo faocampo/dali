@@ -27,6 +27,26 @@ async function setup() {
   return { registry, broker, roles, a, b, c, advance: (ms: number) => { now += ms; } };
 }
 describe('admission', () => {
+  it('supports 256 ordered sessions with bounded replay fencing and late cleanup isolation', async () => {
+    const h = await setup();
+    const id = (n: number) => `ordered:${n}:00000000-0000-4000-8000-000000000001`;
+    try {
+      for (let n = 1; n <= 256; n++) {
+        const claim = h.registry.start(h.a, id(n)); h.registry.confirm(h.a, id(n), claim.presentationId);
+        h.registry.join(h.c, claim.presentationId, id(n));
+        h.registry.cancel(h.c, id(n)); h.registry.stop(h.a, id(n), claim.presentationId);
+        expect(h.registry.delivery('board').enrollments).toEqual([]);
+      }
+      h.registry.cancel(h.a, id(257));
+      expect(() => h.registry.start(h.a, id(257))).toThrow('PRESENTATION_RETIRED');
+      const next = h.registry.start(h.a, id(258)); h.registry.confirm(h.a, id(258), next.presentationId);
+      h.registry.cancel(h.a, id(1)); h.registry.cancel(h.a, id(257));
+      expect(h.registry.snapshot('board')?.presentationId).toBe(next.presentationId);
+      expect(() => h.registry.start(h.a, id(1))).toThrow('PRESENTATION_RETIRED');
+      expect(() => h.registry.start(h.a, id(258).replace(/1$/, '2'))).toThrow('PRESENTATION_RETIRED');
+      expect(() => h.registry.start(h.a, 'legacy-replay')).toThrow('PRESENTATION_RETIRED');
+    } finally { h.registry.dispose(); }
+  });
   it('bounds retired attempt fences without evicting old cancellations', async () => {
     const h = await setup(); try {
       for (let n = 0; n < 64; n++) h.registry.cancel(h.a, `cancel-${n}`);
@@ -83,6 +103,7 @@ describe('authority', () => {
       expect(h.registry.delivery('board').enrollments.length).toBe(1);
       h.registry.leave(h.c, claim.presentationId, 'next-join');
       expect(h.registry.delivery('board').enrollments.length).toBe(0);
+      expect(() => h.registry.join(h.c, claim.presentationId, 'next-join')).toThrow('PRESENTATION_RETIRED');
     } finally { h.registry.dispose(); }
   });
   it('fresh delivery removes revoked enrollment even while its presenter remains eligible', async () => {

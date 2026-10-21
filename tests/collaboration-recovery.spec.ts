@@ -128,7 +128,7 @@ for (const scenario of ['disjoint', 'legacy', 'own-receipt', 'active', 'active-u
       // after the visible content is covered. Wait for that durable cleanup.
       await expect.poll(() => journalRows(owner)).toEqual([]);
       if (scenario === 'unchanged') {
-        await expect(owner.getByRole('button', { name: 'People on this board: 2', exact: true })).toBeVisible();
+        await expect(owner.getByRole('group', { name: 'Board participants: 2', exact: true })).toBeAttached();
         const released = owner.waitForResponse(response => response.url().endsWith('/live/release') && response.ok());
         await moveNativeShape(owner, second!, 25); await released;
         await expect.poll(() => shapeBounds(editor, second!)).toBe('[425,40,160,120]');

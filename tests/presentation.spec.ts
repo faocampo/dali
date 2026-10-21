@@ -18,14 +18,105 @@ async function holdAdmissionResponse(page: Page, action: 'start' | 'join') {
   return { arrived: ready, release, done };
 }
 
+test('review CR-01: failed Stop retries cleanup while polling stays healthy', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
+  try {
+    const { owner, editor, viewer } = h.pages;
+    await owner.getByRole('button', { name: 'Start presenting', exact: true }).click();
+    await viewer.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toBeVisible();
+    await owner.evaluate(() => {
+      const original = window.fetch.bind(window); let cancels = 0;
+      window.fetch = (input, init) => {
+        if (String(input).endsWith('/presentation/stop') || (String(input).endsWith('/presentation/cancel') && ++cancels <= 2))
+          return Promise.reject(new Error('Synthetic cleanup transport failure'));
+        return original(input, init);
+      };
+    });
+    const acknowledged = owner.waitForResponse(response => response.url().endsWith('/presentation/cancel') && response.status() === 200);
+    await owner.getByRole('button', { name: 'Stop presenting', exact: true }).click();
+    await expect.poll(() => fullscreen(owner)).toBe(false);
+    const cleanup = await acknowledged;
+    expect(cleanup.request().postDataJSON().attemptId).toMatch(/^ordered:1:/);
+    await expect.poll(() => fullscreen(viewer)).toBe(false);
+    await expect(editor.getByRole('button', { name: 'Start presenting', exact: true })).toBeEnabled();
+    await editor.getByRole('button', { name: 'Start presenting', exact: true }).click();
+    await expect(editor.getByRole('button', { name: 'Stop presenting', exact: true })).toBeVisible();
+    await expect(owner.getByText('Synthetic Editor is presenting', { exact: true })).toBeVisible();
+    await expect(viewer.getByRole('button', { name: 'Join', exact: true })).toBeVisible();
+    expect(await fullscreen(viewer)).toBe(false);
+  } finally { await h.close(); }
+});
+
+test('review CR-02: rejected camera admission rolls Join back before reporting Following', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!);
+  try {
+    const { owner, viewer } = h.pages;
+    await owner.getByRole('button', { name: 'Start presenting', exact: true }).click();
+    await expect(viewer.getByRole('button', { name: 'Join', exact: true })).toBeVisible();
+    const camera = await readNativeCamera(viewer);
+    await viewer.evaluate(() => {
+      const original = window.fetch.bind(window); let failed = false;
+      window.fetch = (input, init) => {
+        if (!failed && String(input).endsWith('/presence') && typeof init?.body === 'string' && JSON.parse(init.body).presence?.follow?.targetConnectionId) {
+          failed = true; return Promise.reject(new Error('Synthetic camera transport failure'));
+        }
+        return original(input, init);
+      };
+    });
+    const acknowledged = viewer.waitForResponse(response => response.url().endsWith('/presentation/cancel') && response.status() === 200);
+    await viewer.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(viewer.getByText('The presentation could not be joined. Check your connection and try again.', { exact: true })).toBeVisible();
+    await acknowledged;
+    await expect.poll(() => fullscreen(viewer)).toBe(false);
+    await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toHaveCount(0);
+    expect(await readNativeCamera(viewer)).toEqual(camera);
+    await viewer.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toBeVisible();
+    await setNativeCamera(owner, 990); await expectCameraCenter(viewer, 990);
+  } finally { await h.close(); }
+});
+
+test('native review: leaving clears exit notice and keeps the invitation aligned', async ({ browser, baseURL }, testInfo) => {
+  const h = await setupFollowBoard(browser, baseURL!);
+  try {
+    const { owner, viewer } = h.pages;
+    await owner.getByRole('button', { name: 'Start presenting', exact: true }).click();
+    const invitation = viewer.getByRole('group', { name: 'Presentation invitation', exact: true });
+    await expect(invitation).toBeVisible(); const before = (await invitation.boundingBox())!;
+    await viewer.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toBeVisible();
+    await viewer.evaluate(() => {
+      const original = document.exitFullscreen.bind(document);
+      (window as Window & { restoreExit?: () => void }).restoreExit = () => { document.exitFullscreen = original; };
+      document.exitFullscreen = async () => { throw new Error('Synthetic exit refusal'); };
+    });
+    await viewer.getByRole('button', { name: 'Leave presentation', exact: true }).click();
+    await expect(viewer.getByText('Full screen is still open.', { exact: true })).toBeVisible();
+    await viewer.evaluate(() => (window as Window & { restoreExit?: () => void }).restoreExit?.());
+    await viewer.getByRole('button', { name: 'Exit full screen', exact: true }).click();
+    await expect.poll(() => fullscreen(viewer)).toBe(false);
+    await expect(invitation).toBeVisible();
+    await expect(viewer.locator('.presentation-notice')).toHaveCount(0);
+    await expect(viewer.getByRole('button', { name: 'Join', exact: true })).toBeFocused();
+    const after = (await invitation.boundingBox())!;
+    expect(after.x).toBeCloseTo(before.x, 0); expect(after.y).toBeCloseTo(before.y, 0);
+    await viewer.screenshot({ path: testInfo.outputPath('clean-invitation.png') });
+    await viewer.getByRole('button', { name: 'Join', exact: true }).click();
+    await viewer.getByRole('button', { name: 'Leave presentation', exact: true }).click();
+    await expect.poll(() => fullscreen(viewer)).toBe(false);
+    await expect(viewer.locator('.presentation-notice')).toHaveCount(0);
+  } finally { await h.close(); }
+});
+
 test('@06-04-01 D-05 D-06 D-07 D-08 D-09 native Start and opt-in Viewer Join', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
   try {
     const { owner, editor, viewer } = h.pages;
     const independent = await readNativeCamera(viewer), independentEditor = await readNativeCamera(editor), revision = h.revision();
-    await viewer.getByRole('button', { name: 'People on this board: 3', exact: true }).click();
-    await expect(viewer.getByText('Owners and Editors can present. You can follow anyone or join a presentation.', { exact: true })).toBeVisible();
-    await viewer.keyboard.press('Escape'); const focus = await viewer.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    await expect(viewer.getByRole('button', { name: 'Start presenting', exact: true })).toHaveCount(0);
+    await viewer.getByRole('button', { name: 'Follow Synthetic Owner', exact: true }).focus();
+    const focus = await viewer.evaluate(() => document.activeElement?.getAttribute('aria-label'));
     await owner.getByRole('button', { name: 'Start presenting', exact: true }).click();
     await expect.poll(() => fullscreen(owner)).toBe(true);
     await expect(owner.getByRole('button', { name: 'Stop presenting', exact: true })).toBeVisible();
@@ -216,7 +307,7 @@ for (const state of presentationStates) test(`@06-06-02 ${state}${state === 'E3 
           if (state.startsWith('E5')) await owner.goto('/');
           else await leave.click();
           await expect(leave).toHaveCount(0);
-          await expect(viewer.getByText('Presentation participation ended. Use your browser\'s full screen control to exit.', { exact: true })).toBeVisible();
+          await expect(viewer.getByText(state.includes('loading') ? 'Leaving presentation…' : 'Full screen is still open.', { exact: true })).toBeVisible();
           await expect(viewer.getByRole('button', { name: 'Exit full screen', exact: true })).toBeVisible();
           expect(await fullscreen(viewer)).toBe(true);
         } else if (state.startsWith('E5')) {

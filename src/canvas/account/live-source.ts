@@ -25,6 +25,10 @@ function validParticipant(value: unknown): boolean {
 /** A connection belongs to exactly one runtime; recovery creates a fresh one. */
 export class BoardLiveSource {
   presentationState: PresentationSnapshot = { active: null, version: 0, enrollments: [] };
+  private presentationSequence = 0;
+  private presentationCleanups = new Map<string, { connection: string; completed: boolean; promise?: Promise<void> }>();
+  nextPresentationAttemptId() { return `ordered:${++this.presentationSequence}:${crypto.randomUUID()}`; }
+  private pollController?: AbortController;
   private presentationListeners = new Set<() => void>();
   subscribePresentation = (listener: () => void) => { this.presentationListeners.add(listener); return () => { this.presentationListeners.delete(listener); }; };
   private async presentationAction(action: string, body: Record<string, unknown>): Promise<PresentationClaim | null> {
@@ -35,6 +39,18 @@ export class BoardLiveSource {
     if (!this.connected || connection !== this.connectionId) throw new Error('Presentation response is stale');
     const claim = result.claim;
     if (claim !== null && (!object(claim) || !id(claim.presentationId) || !id(claim.ownerConnectionId) || !id(claim.attemptId) || claim.boardId !== this.options.boardId || !['active', 'provisional'].includes(claim.state as string))) throw new Error('Invalid presentation response');
+    if (action === 'stop' || action === 'leave') {
+      const cleanup = this.presentationCleanups.get(body.attemptId as string);
+      if (cleanup && cleanup.connection === connection) cleanup.completed = true;
+    }
+    if (claim && (action === 'start' || action === 'join')) {
+      const sequence = Number(String(body.attemptId).match(/^ordered:([1-9][0-9]*):/)?.[1]);
+      for (const [attemptId, cleanup] of this.presentationCleanups) {
+        const prior = Number(attemptId.match(/^ordered:([1-9][0-9]*):/)?.[1]);
+        // The server's high-water mark makes every older attempt obsolete.
+        if (cleanup.connection === connection && prior < sequence) cleanup.completed = true;
+      }
+    }
     return claim as PresentationClaim | null;
   }
   startPresentation(attemptId: string) { return this.presentationAction('start', { attemptId }); }
@@ -42,7 +58,37 @@ export class BoardLiveSource {
   joinPresentation(presentationId: string, attemptId?: string) { return this.presentationAction('join', { presentationId, ...(attemptId ? { attemptId } : {}) }); }
   leavePresentation(presentationId: string, attemptId?: string) { return this.presentationAction('leave', { presentationId, ...(attemptId ? { attemptId } : {}) }); }
   stopPresentation(attemptId: string, presentationId: string) { return this.presentationAction('stop', { attemptId, presentationId }); }
-  cancelPresentation(attemptId: string) { return this.presentationAction('cancel', { attemptId }); }
+  cancelPresentation(attemptId: string): Promise<void> {
+    const connection = this.connectionId;
+    if (!connection || !this.connected) return Promise.resolve();
+    const existing = this.presentationCleanups.get(attemptId);
+    if (existing?.connection === connection) return existing.promise!;
+    const cleanup = { connection, completed: false, promise: undefined as Promise<void> | undefined };
+    this.presentationCleanups.set(attemptId, cleanup);
+    cleanup.promise = this.retryPresentationCleanup(attemptId, cleanup).finally(() => {
+      if (this.presentationCleanups.get(attemptId) === cleanup) this.presentationCleanups.delete(attemptId);
+    });
+    return cleanup.promise;
+  }
+  private async retryPresentationCleanup(attemptId: string, cleanup: { connection: string; completed: boolean }) {
+    const { connection } = cleanup;
+    // Cancellation also releases a claim/enrollment, including admission that
+    // has not answered yet. Retries always address the original connection.
+    for (const delay of [0, 250, 1000, 3000]) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+      if (cleanup.completed || !this.connected || connection !== this.connectionId) return;
+      try {
+        await this.request('presentation/cancel', { connectionId: connection, attemptId }, AbortSignal.timeout(3000));
+        return;
+      } catch { /* Retry only this idempotent retirement, never admission. */ }
+    }
+    if (cleanup.completed || connection !== this.connectionId || !this.connected) return;
+    this.connectionError = 'Presentation cleanup could not reach the server. Reconnect to continue.';
+    this.interruptConnection(connection);
+    // Stop heartbeats even if the explicit disconnect cannot reach the server;
+    // normal expiry then retires the abandoned claim. Local work stays intact.
+    void this.request('disconnect', { connectionId: connection }, AbortSignal.timeout(3000)).catch(() => {});
+  }
   connectionState: 'connecting' | 'connected' | 'disconnected' | 'checking' = 'connecting';
   connectionError?: string;
   private connectionListeners = new Set<() => void>();
@@ -130,10 +176,10 @@ export class BoardLiveSource {
   private current() {
     if (this.controller.signal.aborted || this.options.signal?.aborted || this.options.isCurrent?.(this.options.generation) === false) throw new Error('Live source is stale');
   }
-  private async request(action: string, body: Record<string, unknown>) {
+  private async request(action: string, body: Record<string, unknown>, signal?: AbortSignal) {
     this.current();
     const response = await (this.options.fetch ?? fetch)(`/api/boards/${encodeURIComponent(this.options.boardId)}/live/${action}`, {
-      method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: this.controller.signal,
+      method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: signal ? AbortSignal.any([this.controller.signal, signal]) : this.controller.signal,
       headers: { 'Content-Type': 'application/json', 'X-Dali-Account': this.options.accountId, 'X-Dali-Request': '1',
         ...(this.options.getRecoveryEpoch ? { 'X-Dali-Recovery-Epoch': this.options.getRecoveryEpoch() } : {}) },
       body: JSON.stringify(body),
@@ -245,17 +291,24 @@ export class BoardLiveSource {
       throw error;
     }
   }
-  private async poll(receive: (docId: string, bytes: Uint8Array) => void, disconnect: (reason: string) => void) {
+  private interruptConnection(connection: string) {
+    if (connection !== this.connectionId || this.controller.signal.aborted || this.connectionState !== 'connected') return;
+    this.interrupted = true; this.pollController?.abort();
+    this.reservation = undefined; this.reservedObjects.clear(); this.createdObjects.clear();
+    this.connectionChanged('disconnected'); this.publishPresence({ state: 'error', participants: [] });
+    this.disconnected?.('live-connection-interrupted');
+  }
+  private async poll(receive: (docId: string, bytes: Uint8Array) => void, _disconnect: (reason: string) => void) {
+    const connection = this.connectionId!;
+    const controller = new AbortController(); this.pollController = controller;
     try {
-      while (!this.controller.signal.aborted) {
-        const next = await this.request('poll', { connectionId: this.connectionId, revision: this.revision, epoch: this.epoch, presenceVersion: this.presenceVersion ?? '' }) as LiveSnapshot;
+      while (this.connected && connection === this.connectionId) {
+        const next = await this.request('poll', { connectionId: connection, revision: this.revision, epoch: this.epoch, presenceVersion: this.presenceVersion ?? '' }, controller.signal) as LiveSnapshot;
+        if (!this.connected || connection !== this.connectionId) return;
         this.apply(next, receive);
       }
     } catch {
-      if (!this.controller.signal.aborted) {
-        this.interrupted = true; this.reservation = undefined; this.reservedObjects.clear(); this.createdObjects.clear();
-        this.connectionChanged('disconnected'); this.publishPresence({ state: 'error', participants: [] }); disconnect('live-connection-interrupted');
-      }
+      if (!this.controller.signal.aborted) this.interruptConnection(connection);
     }
   }
   get connected() { return !!this.connectionId && !this.interrupted && !this.controller.signal.aborted; }

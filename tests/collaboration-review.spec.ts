@@ -90,6 +90,8 @@ test('review: distinct avatars show followed person and deduplicated follower co
     await expect(owner.locator('.participants-avatars .participant-avatar')).toHaveCount(2);
     await expect(owner.locator('.board-account__avatar')).toHaveCount(1);
     await expect(owner.locator('.board-account__name')).toHaveCount(0);
+    await expect(owner.getByRole('button', { name: /^People on this board/ })).toHaveCount(0);
+    await expect(owner.getByRole('button', { name: /more participants$/ })).toHaveCount(0);
     await follow(viewer, 'Synthetic Owner'); await follow(editor, 'Synthetic Owner');
     await expect(owner.locator('.board-account .participant-followers')).toHaveText('2');
     await owner.screenshot({ path: testInfo.outputPath('followers.png') });
@@ -114,8 +116,8 @@ test('review: distinct avatars show followed person and deduplicated follower co
     await follow(viewer, 'Synthetic Owner');
     await viewer.route('**/live/presence', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{' }));
     await viewer.mouse.move(200, 400);
-    await expect(viewer.getByRole('button', { name: 'People unavailable', exact: true })).toBeVisible();
+    await expect(viewer.getByRole('button', { name: 'Retry presence', exact: true })).toBeVisible();
     await viewer.getByRole('button', { name: 'Stop following', exact: true }).click();
-    await expect(viewer.getByRole('button', { name: 'People unavailable', exact: true })).toBeFocused();
+    await expect(viewer.getByRole('button', { name: 'Retry presence', exact: true })).toBeFocused();
   } finally { await h.close(); }
 });

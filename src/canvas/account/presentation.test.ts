@@ -1,7 +1,65 @@
 import { describe, expect, it } from 'vitest';
 import { installPresentation } from './presentation';
+import { getFollow, installFollow, startFollowing, stopFollowing } from './follow';
+
+describe('linked camera admission', () => {
+  for (const cancel of [false, true]) it(`awaits follow admission and fences a late result, canceled=${cancel}`, async () => {
+    const root = {}; let actual: object | null = null; let inhibited = false;
+    const intent = deferred<void>(); const releases: string[] = []; const moves: number[][] = [];
+    const disposeFollow = installFollow({
+      isCurrent: () => true, publish: async () => {},
+      sendIntent: value => value.targetConnectionId ? intent.promise : Promise.resolve(),
+      viewport: { width: 800, height: 600, viewScale: 1, minZoom: 0.1, maxZoom: 6, setViewport: (_zoom, center) => { moves.push(center); } },
+    });
+    const controller = installPresentation({
+      root, isCurrent: () => true, canWrite: () => true,
+      fullscreen: { request: async () => { actual = root; }, exit: async () => { actual = null; }, current: () => actual, subscribe: () => () => {} },
+      finishEditing: async () => {}, admit: async () => ({ presentationId: 'synthetic', ownerConnectionId: 'owner' }),
+      confirm: async () => {}, release: async id => { releases.push(id); }, inhibit: value => { inhibited = value; },
+      activated: () => startFollowing({ connectionId: 'owner', name: 'Synthetic Owner', camera: { centerX: 900, centerY: 400, zoom: 1, width: 800, height: 600, sequence: 1, originConnectionId: 'owner' } }),
+      detached: stopFollowing,
+    });
+    try {
+      const joining = controller.join('synthetic');
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+      expect(controller.get().state).toBe('joining'); expect(moves).toEqual([]);
+      if (cancel) { controller.cancel(); intent.resolve(); } else intent.reject(new Error('Synthetic camera refusal'));
+      await joining;
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+      expect(controller.get().state).toBe(cancel ? 'idle' : 'error');
+      expect(getFollow()?.targetConnectionId).toBeNull(); expect(inhibited).toBe(false);
+      expect(releases).toEqual(['synthetic']); expect(actual).toBeNull(); expect(moves).toEqual([]);
+    } finally { controller.dispose(); disposeFollow(); }
+  });
+});
 
 describe('UI recovery outcomes', () => {
+  for (const nativeEvent of [false, true]) it(`clears exit recovery after leaving, fullscreen event=${nativeEvent}`, async () => {
+    const root = {}; let actual: object | null = root; let changed = () => {};
+    let refuse = true;
+    const controller = installPresentation({
+      root, isCurrent: () => true, canWrite: () => true,
+      fullscreen: { request: async () => { actual = root; }, exit: async () => {
+        if (refuse) throw new Error('Synthetic exit refusal');
+        actual = null; if (nativeEvent) changed();
+      }, current: () => actual, subscribe: listener => { changed = listener; return () => {}; } },
+      finishEditing: async () => {}, admit: async () => ({ presentationId: 'synthetic', ownerConnectionId: 'owner' }),
+      confirm: async () => {}, release: async () => {}, inhibit: () => {},
+    });
+    try {
+      controller.update({ invitation: { id: 'synthetic', name: 'Synthetic Presenter' } });
+      await controller.join('synthetic'); controller.leave();
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+      expect(controller.get().state).toBe('exit-recovery');
+      expect(controller.get().message).toBe('Full screen is still open.');
+      refuse = false; controller.exit();
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+      expect(controller.get().state).toBe('idle'); expect(controller.get().message).toBeUndefined();
+      expect(controller.get().suspended).toBe(false);
+      controller.update({ invitation: { id: 'synthetic', name: 'Synthetic Presenter' } });
+      expect(controller.get().message).toBeUndefined();
+    } finally { controller.dispose(); }
+  });
   for (const [kind, code, message] of [
     ['start', 'PRESENTATION_CONFLICT', 'Synthetic Presenter is already presenting. Join their presentation or wait until it ends.'],
     ['join', 'PRESENTATION_ENDED', 'This presentation has ended.'],

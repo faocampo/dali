@@ -20,7 +20,7 @@ export function PresentationControls({ fullscreen = false, status = false }: { f
     // A missing view means protected content was replaced; that surface owns focus.
     if (view && !fullscreen && wasEngaged && !engaged && !document.fullscreenElement) {
       if (status && view.invitation) join.current?.focus();
-      else if (!status) (start.current && !start.current.disabled ? start.current : document.querySelector<HTMLButtonElement>('.participants-trigger'))?.focus();
+      else if (!status) (start.current && !start.current.disabled ? start.current : document.querySelector<HTMLElement>('.participant-follow, .board-account summary'))?.focus();
     }
     previous.current = view?.state;
   }, [fullscreen, status, view?.state]);
@@ -56,7 +56,7 @@ export function PresentationControls({ fullscreen = false, status = false }: { f
       <ParticipantTooltip>{own.name} · {followers} {followers === 1 ? 'person' : 'people'} following you</ParticipantTooltip>
     </span> : <MenuIcon name="present" />}
     <span id="presentation-mode-status" role="status" className={view.state === 'joined' ? 'follow-announcement' : undefined}>{view.state === 'starting' ? 'Starting presentation…' : view.state === 'joining' ? 'Joining presentation…' :
-      view.state === 'presenting' ? 'Presenting' : view.state === 'joined' ? `Following ${view.name || 'Participant'}` : view.message}</span>
+      view.state === 'presenting' ? 'Presenting' : view.state === 'joined' ? `Following ${view.name || 'Participant'}` : view.message || 'Leaving presentation…'}</span>
     {view.state === 'starting' || view.state === 'joining' ? <button ref={action} aria-describedby="presentation-mode-status" onClick={cancelPresentation}><MenuIcon name="close" />{view.state === 'starting' ? 'Cancel presentation start' : 'Cancel joining'}</button> :
       view.state === 'presenting' || view.state === 'joined' ? <button ref={action} onClick={() => leavePresentation()}><MenuIcon name={view.state === 'presenting' ? 'stop' : 'logout'} />{view.state === 'presenting' ? 'Stop presenting' : 'Leave presentation'}</button> :
       view.state === 'exit-recovery' ? <button ref={action} aria-describedby="presentation-mode-status" onClick={exitPresentationFullscreen}><MenuIcon name="fit" />Exit full screen</button> : null}
