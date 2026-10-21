@@ -237,6 +237,10 @@ test('@06-05-02 D-13 D-14 presenter permission loss releases followers and does 
     await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toHaveCount(0);
     await expect.poll(() => fullscreen(viewer)).toBe(false); await expectCameraCenter(viewer, 500);
     await expect(editor.getByRole('button', { name: 'Stop presenting', exact: true })).toHaveCount(0);
+    // Removing the presentation controls precedes the asynchronous authority
+    // reload. Observe the completed downgrade before restoring the grant.
+    await expect(editor.getByRole('status').filter({ hasText: 'Your access is now read-only.' })).toBeVisible();
+    await expect(editor.locator('affine-edgeless-root')).toBeVisible();
     h.service.database.prepare("UPDATE board_grants SET role='editor' WHERE board_id=? AND member_id=?").run(h.boardId, h.accounts.editor);
     await h.open(editor); await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toHaveCount(0);
     expect(await fullscreen(viewer)).toBe(false);
