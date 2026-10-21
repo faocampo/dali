@@ -108,3 +108,23 @@ The two kept prohibitions were serialized through `projectProhibitions` into 06-
 ## Exclusions and evidence boundary
 
 Phase 5 backlogs 999.9–999.12 remain deferred. Multi-replica deployment, external APIs, new dependencies and durable presentation restoration are outside the accepted phase. Tests prove their exact revision and selected scenarios only. The final human checkpoint is an execution obligation, not a request for renewed approval of accepted product decisions.
+
+## Native disposition update — 2026-10-20
+
+The user explicitly confirmed both descriptor-less participation prohibitions: no automatic enrollment/re-enrollment, and no trapped or falsely active presentation after exit failure. This is direct human disposition, supported by the named native/cancellation/authority regressions. The original serialized unresolved rows above remain historical planning evidence.
+
+The user also passed all four requested native-review groups in the prepared Chromium windows on macOS, with two UI amendments now implemented. That browser/platform scope is recorded in 06-ACCEPTANCE.md. Native Firefox/Safari human observations and the excluded non-Chromium synthetic touch cases are not inferred. The final verifier must dispose FOLLOW-01's unclassified fallback against these accepted outcomes and named behavior tests, preserving remaining platform limits.
+
+Code review CR-01–CR-03 were repaired in e13fe42 and independently re-reviewed as resolved; f69d677 repairs the reproduced Firefox invitation-focus failure. The code review, disposition and UI audit reports retain all findings, including non-blocking visual advisories. No Phase 5 parked item is closed by this update.
+
+## Final verifier disposition — 2026-10-21
+
+The original FOLLOW-01 fallback (`unclassified`, `unresolved`, `verification=null`) is explicitly classified as **behavioral follow/detach plus native-platform human acceptance**. Source tracing establishes the avatar → authenticated connection camera → native viewport path and the synchronous detach-before-navigation path. The verifier independently ran the named D-03 detach test successfully and inspected the current behavioral tests and raw composed client/server/browser results. This disposes the classification ambiguity; it does not grant final requirement acceptance.
+
+**Requirement disposition: human_needed.** The user-confirmed Chromium/macOS review establishes the reported fullscreen, trackpad, zoom, focus and participation outcomes at that review's scope. The final product candidate is `f69d677`, with test-only follow-up `47108b7`; the human review predates the final amendments and lifecycle repairs. Plan 06-07 requires exact-candidate native observations in each supported browser. Native Firefox/Safari observations and final-candidate human confirmation remain outstanding. Physical trackpad is accepted; physical-touch observations remain unreported, with applicability requiring explicit disposition rather than an inferred failure.
+
+Both descriptor-less prohibitions have **explicit human-confirmed disposition**, as recorded in the native disposition above. Current code and cancellation/authority/recovery tests support them; no renewed product-decision approval is required. Their accepted human scope remains distinct from final-candidate native coverage.
+
+The verifier also retains a historical provenance WARNING: Git establishes test-first commits and current runner evidence establishes collection, but original Wave 0 collection/RED output is unavailable to this verification. The exact claim that every file was collected before production is therefore UNCERTAIN. This does not reopen completed implementation; the remaining choice is to supply original evidence or explicitly accept the historical evidence limitation.
+
+See [06-VERIFICATION.md](06-VERIFICATION.md) (goal-backward truth, wiring, evidence and remaining-gate report). Phase 5 backlogs 999.9–999.12 retain their user-deferred status and historical failures.

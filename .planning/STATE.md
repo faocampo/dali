@@ -2,10 +2,10 @@
 gsd_state_version: "1.0"
 current_plan: 7
 status: awaiting_human_verification
-stopped_at: Native collaboration review fixes verified; Phase 6 human acceptance pending
-last_updated: "2026-10-20T23:15:11.961568+00:00"
-last_activity: 2026-10-20
-state_head: a1df6ed6270851ff8eee89535e5c112fdf75c1a0
+stopped_at: Phase 6 verified with human_needed; final native/platform scope and historical provenance await disposition
+last_updated: "2026-10-21T03:20:48.936117+00:00"
+last_activity: 2026-10-21
+state_head: 47108b78c73d59c9fae4b5505739e32149976ea0
 progress:
   total_phases: 13
   completed_phases: 4
@@ -23,7 +23,7 @@ current_phase_name: Follow Me
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-07).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Native review fixes are committed in `a1df6ed`: gentler snapping, live presenter edits, one avatar per account, follow eye badges, follower counts and compact presentation controls. Both static checks, production build and 35 focused unit tests pass. Chromium has 49 scoped scenarios with passing evidence across the recorded runs; each engine has 10 focused native-review/UI cases with passing evidence. The final nine-case Chromium/Firefox/WebKit confirmation passes. Phase 6 native human acceptance, physical input and the existing deferred scenarios remain open. See [06-native-collaboration-review.md](debug/06-native-collaboration-review.md) (diagnosis, requested behavior and scoped validation) and [06-ACCEPTANCE.md](phases/06-follow-me/06-ACCEPTANCE.md) (historical and current evidence).
+**Current focus:** The user passed the four native review groups in prepared Chromium windows on macOS and confirmed both participation prohibitions. The two requested UI amendments are implemented: avatar-only participant controls with conditional overflow, and removal of the stale successful-exit notice with stable invitation alignment. Independent review CR-01–CR-03 is resolved. Product candidate `f69d677`, test amendment `47108b7`: both typechecks, 66 focused client tests, 87 scoped server tests, 63 broad Chromium scenarios and affected confirmations pass; Firefox/WebKit each have 46 compatible scenarios with composed passing evidence. Initial failures, the unproven original WebKit metadata-request error, and non-Chromium synthetic touch exclusions remain recorded. The independent verifier reports `human_needed`: 40/42 must-haves verified, no established implementation blocker. Remaining judgments cover exact-candidate native/platform acceptance and unavailable original Wave 0 collection output; native Firefox/Safari human results are unreported. The human review predates the final amendments. See [06-acceptance-polish.md](debug/06-acceptance-polish.md) (repairs and precise retained results) and [06-ACCEPTANCE.md](phases/06-follow-me/06-ACCEPTANCE.md) (scoped native review and composed evidence).
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. Next action is checkpoint disposition; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 

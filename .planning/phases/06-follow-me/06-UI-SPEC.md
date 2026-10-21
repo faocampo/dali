@@ -244,3 +244,9 @@ No registry blocks or new UI packages. Existing manual CSS and inline SVG conven
 - [x] Dimension 7 Inventory Provenance: PASS
 
 **Approval:** Approved by independent checker on 2026-10-20 at 10:21:17 UTC; all seven dimensions passed. Post-verification compiled UI-consideration probe resolved all 24 applicable pairs explicitly. Runtime validation remains an execution obligation.
+
+## Native acceptance amendments — 2026-10-20
+
+The user accepted fullscreen participation, live changes, retained viewports, physical trackpad detachment, native 200% zoom, keyboard focus/tooltips and explicit participation in the prepared Chromium review windows on macOS. This scope does not imply native Firefox/Safari human review. They explicitly confirmed no automatic enrollment/re-enrollment and no trapped or falsely active presentation after exit failure.
+
+The accepted UI has peer avatars plus the current-account avatar, with names/roles in accessible descriptions and tooltips. Remove the redundant always-present People button; use a conditional +N avatar only when peers overflow (three desktop, two compact), retaining the keyboard-accessible peer roster. An accessible group carries participant count; loading/retry remain compact and explicit. Remove the obsolete lingering exit instruction after successful exit. During a pending exit, show concise progress; an actual refusal retains a brief truthful status and the Exit full screen action. Stack notices vertically at the right edge so they cannot shift the invitation sideways. These latest user decisions supersede older People/disclosure and exit-copy prescriptions below or above.

@@ -1,18 +1,34 @@
 ---
 phase: 06-follow-me
-status: awaiting-human-acceptance
-candidate: a1df6ed
-product_candidate: a1df6ed
-test_candidate: a1df6ed
+status: awaiting-native-platform-disposition
+candidate: 47108b7
+product_candidate: f69d677
+test_candidate: 47108b7
 requirement: FOLLOW-01
-human_acceptance: pending
+human_acceptance: passed-chromium-macos
 ---
 
 # Phase 6 acceptance evidence
 
-FOLLOW-01 remains open. This record covers the bounded candidate and retains the required native human gate.
+The user accepted the native review in prepared Chromium windows on macOS. The final two UI amendments and additional lifecycle repairs are implemented and have passing composed automated evidence across all three engines. Final phase disposition remains subject to the native-platform boundary. Native Firefox/Safari human outcomes remain unreported.
 
-## Current disposition — native review fixes
+## Human review — 2026-10-20
+
+The user reported **OK** for all four requested native checks: fullscreen admission, live edits/navigation and retained view on exit; physical trackpad pan/pinch detachment; native 200% page zoom, keyboard focus, avatar tooltips and exits; explicit Join after invitations/reconnection and cancellation/exit-failure behavior. They explicitly **CONFIRMED** both participation prohibitions: no automatic enrollment/re-enrollment and no trapped or falsely active presentation after exit failure.
+
+Two UI amendments were requested with that acceptance: remove the redundant People button, and remove the lingering exit instruction that displaced the invitation. The scoped corrections are committed in `e13fe42` and `f69d677`; see the current execution section below. The user identified the prepared Chromium review windows on macOS. Native Firefox/Safari outcomes are not inferred from that review. Earlier Firefox/WebKit synthetic-touch exclusions retain their scope.
+
+## Current execution — native acceptance amendments
+
+Candidate `f69d677` includes the redundant People-button removal, responsive +N overflow, cleared successful-exit copy, stable invitation alignment and repaired Firefox return focus. It also includes three independently reviewed lifecycle repairs: acknowledged/successor-fenced cleanup retries, awaited camera admission, and ordered replay fencing for long sessions. [06-REVIEW.md](06-REVIEW.md) retains all original findings and their resolution; [06-UI-REVIEW.md](06-UI-REVIEW.md) records five non-blocking UI recommendations and the inherited global-header warning.
+
+Both typechecks pass. Focused client coverage is 66 passed, with 44 affected cases refreshed after the focus-only patch. Scoped server coverage is 87 passed. The broad Chromium run passed 63 scenarios; seven cleanup/participation cases were refreshed after the cleanup refinement. Initial failures and the Firefox focus correction are preserved in [06-acceptance-polish.md](../../debug/06-acceptance-polish.md). Firefox has passing composed evidence for 46 compatible cases: 27 initial passes plus the corrected 19-case presentation remainder (3.7 minutes). WebKit has 46 compatible cases with passing evidence: 33 initial passes, an isolated permission-change pass, and the remaining 12 UI cases (1.7 minutes). Its original unexpected metadata-request console error remains recorded with cause unproven. Test-only commit `47108b7` explicitly observes the completed read-only transition before restoring access and reopening; it passes three WebKit repetitions (1.2 minutes), the Firefox case (1.1 minutes including setup), and the final five Chromium focus/authority/connection cases (51.7 seconds). Both typechecks pass after this final test amendment. These overlapping confirmations are not added to unique-case totals. No unexpected-error filter was added or relaxed.
+
+The human review predates the two requested UI amendments and subsequent lifecycle repairs. Its browser/platform observations are retained at that scope; the automated follow-up evidence does not silently claim a new human review of the final commit.
+
+The two product prohibitions are explicitly accepted by the user. The requirement fallback probe is now referred to the final verifier with this human disposition and all named D-01–D-14 evidence; it is not silently discarded. Phase 5 backlogs 999.9–999.12, unsupported synthetic touch on Firefox/WebKit, and unreported native Firefox/Safari/physical-touch observations keep their scope.
+
+## Historical disposition — native review fixes
 
 Candidate `a1df6ed` addresses all six user-reported native-review issues. Presenter edits now use normal editing reservations and acknowledgments, and reach joined viewers. Snapping is limited to four CSS pixels with Alt/Option bypass. Avatar controls replace the persistent following banner, deduplicate the current account, show unique-person follower counts and preserve accessible Stop behavior. Presentation styling and long-name tooltips use the existing design system.
 
