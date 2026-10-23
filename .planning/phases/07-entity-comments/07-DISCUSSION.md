@@ -1,7 +1,7 @@
 # Phase 7: Entity Comments — Discussion in Progress
 
 **Started:** 2026-10-21
-**Status:** Area 1 approved on 2026-10-22. Awaiting user decisions for area 2 of 3; later recommendations remain proposals.
+**Status:** Areas 1–2 approved. Area 2 was accepted with one thread per object on 2026-10-23. Awaiting decisions for area 3 of 3.
 
 ## Boundary and prior decisions
 
@@ -19,25 +19,32 @@ The user answered “all approved” on 2026-10-22, accepting all four recommend
 |---|---|---|
 | 1 | Add a comment | Select one object, then use a comment button in its toolbar or Add comment in its right-click menu. |
 | 2 | Eligible objects | Any individually selectable object, including images, connectors, frames, groups and mind-map topics. A frame/group comment belongs to that container. |
-| 3 | Read and reply | Open a compact right-side panel showing the selected object's discussion threads. |
-| 4 | Canvas markers | Show one small badge per object with the number of open threads and provide a toggle to hide markers. |
+| 3 | Read and reply | Open a compact right-side panel showing the selected object's single discussion thread (as amended by area 2). |
+| 4 | Canvas markers | Show one small badge per object indicating its open thread and provide a toggle to hide markers. Area 2 limits the open-thread count to at most one. |
 
-## Area 2 of 3: Conversation behavior — proposed
+## Area 2 of 3: Conversation behavior — approved
 
-These recommendations were presented after area 1 approval and await a separate user response.
+On 2026-10-23 the user chose “single thread per object” for item 1 and answered “ok” to items 2–4. The single-thread decision supersedes the earlier multiple-thread proposal and makes the object panel singular.
+
+| # | Decision | Accepted behavior |
+|---|---|---|
+| 1 | Threads and replies | One discussion thread per object, with replies in chronological order. |
+| 2 | Comment formatting | Multiline plain text with clickable links. |
+| 3 | Editing and deleting | Authors with current writing permission can edit/delete their own messages. Board Owners can delete any message. Preserve existing replies with a Comment deleted placeholder when needed. |
+| 4 | Resolving discussions | Any Owner or Editor can resolve or reopen a thread. Hide resolved threads by default and provide a filter to view them. |
+
+## Area 3 of 3: Object lifecycle and collaboration — proposed
+
+These recommendations await a separate user response.
 
 | # | Decision | Recommendation | Alternative |
 |---|---|---|---|
-| 1 | Threads and replies | Allow multiple discussion threads on each object. Keep replies in chronological order within each thread. | One conversation per object. |
-| 2 | Comment formatting | Multiline plain text with clickable links. | Also include bold, italic and lists. |
-| 3 | Editing and deleting | Authors with current writing permission can edit/delete their own messages. Board Owners can delete any message. Preserve existing replies with a Comment deleted placeholder when needed. | Only authors can delete their messages. |
-| 4 | Resolving discussions | Any Owner or Editor can resolve or reopen a thread. Hide resolved threads by default and provide a filter to view them. | Only the thread author or board Owner can resolve/reopen. |
+| 1 | Deleting an object | Hide its conversation and retain it so undoing the deletion restores both the object and its comments. | Permanently remove its comments with the object. |
+| 2 | Duplicating objects or boards | Ordinary duplicates start with a fresh conversation. Recovery downloads and recovery forks preserve available comments with their original authorship. | Include the existing conversation in ordinary duplicates too. |
+| 3 | Incoming replies | Update the conversation live. Preserve reading position and draft; show a New replies indicator when reading older messages. | Automatically scroll to every new reply. |
+| 4 | Connection loss | Preserve the draft locally for the same account. Once connectivity and writing permission return, let the user explicitly send it. | Queue submitted messages for automatic delivery after reconnection and permission checks. |
 
-## Remaining discussion area
-
-3. Object lifecycle and collaboration: deleted/copied anchors, incoming updates and interrupted comment submission.
-
-Resolve each area before writing the final CONTEXT.md or preparing implementation plans. Only area 1 is currently accepted.
+Resolve area 3 before writing the final CONTEXT.md or preparing implementation plans. Areas 1–2 are accepted; area 3 remains proposed.
 
 ## Existing code insights
 
