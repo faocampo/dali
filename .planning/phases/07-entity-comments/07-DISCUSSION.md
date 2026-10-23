@@ -1,7 +1,7 @@
-# Phase 7: Entity Comments — Discussion in Progress
+# Phase 7: Entity Comments — Approved Discussion
 
 **Started:** 2026-10-21
-**Status:** Areas 1–2 approved. Area 2 was accepted with one thread per object on 2026-10-23. Awaiting decisions for area 3 of 3.
+**Status:** All three areas approved. Final lifecycle recommendations accepted on 2026-10-23; see 07-CONTEXT.md for the consolidated planning contract.
 
 ## Boundary and prior decisions
 
@@ -33,9 +33,9 @@ On 2026-10-23 the user chose “single thread per object” for item 1 and answe
 | 3 | Editing and deleting | Authors with current writing permission can edit/delete their own messages. Board Owners can delete any message. Preserve existing replies with a Comment deleted placeholder when needed. |
 | 4 | Resolving discussions | Any Owner or Editor can resolve or reopen a thread. Hide resolved threads by default and provide a filter to view them. |
 
-## Area 3 of 3: Object lifecycle and collaboration — proposed
+## Area 3 of 3: Object lifecycle and collaboration — approved
 
-These recommendations await a separate user response.
+The user explicitly accepted all four recommendations on 2026-10-23. The recommendation column below records the accepted behavior; alternatives are retained only as discussion history.
 
 | # | Decision | Recommendation | Alternative |
 |---|---|---|---|
@@ -44,7 +44,7 @@ These recommendations await a separate user response.
 | 3 | Incoming replies | Update the conversation live. Preserve reading position and draft; show a New replies indicator when reading older messages. | Automatically scroll to every new reply. |
 | 4 | Connection loss | Preserve the draft locally for the same account. Once connectivity and writing permission return, let the user explicitly send it. | Queue submitted messages for automatic delivery after reconnection and permission checks. |
 
-Resolve area 3 before writing the final CONTEXT.md or preparing implementation plans. Areas 1–2 are accepted; area 3 remains proposed.
+All areas are resolved. 07-CONTEXT.md consolidates the twelve accepted decisions for UI design, research and planning.
 
 ## Existing code insights
 

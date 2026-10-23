@@ -1,11 +1,11 @@
 ---
 gsd_state_version: "1.0"
 current_plan: Not started
-status: discussing
-stopped_at: Phase 6 accepted with recorded deferrals; Phase 7 areas 1–2 approved; discussion area 3 awaiting user choices
-last_updated: "2026-10-23T14:38:05.806391+00:00"
+status: planning
+stopped_at: Phase 7 UI contract approved; research and planning next
+last_updated: "2026-10-23T14:41:59.240776+00:00"
 last_activity: 2026-10-23
-last_activity_desc: Phase 7 single-thread conversation behavior approved; final discussion area started
+last_activity_desc: Phase 7 discussion complete and UI contract approved; research and planning next
 state_head: e33227a3b87b67661ab98326a9b355f2c168b196
 progress:
   total_phases: 13
@@ -24,7 +24,7 @@ current_phase_name: Entity Comments
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-21).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 7 — Entity Comments. Phase 6 is complete within the user-accepted scope: prepared Chromium/macOS review plus final automated follow-up. The final verifier passes 42/42 including two explicit acceptance overrides, with 40 evidence-supported truths. Remaining native browser/touch checks are backlog 999.13; the original early collection log remains unavailable. The user authorized advancing to Phase 7. The user approved all four area 1 choices on 2026-10-22: contextual comment actions, all selectable entities, a right-side thread panel and open-thread count badges with a visibility toggle. On 2026-10-23 the user approved area 2 with one thread per object, multiline plain text/links, author editing/deletion with Owner moderation, and Owner/Editor resolution/reopening. Area 3 proposals cover deleted/copied objects, incoming replies and interrupted submissions; these await a response. See [06-07-SUMMARY.md](phases/06-follow-me/06-07-SUMMARY.md) (completion and retained limitations) and [06-VERIFICATION.md](phases/06-follow-me/06-VERIFICATION.md) (fresh scoped verdict).
+**Current focus:** Phase 7 — Entity Comments. Phase 6 is complete within the user-accepted scope: prepared Chromium/macOS review plus final automated follow-up. The final verifier passes 42/42 including two explicit acceptance overrides, with 40 evidence-supported truths. Remaining native browser/touch checks are backlog 999.13; the original early collection log remains unavailable. The user authorized advancing to Phase 7. The user approved all four area 1 choices on 2026-10-22: contextual comment actions, all selectable entities, a right-side thread panel and open-thread count badges with a visibility toggle. On 2026-10-23 the user approved area 2 with one thread per object, multiline plain text/links, author editing/deletion with Owner moderation, and Owner/Editor resolution/reopening. The user also approved all four area 3 recommendations. All twelve decisions are consolidated in 07-CONTEXT.md; proceed to UI design, research and checked plans. See [06-07-SUMMARY.md](phases/06-follow-me/06-07-SUMMARY.md) (completion and retained limitations) and [06-VERIFICATION.md](phases/06-follow-me/06-VERIFICATION.md) (fresh scoped verdict).
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -37,13 +37,13 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 ## Current Position
 
 Current Plan: Not started
-Total Plans in Phase: 0 (discussion in progress)
+Total Plans in Phase: 0 (research and planning next)
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
-Next phase: 07 — Entity Comments; discuss, then research and plan.
-Status: Discussing
+Next phase: 07 — Entity Comments; research and plan using approved context and UI contract.
+Status: Planning
 Progress: 5/13 phases accepted (38%); 58/59 existing plans have completion summaries. Eight of nine Phase 5 plans are complete; its remaining acceptance stays deferred.
 
 ## Historical prerequisite verification
@@ -165,7 +165,7 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 - [Phase 06]: Share a measured reserved strip for independently wrapping ordinary-follow and presentation invitation groups.
 - [Phase 06]: Keep necessary exit recovery controls reachable; successful exit clears stale notices and retains invitation alignment.
 - [Phase 06]: Scoped Chromium/macOS human review plus final automated follow-up is accepted; remaining native checks are deferred to 999.13.
-- [Phase 07]: Existing board-role and read-only protections carry forward. Area 1 is approved: contextual comment actions, all selectable entities, right-side panel and open-thread count badges with a visibility toggle. Area 2 is approved with a single thread per object, plain text/links, author message editing/deletion with Owner moderation, and Owner/Editor resolve/reopen. Area 3 awaits decisions.
+- [Phase 07]: Existing board-role and read-only protections carry forward. Area 1 is approved: contextual comment actions, all selectable entities, right-side panel and open-thread count badges with a visibility toggle. Area 2 is approved with a single thread per object, plain text/links, author message editing/deletion with Owner moderation, and Owner/Editor resolve/reopen. Area 3 is approved: undo restores hidden comments, ordinary copies start fresh, recovery copies preserve available comments, live replies preserve reading/drafts, and offline drafts require explicit sending.
 
 ### Pending Todos
 
@@ -189,12 +189,12 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ## Session Continuity
 
-**Resume file:** [07-DISCUSSION.md](phases/07-entity-comments/07-DISCUSSION.md) (accepted areas 1–2, pending area 3 proposals and discussion position).
+**Resume file:** [07-UI-SPEC.md](phases/07-entity-comments/07-UI-SPEC.md) (approved comment interaction contract and 54 explicit UI state criteria).
 
 Last session: 2026-10-23T14:38:05.806391+00:00
-Stopped at: Phase 6 complete; Phase 7 areas 1–2 approved; discussion area 3 awaiting user choices
+Stopped at: Phase 7 UI contract approved; research and planning next
 Handoff file: [HANDOFF.md](../HANDOFF.md)
-Next action: Continue Phase 7 smart discussion after the user answers area 3. Do not lock a CONTEXT.md or start implementation before its product decisions and plans are established. Preserve Phase 5 backlogs 999.9–999.12 and Phase 6 backlog 999.13.
+Next action: Research implementation and produce checked Phase 7 plans using the approved context and UI contract. Preserve prior-phase deferrals.
 
 ## Phase 1 verification outcome
 

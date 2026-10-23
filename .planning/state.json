@@ -70,9 +70,9 @@
     }
   ],
   "next": {
-    "command": "$gsd-discuss-phase 7",
-    "label": "Continue Entity Comments discussion",
-    "reason": "Phase 7 areas 1\u20132 approved; final area 3 awaits user choices. Phase 5 acceptance and Phase 6 native follow-up remain deferred."
+    "command": "$gsd-plan-phase 7",
+    "label": "Plan Entity Comments",
+    "reason": "All twelve product decisions and the UI contract are approved; research and checked implementation plans are next."
   },
-  "updated_at": "2026-10-23T14:38:05.806391+00:00"
+  "updated_at": "2026-10-23T14:41:59.240776+00:00"
 }
