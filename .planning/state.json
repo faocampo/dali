@@ -70,9 +70,9 @@
     }
   ],
   "next": {
-    "command": "$gsd-plan-phase 7",
-    "label": "Plan Entity Comments",
-    "reason": "All twelve product decisions and the UI contract are approved; research and checked implementation plans are next."
+    "command": "$gsd-execute-phase 7",
+    "label": "Confirm comment storage contract",
+    "reason": "Ten plans prepared, no blocking review findings, two retained scope warnings. Resolve 07-01-01 before migration or comment writes."
   },
-  "updated_at": "2026-10-23T14:41:59.240776+00:00"
+  "updated_at": "2026-10-23T15:56:09.161964+00:00"
 }

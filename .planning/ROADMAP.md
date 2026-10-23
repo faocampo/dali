@@ -379,7 +379,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 
 ### Phase 7: Entity Comments
 
-**Goal**: Authorized participants can discuss specific canvas entities through comments that remain attached to the relevant content.
+**Goal**: As an authorized board participant, I want to discuss specific canvas entities through persistent comments, so that the discussion remains attached when content moves and the board reopens.
 **Mode:** mvp
 **Depends on**: Phase 6
 **Requirements**: COMMENT-01
@@ -388,7 +388,33 @@ All three tasks are complete within the accepted local scope. The local Kubernet
   1. An authorized participant can select a specific canvas entity, add a user comment attached to it, and read comments associated with that entity. (COMMENT-01)
   2. Authorized participants can move the commented entity and reopen the board while its saved comments remain readable and attached to that same entity. (COMMENT-01)
 
-**Plans**: TBD
+**Plans**: 10 plans (23 tasks across 8 waves); checked with two retained non-blocking file-scope warnings.
+**Wave 1**
+- [ ] 07-01 — Durable selected-entity tracer
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 07-02 — SQLite upgrade, backup and restore
+- [ ] 07-03 — Durable drafts and exact operation reconciliation
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 07-04 — Author actions and single-thread resolution
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 07-05 — Live history and authority lifecycle
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 07-06 — Every native anchor, contextual entry and markers
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 07-07 — Responsive conversation panel and keyboard access
+- [ ] 07-08 — Recovery capture and deterministic identity mapping
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 07-09 — Atomic recovery imports, forks and private restoration
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 07-10 — Complete assertion matrix and human review
+
 **UI hint**: yes
 
 ### Phase 8: Shared Timer
