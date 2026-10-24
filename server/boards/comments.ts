@@ -147,7 +147,7 @@ export function registerCommentRoutes(app: FastifyInstance, config: AuthConfig, 
     // Transport leases may change on reconciliation; identity and semantic payload do not.
     const digest = digestFor(boardId, entityId, input);
     await beforeCommit?.();
-    return database.transaction(() => {
+    const result = database.transaction(() => {
       const board = requireBoardCapability(database, request, reply, boardId, 'write', now); if (!board) return;
       if (epoch !== readRecoveryEpoch(database)) return reply.code(409).send({ code: 'RECOVERY_EPOCH_CHANGED' });
       const accountId = request.headers['x-dali-account'] as string;
@@ -204,5 +204,7 @@ export function registerCommentRoutes(app: FastifyInstance, config: AuthConfig, 
         .run(boardId, accountId, tabId, operationId, epoch, docId, entityId, digest, JSON.stringify(result));
       return result;
     })();
+    broker.notifyComments(boardId);
+    return result;
   });
 }

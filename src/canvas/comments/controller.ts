@@ -26,6 +26,7 @@ export class CommentController {
   async selectEntity(scope: CommentScope): Promise<void> {
     if (this.disposed) return;
     if (JSON.stringify(scope) === JSON.stringify(this.state.scope)) return;
+    this.commentRevision = -1; this.refreshSerial++;
     const generation = ++this.generation; this.scope = { ...scope }; this.state = { ...emptyCommentState(), scope: { ...scope } };
     if (!this.current(generation)) return;
     this.publish({ loading: true });
@@ -55,6 +56,22 @@ export class CommentController {
       if (error instanceof CommentAccessError) { if (generation === this.generation) this.hide(); return; }
       if (this.current(generation)) this.publish({ loading: false, error: 'Comments could not be loaded. Try again.' });
     }
+  }
+  private commentRevision = -1;
+  private refreshSerial = 0;
+  clearProtected() { this.generation++; this.hide(); }
+  async applySnapshot(snapshot: { revision: number; resync?: boolean; serial?: number }) {
+    const generation = this.generation;
+    if (!this.scope || !this.current(generation) || (!snapshot.resync && snapshot.revision <= this.commentRevision)) return;
+    const serial = ++this.refreshSerial; const scope = this.scope; const previous = this.state.messages;
+    try {
+      let cursor: string | undefined; let history: CommentHistory; const messages: CommentMessage[] = [];
+      do { history = await this.options.transport.history(scope, cursor); if (!Array.isArray(history.messages)) throw new Error('Invalid history'); messages.push(...history.messages); cursor = history.nextCursor ?? undefined; } while (cursor && messages.length < Math.max(100, previous.length + 100));
+      if (!this.current(generation) || serial !== this.refreshSerial) return;
+      const byId = new Map(previous.map(row => [row.id, row])); for (const row of messages) if ((byId.get(row.id)?.version ?? 0) <= row.version) byId.set(row.id, row);
+      this.commentRevision = Math.max(snapshot.revision, history.revision ?? 0);
+      this.publish({ messages: [...byId.values()].sort((a,b) => a.sequence - b.sequence), thread: history.thread, nextCursor: history.nextCursor, loaded: true, loading: false, error: undefined });
+    } catch (error) { if (generation !== this.generation || serial !== this.refreshSerial) return; if (error instanceof CommentAccessError) this.clearProtected(); else if (this.current(generation)) this.publish({ error: 'Comments could not be loaded. Try again.' }); }
   }
   async loadMore() { if (!this.state.loading) await this.loadHistory(this.generation, this.state.loaded); }
   async setDraft(text: string): Promise<void> {

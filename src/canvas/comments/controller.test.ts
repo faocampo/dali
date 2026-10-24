@@ -1,3 +1,4 @@
+import { BoardLiveSource } from '../account/live-source';
 import { expect, it, vi } from 'vitest';
 import { CommentController, type CommentTransport } from './controller';
 import { COMMENT_STORAGE_ERROR } from './storage';
@@ -54,4 +55,30 @@ it('@07-03-03 typing during final receipt storage read cannot be cleared by olde
   const f = setup(); await f.controller.selectEntity(scope); await f.controller.setDraft('Original');
   f.storage.readSubmissions.mockImplementationOnce(async () => { await f.controller.setDraft('Typed during reconciliation'); return []; });
   await f.controller.send(); expect(f.controller.getState()).toMatchObject({ draft: 'Typed during reconciliation', status: 'acknowledged' });
+});
+
+it('@07-05-01 live cursor precedes native early return and stale or missing delivery requests resync', async () => {
+ let polls = 0; const revisions: number[] = []; const native = vi.fn();
+ const snapshots = [{ commentRevision: 1, commentThreads: [], commentReset: false }, { commentRevision: 0, commentThreads: [], commentReset: false }, {}];
+ const fetcher = vi.fn<typeof fetch>(async (url, init) => {
+  if (String(url).endsWith('/connect')) return Response.json({ connectionId: 'live', epoch: 'epoch', revision: 4, commentRevision: 0, commentThreads: [], commentReset: false });
+  if (String(url).endsWith('/poll') && polls < snapshots.length) return Response.json({ epoch: 'epoch', revision: 4, ...snapshots[polls++] });
+  if (String(url).endsWith('/disconnect')) return Response.json({ acknowledged: true });
+  return new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
+ });
+ const live = new BoardLiveSource({ accountId: 'account', boardId: 'board', rootDocId: 'root', contentDocId: 'content', generation: 1, getRecoveryEpoch: () => 'epoch', fetch: fetcher });
+ const stop = live.subscribeComments(() => { const snapshot = live.getCommentSnapshot(); if (snapshot) revisions.push(snapshot.revision); });
+ try { await live.start(native, () => {}); await vi.waitFor(() => expect(revisions).toEqual([0,1,1,1])); expect(live.getCommentSnapshot()?.resync).toBe(true); expect(native).not.toHaveBeenCalled(); } finally { stop(); live.dispose(); }
+});
+it('@07-05-01 account generation replacement during response decode cannot deliver protected metadata', async () => {
+ let current = true; let calls = 0; const changed = vi.fn();
+ const fetcher = vi.fn<typeof fetch>(async url => {
+  if (String(url).endsWith('/disconnect')) return Response.json({ acknowledged: true });
+  const response = Response.json({ connectionId: 'live', epoch: 'epoch', revision: 1, commentRevision: calls++, commentThreads: [], commentReset: false });
+  if (calls > 1) { const json = response.json.bind(response); response.json = async () => { current = false; return json(); }; }
+  return response;
+ });
+ const live = new BoardLiveSource({ accountId: 'account', boardId: 'board', rootDocId: 'root', contentDocId: 'content', generation: 1, getRecoveryEpoch: () => 'epoch', isCurrent: () => current, fetch: fetcher });
+ const stop = live.subscribeComments(changed);
+ try { await live.start(() => {}, () => {}); await vi.waitFor(() => expect(current).toBe(false)); expect(changed).toHaveBeenCalledTimes(1); expect(live.getCommentSnapshot()?.revision).toBe(0); } finally { stop(); live.dispose(); }
 });

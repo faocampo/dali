@@ -2,7 +2,8 @@ import type { PresenceParticipant, CameraSnapshot, FollowIntent } from '../../..
 import type { PresentationClaim, PresentationSnapshot } from '../../../server/boards/presentation';
 import * as Y from 'yjs';
 import { RecoveryEpochError, SourceAccessError, type SourceOptions } from './doc-source';
-export type LiveSnapshot = { role?: 'owner' | 'editor' | 'viewer'; connectionId?: string; revision: number; epoch: string; root?: string; content?: string; title?: string; presence?: PresenceParticipant[]; presenceVersion?: string; presentation?: PresentationSnapshot };
+export type CommentLiveSnapshot = { revision: number; threads: { id: string; docId: string; entityId: string; version: number; resolved: number }[]; resync: boolean; serial: number };
+export type LiveSnapshot = { commentRevision?: number; commentThreads?: CommentLiveSnapshot['threads']; commentReset?: boolean; role?: 'owner' | 'editor' | 'viewer'; connectionId?: string; revision: number; epoch: string; root?: string; content?: string; title?: string; presence?: PresenceParticipant[]; presenceVersion?: string; presentation?: PresentationSnapshot };
 const decode = (value: string) => Uint8Array.from(atob(value), character => character.charCodeAt(0));
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;
@@ -24,6 +25,22 @@ function validParticipant(value: unknown): boolean {
 }
 /** A connection belongs to exactly one runtime; recovery creates a fresh one. */
 export class BoardLiveSource {
+  private comments: CommentLiveSnapshot | null = null;
+  private commentSerial = 0;
+  private commentListeners = new Set<() => void>();
+  subscribeComments = (listener: () => void) => { this.commentListeners.add(listener); return () => { this.commentListeners.delete(listener); }; };
+  getCommentSnapshot = () => this.comments;
+  private clearComments() { this.comments = null; this.commentListeners.forEach(listener => listener()); }
+  private applyComments(snapshot: LiveSnapshot) {
+    const revision = snapshot.commentRevision;
+    if (revision === undefined) { if (this.comments) { this.comments = { ...this.comments, resync: true, serial: ++this.commentSerial }; this.commentListeners.forEach(listener => listener()); } return; }
+    if (!Number.isSafeInteger(revision) || revision < 0 || !Array.isArray(snapshot.commentThreads) || snapshot.commentThreads.length > 100 || typeof snapshot.commentReset !== 'boolean' || snapshot.commentThreads.some(row => !object(row) || !id(row.id) || !id(row.docId) || !id(row.entityId) || !Number.isSafeInteger(row.version) || row.version < 1 || ![0, 1].includes(row.resolved))) throw new Error('Invalid comment snapshot');
+    if (this.comments && revision === this.comments.revision) return;
+    const previous = this.comments?.revision ?? -1;
+    this.comments = { revision: Math.max(previous, revision), threads: revision < previous ? this.comments!.threads : snapshot.commentThreads, resync: snapshot.commentReset || revision < previous || revision > previous + 1, serial: ++this.commentSerial };
+    this.commentListeners.forEach(listener => listener()); this.current();
+  }
+
   presentationState: PresentationSnapshot = { active: null, version: 0, enrollments: [] };
   private presentationSequence = 0;
   private presentationCleanups = new Map<string, { connection: string; completed: boolean; promise?: Promise<void> }>();
@@ -190,7 +207,7 @@ export class BoardLiveSource {
     if (!response.ok) {
       if (result.code === 'RECOVERY_EPOCH_MISMATCH') { this.interrupted = true; throw new RecoveryEpochError('RECOVERY_EPOCH_MISMATCH'); }
       if ([401, 403, 404].includes(response.status) || result.code === 'IDENTITY_CHANGED') {
-        this.interrupted = true;
+        this.interrupted = true; this.clearComments();
         const error = new SourceAccessError(response.status); this.options.onAuthorizationLost?.(error); throw error;
       }
       throw Object.assign(new Error('Live request failed'), { code: result.code, editor: typeof result.editor === 'string' ? result.editor : undefined });
@@ -201,7 +218,7 @@ export class BoardLiveSource {
     this.current();
     if (!Number.isSafeInteger(snapshot.revision) || snapshot.revision < 0 || snapshot.epoch !== this.options.getRecoveryEpoch?.() || (this.epoch && snapshot.epoch !== this.epoch)) throw new Error('Invalid live snapshot');
     if (snapshot.role && this.options.boardRole && snapshot.role !== this.options.boardRole) {
-      this.interrupted = true;
+      this.interrupted = true; this.clearComments();
       const error = new SourceAccessError(403, snapshot.role);
       this.options.onAuthorizationLost?.(error);
       throw error;
@@ -222,6 +239,7 @@ export class BoardLiveSource {
           (p.active !== null && (!object(p.active) || p.active.state !== 'active' || !id(p.active.presentationId) || !id(p.active.ownerConnectionId) || !id(p.active.attemptId) || p.active.boardId !== this.options.boardId))) throw new Error('Invalid presentation snapshot');
       this.presentationState = p; this.presentationListeners.forEach(listener => listener()); this.current();
     }
+    this.applyComments(snapshot); this.current();
     if (this.epoch && snapshot.revision <= this.revision) return;
     if (snapshot.title !== undefined && (typeof snapshot.title !== 'string' || snapshot.title.length > 4000)) throw new Error('Invalid live title');
     if (!!snapshot.root !== !!snapshot.content) throw new Error('Incomplete live snapshot');
@@ -303,7 +321,7 @@ export class BoardLiveSource {
     const controller = new AbortController(); this.pollController = controller;
     try {
       while (this.connected && connection === this.connectionId) {
-        const next = await this.request('poll', { connectionId: connection, revision: this.revision, epoch: this.epoch, presenceVersion: this.presenceVersion ?? '' }, controller.signal) as LiveSnapshot;
+        const next = await this.request('poll', { connectionId: connection, revision: this.revision, epoch: this.epoch, presenceVersion: this.presenceVersion ?? '', commentRevision: this.comments?.revision }, controller.signal) as LiveSnapshot;
         if (!this.connected || connection !== this.connectionId) return;
         this.apply(next, receive);
       }
@@ -366,7 +384,7 @@ export class BoardLiveSource {
   dispose() {
     if (this.controller.signal.aborted) return;
     const connection = this.connectionId;
-    this.controller.abort(); this.publishPresence({ state: 'error', participants: [] }); this.options.signal?.removeEventListener('abort', this.abort);
+    this.controller.abort(); this.clearComments(); this.publishPresence({ state: 'error', participants: [] }); this.options.signal?.removeEventListener('abort', this.abort);
     this.connectionChanged('disconnected');
     if (typeof window !== 'undefined') window.removeEventListener('pagehide', this.abort);
     if (connection) {

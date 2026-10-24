@@ -74,6 +74,12 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
       },
     });
   }, [host, runtime, live]);
+  useEffect(() => {
+    if (!live) return;
+    const changed = () => { const snapshot = live.getCommentSnapshot(); if (snapshot) void controller.applySnapshot(snapshot); else controller.clearProtected(); };
+    const unsubscribe = live.subscribeComments(changed); const snapshot = live.getCommentSnapshot(); if (snapshot) void controller.applySnapshot(snapshot);
+    return unsubscribe;
+  }, [controller, live]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const current = state.scope?.entityId === selected ? state : emptyCommentState();
   useEffect(() => { setActions(undefined); setEditing(undefined); setDeleting(undefined); }, [selected, readable]);

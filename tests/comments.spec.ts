@@ -184,5 +184,13 @@ test('@07-05-01 two accounts receive comment-only changes and revoke fences dela
   await owner.getByRole('textbox', { name: 'Write a reply', exact: true }).fill('Protected delayed reply'); await owner.getByRole('button', { name: 'Send reply', exact: true }).click(); await expect.poll(() => held).toBe(true);
   database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(board.summary.id, accounts.editor!);
   await expect(editor.getByRole('complementary', { name: 'Comments', exact: true })).toHaveCount(0); release(); await expect(editor.getByText('Protected delayed reply', { exact: true })).toHaveCount(0); await expect(editor.getByRole('textbox', { name: /^Write a/ })).toHaveCount(0);
- } finally { release(); await identities.close(); database.close(); await service.close(); }
+ } finally {
+  release();
+  // Revocation deliberately rejects the editor's protected poll with HTTP 404.
+  const expectedDenial = 'editor: Failed to load resource: the server responded with a status of 404 (Not Found)';
+  for (let index = identities.runtimeErrors.length - 1; index >= 0; index--) {
+   if (identities.runtimeErrors[index] === expectedDenial) identities.runtimeErrors.splice(index, 1);
+  }
+  await identities.close(); database.close(); await service.close();
+ }
 });

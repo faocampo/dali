@@ -7,6 +7,13 @@ const CONNECTION_TIMEOUT = 30_000;
 const MAX_OBJECTS = 10_000;
 /** Ephemeral fencing state. Durable document receipts remain in SQLite. */
 export class CollaborationBroker {
+  private commentListeners = new Map<string, Set<() => void>>();
+  subscribeComments(boardId: string, listener: () => void) {
+    const listeners = this.commentListeners.get(boardId) ?? new Set<() => void>(); listeners.add(listener); this.commentListeners.set(boardId, listeners);
+    return () => { listeners.delete(listener); if (!listeners.size) this.commentListeners.delete(boardId); };
+  }
+  notifyComments(boardId: string) { for (const listener of [...this.commentListeners.get(boardId) ?? []]) listener(); }
+
   private disconnectListeners = new Set<(connection: LiveConnection) => void>();
   subscribeDisconnect(listener: (connection: LiveConnection) => void): () => void {
     this.disconnectListeners.add(listener);

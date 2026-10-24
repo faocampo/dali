@@ -112,6 +112,11 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
     const presentationSnapshot = presentation.delivery(boardId);
     return { presence: participants, presentation: presentationSnapshot, presenceVersion: createHash('sha256').update(JSON.stringify([participants, presentationSnapshot])).digest('hex') };
   };
+  const commentSnapshot = (boardId: string) => {
+    const commentRevision = (database.prepare('SELECT revision FROM comment_revisions WHERE board_id=?').get(boardId) as { revision: number } | undefined)?.revision ?? 0;
+    const threads = database.prepare('SELECT id,doc_id AS docId,entity_id AS entityId,version,resolved FROM comment_threads WHERE board_id=? ORDER BY id LIMIT 101').all(boardId);
+    return { commentRevision, commentThreads: threads.slice(0, 100), commentReset: threads.length > 100 };
+  };
   const polling = new WeakSet<LiveConnection>();
   type Params = { boardId: string };
   const bounded = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;
@@ -154,7 +159,7 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
     const connection = broker.connect(board.id, accountId, request.body.tabId);
     connectionSessions.set(connection, { sessionId: request.session.sessionId, role: board.role });
     // Synchronous reads and revision capture share one SQLite transaction.
-    return database.transaction(() => ({ connectionId: connection.id, epoch: readRecoveryEpoch(database), revision: board.revision, title: board.title,
+    return database.transaction(() => ({ connectionId: connection.id, epoch: readRecoveryEpoch(database), revision: board.revision, title: board.title, ...commentSnapshot(board.id),
       root: documentBytes(database, board, board.root_doc_id)!.toString('base64'), content: documentBytes(database, board, board.content_doc_id)!.toString('base64') }))();
   });
   app.post<{ Params: Params; Body: { connectionId?: unknown; presence?: unknown } }>('/api/boards/:boardId/live/presence', {
@@ -226,10 +231,11 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
       } finally { doc.destroy(); }
     })();
   });
-  app.post<{ Params: Params; Body: { connectionId?: unknown; epoch?: unknown; revision?: unknown; presenceVersion?: unknown; waitMs?: unknown } }>('/api/boards/:boardId/live/poll', {
+  app.post<{ Params: Params; Body: { connectionId?: unknown; epoch?: unknown; revision?: unknown; presenceVersion?: unknown; commentRevision?: unknown; waitMs?: unknown } }>('/api/boards/:boardId/live/poll', {
     bodyLimit: 4096, onRequest: async (request, reply) => { requireMutation(request, reply, config, ['application/json']); },
   }, async (request, reply) => {
     if (!bounded(request.body?.connectionId) || !Number.isSafeInteger(request.body.revision) || (request.body.revision as number) < 0) return reply.code(400).send({ code: 'INVALID_CURSOR' });
+    if (request.body.commentRevision !== undefined && (!Number.isSafeInteger(request.body.commentRevision) || (request.body.commentRevision as number) < 0)) return reply.code(400).send({ code: 'INVALID_COMMENT_CURSOR' });
     const connection = broker.find(request.body.connectionId, request.params.boardId, request.headers['x-dali-account'] as string);
     if (!connection) return reply.code(409).send({ code: 'CONNECTION_EXPIRED' });
     const waitMs = request.body.waitMs ?? 20000;
@@ -254,13 +260,14 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
         return { role: board.role, revision: board.revision, epoch };
       }
       try { broker.touch(connection); } catch { return reply.code(409).send({ code: 'CONNECTION_EXPIRED' }); }
-      const delivery = presenceSnapshot(board.id);
+      const delivery = { ...presenceSnapshot(board.id), ...commentSnapshot(board.id) };
       if (broker.find(connection.id, board.id, connection.accountId) !== connection) return reply.code(409).send({ code: 'CONNECTION_EXPIRED' });
       if (board.revision !== request.body.revision) return { role: board.role, revision: board.revision, epoch, ...delivery, title: board.title,
         root: documentBytes(database, board, board.root_doc_id)!.toString('base64'), content: documentBytes(database, board, board.content_doc_id)!.toString('base64') };
-      if (Date.now() >= deadline || (typeof request.body.presenceVersion === 'string' && request.body.presenceVersion !== delivery.presenceVersion)) return { role: board.role, revision: board.revision, epoch, ...delivery };
+      if (request.body.commentRevision !== delivery.commentRevision || Date.now() >= deadline || (typeof request.body.presenceVersion === 'string' && request.body.presenceVersion !== delivery.presenceVersion)) return { role: board.role, revision: board.revision, epoch, ...delivery };
       await new Promise<void>(resolve => {
-        const finish = () => { clearTimeout(timer); reply.raw.off('close', finish); resolve(); };
+        const finish = () => { clearTimeout(timer); unsubscribe(); reply.raw.off('close', finish); resolve(); };
+        const unsubscribe = broker.subscribeComments(board.id, finish);
         const timer = setTimeout(finish, Math.min(250, deadline - Date.now()));
         reply.raw.once('close', finish);
       });
