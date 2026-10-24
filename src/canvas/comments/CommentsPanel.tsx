@@ -40,6 +40,22 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
   const [showResolved, setShowResolved] = useState(false); const [justResolved, setJustResolved] = useState(false);
   const [actions, setActions] = useState<string>(); const [editing, setEditing] = useState<{ id: string; body: string; version: number }>(); const [deleting, setDeleting] = useState<{ id: string; version: number }>();
   const trigger = useRef<HTMLButtonElement>(null); const composer = useRef<HTMLTextAreaElement>(null);
+  const panel = useRef<HTMLDialogElement>(null);
+  const [viewport, setViewport] = useState(() => ({ width: window.visualViewport?.width ?? innerWidth, height: window.visualViewport?.height ?? innerHeight, left: window.visualViewport?.offsetLeft ?? 0, top: window.visualViewport?.offsetTop ?? 0 }));
+  const narrow = viewport.width < 768;
+  useEffect(() => {
+    const update = () => setViewport({ width: window.visualViewport?.width ?? innerWidth, height: window.visualViewport?.height ?? innerHeight, left: window.visualViewport?.offsetLeft ?? 0, top: window.visualViewport?.offsetTop ?? 0 });
+    window.addEventListener('resize', update); window.visualViewport?.addEventListener('resize', update); window.visualViewport?.addEventListener('scroll', update);
+    return () => { window.removeEventListener('resize', update); window.visualViewport?.removeEventListener('resize', update); window.visualViewport?.removeEventListener('scroll', update); };
+  }, []);
+  useLayoutEffect(() => {
+    const element = panel.current; if (!open || !element) return;
+    const focused = document.activeElement; const retained = element.contains(focused) ? focused : null;
+    if (element.open) element.close();
+    if (narrow) element.showModal(); else element.show();
+    if (retained instanceof HTMLElement) retained.focus({ preventScroll: true });
+    return () => element.close();
+  }, [open, narrow]);
   const historyElement = useRef<HTMLDivElement>(null);
   const selected = selection?.count === 1 ? selection.key : null;
   const readable = accessScopeCurrent(runtime.scope);
@@ -89,6 +105,10 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
   }, [controller, live]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const current = state.scope?.entityId === selected ? state : emptyCommentState();
+  useLayoutEffect(() => {
+    if (open && narrow && document.activeElement === document.body) (composer.current ?? panel.current?.querySelector<HTMLButtonElement>('button'))?.focus({ preventScroll: true });
+  });
+  useLayoutEffect(() => { const element = composer.current; if (!element) return; element.style.height = 'auto'; element.style.height = `${Math.min(160, Math.max(90, element.scrollHeight + 2))}px`; }, [current.draft, open, viewport.width, current.thread?.resolved]);
   useEffect(() => { setActions(undefined); setEditing(undefined); setDeleting(undefined); }, [selected, readable]);
   useEffect(() => { setJustResolved(false); if (open) setShowResolved(false); }, [open, selected]);
   useEffect(() => { if (current.notice === 'Thread resolved') setJustResolved(true); if (current.notice === 'Comment updated') setEditing(undefined); }, [current.notice]);
@@ -147,18 +167,21 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
   useEffect(() => { if (open && selected && readable) void controller.selectEntity({ accountId: runtime.scope.accountId, boardId: runtime.scope.boardId, generation: runtime.scope.generation, docId: runtime.descriptor.contentDocId, entityId: selected }); }, [controller, open, selected, readable, runtime]);
   useEffect(() => { if (open && current.loaded && writable && !current.messages.length) composer.current?.focus(); }, [open, selected, current.loaded, writable]);
   if (!readable || state.hidden) return null;
+  const panelWidth = Math.min(360, viewport.width - 32);
+  const panelTop = narrow ? viewport.top + 16 : Math.max(viewport.top + 16, (document.querySelector('header')?.getBoundingClientRect().bottom ?? 56) + 16);
+  const panelHeight = Math.max(0, viewport.height - (panelTop - viewport.top) - (narrow ? 16 : 80));
   return <>
     {selected && <button ref={trigger} className="comment-entry" aria-expanded={open} onClick={() => { setOpen(true); onOpenChange(true); }}>
       {current.messages.length || !writable ? 'Open comments' : 'Add comment'}
     </button>}
-    {open && <aside className="comments-panel" aria-label="Comments" onPointerDown={event => event.stopPropagation()} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') { event.preventDefault(); close(); } }} onKeyUp={event => event.stopPropagation()}>
+    {open && createPortal(<dialog ref={panel} className="comments-panel" data-compact={panelHeight < 600} aria-label="Comments" aria-modal={narrow} style={{ width: panelWidth, height: panelHeight, left: viewport.left + viewport.width - panelWidth - 16, top: panelTop }} onCancel={event => { event.preventDefault(); close(); }} onPointerDown={event => event.stopPropagation()} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') { event.preventDefault(); close(); } }} onKeyUp={event => event.stopPropagation()}>
       <header><div><h2>Comments</h2><p title={selection?.title}>{selection?.title ?? 'Selected object'}</p></div><button aria-label="Close comments" onClick={close}>×</button></header>
-      {selected && current.thread && <div style={{ padding: '0 16px 8px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}><label><input type="checkbox" checked={showResolved} onChange={event => setShowResolved(event.target.checked)} /> Show resolved</label>{writable && (!hiddenResolved || showResolved) && <button disabled={busy || connection !== 'connected'} onClick={async () => { const action = current.thread?.resolved ? 'reopen' : 'resolve'; await controller.send(action, { body: '', expectedVersion: current.thread!.version }); if (controller.getState().status === 'acknowledged' && action === 'resolve') setJustResolved(true); }}>{current.thread.resolved ? 'Reopen' : 'Resolve'}</button>}</div>}
+      {selected && current.thread && <div className="comments-thread-controls"><label><input type="checkbox" checked={showResolved} onChange={event => setShowResolved(event.target.checked)} /> Show resolved</label>{writable && (!hiddenResolved || showResolved) && <button disabled={busy || connection !== 'connected'} onClick={async () => { const action = current.thread?.resolved ? 'reopen' : 'resolve'; await controller.send(action, { body: '', expectedVersion: current.thread!.version }); if (controller.getState().status === 'acknowledged' && action === 'resolve') setJustResolved(true); }}>{current.thread.resolved ? 'Reopen thread' : 'Resolve thread'}</button>}</div>}
       {!selected ? <p>Select one object to view comments.</p> : <>
-        {hiddenResolved ? <div className="comments-history"><p>This conversation is resolved.</p><button onClick={() => setShowResolved(true)}>Show resolved</button></div> : <div ref={historyElement} className="comments-history" style={{ overflowAnchor: 'none' }} onScroll={captureReading}>
+        {hiddenResolved ? <div className="comments-history"><p>This conversation is resolved. Choose Show resolved to read it.</p><button onClick={() => setShowResolved(true)}>Show resolved</button></div> : <div ref={historyElement} className="comments-history" style={{ overflowAnchor: 'none' }} onScroll={captureReading}>
           {current.loading && <p role="status">Loading comments…</p>}
           {current.loaded && !current.messages.length && <><h3>No comments yet</h3><p>{writable ? 'Start a conversation about this object.' : 'Comments about this object will appear here.'}</p></>}
-          <ol>{current.messages.map(row => <li key={row.id} data-comment-id={row.id}><article><div className="comment-author">{row.author?.name || 'Author unavailable'}</div><time dateTime={new Date(row.createdAt).toISOString()} title={new Date(row.createdAt).toLocaleString()}>{new Date(row.createdAt).toLocaleString()}</time>{row.editedAt && <span>Edited</span>}
+          <ol>{current.messages.map(row => <li key={row.id} data-comment-id={row.id}><article><div className="comment-author" title={row.author?.name || 'Author unavailable'}>{row.author?.name || 'Author unavailable'}</div><time dateTime={new Date(row.createdAt).toISOString()} title={new Date(row.createdAt).toLocaleString()}>{new Date(row.createdAt).toLocaleString()}</time>{row.editedAt && <span className="comment-metadata">Edited</span>}
             {editing?.id === row.id ? <><label htmlFor="comment-edit">Edit comment</label><textarea id="comment-edit" value={editing.body} onChange={event => setEditing({ ...editing, body: event.target.value })} /><button disabled={busy || !editing.body.trim() || connection !== 'connected'} onClick={async () => { await controller.send('edit', { body: editing.body, messageId: row.id, expectedVersion: editing.version }); if (!controller.getState().pending) setEditing(undefined); }}>Save changes</button><button disabled={busy} onClick={() => setEditing(undefined)}>Cancel edit</button></> : <p data-testid="comment-message">{row.deleted ? 'Comment deleted' : <LinkedText text={row.body} />}</p>}
             {writable && !row.deleted && (row.trustedAuthorId === runtime.scope.accountId || owner) && <><button aria-label="More actions" aria-expanded={actions === row.id} disabled={busy} onClick={() => setActions(actions === row.id ? undefined : row.id)}>More actions</button>{actions === row.id && <div>{row.trustedAuthorId === runtime.scope.accountId && <button onClick={() => { setEditing({ id: row.id, body: row.body, version: row.version }); setActions(undefined); }}>Edit comment</button>}<button onClick={() => { setDeleting({ id: row.id, version: row.version }); setActions(undefined); }}>Delete comment</button></div>}</>}
           </article></li>)}</ol>
@@ -172,16 +195,16 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
           {current.savedTabs?.map(draft => <button key={draft.tabId} onClick={() => void controller.setDraft(draft.text)}>Use saved draft from another tab ({draft.tabId.slice(0, 6)})</button>)}
           {current.notice && <p role="status">{current.notice}</p>}
           {current.pending && <button disabled={current.status === 'submitting' || connection !== 'connected'} onClick={() => void controller.checkOperation()}>Check again</button>}
-          {writable ? <>
+          {writable ? current.thread?.resolved ? !hiddenResolved && <p>This conversation is resolved. Reopen it to reply.</p> : <>
             <label htmlFor="comment-body">{current.messages.length ? 'Write a reply' : 'Write a comment'}</label>
             <textarea id="comment-body" disabled={!current.restored && !current.error} ref={composer} rows={3} value={current.draft} onChange={event => void controller.setDraft(event.target.value)} />
-            {connection !== 'connected' && <p>Connect to send your comment. Your draft stays on this device after it is saved.</p>}
+            {connection !== 'connected' && <p>{current.saved && current.draft ? 'You’re offline. Your draft is saved on this device. Send it when you reconnect.' : 'Connect to send your comment. Your draft stays on this device after it is saved.'}</p>}
             {current.pending && current.status === 'unknown' && <button disabled={connection !== 'connected'} onClick={() => void controller.checkOperation('cancel')}>Keep as draft</button>}
-            {!current.pending && <button disabled={!!current.thread?.resolved || !current.loaded || !current.restored || !current.draft.trim() || current.status === 'submitting' || connection !== 'connected'} onClick={() => void controller.send()}>{current.messages.length ? 'Send reply' : 'Send comment'}</button>}
+            {!current.pending && <button className="comment-send" disabled={!current.loaded || !current.restored || !current.draft.trim() || current.status === 'submitting' || connection !== 'connected'} onClick={() => void controller.send()}>{current.messages.length ? 'Send reply' : 'Send comment'}</button>}
           </> : <p>You have Viewer access. You can read comments.</p>}
         </footer>
       </>}
-    </aside>}
+    </dialog>, document.body)}
     {deleting && writable && <DeleteCommentDialog busy={busy} onKeep={() => setDeleting(undefined)} onDelete={async () => { await controller.send('delete', { body: '', messageId: deleting.id, expectedVersion: deleting.version }); setDeleting(undefined); }} />}
   </>;
 }

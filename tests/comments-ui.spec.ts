@@ -11,6 +11,7 @@ import { readRecoveryEpoch } from '../server/storage/recovery-state';
 async function fixture(browser: Browser, origin: string, width = 1440) {
  const service = await createDurabilityService(origin); const database = openDatabase(service.databasePath); const identities = await createIdentityContexts(browser, service.origin);
  const context = identities.contexts.owner; const page = context.pages()[0]!;
+ page.setDefaultTimeout(10000);
  const accountId = (await (await context.request.get('/api/session')).json()).accountId;
  const headers = { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': accountId, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(database) };
  const board = await (await context.request.post('/api/boards', { headers, data: { operationId: randomUUID(), title: 'Synthetic comment accessibility' } })).json();
@@ -49,10 +50,28 @@ for (const width of [320, 390, 767, 768, 1440]) test(`@07-07-01 responsive ${wid
   expect(await panel.getByRole('link').evaluate(element => getComputedStyle(element).textDecorationLine)).toContain('underline');
   const footer = await panel.locator('footer').boundingBox(); const history = await panel.locator('.comments-history').boundingBox(); expect(history!.y+history!.height).toBeLessThanOrEqual(footer!.y+1);
   await reachable(f.page); expect(await panel.locator('button').evaluateAll(elements => elements.every(element=>{const b=element.getBoundingClientRect();return b.width>=44&&b.height>=44;}))).toBe(true);
+  if (width === 320 || width === 1440) await f.page.screenshot({ path: `.gsd/07-07-01-${width}.png` });
   await f.page.locator('editor-host').focus();
   expect(await panel.evaluate(element => element.contains(document.activeElement))).toBe(width < 768);
   if (width < 768) { await f.page.setViewportSize({ width, height:450 }); await reachable(f.page); }
  } finally { await f.close(); }
+});
+
+test('@07-07-01 narrow offline saved draft remains reachable', async ({ browser, baseURL }) => {
+ const f = await fixture(browser, baseURL!, 320);
+ try {
+  await f.open(); const composer = f.page.getByRole('textbox', { name: 'Write a comment', exact: true });
+  await composer.fill('Synthetic offline draft'); await expect(f.page.getByText('Saved on this device', { exact: true })).toBeVisible();
+  await f.context.setOffline(true);
+  await expect(f.page.getByText('You’re offline. Your draft is saved on this device. Send it when you reconnect.', { exact: true })).toBeVisible();
+  await expect(f.page.getByRole('button', { name: 'Send comment', exact: true })).toBeDisabled(); await reachable(f.page);
+  await composer.fill('Synthetic offline draft continued'); await expect(f.page.getByText('Saved on this device', { exact: true })).toBeVisible();
+  await expect(composer).toHaveValue('Synthetic offline draft continued');
+ } finally {
+  await f.context.setOffline(false);
+  expect(f.identities.runtimeErrors.every(error => error === 'owner: Failed to load resource: net::ERR_INTERNET_DISCONNECTED'), 'only explicitly injected offline diagnostics').toBe(true);
+  f.identities.runtimeErrors.length = 0; await f.close();
+ }
 });
 
 test('@07-07-01 narrow loading error partial resolved and pending states stay reachable', async ({ browser, baseURL }) => {
@@ -66,6 +85,7 @@ test('@07-07-01 narrow loading error partial resolved and pending states stay re
   await f.page.getByRole('button',{name:'Resolve thread',exact:true}).click(); await expect(f.page.getByText('This conversation is resolved. Reopen it to reply.',{exact:true})).toBeVisible(); await reachable(f.page);
   await f.page.getByRole('button',{name:'Close comments',exact:true}).click(); await f.open(); await expect(f.page.getByText('This conversation is resolved. Choose Show resolved to read it.',{exact:true})).toBeVisible();
   await f.page.getByRole('button',{name:'Show resolved',exact:true}).click(); await f.page.getByRole('button',{name:'Reopen thread',exact:true}).click();
+  await expect(f.page.getByText('Thread reopened', { exact: true })).toBeVisible();
   const row = f.database.prepare('SELECT thread_id,origin_author_json,created_at FROM comment_messages').get() as {thread_id:string;origin_author_json:string;created_at:number};
   for(let sequence=2;sequence<=101;sequence++) f.database.prepare('INSERT INTO comment_messages(id,thread_id,sequence,body,origin_author_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').run(randomUUID(),row.thread_id,sequence,'Synthetic long history '+sequence,row.origin_author_json,row.created_at+sequence,row.created_at+sequence);
   await f.page.reload(); await f.open(); await expect(f.page.getByTestId('comment-message')).toHaveCount(100);
@@ -74,5 +94,6 @@ test('@07-07-01 narrow loading error partial resolved and pending states stay re
   const pending = new Promise<void>(done=>{release=done;}); await f.page.route(`**/comments/${f.shape}/operations`, async route=>{ await pending; await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({})}); });
   await f.page.getByRole('textbox',{name:'Write a reply',exact:true}).fill('Synthetic uncertain text'); await f.page.getByRole('button',{name:'Send reply',exact:true}).click(); await expect(f.page.getByText('Sending…',{exact:true})).toBeVisible(); await reachable(f.page); release();
   await expect(f.page.getByText('Checking whether your comment was sent. Choose Check again before retrying.',{exact:true})).toBeVisible(); await expect(f.page.getByRole('button',{name:'Check again',exact:true})).toBeVisible(); await reachable(f.page);
- } finally { release(); await f.close(); }
+ } catch (error) { console.error('Primary comment state-flow failure:', error); throw error; }
+ finally { release(); await f.close(); }
 });

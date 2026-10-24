@@ -212,8 +212,9 @@ test('@07-05-02 live batches preserve reading anchors, typing and focus through 
   await expect(owner.getByTestId('comment-message')).toHaveCount(27); expect(Math.abs(await history.evaluate(element => element.scrollTop) - beforeSwitch)).toBeLessThan(3);
   await expect(composer).toHaveValue('Continued private typing');
   const resolved = await mutate('resolve', '', { expectedVersion: (database.prepare('SELECT version FROM comment_threads WHERE id=?').get(seeded[0].thread.id) as { version: number }).version });
-  await expect(owner.getByText('This conversation is resolved.', { exact: true })).toBeVisible(); await expect(composer).toHaveValue('Continued private typing');
+  await expect(owner.getByText('This conversation is resolved. Choose Show resolved to read it.', { exact: true })).toBeVisible(); await expect(composer).toHaveCount(0);
   await mutate('reopen', '', { expectedVersion: resolved.thread.version }); await expect(owner.getByTestId('comment-message')).toHaveCount(27);
+  await expect(composer).toHaveValue('Continued private typing');
   expect(Math.abs(await history.evaluate(element => element.scrollTop) - beforeSwitch)).toBeLessThan(3);
  } finally { await identities.close(); database.close(); await service.close(); }
 });
@@ -346,10 +347,10 @@ test('@07-04-02 native resolve filter reopen and partial paged history preserve 
   await page.getByRole('textbox', { name: 'Write a comment', exact: true }).fill(body); await page.getByRole('button', { name: 'Send comment', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveText(body);
   await expect(page.getByRole('link', { name: /opens in a new tab/ })).toHaveCount(1); await expect(page.locator('.comments-history script')).toHaveCount(0);
   const saved = database.prepare('SELECT * FROM comment_messages').get() as { id: string; thread_id: string; origin_author_json: string; created_at: number };
-  await page.getByRole('button', { name: 'Resolve', exact: true }).click(); await expect(page.getByText('Thread resolved', { exact: true })).toBeVisible(); await expect(page.getByTestId('comment-message')).toHaveText(body);
+  await page.getByRole('button', { name: 'Resolve thread', exact: true }).click(); await expect(page.getByText('Thread resolved', { exact: true })).toBeVisible(); await expect(page.getByTestId('comment-message')).toHaveText(body);
   await page.getByRole('button', { name: 'Close comments', exact: true }).click(); await page.locator('.comment-entry').click(); await expect(page.getByTestId('comment-message')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show resolved', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveText(body); await expect(page.getByRole('button', { name: 'Send reply', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: 'Reopen', exact: true }).click(); await expect(page.getByText('Thread reopened', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Show resolved', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveText(body); await expect(page.getByText('This conversation is resolved. Reopen it to reply.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Reopen thread', exact: true }).click(); await expect(page.getByText('Thread reopened', { exact: true })).toBeVisible();
   database.transaction(() => { for (let sequence = 2; sequence <= 201; sequence++) database.prepare('INSERT INTO comment_messages(id,thread_id,sequence,body,origin_author_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').run(randomUUID(), saved.thread_id, sequence, `Synthetic message ${sequence}`, saved.origin_author_json, saved.created_at + sequence, saved.created_at + sequence); })();
   await page.reload(); await expect(page.locator('affine-edgeless-root')).toBeVisible(); await selectShape(page, shape!); await expect(page.getByTestId('comment-message')).toHaveCount(100);
   let failed = false; await page.route('**/comments/*?**cursor=*', async route => { if (!failed) { failed = true; await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ messages: null }) }); } else await route.continue(); });
