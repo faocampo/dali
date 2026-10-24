@@ -1,11 +1,11 @@
 ---
 gsd_state_version: "1.0"
-current_plan: Not started
+current_plan: 1
 status: executing
-stopped_at: Phase 7 planned; persisted-contract decision 07-01-01 pending
+stopped_at: Phase 7 contract approved; Plan 07-01 native tracer in progress
 last_updated: "2026-10-23T15:55:21.801Z"
 last_activity: 2026-10-23
-last_activity_desc: Phase 7 plans checked with two non-blocking scope warnings; persisted-contract decision pending
+last_activity_desc: Persisted-contract decision 07-01-01 approved; native tracer execution started
 state_head: 6d8c6d7d8532ac4b7bcb45713cffc367ac810fcf
 progress:
   total_phases: 13
@@ -24,7 +24,7 @@ current_phase: 07
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-21).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 7 — Entity Comments. Phase 6 is complete within the user-accepted scope: prepared Chromium/macOS review plus final automated follow-up. The final verifier passes 42/42 including two explicit acceptance overrides, with 40 evidence-supported truths. Remaining native browser/touch checks are backlog 999.13; the original early collection log remains unavailable. The user authorized advancing to Phase 7. The user approved all four area 1 choices on 2026-10-22: contextual comment actions, all selectable entities, a right-side thread panel and open-thread count badges with a visibility toggle. On 2026-10-23 the user approved area 2 with one thread per object, multiline plain text/links, author editing/deletion with Owner moderation, and Owner/Editor resolution/reopening. The user also approved all four area 3 recommendations. All twelve decisions are consolidated in 07-CONTEXT.md. UI contract and ten implementation plans are prepared; independent review reports zero blockers and two retained non-blocking scope warnings. The persisted-contract checkpoint 07-01-01 precedes implementation. See [06-07-SUMMARY.md](phases/06-follow-me/06-07-SUMMARY.md) (completion and retained limitations) and [06-VERIFICATION.md](phases/06-follow-me/06-VERIFICATION.md) (fresh scoped verdict).
+**Current focus:** Phase 7 — Entity Comments. Phase 6 is complete within the user-accepted scope: prepared Chromium/macOS review plus final automated follow-up. The final verifier passes 42/42 including two explicit acceptance overrides, with 40 evidence-supported truths. Remaining native browser/touch checks are backlog 999.13; the original early collection log remains unavailable. The user authorized advancing to Phase 7. The user approved all four area 1 choices on 2026-10-22: contextual comment actions, all selectable entities, a right-side thread panel and open-thread count badges with a visibility toggle. On 2026-10-23 the user approved area 2 with one thread per object, multiline plain text/links, author editing/deletion with Owner moderation, and Owner/Editor resolution/reopening. The user also approved all four area 3 recommendations. All twelve decisions are consolidated in 07-CONTEXT.md. UI contract and ten implementation plans are prepared; independent review reports zero blockers and two retained non-blocking scope warnings. The user explicitly approved the persisted contract on 2026-10-23 before migration or comment writes; 07-01-EXECUTION.md records the decision. See [06-07-SUMMARY.md](phases/06-follow-me/06-07-SUMMARY.md) (completion and retained limitations) and [06-VERIFICATION.md](phases/06-follow-me/06-VERIFICATION.md) (fresh scoped verdict).
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -36,13 +36,13 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: Not started
+Current Plan: 1
 Total Plans in Phase: 10
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
-Next phase: 07 — Entity Comments; resolve checkpoint 07-01-01, then execute ten plans.
+Next phase: 07 — Entity Comments; execute the approved ten plans.
 Status: Ready to execute
 Progress: 5/13 phases accepted ([████░░░░░░] 38%); 58/59 existing plans have completion summaries. Eight of nine Phase 5 plans are complete; its remaining acceptance stays deferred.
 
@@ -192,9 +192,9 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 **Resume file:** [07-01-PLAN.md](phases/07-entity-comments/07-01-PLAN.md) (persisted-contract checkpoint and first durable comment flow).
 
 Last session: 2026-10-23T14:38:05.806391+00:00
-Stopped at: Phase 7 planned; persisted-contract decision 07-01-01 pending
+Stopped at: Phase 7 contract approved; Plan 07-01 native tracer in progress
 Handoff file: [HANDOFF.md](../HANDOFF.md)
-Next action: Obtain the concrete persisted-contract decision in 07-01-01, then execute the ten checked plans. Preserve the two scope warnings and prior-phase deferrals.
+Next action: Execute the approved native tracer in 07-01-02, then the remaining checked plans. Preserve the two scope warnings and prior-phase deferrals.
 
 ## Phase 1 verification outcome
 

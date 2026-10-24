@@ -12,6 +12,6 @@ The research receipt/backup run was blocked by `listen EPERM: operation not perm
 
 The Node experimental localStorage warning remains; it did not fail these checks. Original research failure evidence remains in 07-RESEARCH.md. These results establish the bounded pre-existing baseline and local-listener execution path; they do not verify any new Phase 7 behavior or close earlier deferred work.
 
-## Pending human checkpoint
+## Human checkpoint — superseded by approval
 
-07-01-01 remains unanswered. No comment migration, new persistent format, or comment write implementation begins before the concrete contract is approved. All twelve accepted product choices remain settled.
+The original preflight recorded 07-01-01 as unanswered. On 2026-10-23 the user explicitly stated “Approve the contract.” Option `approve` is recorded in 07-01-EXECUTION.md before comment migration or writes. All twelve accepted product choices remain settled; execution of the native tracer can proceed.
