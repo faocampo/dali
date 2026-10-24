@@ -1,6 +1,6 @@
 # Plan 07-06 execution record
 
-Status: blocked at the task 2 correction limit; approved three-task scope and product decisions retained. Task 1 complete, task 2 implementation retained for diagnosis, task 3 pending.
+Status: all three tasks complete. Final evidence supersedes the historical checkpoint and pending-run entries below. Approved product decisions retained.
 
 ## Scope adjustments
 
@@ -29,5 +29,27 @@ The existing live metadata snapshot caps thread summaries at 100. Task 1 adds an
 ## Resume point
 
 Diagnose the native entity matrix runtime errors while retaining the successful owner/Viewer case and shortcut guards. The test constructs native shape, grouped child, group, connector, drawing, frame, sticky, text, linked document, mind-map container/topic and image, then opens toolbar and keyboard entry for each identity. Per-entity steps and a bounded response wait are present, but cleanup errors currently supersede the primary failure. Preserve the error collector and original assertions while improving diagnostics. Complete task 2 before marker task 3, then run plan verification and create the completed summary.
+
+## Bounded node repair
+
+The orchestrator invoked the workflow's separate node-repair stage with budget two. DECOMPOSE, in memory only: validate authentic native fixtures and capture primary errors; verify contextual opening for each valid kind; run the original task gate. No plan edits or pruning.
+
+Repair 1 identifies an invalid frame fixture: the schema requires a native Text title, and the frame title widget calls `model.props.title.yText.observe`. Supplying a string removes that yText value. The fixture now retains the schema's native default title. Group string titles remain valid because the group model explicitly converts them into Y.Text. Added browser stack capture and an explicit fixture-hydration assertion while preserving original entry assertions and the runtime error collector. Verification pending.
+
+Repair 1 verification removes both runtime errors and passes fixture hydration. The first eight entity entry iterations complete; linked-document iteration nine times out waiting for a history read. A temporary callback diagnostic proves the linked click never reaches the toolbar action. Installed reservation handling intercepts native toolbar clicks and rejects linked documents through the intentionally narrower canvas-write allowlist.
+
+Repair 2 adds the approved `reservations.ts` dependency adjustment: comment opening joins copy as lease-free navigation. The comment controller's send/mutation lease and authorization path remain intact. The matrix explicitly asserts opening does not request a native mutation lease. Temporary diagnostics are removed. Final original gate pending.
+
+Node repair completed: original task 2 gate passes 2/2 in 51.6 seconds (contextual owner/Viewer case 4.4 seconds; full native matrix 7.0 seconds). Both static checks pass. GREEN `a15bfa6`. The temporary task 2 blocker is resolved. All original assertions and the runtime collector remain.
+
+## Task 3
+
+RED `10d76de`: one real native case fails at the absent marker after successful authenticated fixture and comment operations; JUnit classified RED_EVIDENCE_OK. A fixture bounds narrowing diagnostic was corrected before the RED runner; both static checks passed before the test commit.
+
+Implementation uses paged authorized metadata plus live revisions, native geometry/lifecycle subscriptions, one 44-pixel target per open entity, selected-entity overlap precedence, and account-local visibility. Native coverage includes movement, zoom/pan, resolve/reopen, persisted preference and copied foreign-account preference isolation, group/child overlap, ungroup/undo and mind-map collapse. First GREEN native run pending. Anchor unit tests pass 15/15.
+
+## Final evidence
+
+Task 3 GREEN `f93c3d3`. Focused marker native gate passes 2/2 in 52.8 seconds. Authentic block-title fixtures revealed six label failures with nine passes; RED `7995d62` preserves the regression and the corrected reader passes all fifteen anchor cases. Final anchors/controller/guard regression passes 44/44 in 414 milliseconds; both static checks pass. Final full native comments and recovery gate passes 11/11 in 1.9 minutes, with no skipped cases. Task 2's temporary blocker is resolved. Completion is recorded in `07-06-SUMMARY.md`; COMMENT-01 and earlier phase deferrals retain their existing acceptance boundaries.
 
 All raw machine-specific artifacts remain ignored under `.gsd/07-06-*`. Unrelated edits and Phase 5/6 acceptance deferrals remain preserved.
