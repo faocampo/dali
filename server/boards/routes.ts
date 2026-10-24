@@ -123,7 +123,7 @@ export function registerBoardRoutes(app: FastifyInstance, config: AuthConfig, da
     CREATE TABLE operations (member_id TEXT NOT NULL REFERENCES members(id), operation_id TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL,
       board_id TEXT, result TEXT NOT NULL, PRIMARY KEY(member_id,operation_id));
   ` }, { version: 3, sql: `CREATE TABLE board_thumbnails (board_id TEXT PRIMARY KEY REFERENCES boards(id) ON DELETE CASCADE, bytes BLOB NOT NULL, mime TEXT NOT NULL CHECK(mime='image/png'));` }]);
-  const collaboration = registerCollaborationRoutes(app, config, database, now);
+  const collaboration = registerCollaborationRoutes(app, config, database, now, beforeCommit);
   registerRecoveryBaselineRoutes(app, config, database, now);
   registerDocumentRoutes(app, config, database, now, beforeCommit, collaboration);
   registerBlobRoutes(app, config, database, now, beforeCommit);

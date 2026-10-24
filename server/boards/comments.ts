@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import * as Y from 'yjs';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AuthConfig } from '../app.js';
 import { requireMutation } from '../auth/session-store.js';
 import { runMigrations, type AccountDatabase } from '../storage/database.js';
@@ -69,9 +69,53 @@ function targets(database: AccountDatabase, board: BoardRow, docId: string, enti
   } finally { doc.destroy(); }
 }
 
-export function registerCommentRoutes(app: FastifyInstance, config: AuthConfig, database: AccountDatabase, now: () => number, broker: CollaborationBroker) {
+export function registerCommentRoutes(app: FastifyInstance, config: AuthConfig, database: AccountDatabase, now: () => number, broker: CollaborationBroker, beforeCommit?: () => Promise<void>) {
   migrateComments(database);
   type Params = { boardId: string; entityId: string };
+  type OperationParams = { boardId: string; operationId: string };
+  const digestFor = (boardId: string, entityId: unknown, input: Record<string, unknown>) => {
+    const { docId, operationId, tabId, epoch, action, body, expectedVersion, messageId } = input;
+    return createHash('sha256').update(JSON.stringify({ boardId, entityId, docId, operationId, tabId, epoch, action, body, expectedVersion, ...(messageId ? { messageId } : {}) })).digest('hex');
+  };
+  const lookup = (boardId: string, accountId: string, operationId: string, input: Record<string, unknown>, reply: FastifyReply) => {
+    const { tabId, epoch, digest } = input;
+    if (![operationId, tabId, epoch].every(id) || typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest)) return reply.code(400).send({ code: 'INVALID_COMMENT_QUERY' });
+    const row = database.prepare('SELECT digest,result_json FROM comment_receipts WHERE board_id=? AND account_id=? AND tab_id=? AND operation_id=? AND epoch=?').get(boardId, accountId, tabId, operationId, epoch) as { digest: string; result_json: string } | undefined;
+    if (!row) return { status: 'unknown' };
+    if (row.digest !== digest) return reply.code(409).send({ code: 'OPERATION_CONFLICT' });
+    const result = JSON.parse(row.result_json); return { status: result.rejected === true ? 'rejected' : 'acknowledged', result };
+  };
+  app.get<{ Params: OperationParams; Querystring: Record<string, unknown> }>('/api/boards/:boardId/comments/operations/:operationId', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    if (!requireBoardCapability(database, request, reply, request.params.boardId, 'read', now)) return;
+    return lookup(request.params.boardId, request.headers['x-dali-account'] as string, request.params.operationId, request.query, reply);
+  });
+  app.post<{ Params: OperationParams; Body: Record<string, unknown> }>('/api/boards/:boardId/comments/operations/:operationId/reconcile', {
+    bodyLimit: 128 * 1024,
+    onRequest: async (request, reply) => { requireMutation(request, reply, config, ['application/json']); },
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { boardId, operationId } = request.params; const input = request.body;
+    if (!input || !['check', 'cancel'].includes(input.mode as string)) return reply.code(400).send({ code: 'INVALID_COMMENT' });
+    if (!requireBoardCapability(database, request, reply, boardId, input.mode === 'cancel' ? 'write' : 'read', now)) return;
+    if (input.mode === 'check') return lookup(boardId, request.headers['x-dali-account'] as string, operationId, input, reply);
+    const { tabId, epoch, docId, entityId, action, body, expectedVersion } = input;
+    if (![operationId, tabId, epoch, docId, entityId].every(id) || input.operationId !== operationId || !['send', 'edit', 'delete', 'resolve', 'reopen'].includes(action as string) || typeof body !== 'string' || Buffer.byteLength(body, 'utf8') > COMMENT_LIMITS.bodyBytes || !(expectedVersion === null || (Number.isSafeInteger(expectedVersion) && (expectedVersion as number) > 0))) return reply.code(400).send({ code: 'INVALID_COMMENT' });
+    const digest = digestFor(boardId, entityId, input);
+    if (input.digest !== digest) return reply.code(409).send({ code: 'OPERATION_CONFLICT' });
+    await beforeCommit?.();
+    return database.transaction(() => {
+      const board = requireBoardCapability(database, request, reply, boardId, 'write', now); if (!board) return;
+      if (epoch !== readRecoveryEpoch(database)) return reply.code(409).send({ code: 'RECOVERY_EPOCH_CHANGED' });
+      if (board.content_doc_id !== docId) return reply.code(400).send({ code: 'INVALID_COMMENT' });
+      const accountId = request.headers['x-dali-account'] as string;
+      const previous = lookup(boardId, accountId, operationId, input, reply);
+      if (reply.sent || !('status' in previous) || previous.status !== 'unknown') return previous;
+      const result = { acknowledged: false, rejected: true, code: 'COMMENT_CANCELLED', operationId };
+      database.prepare('INSERT INTO comment_receipts(board_id,account_id,tab_id,operation_id,epoch,doc_id,entity_id,digest,result_json) VALUES(?,?,?,?,?,?,?,?,?)').run(boardId, accountId, tabId, operationId, epoch, docId, entityId, digest, JSON.stringify(result));
+      return { status: 'rejected', result };
+    })();
+  });
   app.get<{ Params: Params; Querystring: { docId?: string; cursor?: string } }>('/api/boards/:boardId/comments/:entityId', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     const { boardId, entityId } = request.params;
@@ -96,11 +140,12 @@ export function registerCommentRoutes(app: FastifyInstance, config: AuthConfig, 
     const input = request.body;
     if (!input || typeof input !== 'object' || Array.isArray(input)) return reply.code(400).send({ code: 'INVALID_COMMENT' });
     const { docId, operationId, tabId, connectionId, epoch, action, body, expectedVersion, reservationToken } = input;
-    if (![docId, operationId, tabId, connectionId, epoch, reservationToken, entityId].every(id) || action !== 'send' || typeof body !== 'string' || !body.trim() ||
+    if (![docId, operationId, tabId, connectionId, epoch, reservationToken, entityId].every(id) || !['send', 'edit', 'delete', 'resolve', 'reopen'].includes(action as string) || typeof body !== 'string' || (['send', 'edit'].includes(action as string) && !body.trim()) ||
       !(expectedVersion === null || (Number.isSafeInteger(expectedVersion) && (expectedVersion as number) > 0))) return reply.code(400).send({ code: 'INVALID_COMMENT' });
     if (Buffer.byteLength(body, 'utf8') > COMMENT_LIMITS.bodyBytes) return reply.code(413).send({ code: 'COMMENT_TOO_LARGE' });
     // Transport leases may change on reconciliation; identity and semantic payload do not.
-    const digest = createHash('sha256').update(JSON.stringify({ boardId, entityId, docId, operationId, tabId, epoch, action, body, expectedVersion })).digest('hex');
+    const digest = digestFor(boardId, entityId, input);
+    await beforeCommit?.();
     return database.transaction(() => {
       const board = requireBoardCapability(database, request, reply, boardId, 'write', now); if (!board) return;
       if (epoch !== readRecoveryEpoch(database)) return reply.code(409).send({ code: 'RECOVERY_EPOCH_CHANGED' });
@@ -108,6 +153,7 @@ export function registerCommentRoutes(app: FastifyInstance, config: AuthConfig, 
       const old = database.prepare('SELECT digest,result_json FROM comment_receipts WHERE board_id=? AND account_id=? AND tab_id=? AND operation_id=? AND epoch=?')
         .get(boardId, accountId, tabId, operationId, epoch) as { digest: string; result_json: string } | undefined;
       if (old) return old.digest === digest ? JSON.parse(old.result_json) : reply.code(409).send({ code: 'OPERATION_CONFLICT' });
+      if (action !== 'send') return reply.code(400).send({ code: 'UNSUPPORTED_COMMENT_ACTION' });
       const required = targets(database, board, docId as string, entityId);
       if (!required?.length) return reply.code(404).send({ code: 'COMMENT_ANCHOR_UNAVAILABLE' });
       const connection = broker.find(connectionId as string, boardId, accountId);

@@ -74,7 +74,13 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
       }
       for (const row of database.prepare('SELECT * FROM comment_receipts').iterate() as Iterable<{ board_id: string; account_id: string; tab_id: string; operation_id: string; epoch: string; doc_id: string; entity_id: string; digest: string; result_json: string }>) {
         const result = json(row.result_json);
-        if (![row.board_id, row.account_id, row.tab_id, row.operation_id, row.epoch, row.doc_id, row.entity_id].every(value => bounded(value, 256)) || !/^[a-f0-9]{64}$/.test(row.digest) || result?.acknowledged !== true || result.operationId !== row.operation_id || !bounded(result.message?.id, 256)) throw new Error('Invalid comment receipt');
+        if (![row.board_id, row.account_id, row.tab_id, row.operation_id, row.epoch, row.doc_id, row.entity_id].every(value => bounded(value, 256)) || !/^[a-f0-9]{64}$/.test(row.digest) || result?.operationId !== row.operation_id) throw new Error('Invalid comment receipt');
+        if (result.rejected === true) {
+          const board = database.prepare('SELECT content_doc_id FROM boards WHERE id=?').get(row.board_id) as { content_doc_id: string } | undefined;
+          if (result.acknowledged !== false || result.code !== 'COMMENT_CANCELLED' || board?.content_doc_id !== row.doc_id || result.message !== undefined) throw new Error('Invalid rejected comment receipt');
+          continue;
+        }
+        if (result.acknowledged !== true || !bounded(result.message?.id, 256)) throw new Error('Invalid comment receipt');
         const thread = database.prepare('SELECT * FROM comment_threads WHERE id=?').get(result.threadId) as { id: string; board_id: string; doc_id: string; entity_id: string } | undefined;
         const message = database.prepare('SELECT * FROM comment_messages WHERE id=?').get(result.message.id) as { thread_id: string; sequence: number; version: number; body: string; tombstone: number; origin_author_json: string; created_at: number } | undefined;
         const revision = database.prepare('SELECT revision FROM comment_revisions WHERE board_id=?').get(row.board_id) as { revision: number } | undefined;

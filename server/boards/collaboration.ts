@@ -55,7 +55,7 @@ export function movedShapeIds(before: import('yjs').Doc, after: import('yjs').Do
   return changed;
 }
 
-export function registerCollaborationRoutes(app: FastifyInstance, config: AuthConfig, database: AccountDatabase, now: () => number) {
+export function registerCollaborationRoutes(app: FastifyInstance, config: AuthConfig, database: AccountDatabase, now: () => number, beforeCommit?: () => Promise<void>) {
   initializeBackupSchedule(database);
   runMigrations(database, [{ version: 10, sql: `
     ALTER TABLE boards ADD COLUMN live_enabled INTEGER NOT NULL DEFAULT 0 CHECK(live_enabled IN (0,1));
@@ -77,7 +77,7 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
     CREATE INDEX document_property_versions ON document_action_properties(board_id,object_id,revision);
   ` }]);
   const broker = new CollaborationBroker(now);
-  registerCommentRoutes(app, config, database, now, broker);
+  registerCommentRoutes(app, config, database, now, broker, beforeCommit);
   // Reuse SQL compilation while reading current identity/access for every roster.
   const presenceIdentity = database.prepare(`SELECT m.display_name AS name,
       CASE WHEN b.owner_id=m.id THEN 'owner' WHEN m.system_role='viewer' THEN 'viewer' ELSE g.role END AS role

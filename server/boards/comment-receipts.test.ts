@@ -117,3 +117,11 @@ it('@07-03-02 foreign and revoked accounts cannot inspect private receipts', asy
   database.prepare('DELETE FROM board_grants WHERE board_id=?').run(board.summary.id);
   expect((await check(value, 'viewer')).statusCode).toBe(404);
 });
+
+for (const order of [['First', 'Second'], ['Second', 'First']]) it(`@07-03-02 first sends converge in ${order.join('-')} arrival order`, async () => {
+  const value = await intent();
+  const responses = await Promise.all(order.map(body => send({ ...value, operationId: randomUUID(), body })));
+  for (const response of responses) expect(response.statusCode).toBe(200);
+  expect(database.prepare('SELECT count(*) AS n FROM comment_threads').get()).toEqual({ n: 1 });
+  expect(database.prepare('SELECT body,sequence FROM comment_messages ORDER BY sequence').all()).toEqual(order.map((body, index) => ({ body, sequence: index + 1 })));
+});
