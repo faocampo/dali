@@ -4,8 +4,26 @@ import type { Store } from '@blocksuite/affine/store';
 import type { AccessScope } from '../runtime';
 const access = vi.hoisted(() => ({ scope: null as AccessScope | null, listeners: new Set<() => void>() }));
 vi.mock('../runtime', () => ({ getActiveAccessScope: () => access.scope, subscribeAccessScope: (fn: () => void) => { access.listeners.add(fn); return () => access.listeners.delete(fn); } }));
-import { installMutationGuard, acquirePresentationInhibition, canExportRecoveryScope, canMutateCurrentScope, accessScopeCurrent } from './mutation-guard';
+import { installMutationGuard, installReadOnlyInputs, acquirePresentationInhibition, canExportRecoveryScope, canMutateCurrentScope, accessScopeCurrent } from './mutation-guard';
 describe('account mutation lifetime', () => {
+  it('allows the read-only comment menu shortcut while blocking canvas mutation shortcuts', () => {
+    const scope: AccessScope = { accountId: 'synthetic-reader', boardId: 'synthetic-board', generation: 1, role: 'viewer', canWrite: false, phase: 'active' };
+    access.scope = scope;
+    const host = {} as HTMLElement; const handlers = new Map<string, (event: Event) => void>();
+    class KeyEvent extends Event {
+      constructor(public key: string, public shiftKey = false, public ctrlKey = false, public metaKey = false) { super('keydown', { cancelable: true }); }
+      override composedPath() { return [host]; }
+    }
+    vi.stubGlobal('KeyboardEvent', KeyEvent);
+    vi.stubGlobal('document', { addEventListener: (name: string, listener: (event: Event) => void) => handlers.set(name, listener), removeEventListener: (name: string) => handlers.delete(name) });
+    const release = installReadOnlyInputs(host, { readonly: true } as Store, scope);
+    try {
+      for (const [key, shift, control, blocked] of [['F10', true, false, false], ['Delete', false, false, true], ['d', false, true, true], ['v', false, true, true], ['z', false, true, true], ['a', false, false, true]] as const) {
+        const event = new KeyEvent(key, shift, control); handlers.get('keydown')!(event); expect(event.defaultPrevented, key).toBe(blocked);
+      }
+    } finally { release(); vi.unstubAllGlobals(); }
+    expect(handlers.size).toBe(0);
+  });
   it('presentation tokens inhibit local mutation while remote hydration survives and never restore stale authority', () => {
     const scope: AccessScope = { accountId: 'synthetic-a', boardId: 'synthetic-b', generation: 1, role: 'editor', canWrite: true, phase: 'active' };
     access.scope = scope; const doc = new Y.Doc(), remote = new Y.Doc();
