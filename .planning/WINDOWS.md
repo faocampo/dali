@@ -2,9 +2,9 @@
 schema_version: 1
 open_count: 13
 waived_count: 5
-fixed_count: 17
-total_count: 35
-last_updated: 2026-10-24T01:38:51.843Z
+fixed_count: 18
+total_count: 36
+last_updated: 2026-10-24T02:10:06.720Z
 ---
 
 # Broken Windows Ledger
@@ -50,6 +50,7 @@ last_updated: 2026-10-24T01:38:51.843Z
 | 33 | 06 | unrun-verify | .planning/phases/06-follow-me/06-ACCEPTANCE.md |  | Native human fullscreen/Escape, physical touch/trackpad, 200 percent page zoom, true narrow fullscreen and participation-control disposition remain pending; four non-Chromium touch cases excluded explicitly | open |  | 2026-10-20T14:53:00.037Z |  |
 | 34 | 07 | deviation | server/storage/backup-validation.ts |  | Plan 07-01 required backup schema 12 admission and legacy fixture updates alongside the new migration; focused backup regression passes. | fixed |  | 2026-10-24T01:24:55.523Z | 2026-10-24T01:25:04.060Z |
 | 35 | 07 | deviation | server/storage/backup-validation.ts |  | Plan 07-02 aligned staging bounds with thread-based recovery snapshots; final 60-case backup and restore suite passed. | fixed |  | 2026-10-24T01:38:31.253Z | 2026-10-24T01:38:51.843Z |
+| 36 | 07 | deviation | server/storage/backup-validation.ts |  | Plan 07-03 wired the existing commit barrier and extended exact cancellation receipt validation; all 71 receipt, backup and restore cases passed. | fixed |  | 2026-10-24T02:09:59.776Z | 2026-10-24T02:10:06.720Z |
 
 ````json
 [
@@ -496,6 +497,19 @@ last_updated: 2026-10-24T01:38:51.843Z
     "reason": "",
     "recorded_at": "2026-10-24T01:38:31.253Z",
     "resolved_at": "2026-10-24T01:38:51.843Z",
+    "milestone": null
+  },
+  {
+    "id": 36,
+    "kind": "deviation",
+    "phase": "07",
+    "file": "server/storage/backup-validation.ts",
+    "line": null,
+    "description": "Plan 07-03 wired the existing commit barrier and extended exact cancellation receipt validation; all 71 receipt, backup and restore cases passed.",
+    "status": "fixed",
+    "reason": "",
+    "recorded_at": "2026-10-24T02:09:59.776Z",
+    "resolved_at": "2026-10-24T02:10:06.720Z",
     "milestone": null
   }
 ]
