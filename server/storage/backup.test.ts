@@ -281,7 +281,7 @@ for (const defect of ['receipt-document', 'receipt-anchor', 'receipt-message', '
         const operation = randomUUID(); const descriptor = { summary: { id: randomUUID(), accountId: actors.owner!.accountId }, rootDocId: randomUUID(), contentDocId: randomUUID() };
         copy.prepare('INSERT INTO operations(member_id,operation_id,kind,status,board_id,result) VALUES(?,?,?,?,?,?)').run(actors.owner!.accountId, operation, 'import', 'staging', descriptor.summary.id, JSON.stringify(descriptor));
         copy.prepare('INSERT INTO import_staging(member_id,operation_id,descriptor,manifest) VALUES(?,?,?,?)').run(actors.owner!.accountId, operation, JSON.stringify(descriptor), '[]');
-        copy.prepare('INSERT INTO comment_import_staging(member_id,operation_id,companion_json) VALUES(?,?,?)').run(actors.owner!.accountId, operation, JSON.stringify({ schemaVersion: 1, messages: Array(10001).fill({ id: 'excess' }) }));
+        copy.prepare('INSERT INTO comment_import_staging(member_id,operation_id,companion_json) VALUES(?,?,?)').run(actors.owner!.accountId, operation, JSON.stringify({ schemaVersion: 1, threads: [{ messages: Array(10001).fill({ id: 'excess', body: 'Synthetic' }) }] }));
       }
       await expect(publishBackup({ ...options(), database: copy })).rejects.toThrow('Backup publication failed');
       expect(await inspectBackupSet(options().destination)).toEqual([]);

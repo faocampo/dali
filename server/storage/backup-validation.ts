@@ -87,7 +87,16 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
       for (const row of database.prepare('SELECT companion_json FROM comment_import_staging').iterate() as Iterable<{ companion_json: string }>) {
         if (Buffer.byteLength(row.companion_json, 'utf8') > 8 * 1024 * 1024) throw new Error('Invalid comment staging');
         const companion = JSON.parse(row.companion_json);
-        if (companion?.schemaVersion !== 1 || !Array.isArray(companion.messages) || companion.messages.length > 10000 || (companion.threads !== undefined && !Array.isArray(companion.threads))) throw new Error('Invalid comment staging');
+        if (companion?.schemaVersion !== 1 || !Array.isArray(companion.threads) || companion.threads.length > 10000) throw new Error('Invalid comment staging');
+        // The recovery parser owns the complete envelope contract. Backups also enforce
+        // the aggregate bounds on retained acknowledged thread snapshots.
+        let messages = 0;
+        for (const thread of companion.threads) {
+          if (!thread || !Array.isArray(thread.messages)) throw new Error('Invalid comment staging');
+          messages += thread.messages.length;
+          if (messages > 10000) throw new Error('Invalid comment staging');
+          for (const message of thread.messages) if (!message || typeof message.body !== 'string' || Buffer.byteLength(message.body, 'utf8') > 16384) throw new Error('Invalid comment staging');
+        }
       }
     }
     if (databaseVersion >= 10) for (const receipt of database.prepare('SELECT * FROM document_receipts').iterate() as Iterable<{ board_id: string; account_id: string; tab_id: string; operation_id: string; doc_id: string; digest: string; previous_revision: number; revision: number }>) {

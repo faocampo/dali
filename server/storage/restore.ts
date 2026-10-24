@@ -13,6 +13,16 @@ export type RestoreOptions = {
   maintenanceConfirmed: boolean; fencing: { method: 'writer-stopped' | 'storage-fenced'; evidence: string };
 };
 export type RestoreReport = { schemaVersion: 1; backupId: string; manifestDigest: string; recoveryPointAt: number; restoredAt: number; epoch: string; previousEpoch: string; counts: Record<string, number>; integrity: 'verified'; sessionsInvalidated: true; ingress: 'closed' };
+/** Old backups have no comment tables. Normalize reports only after validating that exact legacy schema. */
+function restoreCounts(counts: Record<string, number>, databaseVersion: number): Record<string, number> {
+  if (![8, 9, 10, 11, 12].includes(databaseVersion)) throw new Error('Unsupported restore counts');
+  const normalized = { ...counts };
+  for (const name of ['comment_threads', 'comment_messages', 'comment_receipts', 'comment_revisions', 'comment_import_staging']) {
+    if (databaseVersion < 12 && normalized[name] === undefined) normalized[name] = 0;
+    if (!Number.isSafeInteger(normalized[name]) || normalized[name]! < 0 || (databaseVersion < 12 && normalized[name] !== 0)) throw new Error('Invalid comment count');
+  }
+  return normalized;
+}
 async function directory(path: string) {
   const info = await lstat(path);
   if (!info.isDirectory() || info.isSymbolicLink() || (info.mode & 0o077)) throw new Error('Restricted directory required');
@@ -58,10 +68,11 @@ export async function restoreBackup(options: RestoreOptions): Promise<RestoreRep
       if (database.pragma('journal_mode=DELETE', { simple: true }) !== 'delete') throw new Error('Standalone database required');
     } finally { database.close(); }
     const after = validateBackupDatabase(file);
-    if (JSON.stringify(after.counts) !== JSON.stringify(before.counts) || epoch! !== after.epoch || after.epoch === before.epoch) throw new Error('Restore integrity mismatch');
+    const counts = restoreCounts(after.counts, after.databaseVersion);
+    if (JSON.stringify(counts) !== JSON.stringify(restoreCounts(before.counts, before.databaseVersion)) || epoch! !== after.epoch || after.epoch === before.epoch) throw new Error('Restore integrity mismatch');
     const restoredAt = Date.now(); if (!Number.isSafeInteger(restoredAt) || restoredAt < selected.manifest.completedAt) throw new Error('Restore clock changed');
     const report: RestoreReport = { schemaVersion: 1, backupId: selected.id, manifestDigest: selected.manifestDigest, recoveryPointAt: selected.manifest.recoveryPointAt,
-      restoredAt, previousEpoch: before.epoch, epoch: after.epoch, counts: after.counts, integrity: 'verified', sessionsInvalidated: true, ingress: 'closed' };
+      restoredAt, previousEpoch: before.epoch, epoch: after.epoch, counts, integrity: 'verified', sessionsInvalidated: true, ingress: 'closed' };
     await sync(file); await write(join(staging, 'restore-report.json'), JSON.stringify(report) + '\n'); await sync(staging);
     // Recheck the named destination; rename refuses a competing nonempty directory. Parent directories must be operator-controlled.
     if (await directory(options.destination) !== target || (await readdir(target)).length) throw new Error('Destination changed');
@@ -81,15 +92,16 @@ export async function verifyRestore(destination: string): Promise<RestoreReport>
     }
     const report = JSON.parse(await readFile(join(target, 'restore-report.json'), 'utf8')) as RestoreReport;
     const state = validateBackupDatabase(join(target, 'database.sqlite'));
+    const counts = restoreCounts(state.counts, state.databaseVersion);
     if (report.schemaVersion !== 1 || report.integrity !== 'verified' || report.sessionsInvalidated !== true || report.ingress !== 'closed' ||
         !/^backup-\d+-[0-9a-f-]{36}$/.test(report.backupId) || !/^[0-9a-f]{64}$/.test(report.manifestDigest) ||
         !Number.isSafeInteger(report.recoveryPointAt) || report.recoveryPointAt < 0 || !Number.isSafeInteger(report.restoredAt) || report.restoredAt < report.recoveryPointAt ||
-        !/^[0-9a-f-]{36}$/.test(report.previousEpoch) || report.previousEpoch === state.epoch || report.epoch !== state.epoch || JSON.stringify(report.counts) !== JSON.stringify(state.counts)) throw new Error('Invalid report');
+        !/^[0-9a-f-]{36}$/.test(report.previousEpoch) || report.previousEpoch === state.epoch || report.epoch !== state.epoch || JSON.stringify(restoreCounts(report.counts, state.databaseVersion)) !== JSON.stringify(counts)) throw new Error('Invalid report');
     const database = new Database(join(target, 'database.sqlite'), { readonly: true, fileMustExist: true });
     try { for (const table of ['sessions', 'login_transactions']) if ((database.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n) throw new Error('Authentication state retained'); }
     finally { database.close(); }
     // Return only known aggregate fields, even if an operator modified the local report.
     return { schemaVersion: 1, backupId: report.backupId, manifestDigest: report.manifestDigest, recoveryPointAt: report.recoveryPointAt, restoredAt: report.restoredAt,
-      epoch: state.epoch, previousEpoch: report.previousEpoch, counts: state.counts, integrity: 'verified', sessionsInvalidated: true, ingress: 'closed' };
+      epoch: state.epoch, previousEpoch: report.previousEpoch, counts, integrity: 'verified', sessionsInvalidated: true, ingress: 'closed' };
   } catch { throw new Error('Restore verification failed; ingress must remain closed'); }
 }
