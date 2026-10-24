@@ -1,0 +1,86 @@
+import { randomUUID } from 'node:crypto';
+import type { GfxController } from '@blocksuite/affine/std/gfx';
+import type { Page } from '@playwright/test';
+import { test, expect } from './fixtures';
+import { createIdentityContexts } from './access-fixtures';
+import { createDurabilityService } from './durability-fixtures';
+import { seedCollaborationShapes, shapeBounds, moveNativeShape } from './collaboration-fixtures';
+import { openDatabase } from '../server/storage/database';
+import { readRecoveryEpoch } from '../server/storage/recovery-state';
+
+async function selectShape(page: Page, id: string) {
+  const point = await page.locator('affine-edgeless-root').evaluate((element, id) => {
+    const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+    const model = gfx.getElementById(id)!;
+    if (!('elementBound' in model)) throw new Error('Missing native canvas bounds');
+    const bound = model.elementBound;
+    const [x, y] = gfx.viewport.toViewCoord(bound.x + bound.w / 2, bound.y + bound.h / 2);
+    const rect = element.getBoundingClientRect();
+    return { x: x + rect.left, y: y + rect.top };
+  }, id);
+  await page.mouse.click(point.x, point.y);
+  await expect(page.getByRole('button', { name: /^(Add comment|Open comments)$/ })).toBeVisible();
+  await page.getByRole('button', { name: /^(Add comment|Open comments)$/ }).click();
+}
+
+test('@07-01-02 native comment survives movement, reopen and restart with authorized reads and exact receipts', async ({ browser, baseURL }) => {
+  const service = await createDurabilityService(baseURL!);
+  const database = openDatabase(service.databasePath);
+  let identities = await createIdentityContexts(browser, service.origin);
+  try {
+    const accounts: Record<string, string> = {};
+    for (const [name, context] of Object.entries(identities.contexts)) accounts[name] = (await (await context.request.get('/api/session')).json()).accountId;
+    const headers = { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': accounts.owner!, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(database) };
+    const response = await identities.contexts.owner.request.post('/api/boards', { headers, data: { operationId: randomUUID(), title: 'Synthetic entity conversation' } });
+    expect(response.status()).toBe(201);
+    const board = await response.json();
+    database.prepare('INSERT INTO board_grants(board_id,member_id,role) VALUES(?,?,?)').run(board.summary.id, accounts.viewer!, 'viewer');
+    const owner = identities.contexts.owner.pages()[0]!;
+    const [shape] = await seedCollaborationShapes(owner, database, board.summary.id);
+    await owner.goto(`/?board=${board.summary.id}`);
+    await expect(owner.locator('affine-edgeless-root')).toBeVisible();
+    await selectShape(owner, shape!);
+    const body = 'Synthetic café 🧭\nSecond line https://example.org/design';
+    await owner.getByRole('textbox', { name: 'Write a comment', exact: true }).fill(body);
+    const sent = owner.waitForResponse(r => r.url().endsWith(`/comments/${shape}/operations`) && r.request().method() === 'POST');
+    await owner.getByRole('button', { name: 'Send comment', exact: true }).click();
+    const ack = await sent;
+    expect(ack.ok()).toBe(true);
+    const receipt = await ack.json();
+    const original = ack.request().postDataJSON();
+    await expect(owner.getByTestId('comment-message').filter({ hasText: 'Synthetic café' })).toHaveText(body);
+    const url = `/api/boards/${board.summary.id}/comments/${shape}`;
+    const repeated = await identities.contexts.owner.request.post(url + '/operations', { headers, data: original });
+    expect(repeated.status()).toBe(200); expect(await repeated.json()).toEqual(receipt);
+    const changed = await identities.contexts.owner.request.post(url + '/operations', { headers, data: { ...original, body: 'Changed body' } });
+    expect(changed.status()).toBe(409);
+    for (const [role, status] of [['viewer', 403], ['editor', 404]] as const) {
+      const denied = await identities.contexts[role].request.post(url + '/operations', { headers: { ...headers, 'X-Dali-Account': accounts[role]! }, data: { ...original, operationId: randomUUID() } });
+      expect(denied.status()).toBe(status);
+    }
+    const history = async () => (await (await identities.contexts.owner.request.get(url + `?docId=${board.contentDocId}`, { headers })).json());
+    const saved = await history();
+    expect(saved.messages).toHaveLength(1); expect(saved.messages[0].body).toBe(body);
+    await owner.getByRole('button', { name: 'Close comments', exact: true }).click();
+    const before = await shapeBounds(owner, shape!);
+    await moveNativeShape(owner, shape!, 60);
+    await expect.poll(() => shapeBounds(owner, shape!)).not.toBe(before);
+    await expect(owner.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
+    await owner.reload(); await expect(owner.locator('affine-edgeless-root')).toBeVisible(); await selectShape(owner, shape!);
+    await expect(owner.getByTestId('comment-message')).toHaveText(body);
+    expect((await history()).messages).toEqual(saved.messages);
+    expect(database.prepare('SELECT count(*) AS n FROM comment_threads WHERE board_id=?').get(board.summary.id)).toEqual({ n: 1 });
+    await identities.close();
+    await service.killAndRestart();
+    identities = await createIdentityContexts(browser, service.origin);
+    for (const role of ['owner', 'viewer'] as const) {
+      const page = identities.contexts[role].pages()[0]!;
+      await page.goto(`/?board=${board.summary.id}`); await expect(page.locator('affine-edgeless-root')).toBeVisible();
+      await selectShape(page, shape!);
+      await expect(page.getByTestId('comment-message')).toHaveText(body);
+      if (role === 'viewer') await expect(page.getByRole('textbox', { name: /^Write a/ })).toHaveCount(0);
+    }
+    const rows = database.prepare('SELECT id,body FROM comment_messages').all();
+    expect(rows).toEqual([{ id: saved.messages[0].id, body }]);
+  } finally { await identities.close(); database.close(); await service.close(); }
+});
