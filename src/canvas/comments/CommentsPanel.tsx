@@ -31,9 +31,13 @@ function DeleteCommentDialog({ busy, onKeep, onDelete }: { busy: boolean; onKeep
 export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHost; runtime: CanvasRuntime; onOpenChange: (open: boolean) => void }) {
   useSyncExternalStore(subscribeAccessScope, getActiveAccessScope);
   const live = runtime.workspace.live;
-  const connection = useSyncExternalStore(live?.subscribeConnection ?? (() => () => {}), () => live?.connectionState ?? 'disconnected');
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => { const update = () => setOnline(navigator.onLine); window.addEventListener('online', update); window.addEventListener('offline', update); return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); }; }, []);
+  const transportConnection = useSyncExternalStore(live?.subscribeConnection ?? (() => () => {}), () => live?.connectionState ?? 'disconnected');
+  const connection = online ? transportConnection : 'disconnected';
   const [selection, setSelection] = useState<CanvasSelectionSummary | null>(null);
   const [open, setOpen] = useState(false);
+  const [showResolved, setShowResolved] = useState(false); const [justResolved, setJustResolved] = useState(false);
   const [actions, setActions] = useState<string>(); const [editing, setEditing] = useState<{ id: string; body: string; version: number }>(); const [deleting, setDeleting] = useState<{ id: string; version: number }>();
   const trigger = useRef<HTMLButtonElement>(null); const composer = useRef<HTMLTextAreaElement>(null);
   const selected = selection?.count === 1 ? selection.key : null;
@@ -44,7 +48,7 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
     const headers = () => ({ 'X-Dali-Account': runtime.scope.accountId, 'X-Dali-Request': '1', 'X-Dali-Recovery-Epoch': runtime.descriptor.recoveryEpoch, 'Content-Type': 'application/json' });
     const base = `/api/boards/${encodeURIComponent(runtime.scope.boardId)}/comments`;
     const decoded = async (response: Response) => { if ([401, 403].includes(response.status)) throw new CommentAccessError(); const value = await response.json(); if (!response.ok) { if (response.status === 404 && value.code !== 'COMMENT_ANCHOR_UNAVAILABLE') throw new CommentAccessError(); throw new Error('Comment request failed'); } return value; };
-    return new CommentController({ storage: new CommentStorage(), authority, connected: () => !!live?.connected, epoch: () => runtime.descriptor.recoveryEpoch, transportTabId: () => live?.transportTabId ?? '', tabId: commentTabId(),
+    return new CommentController({ storage: new CommentStorage(), authority, connected: () => navigator.onLine && !!live?.connected, epoch: () => runtime.descriptor.recoveryEpoch, transportTabId: () => live?.transportTabId ?? '', tabId: commentTabId(),
       transport: {
         history: async (scope, cursor) => decoded(await fetch(`${base}/${encodeURIComponent(scope.entityId)}?docId=${encodeURIComponent(scope.docId)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { headers: headers(), cache: 'no-store' })),
         submit: async operation => {
@@ -73,6 +77,9 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const current = state.scope?.entityId === selected ? state : emptyCommentState();
   useEffect(() => { setActions(undefined); setEditing(undefined); setDeleting(undefined); }, [selected, readable]);
+  useEffect(() => { setJustResolved(false); if (open) setShowResolved(false); }, [open, selected]);
+  useEffect(() => { if (current.notice === 'Thread resolved') setJustResolved(true); if (current.notice === 'Comment updated') setEditing(undefined); }, [current.notice]);
+  const hiddenResolved = !!current.thread?.resolved && !showResolved && !justResolved;
   const busy = current.status === 'submitting' || !!current.pending;
   const owner = getActiveAccessScope()?.role === 'owner';
   const close = () => { setOpen(false); onOpenChange(false); trigger.current?.focus(); };
@@ -106,8 +113,9 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
     </button>}
     {open && <aside className="comments-panel" aria-label="Comments" onPointerDown={event => event.stopPropagation()} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') { event.preventDefault(); close(); } }} onKeyUp={event => event.stopPropagation()}>
       <header><div><h2>Comments</h2><p>{selection?.title ?? 'Selected object'}</p></div><button aria-label="Close comments" onClick={close}>×</button></header>
+      {selected && current.thread && <div style={{ padding: '0 16px 8px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}><label><input type="checkbox" checked={showResolved} onChange={event => setShowResolved(event.target.checked)} /> Show resolved</label>{writable && (!hiddenResolved || showResolved) && <button disabled={busy || connection !== 'connected'} onClick={async () => { const action = current.thread?.resolved ? 'reopen' : 'resolve'; await controller.send(action, { body: '', expectedVersion: current.thread!.version }); if (controller.getState().status === 'acknowledged' && action === 'resolve') setJustResolved(true); }}>{current.thread.resolved ? 'Reopen' : 'Resolve'}</button>}</div>}
       {!selected ? <p>Select one object to view comments.</p> : <>
-        <div className="comments-history">
+        {hiddenResolved ? <div className="comments-history"><p>This conversation is resolved.</p><button onClick={() => setShowResolved(true)}>Show resolved</button></div> : <div className="comments-history">
           {current.loading && <p role="status">Loading comments…</p>}
           {current.loaded && !current.messages.length && <><h3>No comments yet</h3><p>{writable ? 'Start a conversation about this object.' : 'Comments about this object will appear here.'}</p></>}
           <ol>{current.messages.map(row => <li key={row.id} data-comment-id={row.id}><article><div className="comment-author">{row.author?.name || 'Author unavailable'}</div><time dateTime={new Date(row.createdAt).toISOString()} title={new Date(row.createdAt).toLocaleString()}>{new Date(row.createdAt).toLocaleString()}</time>{row.editedAt && <span>Edited</span>}
@@ -117,7 +125,7 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
           {current.nextCursor && <button disabled={current.loading} onClick={() => void controller.loadMore()}>Load more comments</button>}
           {current.error && <p role="alert">{current.error}</p>}
           {!current.loaded && !current.loading && <button onClick={() => void controller.loadMore()}>Try again</button>}
-        </div>
+        </div>}
         <footer>
           {current.saved && current.draft && <p role="status">Saved on this device</p>}
           {current.savedTabs?.map(draft => <button key={draft.tabId} onClick={() => void controller.setDraft(draft.text)}>Use saved draft from another tab ({draft.tabId.slice(0, 6)})</button>)}
@@ -128,7 +136,7 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
             <textarea id="comment-body" disabled={!current.restored && !current.error} ref={composer} rows={3} value={current.draft} onChange={event => void controller.setDraft(event.target.value)} />
             {connection !== 'connected' && <p>Connect to send your comment. Your draft stays on this device after it is saved.</p>}
             {current.pending && current.status === 'unknown' && <button disabled={connection !== 'connected'} onClick={() => void controller.checkOperation('cancel')}>Keep as draft</button>}
-            {!current.pending && <button disabled={!current.loaded || !current.restored || !current.draft.trim() || current.status === 'submitting' || connection !== 'connected'} onClick={() => void controller.send()}>{current.messages.length ? 'Send reply' : 'Send comment'}</button>}
+            {!current.pending && <button disabled={!!current.thread?.resolved || !current.loaded || !current.restored || !current.draft.trim() || current.status === 'submitting' || connection !== 'connected'} onClick={() => void controller.send()}>{current.messages.length ? 'Send reply' : 'Send comment'}</button>}
           </> : <p>You have Viewer access. You can read comments.</p>}
         </footer>
       </>}

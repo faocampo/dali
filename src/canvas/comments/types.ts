@@ -4,7 +4,7 @@ export type CommentAction = 'send' | 'edit' | 'delete' | 'resolve' | 'reopen';
 export type CommentMessage = { id: string; threadId: string; sequence: number; body: string; version: number; deleted: boolean; author: { name: string }; trustedAuthorId?: string | null; createdAt: number; editedAt?: number };
 export type CommentThread = { id: string; version: number; resolved: boolean | number; entityId?: string; messages?: CommentMessage[] };
 export type CommentOperation = { scope: CommentScope; tabId: string; operationId: string; epoch: string; action: CommentAction; body: string; expectedVersion: number | null; messageId?: string; digest: string; draftVersion: number; draftTabId?: string };
-export type CommentResult = { acknowledged?: boolean; rejected?: boolean; code?: string; operationId: string; threadId?: string; message?: CommentMessage; revision?: number };
+export type CommentResult = { acknowledged?: boolean; rejected?: boolean; code?: string; operationId: string; threadId?: string; thread?: CommentThread; message?: CommentMessage; revision?: number };
 export type CommentReceipt = { status: 'pending' | 'acknowledged' | 'rejected' | 'unknown'; result?: CommentResult };
 export type CommentRecoveryEnvelope = { schemaVersion: 1; source: { accountId: string; boardId: string; docId: string }; capturedRevision: number; coverage: 'complete' | 'partial' | 'unavailable'; threads: CommentThread[]; anchorMap: Record<string, string>; privateDrafts: CommentDraft[]; privateSubmissions: CommentOperation[] };
 export function semanticPayload(operation: Omit<CommentOperation, 'digest'> | CommentOperation) {

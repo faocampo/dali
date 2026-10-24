@@ -55,6 +55,8 @@ for (const scenario of ['lost response and newer draft', 'storage failure and ex
       await page.reload(); await expect(page.locator('affine-edgeless-root')).toBeVisible(); await selectShape(page, shape!); await composer.fill('Synthetic offline private draft');
       await expect(page.getByText('Saved on this device', { exact: true })).toBeVisible();
       await context.setOffline(true); await expect(page.getByRole('button', { name: 'Send comment', exact: true })).toBeDisabled();
+      // The established server poll may remain held for 20 seconds; wait for its actual disconnection before reconnecting.
+      await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toBeVisible({ timeout: 30_000 });
       await context.setOffline(false); await page.getByRole('button', { name: 'Reconnect', exact: true }).click(); await expect(page.getByRole('button', { name: 'Send comment', exact: true })).toBeEnabled(); expect(mutations).toBe(0);
       await expect(composer).toHaveValue('Synthetic offline private draft'); await page.getByRole('button', { name: 'Close comments', exact: true }).click();
       await page.reload(); await expect(page.locator('affine-edgeless-root')).toBeVisible(); await selectShape(page, shape!); await expect(composer).toHaveValue('Synthetic offline private draft'); expect(mutations).toBe(0);

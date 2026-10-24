@@ -115,7 +115,14 @@ it('@07-04-01 viewer downgrade and current system viewer retain only creator Own
 });
 it('@07-04-01 foreign message identity is rejected without mutation', async () => {
  const value = await intent(); await send(value);
- expect((await send({ ...value, operationId: randomUUID(), action: 'delete', messageId: 'foreign-message', expectedVersion: 1, body: '' })).json()).toMatchObject({ rejected: true, code: 'COMMENT_MESSAGE_UNAVAILABLE' });
+ const other = (await app.inject({ method: 'POST', url: '/api/boards', headers: headers(), payload: { operationId: randomUUID(), title: 'Synthetic other board' } })).json();
+ for (const destination of [{ boardId: board.summary.id, docId: board.contentDocId }, { boardId: other.summary.id, docId: other.contentDocId }]) {
+  const threadId = randomUUID(); const messageId = randomUUID();
+  database.prepare('INSERT INTO comment_threads(id,board_id,doc_id,entity_id,created_at) VALUES(?,?,?,?,?)').run(threadId, destination.boardId, destination.docId, 'synthetic-other-anchor', 1);
+  database.prepare('INSERT INTO comment_messages(id,thread_id,sequence,body,origin_author_json,trusted_author_id,created_at,updated_at) VALUES(?,?,1,?,?,?,?,?)').run(messageId, threadId, 'Foreign scoped text', JSON.stringify({ name: 'Synthetic Owner' }), actors.owner!.accountId, 1, 1);
+  expect((await send({ ...value, operationId: randomUUID(), action: 'delete', messageId, expectedVersion: 1, body: '' })).json()).toMatchObject({ rejected: true, code: 'COMMENT_MESSAGE_UNAVAILABLE' });
+  expect(database.prepare('SELECT tombstone FROM comment_messages WHERE id=?').get(messageId)).toEqual({ tombstone: 0 });
+ }
  expect((await history()).json().messages[0].deleted).toBe(false);
 });
 
@@ -149,4 +156,15 @@ it('@07-04-02 whitespace and byte bounds reject without losing exact accepted Un
  const value = await intent();
  for (const [body, status] of [[' \n\t', 400], ['🧭'.repeat(4097), 413]] as const) expect((await send({ ...value, operationId: randomUUID(), body })).statusCode).toBe(status);
  const body = '  Exact café 🧭\n\nSecond line  '; expect((await send({ ...value, body })).json().message.body).toBe(body);
+});
+
+it('@07-04-02 lifecycle backup rejects forged thread version state scope and revision', async () => {
+ const value = await intent(); await send(value); const thread = (await history()).json().thread;
+ const operation = { ...value, operationId: randomUUID(), action: 'resolve', expectedVersion: thread.version, body: '' }; const result = (await send(operation)).json(); expect(result.acknowledged).toBe(true);
+ for (const changed of [{ ...result, thread: { ...result.thread, version: 99 } }, { ...result, thread: { ...result.thread, resolved: 0 } }, { ...result, threadId: 'foreign-thread' }, { ...result, revision: 999 }, { ...result, message: { id: 'foreign-message' } }]) {
+  database.prepare('UPDATE comment_receipts SET result_json=? WHERE operation_id=?').run(JSON.stringify(changed), operation.operationId);
+  await expect(publishBackup(options())).rejects.toThrow();
+ }
+ database.prepare('UPDATE comment_receipts SET result_json=? WHERE operation_id=?').run(JSON.stringify(result), operation.operationId);
+ expect((await publishBackup(options())).manifest.counts.comment_threads).toBe(1);
 });

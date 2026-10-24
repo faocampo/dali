@@ -106,7 +106,7 @@ test('@07-01-02 native comment survives movement, reopen and restart with author
       expect(reply.ok()).toBe(true);
     }
     const firstPage = await (await identities.contexts.owner.request.get(secondUrl + `?docId=${board.contentDocId}`, { headers })).json();
-    expect(firstPage.messages).toHaveLength(100); expect(firstPage.nextCursor).toBe('100');
+    expect(firstPage.messages).toHaveLength(100); expect(firstPage.nextCursor).toBe(`100:${firstPage.messages[99].id}`);
     const lastPage = await (await identities.contexts.owner.request.get(secondUrl + `?docId=${board.contentDocId}&cursor=${firstPage.nextCursor}`, { headers })).json();
     expect(lastPage.messages).toHaveLength(1); expect(lastPage.messages[0].sequence).toBe(101); expect(lastPage.nextCursor).toBeNull();
   } finally { await identities.close(); database.close(); await service.close(); }

@@ -121,14 +121,15 @@ export function registerCommentRoutes(app: FastifyInstance, config: AuthConfig, 
     const { boardId, entityId } = request.params;
     const board = requireBoardCapability(database, request, reply, boardId, 'read', now); if (!board) return;
     const { docId, cursor } = request.query;
-    const after = cursor === undefined ? 0 : Number(cursor);
-    if (!id(docId) || !id(entityId) || !Number.isSafeInteger(after) || after < 0) return reply.code(400).send({ code: 'INVALID_COMMENT_QUERY' });
+    const after = cursor === undefined ? 0 : Number(cursor.slice(0, cursor.indexOf(':')));
+    if (!id(docId) || !id(entityId) || !Number.isSafeInteger(after) || after < 0 || (cursor !== undefined && !/^[1-9][0-9]*:.+$/.test(cursor))) return reply.code(400).send({ code: 'INVALID_COMMENT_QUERY' });
     if (!targets(database, board, docId, entityId)) return reply.code(404).send({ code: 'COMMENT_ANCHOR_UNAVAILABLE' });
     const thread = database.prepare('SELECT id,version,resolved FROM comment_threads WHERE board_id=? AND doc_id=? AND entity_id=?').get(boardId, docId, entityId) as { id: string; version: number; resolved: number } | undefined;
+    if (cursor !== undefined && (!thread || !database.prepare('SELECT id FROM comment_messages WHERE thread_id=? AND sequence=? AND id=?').get(thread.id, after, cursor.slice(cursor.indexOf(':') + 1)))) return reply.code(400).send({ code: 'INVALID_COMMENT_QUERY' });
     const rows = thread ? database.prepare('SELECT * FROM comment_messages WHERE thread_id=? AND sequence>? ORDER BY sequence LIMIT ?').all(thread.id, after, COMMENT_LIMITS.page + 1) as MessageRow[] : [];
     const more = rows.length > COMMENT_LIMITS.page; const messages = rows.slice(0, COMMENT_LIMITS.page).map(message);
     const revision = (database.prepare('SELECT revision FROM comment_revisions WHERE board_id=?').get(boardId) as { revision: number } | undefined)?.revision ?? 0;
-    return { thread: thread ?? null, messages, revision, nextCursor: more ? String(messages.at(-1)!.sequence) : null };
+    return { thread: thread ?? null, messages, revision, nextCursor: more ? `${messages.at(-1)!.sequence}:${messages.at(-1)!.id}` : null };
   });
   app.post<{ Params: Params; Body: Record<string, unknown> }>('/api/boards/:boardId/comments/:entityId/operations', {
     bodyLimit: 128 * 1024,
@@ -153,7 +154,6 @@ export function registerCommentRoutes(app: FastifyInstance, config: AuthConfig, 
       const old = database.prepare('SELECT digest,result_json FROM comment_receipts WHERE board_id=? AND account_id=? AND tab_id=? AND operation_id=? AND epoch=?')
         .get(boardId, accountId, tabId, operationId, epoch) as { digest: string; result_json: string } | undefined;
       if (old) return old.digest === digest ? JSON.parse(old.result_json) : reply.code(409).send({ code: 'OPERATION_CONFLICT' });
-      if (!['send', 'edit', 'delete'].includes(action as string)) return reply.code(400).send({ code: 'UNSUPPORTED_COMMENT_ACTION' });
       const required = targets(database, board, docId as string, entityId);
       if (!required?.length) return reply.code(404).send({ code: 'COMMENT_ANCHOR_UNAVAILABLE' });
       const connection = broker.find(connectionId as string, boardId, accountId);
@@ -163,6 +163,14 @@ export function registerCommentRoutes(app: FastifyInstance, config: AuthConfig, 
         database.prepare('INSERT INTO comment_receipts(board_id,account_id,tab_id,operation_id,epoch,doc_id,entity_id,digest,result_json) VALUES(?,?,?,?,?,?,?,?,?)').run(boardId, accountId, tabId, operationId, epoch, docId, entityId, digest, JSON.stringify(result)); return result;
       };
       const reject = (code: string) => saveReceipt({ acknowledged: false, rejected: true, code, operationId });
+      if (action === 'resolve' || action === 'reopen') {
+        if (!thread) return reject('COMMENT_THREAD_UNAVAILABLE');
+        if (thread.version !== expectedVersion || Boolean(thread.resolved) === (action === 'resolve')) return reject('COMMENT_VERSION_CONFLICT');
+        database.prepare('UPDATE comment_threads SET resolved=?,version=version+1 WHERE id=?').run(action === 'resolve' ? 1 : 0, thread.id);
+        database.prepare('UPDATE comment_revisions SET revision=revision+1 WHERE board_id=?').run(boardId);
+        const revision = (database.prepare('SELECT revision FROM comment_revisions WHERE board_id=?').get(boardId) as { revision: number }).revision;
+        return saveReceipt({ acknowledged: true, operationId, action, threadId: thread.id, thread: { ...thread, resolved: action === 'resolve' ? 1 : 0, version: thread.version + 1 }, revision });
+      }
       if (action !== 'send') {
         const row = thread && id(input.messageId) ? database.prepare('SELECT * FROM comment_messages WHERE id=? AND thread_id=?').get(input.messageId, thread.id) as MessageRow | undefined : undefined;
         if (!row) return reject('COMMENT_MESSAGE_UNAVAILABLE');
@@ -174,14 +182,16 @@ export function registerCommentRoutes(app: FastifyInstance, config: AuthConfig, 
         database.prepare('UPDATE comment_revisions SET revision=revision+1 WHERE board_id=?').run(boardId);
         const revision = (database.prepare('SELECT revision FROM comment_revisions WHERE board_id=?').get(boardId) as { revision: number }).revision;
         const updated = database.prepare('SELECT * FROM comment_messages WHERE id=?').get(row.id) as MessageRow;
-        return saveReceipt({ acknowledged: true, operationId, threadId: thread!.id, message: message(updated), revision });
+        return saveReceipt({ acknowledged: true, operationId, threadId: thread!.id, thread: { ...thread!, version: thread!.version + 1 }, message: message(updated), revision });
       }
-      if (thread?.resolved || (expectedVersion !== null && expectedVersion !== thread?.version)) return reject('COMMENT_VERSION_CONFLICT');
+      if (thread?.resolved) return reject('COMMENT_THREAD_RESOLVED');
+      if (expectedVersion !== null && expectedVersion !== thread?.version) return reject('COMMENT_VERSION_CONFLICT');
       const timestamp = now();
       if (!thread) {
         thread = { id: randomUUID(), version: 1, resolved: 0 };
         database.prepare('INSERT INTO comment_threads(id,board_id,doc_id,entity_id,created_at) VALUES(?,?,?,?,?)').run(thread.id, boardId, docId, entityId, timestamp);
       }
+      else { database.prepare('UPDATE comment_threads SET version=version+1 WHERE id=?').run(thread.id); thread.version++; }
       const sequence = (database.prepare('SELECT coalesce(max(sequence),0)+1 AS n FROM comment_messages WHERE thread_id=?').get(thread.id) as { n: number }).n;
       const author = database.prepare('SELECT display_name FROM members WHERE id=?').get(accountId) as { display_name: string };
       const row: MessageRow = { id: randomUUID(), thread_id: thread.id, sequence, body, version: 1, tombstone: 0, origin_author_json: JSON.stringify({ name: author.display_name }), created_at: timestamp, updated_at: timestamp, trusted_author_id: accountId };
@@ -189,7 +199,7 @@ export function registerCommentRoutes(app: FastifyInstance, config: AuthConfig, 
         .run(row.id, thread.id, sequence, body, row.origin_author_json, accountId, timestamp, timestamp);
       database.prepare('INSERT INTO comment_revisions(board_id,revision) VALUES(?,1) ON CONFLICT(board_id) DO UPDATE SET revision=revision+1').run(boardId);
       const revision = (database.prepare('SELECT revision FROM comment_revisions WHERE board_id=?').get(boardId) as { revision: number }).revision;
-      const result = { acknowledged: true, operationId, threadId: thread.id, message: message(row), revision };
+      const result = { acknowledged: true, operationId, threadId: thread.id, thread, message: message(row), revision };
       database.prepare('INSERT INTO comment_receipts(board_id,account_id,tab_id,operation_id,epoch,doc_id,entity_id,digest,result_json) VALUES(?,?,?,?,?,?,?,?,?)')
         .run(boardId, accountId, tabId, operationId, epoch, docId, entityId, digest, JSON.stringify(result));
       return result;

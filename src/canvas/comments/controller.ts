@@ -1,9 +1,9 @@
-import { commentDigest, type CommentScope, type CommentOperation, type CommentReceipt, type CommentMessage, type CommentDraft, type CommentAction } from './types';
+import { commentDigest, type CommentScope, type CommentOperation, type CommentReceipt, type CommentMessage, type CommentDraft, type CommentAction, type CommentThread } from './types';
 import { COMMENT_STORAGE_ERROR, type CommentStorage } from './storage';
-export type CommentHistory = { messages: CommentMessage[]; nextCursor: string | null; thread?: unknown; revision?: number };
+export type CommentHistory = { messages: CommentMessage[]; nextCursor: string | null; thread?: CommentThread | null; revision?: number };
 export type CommentTransport = { history(scope: CommentScope, cursor?: string): Promise<CommentHistory>; submit(operation: CommentOperation): Promise<CommentReceipt>; check(operation: CommentOperation, mode?: 'cancel'): Promise<CommentReceipt> };
 export type CommentControllerOptions = { storage: CommentStorage; transport: CommentTransport; authority(scope: CommentScope, write?: boolean): boolean; connected(): boolean; epoch(): string; transportTabId(): string; tabId: string };
-export type CommentState = { hidden?: boolean; scope?: CommentScope; draft: string; draftVersion: number; saved: boolean; savedTabs: CommentDraft[]; restored: boolean; loaded: boolean; loading: boolean; messages: CommentMessage[]; nextCursor: string | null; status: 'draft' | 'submitting' | 'acknowledged' | 'rejected' | 'unknown'; pending?: CommentOperation; error?: string; notice?: string };
+export type CommentState = { hidden?: boolean; thread?: CommentThread | null; scope?: CommentScope; draft: string; draftVersion: number; saved: boolean; savedTabs: CommentDraft[]; restored: boolean; loaded: boolean; loading: boolean; messages: CommentMessage[]; nextCursor: string | null; status: 'draft' | 'submitting' | 'acknowledged' | 'rejected' | 'unknown'; pending?: CommentOperation; error?: string; notice?: string };
 export const emptyCommentState = (): CommentState => ({ draft: '', draftVersion: 0, saved: false, savedTabs: [], restored: false, loaded: false, loading: false, messages: [], nextCursor: null, status: 'draft' });
 export class CommentAccessError extends Error {}
 /** Every async result is fenced to the selected authorized scope; publication is explicit. */
@@ -50,7 +50,7 @@ export class CommentController {
       if (!Array.isArray(history.messages)) throw new Error('Invalid history');
       if (!this.current(generation)) return;
       const messages = more ? [...this.state.messages, ...history.messages.filter(row => !this.state.messages.some(existing => existing.id === row.id))] : history.messages;
-      this.publish({ messages, nextCursor: history.nextCursor, loaded: true, loading: false });
+      this.publish({ messages, thread: history.thread, error: undefined, nextCursor: history.nextCursor, loaded: true, loading: false });
     } catch (error) {
       if (error instanceof CommentAccessError) { if (generation === this.generation) this.hide(); return; }
       if (this.current(generation)) this.publish({ loading: false, error: 'Comments could not be loaded. Try again.' });
@@ -72,7 +72,7 @@ export class CommentController {
     const body = payload?.body ?? this.state.draft;
     if ((['send', 'edit'].includes(action) && !body.trim()) || new TextEncoder().encode(body).length > 16384) { this.publish({ error: 'Comments must be 16,384 UTF-8 bytes or fewer.' }); return; }
     const input = { scope: { ...this.scope }, operationId: crypto.randomUUID(), tabId: this.options.transportTabId(), epoch: this.options.epoch(), action, body, expectedVersion: payload?.expectedVersion ?? null, ...(payload?.messageId ? { messageId: payload.messageId } : {}), draftVersion: this.state.draftVersion, draftTabId: this.options.tabId };
-    this.publish({ status: 'submitting', notice: action === 'edit' ? 'Saving changes…' : action === 'delete' ? 'Deleting comment…' : 'Sending…', error: undefined });
+    this.publish({ status: 'submitting', notice: action === 'edit' ? 'Saving changes…' : action === 'delete' ? 'Deleting comment…' : action === 'resolve' ? 'Resolving…' : action === 'reopen' ? 'Reopening…' : 'Sending…', error: undefined });
     let operation: CommentOperation;
     try { operation = { ...input, digest: await commentDigest(input) }; await this.options.storage.writeSubmission(operation); }
     catch { if (this.current(generation)) this.publish({ status: 'draft', notice: undefined, error: COMMENT_STORAGE_ERROR }); return; }
@@ -104,10 +104,10 @@ export class CommentController {
     const clear = receipt.status === 'acknowledged' && operation.action === 'send' && this.state.draftVersion === operation.draftVersion && this.state.draft === operation.body && (operation.draftTabId ?? operation.tabId) === this.options.tabId;
     if (receipt.status === 'rejected') await this.loadHistory(generation);
     if (!this.current(generation)) return;
-    this.publish({ pending: remaining[0], status: remaining.length ? 'unknown' : receipt.status === 'acknowledged' ? 'acknowledged' : 'rejected', ...(clear ? { draft: '', saved: false } : {}),
+    this.publish({ ...(receipt.status === 'acknowledged' && result.thread ? { thread: result.thread } : {}), pending: remaining[0], status: remaining.length ? 'unknown' : receipt.status === 'acknowledged' ? 'acknowledged' : 'rejected', ...(clear ? { draft: '', saved: false } : {}),
       messages: receipt.status === 'acknowledged' && result.message ? [...this.state.messages.filter(row => row.id !== result.message!.id), result.message].sort((a, b) => a.sequence - b.sequence) : this.state.messages,
       ...(recovered ? { savedTabs: [...this.state.savedTabs, recovered] } : {}), error: receipt.status === 'rejected' ? 'Your comment could not be sent. Your draft is ready to try again.' : undefined,
-      notice: remaining.length ? 'Checking whether your comment was sent. Choose Check again before retrying.' : receipt.status === 'acknowledged' ? operation.action === 'edit' ? 'Comment updated' : operation.action === 'delete' ? 'Comment deleted' : 'Comment sent' : undefined });
+      notice: remaining.length ? 'Checking whether your comment was sent. Choose Check again before retrying.' : receipt.status === 'acknowledged' ? operation.action === 'edit' ? 'Comment updated' : operation.action === 'delete' ? 'Comment deleted' : operation.action === 'resolve' ? 'Thread resolved' : operation.action === 'reopen' ? 'Thread reopened' : 'Comment sent' : undefined });
   }
   async checkOperation(mode?: 'cancel'): Promise<void> {
     const generation = this.generation; const operation = this.state.pending;
