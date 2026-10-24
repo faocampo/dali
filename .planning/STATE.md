@@ -1,17 +1,17 @@
 ---
 gsd_state_version: "1.0"
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 07-01-PLAN.md; continue 07-02 and 07-03
-last_updated: "2026-10-24T01:26:44.792Z"
+stopped_at: Completed 07-02-PLAN.md; continue 07-03
+last_updated: "2026-10-24T01:38:24.929Z"
 last_activity: 2026-10-23
-last_activity_desc: Persisted-contract decision 07-01-01 approved; native tracer execution started
-state_head: ad2f256273caff2f141f3f4a5708e262e074d98f
+last_activity_desc: Plans 07-01 and 07-02 complete; continue approved Plan 07-03
+state_head: 44484f1f5936eb55f2ca5664c92ac46097feeb81
 progress:
   total_phases: 13
   completed_phases: 5
   total_plans: 69
-  completed_plans: 59
+  completed_plans: 60
   percent: 38
 current_phase: 07
 current_phase_name: Entity Comments
@@ -24,7 +24,7 @@ current_phase_name: Entity Comments
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-21).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 7 — Entity Comments. Phase 6 is complete within the user-accepted scope: prepared Chromium/macOS review plus final automated follow-up. The final verifier passes 42/42 including two explicit acceptance overrides, with 40 evidence-supported truths. Remaining native browser/touch checks are backlog 999.13; the original early collection log remains unavailable. The user authorized advancing to Phase 7. The user approved all four area 1 choices on 2026-10-22: contextual comment actions, all selectable entities, a right-side thread panel and open-thread count badges with a visibility toggle. On 2026-10-23 the user approved area 2 with one thread per object, multiline plain text/links, author editing/deletion with Owner moderation, and Owner/Editor resolution/reopening. The user also approved all four area 3 recommendations. All twelve decisions are consolidated in 07-CONTEXT.md. Plan 07-01 is complete with a passing native tracer and feedback rerun, 30/30 focused server checks and both typechecks. The remaining nine checked plans follow; COMMENT-01 remains open. The user explicitly approved the persisted contract on 2026-10-23 before migration or comment writes; 07-01-EXECUTION.md records the decision. See [06-07-SUMMARY.md](phases/06-follow-me/06-07-SUMMARY.md) (completion and retained limitations) and [06-VERIFICATION.md](phases/06-follow-me/06-VERIFICATION.md) (fresh scoped verdict).
+**Current focus:** Phase 7 plans 07-01 and 07-02 are complete. The native tracer retains its browser evidence; backup and restore now pass 60/60 focused integration checks with both typechecks. Continue Plan 07-03 and the remaining approved plans. COMMENT-01 remains open. The persisted contract was explicitly approved before migration or comment writes; 07-01-EXECUTION.md records that decision. Phase 5 backlogs 999.9–999.12 and Phase 6 native follow-up 999.13 remain deferred.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -36,7 +36,7 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 10
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
@@ -44,7 +44,7 @@ Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix def
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Next phase: 07 — Entity Comments; execute the approved ten plans.
 Status: Ready to execute
-Progress: 5/13 phases accepted ([████░░░░░░] 38%); 59/69 plans have completion summaries. Eight of nine Phase 5 plans are complete; its remaining acceptance stays deferred.
+Progress: 5/13 phases accepted ([████░░░░░░] 38%); 60/69 plans have completion summaries. Eight of nine Phase 5 plans are complete; its remaining acceptance stays deferred.
 
 ## Historical prerequisite verification
 
@@ -121,6 +121,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | Phase 06 P05 | 11min | 2 tasks | 9 files |
 | Phase 06 P06 | 22min | 2 tasks | 8 files |
 | Phase 07 P01 | 15 min | 2 tasks | 11 files |
+| Phase 07 P02 | 11 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -168,6 +169,7 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 - [Phase 06]: Scoped Chromium/macOS human review plus final automated follow-up is accepted; remaining native checks are deferred to 999.13.
 - [Phase 07]: Existing board-role and read-only protections carry forward. Area 1 is approved: contextual comment actions, all selectable entities, right-side panel and open-thread count badges with a visibility toggle. Area 2 is approved with a single thread per object, plain text/links, author message editing/deletion with Owner moderation, and Owner/Editor resolve/reopen. Area 3 is approved: undo restores hidden comments, ordinary copies start fresh, recovery copies preserve available comments, live replies preserve reading/drafts, and offline drafts require explicit sending.
 - [Phase 07]: Persisted contract approved before migration; schema 12 now supports atomic native comment send and history. COMMENT-01 remains open for remaining plans.
+- [Phase 07]: Normalize absent comment aggregates only in restore reports for validated legacy schemas 8 through 11; preserve original backup manifests.
 
 ### Pending Todos
 
@@ -193,8 +195,8 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 **Resume file:** None
 
-Last session: 2026-10-24T01:26:44.291Z
-Stopped at: Completed 07-01-PLAN.md; continue 07-02 and 07-03
+Last session: 2026-10-24T01:38:24.417Z
+Stopped at: Completed 07-02-PLAN.md; continue 07-03
 Handoff file: [HANDOFF.md](../HANDOFF.md)
 Next action: Continue with Plan 07-02 SQLite backup/restore, then the remaining checked plans. Preserve the two scope warnings and prior-phase deferrals.
 

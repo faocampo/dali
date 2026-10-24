@@ -36,7 +36,7 @@
     {
       "number": "7",
       "name": "Entity Comments",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "8",
@@ -74,5 +74,5 @@
     "label": "Advance to the next step",
     "reason": "Phase 7 of 13 · 38% · executing"
   },
-  "updated_at": "2026-10-24T01:26:41.673Z"
+  "updated_at": "2026-10-24T01:38:21.785Z"
 }
