@@ -137,3 +137,29 @@ test('@07-04-01 native author edit cancel and confirmed deletion preserve canvas
   expect(database.prepare('SELECT sequence,version,tombstone FROM comment_messages ORDER BY sequence').all()).toEqual([{ sequence: 1, version: 3, tombstone: 1 }, { sequence: 2, version: 1, tombstone: 0 }]);
  } finally { await identities.close(); database.close(); await service.close(); }
 });
+
+
+test('@07-04-02 native resolve filter reopen and partial paged history preserve exact safe text', async ({ browser, baseURL }) => {
+ const service = await createDurabilityService(baseURL!); const database = openDatabase(service.databasePath); const identities = await createIdentityContexts(browser, service.origin);
+ try {
+  const context = identities.contexts.owner; const accountId = (await (await context.request.get('/api/session')).json()).accountId;
+  const headers = { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': accountId, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(database) };
+  const board = await (await context.request.post('/api/boards', { headers, data: { operationId: randomUUID(), title: 'Synthetic thread lifecycle' } })).json();
+  const page = context.pages()[0]!; const [shape] = await seedCollaborationShapes(page, database, board.summary.id); await page.goto(`/?board=${board.summary.id}`); await expect(page.locator('affine-edgeless-root')).toBeVisible(); await selectShape(page, shape!);
+  await expect(page.getByText('No comments yet', { exact: true })).toBeVisible(); await page.getByRole('textbox', { name: 'Write a comment', exact: true }).fill(' \n '); await expect(page.getByRole('button', { name: 'Send comment', exact: true })).toBeDisabled();
+  const body = '  Café 🧭\nhttps://example.org/' + 'long'.repeat(80) + '\njavascript:alert(1) <script>unsafe</script>  ';
+  await page.getByRole('textbox', { name: 'Write a comment', exact: true }).fill(body); await page.getByRole('button', { name: 'Send comment', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveText(body);
+  await expect(page.getByRole('link', { name: /opens in a new tab/ })).toHaveCount(1); await expect(page.locator('.comments-history script')).toHaveCount(0);
+  const saved = database.prepare('SELECT * FROM comment_messages').get() as { id: string; thread_id: string; origin_author_json: string; created_at: number };
+  await page.getByRole('button', { name: 'Resolve', exact: true }).click(); await expect(page.getByText('Thread resolved', { exact: true })).toBeVisible(); await expect(page.getByTestId('comment-message')).toHaveText(body);
+  await page.getByRole('button', { name: 'Close comments', exact: true }).click(); await page.getByRole('button', { name: 'Open comments', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show resolved', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveText(body); await expect(page.getByRole('button', { name: 'Send reply', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Reopen', exact: true }).click(); await expect(page.getByText('Thread reopened', { exact: true })).toBeVisible();
+  database.transaction(() => { for (let sequence = 2; sequence <= 201; sequence++) database.prepare('INSERT INTO comment_messages(id,thread_id,sequence,body,origin_author_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').run(randomUUID(), saved.thread_id, sequence, `Synthetic message ${sequence}`, saved.origin_author_json, saved.created_at + sequence, saved.created_at + sequence); })();
+  await page.reload(); await expect(page.locator('affine-edgeless-root')).toBeVisible(); await selectShape(page, shape!); await expect(page.getByTestId('comment-message')).toHaveCount(100);
+  let failed = false; await page.route('**/comments/*?**cursor=*', async route => { if (!failed) { failed = true; await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ messages: null }) }); } else await route.continue(); });
+  await page.getByRole('button', { name: 'Load more comments', exact: true }).click(); await expect(page.getByText('Comments could not be loaded. Try again.', { exact: true })).toBeVisible(); await expect(page.getByTestId('comment-message')).toHaveCount(100);
+  await page.getByRole('button', { name: 'Load more comments', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveCount(200); await page.getByRole('button', { name: 'Load more comments', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveCount(201);
+  expect(database.prepare('SELECT count(*) AS n FROM comment_threads').get()).toEqual({ n: 1 }); await expect(page.getByTestId('comment-message').first()).toHaveText(body);
+ } finally { await identities.close(); database.close(); await service.close(); }
+});

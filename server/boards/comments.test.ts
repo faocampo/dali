@@ -118,3 +118,35 @@ it('@07-04-01 foreign message identity is rejected without mutation', async () =
  expect((await send({ ...value, operationId: randomUUID(), action: 'delete', messageId: 'foreign-message', expectedVersion: 1, body: '' })).json()).toMatchObject({ rejected: true, code: 'COMMENT_MESSAGE_UNAVAILABLE' });
  expect((await history()).json().messages[0].deleted).toBe(false);
 });
+
+for (const actor of ['owner', 'editor']) it(`@07-04-02 ${actor} resolves and explicitly reopens the original thread with exact receipts`, async () => {
+ const value = await intent('send', actor); const first = (await send(value, actor)).json();
+ const thread = (await history()).json().thread;
+ const resolve = { ...value, operationId: randomUUID(), action: 'resolve', expectedVersion: thread.version, body: '' };
+ const resolved = await send(resolve, actor); expect(resolved.statusCode).toBe(200); expect(resolved.json().thread).toMatchObject({ id: first.threadId, resolved: 1, version: thread.version + 1 });
+ expect((await send(resolve, actor)).json()).toEqual(resolved.json());
+ const blocked = await send({ ...value, operationId: randomUUID(), body: 'Keep private text' }, actor); expect(blocked.json()).toMatchObject({ rejected: true, code: 'COMMENT_THREAD_RESOLVED' });
+ const reopened = await send({ ...resolve, operationId: randomUUID(), action: 'reopen', expectedVersion: resolved.json().thread.version }, actor);
+ expect(reopened.json().thread).toMatchObject({ id: first.threadId, resolved: 0 }); expect((await history()).json().messages[0].id).toBe(first.message.id);
+ expect((await publishBackup(options())).manifest.counts.comment_threads).toBe(1);
+});
+it('@07-04-02 resolution rejects stale versions and Viewer authority', async () => {
+ const value = await intent(); await send(value);
+ expect((await send({ ...value, operationId: randomUUID(), action: 'resolve', expectedVersion: 99, body: '' })).json()).toMatchObject({ rejected: true, code: 'COMMENT_VERSION_CONFLICT' });
+ expect((await send({ ...value, operationId: randomUUID(), action: 'resolve', expectedVersion: 1, body: '' }, 'viewer')).statusCode).toBe(403);
+ expect((await history()).json().thread.resolved).toBe(0);
+});
+it('@07-04-02 201 bounded chronological messages use a bound sequence and identity cursor', async () => {
+ const value = await intent();
+ for (let index = 1; index <= 201; index++) expect((await send({ ...value, operationId: randomUUID(), body: `Message ${index}` })).statusCode).toBe(200);
+ const first = (await history()).json(); expect(first.messages).toHaveLength(100); expect(first.nextCursor).toContain(first.messages[99].id);
+ const page = (cursor: string) => app.inject({ url: `/api/boards/${board.summary.id}/comments/synthetic-image?docId=${board.contentDocId}&cursor=${encodeURIComponent(cursor)}`, headers: headers() });
+ const second = (await page(first.nextCursor)).json(); const last = (await page(second.nextCursor)).json();
+ expect(second.messages).toHaveLength(100); expect(last.messages).toHaveLength(1); expect(last.nextCursor).toBeNull(); expect([...first.messages, ...second.messages, ...last.messages].map(row => row.sequence)).toEqual(Array.from({length:201}, (_, index) => index + 1));
+ for (const cursor of ['100', '0:invalid', '100:foreign-message', '-1', '1.5', '']) expect((await page(cursor)).statusCode).toBe(400);
+});
+it('@07-04-02 whitespace and byte bounds reject without losing exact accepted Unicode', async () => {
+ const value = await intent();
+ for (const [body, status] of [[' \n\t', 400], ['🧭'.repeat(4097), 413]] as const) expect((await send({ ...value, operationId: randomUUID(), body })).statusCode).toBe(status);
+ const body = '  Exact café 🧭\n\nSecond line  '; expect((await send({ ...value, body })).json().message.body).toBe(body);
+});
