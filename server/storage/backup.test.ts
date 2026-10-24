@@ -10,7 +10,7 @@ import Database from 'better-sqlite3';
 import type { FastifyInstance } from 'fastify';
 import * as Y from 'yjs';
 import { buildApp } from '../app.js';
-import { openDatabase, type AccountDatabase } from './database.js';
+import { openDatabase, runMigrations, type AccountDatabase } from './database.js';
 import { publishBackup, inspectBackupSet, type BackupBoundary } from './backup.js';
 import { validateBackupDatabase } from './backup-validation.js';
 import { readRecoveryEpoch } from './recovery-state.js';
@@ -235,4 +235,89 @@ for (const version of [8, 9, 10, 11]) it(`@05-04-02 upgrades a version ${version
   expect(migrated.prepare('SELECT * FROM board_grants ORDER BY member_id').all()).toEqual(grants);
   expect(validateBackupDatabase(path).databaseVersion).toBe(12);
   await second.close(); migrated.close();
+});
+
+async function committedComment() {
+  const base = `/api/boards/${board.summary.id}`;
+  const connected = await app.inject({ method: 'POST', url: base + '/live/connect', headers: headers(), payload: { tabId: 'synthetic-backup-tab', activate: true } });
+  expect(connected.statusCode).toBe(200);
+  const { connectionId } = connected.json();
+  const lease = await app.inject({ method: 'POST', url: base + '/live/reserve', headers: headers(), payload: { connectionId, objectIds: ['synthetic-image'] } });
+  expect(lease.statusCode).toBe(200);
+  const input = { docId: board.contentDocId, operationId: randomUUID(), tabId: 'synthetic-backup-tab', connectionId,
+    epoch: board.recoveryEpoch, action: 'send', body: 'Synthetic historical text 🧭\nSecond line', expectedVersion: null, reservationToken: lease.json().token };
+  const sent = await app.inject({ method: 'POST', url: base + '/comments/synthetic-image/operations', headers: headers(), payload: input });
+  expect(sent.statusCode).toBe(200);
+  return { input, receipt: sent.json() };
+}
+
+for (const defect of ['receipt-document', 'receipt-anchor', 'receipt-message', 'receipt-thread', 'receipt-body', 'receipt-author', 'receipt-revision', 'receipt-digest', 'missing-revision', 'negative-time', 'sequence-gap', 'extra-column', 'missing-unique', 'staging-limit'] as const) {
+  it(`@07-02-01 rejects ${defect} before publishing a comment backup`, async () => {
+    const { receipt } = await committedComment();
+    const path = join(directory, 'corrupted-comment.sqlite'); await database.backup(path);
+    const copy = new Database(path);
+    try {
+      if (defect === 'receipt-document') copy.prepare("UPDATE comment_receipts SET doc_id='foreign-document'").run();
+      if (defect === 'receipt-anchor') copy.prepare("UPDATE comment_receipts SET entity_id='foreign-anchor'").run();
+      if (defect.startsWith('receipt-') && !['receipt-document', 'receipt-anchor', 'receipt-digest'].includes(defect)) {
+        const invalid = structuredClone(receipt);
+        if (defect === 'receipt-message') invalid.message.id = 'missing-message';
+        if (defect === 'receipt-thread') invalid.threadId = 'missing-thread';
+        if (defect === 'receipt-body') invalid.message.body = 'Uncommitted text';
+        if (defect === 'receipt-author') invalid.message.author = { name: 'Forged attribution' };
+        if (defect === 'receipt-revision') invalid.revision = 999;
+        copy.prepare('UPDATE comment_receipts SET result_json=?').run(JSON.stringify(invalid));
+      }
+      if (defect === 'receipt-digest') copy.prepare("UPDATE comment_receipts SET digest=?").run('invalid-digest');
+      if (defect === 'missing-revision') copy.prepare('DELETE FROM comment_revisions').run();
+      if (defect === 'negative-time') copy.prepare('UPDATE comment_messages SET updated_at=-1').run();
+      if (defect === 'sequence-gap') copy.prepare('UPDATE comment_messages SET sequence=3').run();
+      if (defect === 'extra-column') copy.exec('ALTER TABLE comment_threads ADD COLUMN unexpected TEXT');
+      if (defect === 'missing-unique') {
+        copy.pragma('foreign_keys=OFF');
+        copy.exec('CREATE TABLE replacement AS SELECT * FROM comment_threads; DROP TABLE comment_threads; ALTER TABLE replacement RENAME TO comment_threads');
+      }
+      if (defect === 'staging-limit') {
+        const operation = randomUUID(); const descriptor = { summary: { id: randomUUID(), accountId: actors.owner!.accountId }, rootDocId: randomUUID(), contentDocId: randomUUID() };
+        copy.prepare('INSERT INTO operations(member_id,operation_id,kind,status,board_id,result) VALUES(?,?,?,?,?,?)').run(actors.owner!.accountId, operation, 'import', 'staging', descriptor.summary.id, JSON.stringify(descriptor));
+        copy.prepare('INSERT INTO import_staging(member_id,operation_id,descriptor,manifest) VALUES(?,?,?,?)').run(actors.owner!.accountId, operation, JSON.stringify(descriptor), '[]');
+        copy.prepare('INSERT INTO comment_import_staging(member_id,operation_id,companion_json) VALUES(?,?,?)').run(actors.owner!.accountId, operation, JSON.stringify({ schemaVersion: 1, messages: Array(10001).fill({ id: 'excess' }) }));
+      }
+      await expect(publishBackup({ ...options(), database: copy })).rejects.toThrow('Backup publication failed');
+      expect(await inspectBackupSet(options().destination)).toEqual([]);
+    } finally { copy.close(); }
+  });
+}
+
+it('@07-02-01 failed additive migration rolls back schema, data and ledger together', () => {
+  const before = database.prepare('SELECT * FROM schema_migrations ORDER BY version').all();
+  const original = database.prepare('SELECT title FROM boards WHERE id=?').get(board.summary.id);
+  expect(() => runMigrations(database, [{ version: 13, sql: `CREATE TABLE synthetic_migration_probe(id TEXT); UPDATE boards SET title='Uncommitted'; INSERT INTO missing_migration_table VALUES(1);` }])).toThrow();
+  expect(database.prepare("SELECT name FROM sqlite_schema WHERE name='synthetic_migration_probe'").get()).toBeUndefined();
+  expect(database.prepare('SELECT * FROM schema_migrations ORDER BY version').all()).toEqual(before);
+  expect(database.prepare('SELECT title FROM boards WHERE id=?').get(board.summary.id)).toEqual(original);
+});
+
+it('@07-02-01 backs up deleted-anchor tombstones, attribution and unfinished comment staging', async () => {
+  const { receipt } = await committedComment();
+  database.prepare("UPDATE comment_threads SET entity_id='deleted-native-anchor'").run();
+  database.prepare("UPDATE comment_receipts SET entity_id='deleted-native-anchor'").run();
+  // Imported historical authorship has no current local permission binding.
+  database.prepare('INSERT INTO comment_messages(id,thread_id,sequence,body,version,tombstone,origin_author_json,trusted_author_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    .run(randomUUID(), receipt.threadId, 2, '', 2, 1, JSON.stringify({ name: 'Synthetic Historical Author' }), null, 1000, 2000);
+  database.prepare('UPDATE comment_revisions SET revision=2').run();
+  const operation = randomUUID(); const descriptor = { summary: { id: randomUUID(), accountId: actors.owner!.accountId }, rootDocId: randomUUID(), contentDocId: randomUUID() };
+  database.prepare('INSERT INTO operations(member_id,operation_id,kind,status,board_id,result) VALUES(?,?,?,?,?,?)').run(actors.owner!.accountId, operation, 'import', 'staging', descriptor.summary.id, JSON.stringify(descriptor));
+  database.prepare('INSERT INTO import_staging(member_id,operation_id,descriptor,manifest) VALUES(?,?,?,?)').run(actors.owner!.accountId, operation, JSON.stringify(descriptor), '[]');
+  const companion = JSON.stringify({ schemaVersion: 1, messages: [], threads: [] });
+  database.prepare('INSERT INTO comment_import_staging(member_id,operation_id,companion_json) VALUES(?,?,?)').run(actors.owner!.accountId, operation, companion);
+  // Deleted anchors retain their receipt semantics as originally captured.
+  database.prepare('DELETE FROM comment_receipts').run();
+  const publication = await publishBackup(options());
+  expect(publication.manifest.counts).toMatchObject({ comment_threads: 1, comment_messages: 2, comment_import_staging: 1 });
+  const copy = new Database(join(destination, publication.id, 'database.sqlite'), { readonly: true });
+  try {
+    expect(copy.prepare('SELECT * FROM comment_messages ORDER BY sequence').all()).toEqual(database.prepare('SELECT * FROM comment_messages ORDER BY sequence').all());
+    expect(copy.prepare('SELECT companion_json FROM comment_import_staging').get()).toEqual({ companion_json: companion });
+  } finally { copy.close(); }
 });
