@@ -123,3 +123,70 @@ it('@04-12-01 future-dated selected backup cannot publish an unverifiable restor
   await expect(restoreBackup(input)).rejects.toThrow();
   expect(await readdir(input.destination)).toEqual([]);
 });
+
+for (const version of [8, 9, 10, 11]) it(`@07-02-02 restores version ${version} with zero comment aggregates and upgrades on startup`, async () => {
+  database.exec('DROP TABLE comment_import_staging; DROP TABLE comment_receipts; DROP TABLE comment_messages; DROP TABLE comment_threads; DROP TABLE comment_revisions; DELETE FROM schema_migrations WHERE version=12');
+  if (version < 11) database.exec('DROP TABLE document_action_properties; DELETE FROM schema_migrations WHERE version=11');
+  if (version < 10) database.exec('DROP TABLE document_receipts; ALTER TABLE boards DROP COLUMN live_enabled; DELETE FROM schema_migrations WHERE version=10');
+  if (version === 8) database.exec('ALTER TABLE recovery_state DROP COLUMN backup_point; ALTER TABLE recovery_state DROP COLUMN backup_completed; ALTER TABLE recovery_state DROP COLUMN backup_checked; DELETE FROM schema_migrations WHERE version=9');
+  const documents = database.prepare('SELECT * FROM board_documents ORDER BY doc_id').all();
+  const input = await selected();
+  const report = await restoreBackup(input);
+  expect(report.counts).toMatchObject({ comment_threads: 0, comment_messages: 0, comment_receipts: 0, comment_revisions: 0, comment_import_staging: 0 });
+  expect(await verifyRestore(input.destination)).toEqual(report);
+  database = openDatabase(join(input.destination, 'database.sqlite'));
+  app = await buildApp({ database, config, storagePolicy: { kind: 'fixture' } });
+  expect(database.prepare('SELECT max(version) AS n FROM schema_migrations').get()).toEqual({ n: 12 });
+  expect(database.prepare('SELECT * FROM board_documents ORDER BY doc_id').all()).toEqual(documents);
+  expect(database.prepare('SELECT count(*) AS n FROM comment_messages').get()).toEqual({ n: 0 });
+  actors.owner = await signIn(app, 'owner');
+  expect((await app.inject({ url: `/api/boards/${board.summary.id}/comments/synthetic-image?docId=${board.contentDocId}`, headers: headers() })).json().messages).toEqual([]);
+});
+
+it('@07-02-02 restores saved history, tombstones, hidden anchors, receipts and staging and rejects old epochs', async () => {
+  const base = `/api/boards/${board.summary.id}`;
+  const connection = await app.inject({ method: 'POST', url: base + '/live/connect', headers: headers(), payload: { tabId: 'synthetic-restore-tab', activate: true } });
+  expect(connection.statusCode).toBe(200);
+  const connectionId = connection.json().connectionId;
+  const lease = await app.inject({ method: 'POST', url: base + '/live/reserve', headers: headers(), payload: { connectionId, objectIds: ['synthetic-image'] } });
+  expect(lease.statusCode).toBe(200);
+  const pending = { docId: board.contentDocId, operationId: randomUUID(), tabId: 'synthetic-restore-tab', connectionId, epoch: board.recoveryEpoch, action: 'send', body: 'Synthetic saved café 🧭', expectedVersion: null, reservationToken: lease.json().token };
+  const sent = await app.inject({ method: 'POST', url: base + '/comments/synthetic-image/operations', headers: headers(), payload: pending });
+  expect(sent.statusCode).toBe(200);
+  const receipt = sent.json();
+  const hidden = randomUUID();
+  database.prepare('INSERT INTO comment_threads(id,board_id,doc_id,entity_id,created_at) VALUES(?,?,?,?,?)').run(hidden, board.summary.id, board.contentDocId, 'deleted-native-anchor', 1000);
+  database.prepare('INSERT INTO comment_messages(id,thread_id,sequence,body,version,tombstone,origin_author_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)')
+    .run(randomUUID(), hidden, 1, '', 2, 1, JSON.stringify({ name: 'Synthetic Historical Author' }), 1000, 2000);
+  database.prepare('UPDATE comment_revisions SET revision=2').run();
+  const operation = randomUUID(); const descriptor = { summary: { id: randomUUID(), accountId: actors.owner!.accountId }, rootDocId: randomUUID(), contentDocId: randomUUID() };
+  database.prepare('INSERT INTO operations(member_id,operation_id,kind,status,board_id,result) VALUES(?,?,?,?,?,?)').run(actors.owner!.accountId, operation, 'import', 'staging', descriptor.summary.id, JSON.stringify(descriptor));
+  database.prepare('INSERT INTO import_staging(member_id,operation_id,descriptor,manifest) VALUES(?,?,?,?)').run(actors.owner!.accountId, operation, JSON.stringify(descriptor), '[]');
+  database.prepare('INSERT INTO comment_import_staging(member_id,operation_id,companion_json) VALUES(?,?,?)').run(actors.owner!.accountId, operation, JSON.stringify({ schemaVersion: 1, threads: [], messages: [] }));
+  const tables = ['comment_threads', 'comment_messages', 'comment_receipts', 'comment_revisions', 'comment_import_staging', 'import_staging'];
+  const saved = tables.map(table => database.prepare(`SELECT * FROM ${table}`).all());
+  const input = await selected();
+  const report = await restoreBackup(input);
+  expect(report.epoch).not.toBe(pending.epoch);
+  expect(report.counts).toMatchObject({ comment_threads: 2, comment_messages: 2, comment_receipts: 1, comment_import_staging: 1 });
+  expect(await verifyRestore(input.destination)).toEqual(report);
+  // New-version reports must retain their complete count contract.
+  const reportPath = join(input.destination, 'restore-report.json');
+  const incomplete = structuredClone(report); delete incomplete.counts.comment_messages;
+  await writeFile(reportPath, JSON.stringify(incomplete));
+  await expect(verifyRestore(input.destination)).rejects.toThrow();
+  await writeFile(reportPath, JSON.stringify(report));
+  database = openDatabase(join(input.destination, 'database.sqlite'));
+  app = await buildApp({ database, config, storagePolicy: { kind: 'fixture' } });
+  expect(tables.map(table => database.prepare(`SELECT * FROM ${table}`).all())).toEqual(saved);
+  actors.owner = await signIn(app, 'owner');
+  const currentHeaders = { ...headers(), 'x-dali-recovery-epoch': report.epoch };
+  const history = await app.inject({ url: base + `/comments/synthetic-image?docId=${board.contentDocId}`, headers: currentHeaders });
+  expect(history.statusCode).toBe(200); expect(history.json().messages).toEqual([receipt.message]);
+  expect((await app.inject({ url: base + `/comments/deleted-native-anchor?docId=${board.contentDocId}`, headers: currentHeaders })).statusCode).toBe(404);
+  for (const operationId of [pending.operationId, randomUUID()]) {
+    const stale = await app.inject({ method: 'POST', url: base + '/comments/synthetic-image/operations', headers: currentHeaders, payload: { ...pending, operationId } });
+    expect(stale.statusCode).toBe(409); expect(stale.json().code).toBe('RECOVERY_EPOCH_CHANGED');
+  }
+  expect(tables.map(table => database.prepare(`SELECT * FROM ${table}`).all())).toEqual(saved);
+});
