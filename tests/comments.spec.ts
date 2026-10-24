@@ -23,6 +23,58 @@ async function selectShape(page: Page, id: string) {
   await page.getByRole('button', { name: /^(Add comment|Open comments)$/ }).click();
 }
 
+test('@07-05-02 live batches preserve reading anchors, typing and focus through edits and deletion', async ({ browser, baseURL }) => {
+ const service = await createDurabilityService(baseURL!); const database = openDatabase(service.databasePath); const identities = await createIdentityContexts(browser, service.origin);
+ try {
+  const accounts: Record<string, string> = {}; for (const role of ['owner', 'editor'] as const) accounts[role] = (await (await identities.contexts[role].request.get('/api/session')).json()).accountId;
+  const headers = { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': accounts.owner!, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(database) };
+  const board = await (await identities.contexts.owner.request.post('/api/boards', { headers, data: { operationId: randomUUID(), title: 'Synthetic reading anchors' } })).json();
+  database.prepare("INSERT INTO board_grants(board_id,member_id,role) VALUES(?,?,'editor')").run(board.summary.id, accounts.editor!);
+  const owner = identities.contexts.owner.pages()[0]!; const [shape, other] = await seedCollaborationShapes(owner, database, board.summary.id);
+  const remote = identities.contexts.editor; const remoteHeaders = { ...headers, 'X-Dali-Account': accounts.editor! };
+  const connection = await (await remote.request.post(`/api/boards/${board.summary.id}/live/connect`, { headers: remoteHeaders, data: { tabId: 'synthetic-reading-remote', activate: true } })).json();
+  const mutate = async (action: string, body = '', extra: Record<string, unknown> = {}) => {
+   const lease = await (await remote.request.post(`/api/boards/${board.summary.id}/live/reserve`, { headers: remoteHeaders, data: { connectionId: connection.connectionId, objectIds: [shape] } })).json();
+   const response = await remote.request.post(`/api/boards/${board.summary.id}/comments/${shape}/operations`, { headers: remoteHeaders, data: { operationId: randomUUID(), tabId: 'synthetic-reading-remote', epoch: headers['X-Dali-Recovery-Epoch'], docId: board.contentDocId, action, body, expectedVersion: null, connectionId: connection.connectionId, reservationToken: lease.token, ...extra } });
+   expect(response.ok()).toBe(true); const result = await response.json();
+   await remote.request.post(`/api/boards/${board.summary.id}/live/release`, { headers: remoteHeaders, data: { connectionId: connection.connectionId, token: lease.token } });
+   return result;
+  };
+  const seeded = []; for (let i = 0; i < 24; i++) seeded.push(await mutate('send', `Synthetic reading row ${i}\nSecond line`));
+  await owner.goto(`/?board=${board.summary.id}`); await expect(owner.locator('affine-edgeless-root')).toBeVisible(); await selectShape(owner, shape!);
+  await expect(owner.getByTestId('comment-message')).toHaveCount(24);
+  const history = owner.locator('.comments-history');
+  await history.evaluate(element => { element.scrollTop = 800; element.dispatchEvent(new Event('scroll')); });
+  const anchor = await history.evaluate(element => { const top = element.getBoundingClientRect().top; const row = [...element.querySelectorAll<HTMLElement>('[data-comment-id]')].find(row => row.getBoundingClientRect().bottom > top)!; return { id: row.dataset.commentId!, offset: row.getBoundingClientRect().top - top }; });
+  const offset = () => owner.locator(`[data-comment-id="${anchor.id}"]`).evaluate(row => row.getBoundingClientRect().top - row.closest('.comments-history')!.getBoundingClientRect().top);
+  const composer = owner.getByRole('textbox', { name: 'Write a reply', exact: true }); await composer.fill('Private evolving draft');
+  const first = await mutate('send', 'First unseen reply'); await mutate('send', 'Second unseen reply');
+  await expect(owner.getByTestId('comment-message')).toHaveCount(26); await expect(owner.getByRole('button', { name: 'New replies', exact: true })).toBeVisible();
+  expect(Math.abs(await offset() - anchor.offset)).toBeLessThan(3); await expect(composer).toBeFocused(); await expect(composer).toHaveValue('Private evolving draft');
+  await mutate('edit', 'A taller remote edit\nLine two\nLine three\nLine four', { messageId: seeded[0].message.id, expectedVersion: 1 });
+  await expect(owner.getByTestId('comment-message').first()).toContainText('A taller remote edit'); expect(Math.abs(await offset() - anchor.offset)).toBeLessThan(3);
+  await mutate('delete', '', { messageId: seeded[0].message.id, expectedVersion: 2 });
+  await expect(owner.getByTestId('comment-message').first()).toHaveText('Comment deleted'); expect(Math.abs(await offset() - anchor.offset)).toBeLessThan(3); await expect(composer).toBeFocused();
+  await composer.fill('Continued private typing');
+  await owner.getByRole('button', { name: 'New replies', exact: true }).click();
+  await expect(owner.getByRole('button', { name: 'New replies', exact: true })).toHaveCount(0);
+  const unseenOffset = await owner.locator(`[data-comment-id="${first.message.id}"]`).evaluate(row => row.getBoundingClientRect().top - row.closest('.comments-history')!.getBoundingClientRect().top);
+  expect(Math.abs(unseenOffset)).toBeLessThan(3); await expect(composer).toHaveValue('Continued private typing');
+  await history.evaluate(element => { element.scrollTop = element.scrollHeight; element.dispatchEvent(new Event('scroll')); }); await composer.focus();
+  await mutate('send', 'Pinned bottom reply'); await expect(owner.getByTestId('comment-message')).toHaveCount(27);
+  expect(await history.evaluate(element => element.scrollHeight - element.scrollTop - element.clientHeight)).toBeLessThan(4); await expect(composer).toBeFocused();
+  await history.evaluate(element => { element.scrollTop = 500; element.dispatchEvent(new Event('scroll')); });
+  const beforeSwitch = await history.evaluate(element => element.scrollTop);
+  await selectShape(owner, other!); await expect(owner.getByText('No comments yet', { exact: true })).toBeVisible(); await selectShape(owner, shape!);
+  await expect(owner.getByTestId('comment-message')).toHaveCount(27); expect(Math.abs(await history.evaluate(element => element.scrollTop) - beforeSwitch)).toBeLessThan(3);
+  await expect(composer).toHaveValue('Continued private typing');
+  const resolved = await mutate('resolve', '', { expectedVersion: (database.prepare('SELECT version FROM comment_threads WHERE id=?').get(seeded[0].thread.id) as { version: number }).version });
+  await expect(owner.getByText('This conversation is resolved.', { exact: true })).toBeVisible(); await expect(composer).toHaveValue('Continued private typing');
+  await mutate('reopen', '', { expectedVersion: resolved.thread.version }); await expect(owner.getByTestId('comment-message')).toHaveCount(27);
+  expect(Math.abs(await history.evaluate(element => element.scrollTop) - beforeSwitch)).toBeLessThan(3);
+ } finally { await identities.close(); database.close(); await service.close(); }
+});
+
 test('@07-01-02 native comment survives movement, reopen and restart with authorized reads and exact receipts', async ({ browser, baseURL }, testInfo) => {
   const service = await createDurabilityService(baseURL!);
   const database = openDatabase(service.databasePath);
@@ -158,7 +210,7 @@ test('@07-04-02 native resolve filter reopen and partial paged history preserve 
   database.transaction(() => { for (let sequence = 2; sequence <= 201; sequence++) database.prepare('INSERT INTO comment_messages(id,thread_id,sequence,body,origin_author_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').run(randomUUID(), saved.thread_id, sequence, `Synthetic message ${sequence}`, saved.origin_author_json, saved.created_at + sequence, saved.created_at + sequence); })();
   await page.reload(); await expect(page.locator('affine-edgeless-root')).toBeVisible(); await selectShape(page, shape!); await expect(page.getByTestId('comment-message')).toHaveCount(100);
   let failed = false; await page.route('**/comments/*?**cursor=*', async route => { if (!failed) { failed = true; await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ messages: null }) }); } else await route.continue(); });
-  await page.getByRole('button', { name: 'Load more comments', exact: true }).click(); await expect(page.getByText('Comments could not be loaded. Try again.', { exact: true })).toBeVisible(); await expect(page.getByTestId('comment-message')).toHaveCount(100);
+  await page.getByRole('button', { name: 'Load more comments', exact: true }).click(); await expect(page.getByText('Some comments could not be loaded. Try again to load the rest.', { exact: true })).toBeVisible(); await expect(page.getByTestId('comment-message')).toHaveCount(100);
   await page.getByRole('button', { name: 'Load more comments', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveCount(200); await page.getByRole('button', { name: 'Load more comments', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveCount(201);
   expect(database.prepare('SELECT count(*) AS n FROM comment_threads').get()).toEqual({ n: 1 }); await expect(page.getByTestId('comment-message').first()).toHaveText(body);
  } finally { await identities.close(); database.close(); await service.close(); }

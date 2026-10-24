@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
@@ -40,6 +40,7 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
   const [showResolved, setShowResolved] = useState(false); const [justResolved, setJustResolved] = useState(false);
   const [actions, setActions] = useState<string>(); const [editing, setEditing] = useState<{ id: string; body: string; version: number }>(); const [deleting, setDeleting] = useState<{ id: string; version: number }>();
   const trigger = useRef<HTMLButtonElement>(null); const composer = useRef<HTMLTextAreaElement>(null);
+  const historyElement = useRef<HTMLDivElement>(null);
   const selected = selection?.count === 1 ? selection.key : null;
   const readable = accessScopeCurrent(runtime.scope);
   const writable = accessScopeCurrent(runtime.scope, true) && !host.store.readonly;
@@ -86,6 +87,25 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
   useEffect(() => { setJustResolved(false); if (open) setShowResolved(false); }, [open, selected]);
   useEffect(() => { if (current.notice === 'Thread resolved') setJustResolved(true); if (current.notice === 'Comment updated') setEditing(undefined); }, [current.notice]);
   const hiddenResolved = !!current.thread?.resolved && !showResolved && !justResolved;
+  const newReplies = controller.getNewReplies();
+  const captureReading = () => {
+    const element = historyElement.current;
+    if (!element || current.scope?.entityId !== selected || !current.loaded) return;
+    const top = element.getBoundingClientRect().top;
+    const first = [...element.querySelectorAll<HTMLElement>('[data-comment-id]')].find(row => row.getBoundingClientRect().bottom > top);
+    controller.setReading({ messageId: first?.dataset.commentId, offset: first ? first.getBoundingClientRect().top - top : 0, atEnd: element.scrollHeight - element.scrollTop - element.clientHeight <= 4 });
+  };
+  useLayoutEffect(() => {
+    const element = historyElement.current;
+    if (!element || !current.loaded) return;
+    const reading = controller.getReading();
+    if (reading.atEnd) element.scrollTop = element.scrollHeight;
+    else {
+      const row = [...element.querySelectorAll<HTMLElement>('[data-comment-id]')].find(row => row.dataset.commentId === reading.messageId);
+      if (row) element.scrollTop += row.getBoundingClientRect().top - element.getBoundingClientRect().top - reading.offset;
+    }
+    captureReading();
+  });
   const busy = current.status === 'submitting' || !!current.pending;
   const owner = getActiveAccessScope()?.role === 'owner';
   const close = () => { setOpen(false); onOpenChange(false); trigger.current?.focus(); };
@@ -121,7 +141,7 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
       <header><div><h2>Comments</h2><p>{selection?.title ?? 'Selected object'}</p></div><button aria-label="Close comments" onClick={close}>×</button></header>
       {selected && current.thread && <div style={{ padding: '0 16px 8px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}><label><input type="checkbox" checked={showResolved} onChange={event => setShowResolved(event.target.checked)} /> Show resolved</label>{writable && (!hiddenResolved || showResolved) && <button disabled={busy || connection !== 'connected'} onClick={async () => { const action = current.thread?.resolved ? 'reopen' : 'resolve'; await controller.send(action, { body: '', expectedVersion: current.thread!.version }); if (controller.getState().status === 'acknowledged' && action === 'resolve') setJustResolved(true); }}>{current.thread.resolved ? 'Reopen' : 'Resolve'}</button>}</div>}
       {!selected ? <p>Select one object to view comments.</p> : <>
-        {hiddenResolved ? <div className="comments-history"><p>This conversation is resolved.</p><button onClick={() => setShowResolved(true)}>Show resolved</button></div> : <div className="comments-history">
+        {hiddenResolved ? <div className="comments-history"><p>This conversation is resolved.</p><button onClick={() => setShowResolved(true)}>Show resolved</button></div> : <div ref={historyElement} className="comments-history" style={{ overflowAnchor: 'none' }} onScroll={captureReading}>
           {current.loading && <p role="status">Loading comments…</p>}
           {current.loaded && !current.messages.length && <><h3>No comments yet</h3><p>{writable ? 'Start a conversation about this object.' : 'Comments about this object will appear here.'}</p></>}
           <ol>{current.messages.map(row => <li key={row.id} data-comment-id={row.id}><article><div className="comment-author">{row.author?.name || 'Author unavailable'}</div><time dateTime={new Date(row.createdAt).toISOString()} title={new Date(row.createdAt).toLocaleString()}>{new Date(row.createdAt).toLocaleString()}</time>{row.editedAt && <span>Edited</span>}
@@ -133,6 +153,7 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
           {!current.loaded && !current.loading && <button onClick={() => void controller.loadMore()}>Try again</button>}
         </div>}
         <footer>
+          {newReplies.length > 0 && <div><p role="status" aria-live="polite">New replies</p><button onClick={() => controller.revealNewReplies()}>New replies</button></div>}
           {current.saved && current.draft && <p role="status">Saved on this device</p>}
           {current.savedTabs?.map(draft => <button key={draft.tabId} onClick={() => void controller.setDraft(draft.text)}>Use saved draft from another tab ({draft.tabId.slice(0, 6)})</button>)}
           {current.notice && <p role="status">{current.notice}</p>}

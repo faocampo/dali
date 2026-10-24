@@ -6,6 +6,13 @@ export type CommentControllerOptions = { storage: CommentStorage; transport: Com
 export type CommentState = { hidden?: boolean; thread?: CommentThread | null; scope?: CommentScope; draft: string; draftVersion: number; saved: boolean; savedTabs: CommentDraft[]; restored: boolean; loaded: boolean; loading: boolean; messages: CommentMessage[]; nextCursor: string | null; status: 'draft' | 'submitting' | 'acknowledged' | 'rejected' | 'unknown'; pending?: CommentOperation; error?: string; notice?: string };
 export const emptyCommentState = (): CommentState => ({ draft: '', draftVersion: 0, saved: false, savedTabs: [], restored: false, loaded: false, loading: false, messages: [], nextCursor: null, status: 'draft' });
 export class CommentAccessError extends Error {}
+export type CommentReading = { messageId?: string; offset: number; atEnd: boolean };
+export const PARTIAL_HISTORY_ERROR = 'Some comments could not be loaded. Try again to load the rest.';
+function mergeMessages(previous: CommentMessage[], incoming: CommentMessage[]) {
+  const rows = new Map(previous.map(row => [row.id, row]));
+  for (const row of incoming) if ((rows.get(row.id)?.version ?? 0) <= row.version) rows.set(row.id, row);
+  return [...rows.values()].sort((a, b) => a.sequence - b.sequence || a.id.localeCompare(b.id));
+}
 /** Every async result is fenced to the selected authorized scope; publication is explicit. */
 export class CommentController {
   private state = emptyCommentState();
@@ -13,11 +20,24 @@ export class CommentController {
   private generation = 0;
   private disposed = false;
   private scope?: CommentScope;
+  private reading = new Map<string, CommentReading>();
+  private unseen = new Map<string, string[]>();
+  private loadedCounts = new Map<string, number>();
+  private readingKey() { return JSON.stringify(this.scope); }
+  getReading = (): CommentReading => this.reading.get(this.readingKey()) ?? { offset: 0, atEnd: true };
+  setReading(value: CommentReading) { if (this.scope && this.current(this.generation)) this.reading.set(this.readingKey(), value); }
+  getNewReplies = (): readonly string[] => this.unseen.get(this.readingKey()) ?? [];
+  revealNewReplies() {
+    const first = this.getNewReplies()[0];
+    if (!first) return;
+    this.setReading({ messageId: first, offset: 0, atEnd: false });
+    this.unseen.delete(this.readingKey()); this.publish({});
+  }
   constructor(readonly options: CommentControllerOptions) {}
   getState = () => this.state;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   private publish(change: Partial<CommentState>) { this.state = { ...this.state, ...change }; for (const listener of this.listeners) listener(); }
-  private hide() { this.state = { ...emptyCommentState(), hidden: true }; for (const listener of this.listeners) listener(); }
+  private hide() { this.reading.clear(); this.unseen.clear(); this.loadedCounts.clear(); this.state = { ...emptyCommentState(), hidden: true }; for (const listener of this.listeners) listener(); }
   private current(generation: number, write = false) {
     if (this.disposed || generation !== this.generation || !this.scope) return false;
     if (!this.options.authority(this.scope)) { this.hide(); return false; }
@@ -26,6 +46,7 @@ export class CommentController {
   async selectEntity(scope: CommentScope): Promise<void> {
     if (this.disposed) return;
     if (JSON.stringify(scope) === JSON.stringify(this.state.scope)) return;
+    if (this.scope) this.loadedCounts.set(this.readingKey(), this.state.messages.length);
     this.commentRevision = -1; this.refreshSerial++;
     const generation = ++this.generation; this.scope = { ...scope }; this.state = { ...emptyCommentState(), scope: { ...scope } };
     if (!this.current(generation)) return;
@@ -47,14 +68,23 @@ export class CommentController {
     const scope = this.scope; const cursor = more ? this.state.nextCursor ?? undefined : undefined;
     this.publish({ loading: true });
     try {
-      const history = await this.options.transport.history(scope, cursor);
+      let history = await this.options.transport.history(scope, cursor);
       if (!Array.isArray(history.messages)) throw new Error('Invalid history');
       if (!this.current(generation)) return;
-      const messages = more ? [...this.state.messages, ...history.messages.filter(row => !this.state.messages.some(existing => existing.id === row.id))] : history.messages;
+      // Returning to a long conversation restores enough authorized pages to find its anchor.
+      const restored: CommentMessage[] = [...history.messages];
+      const wanted = more ? 0 : this.loadedCounts.get(this.readingKey()) ?? 0;
+      while (history.nextCursor && restored.length < wanted) {
+        history = await this.options.transport.history(scope, history.nextCursor);
+        if (!Array.isArray(history.messages)) throw new Error('Invalid history');
+        if (!this.current(generation)) return;
+        restored.push(...history.messages);
+      }
+      const messages = mergeMessages(this.state.messages, restored);
       this.publish({ messages, thread: history.thread, error: undefined, nextCursor: history.nextCursor, loaded: true, loading: false });
     } catch (error) {
       if (error instanceof CommentAccessError) { if (generation === this.generation) this.hide(); return; }
-      if (this.current(generation)) this.publish({ loading: false, error: 'Comments could not be loaded. Try again.' });
+      if (this.current(generation)) this.publish({ loading: false, error: this.state.messages.length ? PARTIAL_HISTORY_ERROR : 'Comments could not be loaded. Try again.' });
     }
   }
   private commentRevision = -1;
@@ -68,10 +98,13 @@ export class CommentController {
       let cursor: string | undefined; let history: CommentHistory; const messages: CommentMessage[] = [];
       do { history = await this.options.transport.history(scope, cursor); if (!Array.isArray(history.messages)) throw new Error('Invalid history'); messages.push(...history.messages); cursor = history.nextCursor ?? undefined; } while (cursor && messages.length < Math.max(100, previous.length + 100));
       if (!this.current(generation) || serial !== this.refreshSerial) return;
-      const byId = new Map(previous.map(row => [row.id, row])); for (const row of messages) if ((byId.get(row.id)?.version ?? 0) <= row.version) byId.set(row.id, row);
+      const latest = this.state.messages;
+      const lastSequence = Math.max(0, ...latest.map(row => row.sequence));
+      const replies = messages.filter(row => row.sequence > lastSequence && !latest.some(old => old.id === row.id));
+      if (latest.length && !this.getReading().atEnd && replies.length) this.unseen.set(this.readingKey(), [...new Set([...this.getNewReplies(), ...replies.map(row => row.id)])]);
       this.commentRevision = Math.max(snapshot.revision, history.revision ?? 0);
-      this.publish({ messages: [...byId.values()].sort((a,b) => a.sequence - b.sequence), thread: history.thread, nextCursor: history.nextCursor, loaded: true, loading: false, error: undefined });
-    } catch (error) { if (generation !== this.generation || serial !== this.refreshSerial) return; if (error instanceof CommentAccessError) this.clearProtected(); else if (this.current(generation)) this.publish({ error: 'Comments could not be loaded. Try again.' }); }
+      this.publish({ messages: mergeMessages(latest, messages), thread: history.thread, nextCursor: history.nextCursor, loaded: true, loading: false, error: undefined });
+    } catch (error) { if (generation !== this.generation || serial !== this.refreshSerial) return; if (error instanceof CommentAccessError) this.clearProtected(); else if (this.current(generation)) this.publish({ error: this.state.messages.length ? PARTIAL_HISTORY_ERROR : 'Comments could not be loaded. Try again.' }); }
   }
   async loadMore() { if (!this.state.loading) await this.loadHistory(this.generation, this.state.loaded); }
   async setDraft(text: string): Promise<void> {
@@ -122,7 +155,7 @@ export class CommentController {
     if (receipt.status === 'rejected') await this.loadHistory(generation);
     if (!this.current(generation)) return;
     this.publish({ ...(receipt.status === 'acknowledged' && result.thread ? { thread: result.thread } : {}), pending: remaining[0], status: remaining.length ? 'unknown' : receipt.status === 'acknowledged' ? 'acknowledged' : 'rejected', ...(clear ? { draft: '', saved: false } : {}),
-      messages: receipt.status === 'acknowledged' && result.message ? [...this.state.messages.filter(row => row.id !== result.message!.id), result.message].sort((a, b) => a.sequence - b.sequence) : this.state.messages,
+      messages: receipt.status === 'acknowledged' && result.message ? mergeMessages(this.state.messages, [result.message]) : this.state.messages,
       ...(recovered ? { savedTabs: [...this.state.savedTabs, recovered] } : {}), error: receipt.status === 'rejected' ? 'Your comment could not be sent. Your draft is ready to try again.' : undefined,
       notice: remaining.length ? 'Checking whether your comment was sent. Choose Check again before retrying.' : receipt.status === 'acknowledged' ? operation.action === 'edit' ? 'Comment updated' : operation.action === 'delete' ? 'Comment deleted' : operation.action === 'resolve' ? 'Thread resolved' : operation.action === 'reopen' ? 'Thread reopened' : 'Comment sent' : undefined });
   }

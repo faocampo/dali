@@ -30,6 +30,42 @@ function setup() {
   const options = { storage, transport, authority: () => allowed, connected: () => connected, epoch: () => epoch, transportTabId: () => 'transport-tab', tabId: 'draft-tab' };
   return { storage, transport, options, controller: new CommentController(options), setAllowed: (value: boolean) => { allowed = value; }, setConnected: (value: boolean) => { connected = value; }, setEpoch: (value: string) => { epoch = value; } };
 }
+it('@07-05-02 older readers retain anchor and one unseen batch through edits, tombstones and receipt reconciliation', async () => {
+ const f = setup(); let rows = [message];
+ f.transport.history = vi.fn(async () => ({ messages: rows, nextCursor: null })); await f.controller.selectEntity(scope);
+ f.controller.setReading({ messageId: message.id, offset: -12, atEnd: false }); await f.controller.setDraft('Pending text');
+ f.transport.submit = vi.fn(async () => ({ status: 'unknown' as const })); await f.controller.send(); const pending = f.controller.getState().pending!;
+ await f.controller.setDraft('Continued composing');
+ const reply = { ...message, id: 'reply', sequence: 2 }; rows = [{ ...message, version: 2, body: '', deleted: true }, reply];
+ await f.controller.applySnapshot({ revision: 1 }); await f.controller.applySnapshot({ revision: 2 });
+ expect(f.controller.getNewReplies()).toEqual(['reply']); expect(f.controller.getReading()).toEqual({ messageId: message.id, offset: -12, atEnd: false });
+ expect(f.controller.getState()).toMatchObject({ draft: 'Continued composing', pending, messages: rows });
+ f.transport.check = vi.fn(async () => ({ status: 'acknowledged' as const, result: { acknowledged: true, operationId: pending.operationId, message: reply } }));
+ await f.controller.checkOperation(); expect(f.controller.getState().messages).toHaveLength(2); expect(f.controller.getState().draft).toBe('Continued composing');
+ f.controller.revealNewReplies(); expect(f.controller.getNewReplies()).toEqual([]); expect(f.controller.getReading()).toEqual({ messageId: 'reply', offset: 0, atEnd: false });
+ await f.controller.selectEntity({ ...scope, entityId: 'another' }); expect(f.controller.getReading().atEnd).toBe(true);
+ await f.controller.selectEntity(scope); expect(f.controller.getReading().messageId).toBe('reply');
+ f.controller.clearProtected(); expect(f.controller.getReading().messageId).toBeUndefined(); expect(f.controller.getNewReplies()).toEqual([]);
+});
+it('@07-05-02 bottom readers stay pinned without unseen badges and stale receipt versions cannot replace live edits', async () => {
+ const f = setup(); f.transport.history = vi.fn(async () => ({ messages: [message], nextCursor: null })); await f.controller.selectEntity(scope);
+ f.transport.history = vi.fn(async () => ({ messages: [message, { ...message, id: 'second', sequence: 2 }], nextCursor: null })); await f.controller.applySnapshot({ revision: 1 });
+ expect(f.controller.getReading().atEnd).toBe(true); expect(f.controller.getNewReplies()).toEqual([]);
+ f.transport.submit = vi.fn(async op => {
+  f.transport.history = vi.fn(async () => ({ messages: [{ ...message, version: 3, body: 'Newer edit' }], nextCursor: null }));
+  await f.controller.applySnapshot({ revision: 2 });
+  return { status: 'acknowledged' as const, result: { acknowledged: true, operationId: op.operationId, message: { ...message, version: 2 } } };
+ });
+ await f.controller.send('edit', { body: 'Older edit', messageId: message.id, expectedVersion: 1 });
+ expect(f.controller.getState().messages[0]).toMatchObject({ version: 3, body: 'Newer edit' });
+});
+it('@07-05-02 returning to a paged conversation restores the authorized page containing its anchor', async () => {
+ const f = setup(); const second = { ...message, id: 'second-page', sequence: 2 };
+ f.transport.history = vi.fn(async (_scope, cursor) => cursor ? { messages: [second], nextCursor: null } : { messages: [message], nextCursor: 'next' });
+ await f.controller.selectEntity(scope); await f.controller.loadMore(); f.controller.setReading({ messageId: second.id, offset: -8, atEnd: false });
+ await f.controller.selectEntity({ ...scope, entityId: 'other' }); await f.controller.selectEntity(scope);
+ expect(f.controller.getState().messages).toEqual([message, second]); expect(f.controller.getReading()).toEqual({ messageId: second.id, offset: -8, atEnd: false });
+});
 it('@07-03-03 only acknowledged immutable submission produces sent and preserves newer typing', async () => {
   const f = setup(); await f.controller.selectEntity(scope); await f.controller.setDraft('Original');
   f.transport.submit = vi.fn(async (op: CommentOperation) => { expect(f.storage.writeSubmission).toHaveBeenCalledWith(op); await f.controller.setDraft('Newer'); return { status: 'acknowledged' as const, result: { acknowledged: true, operationId: op.operationId, message } }; });
