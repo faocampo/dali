@@ -70,9 +70,9 @@
     }
   ],
   "next": {
-    "command": "$gsd-execute-phase 7",
-    "label": "Confirm comment storage contract",
-    "reason": "Ten plans prepared, no blocking review findings, two retained scope warnings. Resolve 07-01-01 before migration or comment writes."
+    "command": "$gsd-progress --next",
+    "label": "Advance to the next step",
+    "reason": "Phase 7 of 13 · 38% · executing"
   },
-  "updated_at": "2026-10-23T15:56:09.161964+00:00"
+  "updated_at": "2026-10-24T01:26:41.673Z"
 }
