@@ -9,9 +9,10 @@ function fixture(models: Record<string, unknown>) {
 }
 for (const kind of ['shape', 'text', 'brush', 'connector', 'group', 'mindmap', 'affine:image', 'affine:edgeless-text', 'affine:note', 'affine:frame', 'affine:embed-linked-doc', 'affine:embed-synced-doc']) {
  it(`@07-06-01 exact selectable ${kind} identity and full readable label`, () => {
-  const model = { id: 'native', ...(kind.startsWith('affine:') ? { flavour: kind } : { type: kind }), elementBound: bound, title: 'Synthetic readable title '.repeat(10) };
+  const title = 'Synthetic readable title '.repeat(10);
+  const model = { id: 'native', ...(kind.startsWith('affine:') ? { flavour: kind, props: { title: { toString: () => title } } } : { type: kind, title }), elementBound: bound };
   const anchor = resolveCommentAnchor(fixture({ native: model }), scope, 'native');
-  expect(anchor?.scope).toEqual({ ...scope, entityId: 'native' }); expect(anchor?.label).toContain(model.title); expect(anchor?.bound).toEqual({ x: 10, y: 10, w: 120, h: 80 });
+  expect(anchor?.scope).toEqual({ ...scope, entityId: 'native' }); expect(anchor?.label).toContain(title); expect(anchor?.bound).toEqual({ x: 10, y: 10, w: 120, h: 80 });
  });
 }
 it('@07-06-01 rejects infrastructure internal text forged and invalid geometry', () => {
