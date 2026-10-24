@@ -58,8 +58,40 @@ test('@07-06-03 markers track native geometry, one thread, resolution and accoun
   const checkbox = await toggle(); await expect(checkbox).toBeChecked(); await checkbox.click(); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await expect(marker).toHaveCount(0);
   await page.reload(); await expect(page.locator('affine-edgeless-root')).toBeVisible(); await expect(await toggle()).not.toBeChecked(); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   await selectShape(page, shape!); await expect(page.getByTestId('comment-message')).toHaveCount(2); await page.getByRole('button', { name: 'Close comments', exact: true }).click();
-  const viewer = identities.contexts.viewer.pages()[0]!; await viewer.goto(`/?board=${board.summary.id}`); await expect(viewer.locator(`[data-comment-marker="${shape}"]`)).toBeVisible();
+  const viewer = identities.contexts.viewer.pages()[0]!; await viewer.evaluate(accountId => localStorage.setItem(`dali:comment-markers:${accountId}`, 'false'), accountId); await viewer.goto(`/?board=${board.summary.id}`); await expect(viewer.locator(`[data-comment-marker="${shape}"]`)).toBeVisible();
   await (await toggle()).click(); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await expect(marker).toBeVisible();
+ } finally { await identities.close(); database.close(); await service.close(); }
+});
+test('@07-06-03 native group and mind-map markers retain identities through overlap, ungroup, undo and collapse', async ({ browser, baseURL }) => {
+ const service = await createDurabilityService(baseURL!); const database = openDatabase(service.databasePath); const identities = await createIdentityContexts(browser, service.origin);
+ try {
+  const context = identities.contexts.owner; const accountId = (await (await context.request.get('/api/session')).json()).accountId;
+  const headers = { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': accountId, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(database) };
+  const board = await (await context.request.post('/api/boards', { headers, data: { operationId: randomUUID(), title: 'Synthetic marker lifecycle' } })).json();
+  const page = context.pages()[0]!; await page.goto(`/?board=${board.summary.id}`); await page.getByRole('button', { name: 'Add mind map', exact: true }).click(); await page.keyboard.press('Escape');
+  const ids = await page.locator('affine-edgeless-root').evaluate(element => {
+   const gfx = (element as HTMLElement & { gfx: GfxController }).gfx; const surface = gfx.surface!; const map = surface.elementModels.find(model => model.type === 'mindmap') as MindmapElementModel;
+   const branch = map.addNode(map.tree.id, undefined, 'after', { text: 'Synthetic branch' }); const leaf = map.addNode(branch, undefined, 'after', { text: 'Synthetic nested topic' }); map.layout();
+   const child = surface.addElement({ type: 'shape', xywh: '[1000,0,160,120]', shapeType: 'rect' }); const group = surface.addElement({ type: 'group', children: { [child]: true }, title: 'Synthetic marker group' }); gfx.doc.captureSync();
+   return { group, child, branch, leaf, map: map.id };
+  });
+  await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible(); await page.goto('/');
+  // Authoritative synthetic metadata isolates marker lifecycle from message mutation, covered above.
+  for (const entityId of Object.values(ids)) database.prepare('INSERT INTO comment_threads(id,board_id,doc_id,entity_id,created_at) VALUES(?,?,?,?,?)').run(randomUUID(), board.summary.id, board.contentDocId, entityId, 1000);
+  database.prepare('UPDATE boards SET live_enabled=1 WHERE id=?').run(board.summary.id); await page.goto(`/?board=${board.summary.id}`);
+  const select = async (id: string) => page.locator('affine-edgeless-root').evaluate((element, id) => { const gfx = (element as HTMLElement & { gfx: GfxController }).gfx; const m = gfx.getElementById(id)!; if (!('elementBound' in m)) throw new Error('Missing lifecycle anchor'); const b = m.elementBound; gfx.viewport.setViewport(1,[b.x+b.w/2,b.y+b.h/2]); gfx.selection.set({ elements:[id], editing:false }); }, id);
+  const marker = (id: string) => page.locator(`[data-comment-marker="${id}"]`);
+  await select(ids.child); await expect(marker(ids.child)).toBeVisible(); await expect(marker(ids.group)).toBeVisible();
+  const overlap = (await marker(ids.child).boundingBox())!;
+  expect(await page.evaluate(({x,y}) => document.elementFromPoint(x+22,y+22)?.closest('[data-comment-marker]')?.getAttribute('data-comment-marker'), overlap)).toBe(ids.child);
+  await marker(ids.child).click(); await expect(page.getByText('No comments yet', { exact: true })).toBeVisible(); await page.getByRole('button', { name:'Close comments', exact:true }).click();
+  await select(ids.group); await page.locator('editor-host').focus(); await page.keyboard.press('Shift+F10'); await page.getByRole('menuitem', { name:'Ungroup', exact:true }).click();
+  await expect(marker(ids.group)).toHaveCount(0); await expect(marker(ids.child)).toBeVisible();
+  await page.getByRole('button', { name:'Undo', exact:true }).click(); await expect(marker(ids.group)).toBeVisible();
+  await select(ids.branch); await page.locator('editor-host').focus(); await page.keyboard.press('Shift+F10'); await page.getByRole('menuitem', { name:'Properties', exact:true }).click();
+  await expect(marker(ids.leaf)).toBeVisible(); await page.getByRole('button', { name:'Collapse branch', exact:true }).click(); await expect(marker(ids.leaf)).toHaveCount(0); await expect(marker(ids.branch)).toBeVisible();
+  await page.getByRole('button', { name:'Expand branch: 1 direct branch hidden', exact:true }).click(); await expect(marker(ids.leaf)).toBeVisible();
+  expect(database.prepare('SELECT COUNT(*) AS count FROM comment_threads WHERE board_id=?').get(board.summary.id)).toEqual({ count:5 });
  } finally { await identities.close(); database.close(); await service.close(); }
 });
 test('@07-06-02 contextual comment entry is exact and Viewer menus contain only readable actions', async ({ browser, baseURL }) => {

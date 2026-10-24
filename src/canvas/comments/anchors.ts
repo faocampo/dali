@@ -25,8 +25,8 @@ export function resolveCommentAnchor(gfx: GfxController, scope: Omit<CommentScop
   if (![x, y, w, h].every(Number.isFinite) || w < 0 || h < 0) return null;
   const map = mindmapOwner(model);
   const kind = map ? map.id === model.id ? 'Mind map' : 'Mind-map topic' : summarizeCanvasSelection([model])?.title ?? 'Object';
-  const text = model as unknown as { title?: unknown; text?: unknown };
-  const value = text.title ?? text.text;
+  const text = model as unknown as { title?: unknown; text?: unknown; props?: { title?: unknown; text?: unknown } };
+  const value = text.props?.title ?? text.title ?? text.props?.text ?? text.text;
   const title = typeof value === 'string' ? value : value && typeof value === 'object' && 'toString' in value ? String(value) : '';
   return { scope: { ...scope, entityId }, kind, label: title && title !== '[object Object]' ? `${kind}: ${title}` : kind, bound: { x, y, w, h }, visible: canvasModelVisible(model) };
 }
