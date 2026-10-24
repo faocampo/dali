@@ -23,6 +23,45 @@ async function selectShape(page: Page, id: string) {
   await expect(page.locator('.comment-entry')).toBeVisible();
   await page.locator('.comment-entry').click();
 }
+test('@07-06-03 markers track native geometry, one thread, resolution and account-local visibility', async ({ browser, baseURL }) => {
+ const service = await createDurabilityService(baseURL!); const database = openDatabase(service.databasePath); const identities = await createIdentityContexts(browser, service.origin);
+ try {
+  const context = identities.contexts.owner; const accountId = (await (await context.request.get('/api/session')).json()).accountId;
+  const viewerId = (await (await identities.contexts.viewer.request.get('/api/session')).json()).accountId;
+  const headers = { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': accountId, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(database) };
+  const board = await (await context.request.post('/api/boards', { headers, data: { operationId: randomUUID(), title: 'Synthetic markers' } })).json();
+  database.prepare("INSERT INTO board_grants(board_id,member_id,role) VALUES(?,?,'viewer')").run(board.summary.id, viewerId);
+  const page = context.pages()[0]!; const [shape, other] = await seedCollaborationShapes(page, database, board.summary.id);
+  const connection = await (await context.request.post(`/api/boards/${board.summary.id}/live/connect`, { headers, data: { tabId: 'synthetic-markers', activate: true } })).json();
+  const mutate = async (entityId: string, action: string, expectedVersion: number | null = null) => {
+   const lease = await (await context.request.post(`/api/boards/${board.summary.id}/live/reserve`, { headers, data: { connectionId: connection.connectionId, objectIds: [entityId] } })).json();
+   const response = await context.request.post(`/api/boards/${board.summary.id}/comments/${entityId}/operations`, { headers, data: { operationId: randomUUID(), tabId: 'synthetic-markers', epoch: headers['X-Dali-Recovery-Epoch'], docId: board.contentDocId, action, body: action === 'send' ? 'Synthetic marker reply' : '', expectedVersion, connectionId: connection.connectionId, reservationToken: lease.token } });
+   expect(response.ok()).toBe(true); const result = await response.json(); await context.request.post(`/api/boards/${board.summary.id}/live/release`, { headers, data: { connectionId: connection.connectionId, token: lease.token } }); return result;
+  };
+  await mutate(shape!, 'send'); await mutate(shape!, 'send'); await mutate(other!, 'send');
+  await page.goto(`/?board=${board.summary.id}`); const marker = page.locator(`[data-comment-marker="${shape}"]`);
+  await expect(marker).toHaveAccessibleName('Open comments on Shape, 1 open thread'); await expect(marker).toHaveCount(1); await expect(marker).toContainText('1');
+  expect((await marker.boundingBox())!.width).toBe(44); expect((await marker.boundingBox())!.height).toBe(44);
+  const before = (await marker.boundingBox())!; await moveNativeShape(page, shape!, 70, 30);
+  await expect.poll(async () => Math.round((await marker.boundingBox())!.x - before.x)).toBe(70);
+  await page.locator('affine-edgeless-root').evaluate(element => { const gfx = (element as HTMLElement & { gfx: GfxController }).gfx; gfx.viewport.setViewport(.75, [100,100]); });
+  await expect.poll(async () => {
+   const expected = await page.locator('affine-edgeless-root').evaluate((element, id) => { const gfx = (element as HTMLElement & { gfx: GfxController }).gfx; const m = gfx.getElementById(id)!; if (!('elementBound' in m)) throw new Error('Missing native marker bounds'); const b = m.elementBound; const [x,y] = gfx.viewport.toViewCoord(b.x+b.w,b.y); const r = element.getBoundingClientRect(); return { x:x+r.left+8,y:y+r.top+8 }; }, shape!);
+   const actual = (await marker.boundingBox())!; return Math.max(Math.abs(actual.x-expected.x),Math.abs(actual.y-expected.y));
+  }).toBeLessThan(3);
+  await page.locator('affine-edgeless-root').evaluate(element => { (element as HTMLElement & { gfx: GfxController }).gfx.viewport.setCenter(100000,100000); }); await expect(marker).toHaveCount(0);
+  await page.locator('affine-edgeless-root').evaluate(element => { (element as HTMLElement & { gfx: GfxController }).gfx.viewport.setViewport(1,[100,100]); }); await expect(marker).toBeVisible();
+  await marker.click(); await expect(page.getByTestId('comment-message')).toHaveCount(2); await page.getByRole('button', { name: 'Close comments', exact: true }).click();
+  const thread = database.prepare('SELECT version FROM comment_threads WHERE entity_id=?').get(shape) as { version: number }; const resolved = await mutate(shape!, 'resolve', thread.version); await expect(marker).toHaveCount(0);
+  await mutate(shape!, 'reopen', resolved.thread.version); await expect(marker).toBeVisible();
+  const toggle = async () => { await page.getByRole('button', { name: 'Main Menu', exact: true }).click(); await page.getByRole('menuitem', { name: 'View', exact: true }).click(); return page.getByRole('menuitemcheckbox', { name: 'Comment markers', exact: true }); };
+  const checkbox = await toggle(); await expect(checkbox).toBeChecked(); await checkbox.click(); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await expect(marker).toHaveCount(0);
+  await page.reload(); await expect(page.locator('affine-edgeless-root')).toBeVisible(); await expect(await toggle()).not.toBeChecked(); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await selectShape(page, shape!); await expect(page.getByTestId('comment-message')).toHaveCount(2); await page.getByRole('button', { name: 'Close comments', exact: true }).click();
+  const viewer = identities.contexts.viewer.pages()[0]!; await viewer.goto(`/?board=${board.summary.id}`); await expect(viewer.locator(`[data-comment-marker="${shape}"]`)).toBeVisible();
+  await (await toggle()).click(); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await expect(marker).toBeVisible();
+ } finally { await identities.close(); database.close(); await service.close(); }
+});
 test('@07-06-02 contextual comment entry is exact and Viewer menus contain only readable actions', async ({ browser, baseURL }) => {
  const service = await createDurabilityService(baseURL!); const database = openDatabase(service.databasePath); const identities = await createIdentityContexts(browser, service.origin);
  try {
