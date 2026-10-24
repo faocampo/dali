@@ -6,12 +6,14 @@ import { getActiveAccessScope, subscribeAccessScope, type CanvasRuntime } from '
 import { accessScopeCurrent } from '../account/mutation-guard';
 import { finishCanvasEditing } from '../account/reservations';
 import { summarizeCanvasSelection, type CanvasSelectionSummary } from '../selection-summary';
+import { CommentStorage, commentTabId, COMMENT_STORAGE_ERROR } from './storage';
+import { commentDigest, type CommentOperation, type CommentDraft } from './types';
 import './comments.css';
 
 type Message = { id: string; threadId: string; sequence: number; body: string; author: { name: string }; createdAt: number };
 type History = { messages: Message[]; nextCursor: string | null; thread: { id: string; version: number } | null };
-type Submission = { docId: string; operationId: string; tabId: string; connectionId: string; epoch: string; action: 'send'; body: string; expectedVersion: null; reservationToken: string };
-type Conversation = { draft: string; messages: Message[]; loaded: boolean; loading: boolean; nextCursor: string | null; pending?: Submission; sending?: boolean; error?: string; notice?: string };
+type Submission = CommentOperation & { docId: string; operationId: string; tabId: string; connectionId: string; epoch: string; action: 'send'; body: string; expectedVersion: null; reservationToken: string };
+type Conversation = { draftVersion?: number; localSaved?: boolean; draftLoaded?: boolean; savedTabs?: CommentDraft[]; draft: string; messages: Message[]; loaded: boolean; loading: boolean; nextCursor: string | null; pending?: Submission; sending?: boolean; error?: string; notice?: string };
 const empty = (): Conversation => ({ draft: '', messages: [], loaded: false, loading: false, nextCursor: null });
 
 function LinkedText({ text }: { text: string }) {
@@ -25,6 +27,9 @@ function LinkedText({ text }: { text: string }) {
 /** Mounted state owns drafts and uncertain operation identity; opening never publishes. */
 export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHost; runtime: CanvasRuntime; onOpenChange: (open: boolean) => void }) {
   useSyncExternalStore(subscribeAccessScope, getActiveAccessScope);
+  const storage = useRef(new CommentStorage()).current;
+  const localTab = useRef(commentTabId()).current;
+  const scopeFor = (entityId: string) => ({ ...runtime.scope, docId: runtime.descriptor.contentDocId, entityId });
   const live = runtime.workspace.live;
   const connection = useSyncExternalStore(live?.subscribeConnection ?? (() => () => {}), () => live?.connectionState ?? 'disconnected');
   const [selection, setSelection] = useState<CanvasSelectionSummary | null>(null);
@@ -67,6 +72,24 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
     return () => { mounted.current = false; subscription.unsubscribe(); host.removeEventListener('pointerdown', pointerDown, true); host.removeEventListener('pointerup', pointerUp, true); onOpenChange(false); };
   }, [host, onOpenChange]);
   useEffect(() => { if (!readable) { entries.current = {}; setConversations({}); setOpen(false); onOpenChange(false); } }, [readable, onOpenChange]);
+  async function setDraft(entity: string, text: string) {
+    const version = (entries.current[entity]?.draftVersion ?? 0) + 1;
+    update(entity, { draft: text, draftVersion: version, localSaved: false });
+    try { await storage.writeDraft(scopeFor(entity), { text, version, tabId: localTab }); if (entries.current[entity]?.draftVersion === version) update(entity, { localSaved: true }); }
+    catch { update(entity, { localSaved: false, error: COMMENT_STORAGE_ERROR }); }
+  }
+  async function restoreDraft(entity: string) {
+    const initialVersion = entries.current[entity]?.draftVersion;
+    try {
+      const drafts = await storage.readDrafts(scopeFor(entity));
+      const own = drafts.find(row => row.tabId === localTab);
+      const pending = await storage.readSubmissions(scopeFor(entity));
+      if (entries.current[entity]?.draftVersion !== initialVersion) return;
+      update(entity, { draftLoaded: true, ...(own ? { draft: own.text, draftVersion: own.version, localSaved: true } : {}), savedTabs: drafts.filter(row => row.tabId !== localTab && row.text),
+        ...(pending[0] ? { pending: { ...pending[0], docId: pending[0].scope.docId, action: 'send', expectedVersion: null, connectionId: '', reservationToken: '' }, notice: 'Checking whether your comment was sent' } : {}) });
+    } catch { update(entity, { draftLoaded: true, error: COMMENT_STORAGE_ERROR }); }
+  }
+  useEffect(() => { if (open && selected && readable && !entries.current[selected]?.draftLoaded) void restoreDraft(selected); }, [open, selected, readable]);
   async function load(entity: string, more = false) {
     const previous = entries.current[entity] ?? empty();
     if (previous.loading) return;
@@ -88,14 +111,18 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
     update(entity, { sending: true, error: undefined, notice: 'Sending…' });
     let token: string | undefined; let submission = state.pending; let submitted = false;
     try {
+      submission = submission ?? { docId: runtime.descriptor.contentDocId, operationId: crypto.randomUUID(), tabId: live.transportTabId,
+        epoch: runtime.descriptor.recoveryEpoch, action: 'send', body: state.draft, expectedVersion: null, scope: scopeFor(entity), draftVersion: state.draftVersion ?? 1, draftTabId: localTab, digest: '', connectionId: '', reservationToken: '' };
+      if (!submission.digest) submission.digest = await commentDigest(submission);
+      const { connectionId: _connection, reservationToken: _lease, docId: _doc, ...operation } = submission;
+      try { await storage.writeSubmission(operation); } catch { update(entity, { error: COMMENT_STORAGE_ERROR, sending: false, notice: undefined }); return; }
       await finishCanvasEditing(host);
       await runtime.workspace.waitForSynced();
       if (!accessScopeCurrent(runtime.scope, true)) throw new Error('authority');
       const targets = nativeReservationTargets(runtime.store.spaceDoc, [entity]);
       if (!targets?.length) throw new Error('anchor');
       token = await live.acquire(targets);
-      submission = { ...(submission ?? { docId: runtime.descriptor.contentDocId, operationId: crypto.randomUUID(), tabId: live.transportTabId,
-        epoch: runtime.descriptor.recoveryEpoch, action: 'send' as const, body: state.draft, expectedVersion: null }), connectionId: live.transportConnectionId!, reservationToken: token };
+      submission = { ...submission, connectionId: live.transportConnectionId!, reservationToken: token };
       update(entity, { pending: submission });
       submitted = true;
       const response = await fetch(url(entity) + '/operations', { method: 'POST', headers: headers(), body: JSON.stringify(submission), cache: 'no-store' });
@@ -105,8 +132,9 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
       }
       const result = await response.json();
       if (result.acknowledged !== true || result.operationId !== submission.operationId || typeof result.message?.id !== 'string') throw new Error('uncertain');
+      await storage.reconcileSubmission(submission, { status: 'acknowledged', result });
       const latest = entries.current[entity] ?? state;
-      update(entity, { sending: false, pending: undefined, draft: latest.draft === submission.body ? '' : latest.draft,
+      update(entity, { sending: false, pending: undefined, draft: latest.draftVersion === submission.draftVersion && latest.draft === submission.body ? '' : latest.draft,
         messages: latest.messages.some(row => row.id === result.message.id) ? latest.messages : [...latest.messages, result.message], notice: 'Comment sent' });
     } catch {
       update(entity, { sending: false, ...(submitted ? { pending: submission, notice: 'Checking whether your comment was sent', error: undefined } : { notice: undefined, error: 'Another change is in progress. Your draft is preserved. Try again when it finishes.' }) });
@@ -129,12 +157,14 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
           {!current.loaded && !current.loading && <button onClick={() => void load(selected)}>Try again</button>}
         </div>
         <footer>
+          {current.localSaved && current.draft && <p role="status">Saved on this device</p>}
+          {current.savedTabs?.map(draft => <button key={draft.tabId} onClick={() => void setDraft(selected!, draft.text)}>Use saved draft from another tab ({draft.tabId.slice(0, 6)})</button>)}
           {current.notice && <p role="status">{current.notice}</p>}
           {writable ? <>
             <label htmlFor="comment-body">{current.messages.length ? 'Write a reply' : 'Write a comment'}</label>
-            <textarea id="comment-body" ref={composer} rows={3} value={current.draft} onChange={event => update(selected, { draft: event.target.value })} />
-            {connection !== 'connected' && <p>Connect to send your comment. Your draft remains in this open board.</p>}
-            {current.pending ? <button disabled={current.sending || connection !== 'connected'} onClick={() => void send(selected, true)}>Check again</button> : <button disabled={!current.loaded || !current.draft.trim() || current.sending || connection !== 'connected'} onClick={() => void send(selected)}>{current.messages.length ? 'Send reply' : 'Send comment'}</button>}
+            <textarea id="comment-body" ref={composer} rows={3} value={current.draft} onChange={event => void setDraft(selected, event.target.value)} />
+            {connection !== 'connected' && <p>Connect to send your comment. Your draft stays on this device after it is saved.</p>}
+            {current.pending ? <button disabled={current.sending || connection !== 'connected'} onClick={() => void send(selected, true)}>Check again</button> : <button disabled={!current.loaded || !current.draftLoaded || !current.draft.trim() || current.sending || connection !== 'connected'} onClick={() => void send(selected)}>{current.messages.length ? 'Send reply' : 'Send comment'}</button>}
           </> : <p>You have Viewer access. You can read comments.</p>}
         </footer>
       </>}

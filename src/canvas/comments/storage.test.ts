@@ -28,7 +28,7 @@ function storage(initial: any[] = []) {
       };
       function request<T>(result: T) {
         pending++; const req = { result: structuredClone(result), onsuccess: null as null | (() => void) };
-        queueMicrotask(() => { if (aborted) return; pending--; req.onsuccess?.(); queueMicrotask(() => {
+        queueMicrotask(() => { if (aborted) return; pending--; try { req.onsuccess?.(); } catch { tx.abort(); } queueMicrotask(() => {
           if (!aborted && !pending) { for (const [name, values] of draft) { const target = stores.get(name)!; target.clear(); for (const [id, value] of values) target.set(id, value); } tx.oncomplete?.(); }
         }); }); return req;
       }
