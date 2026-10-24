@@ -12,6 +12,9 @@ import { readRecoveryEpoch } from '../storage/recovery-state.js';
 import { createOidcProvider, IDENTITY_COOKIE } from '../../tests/oidc-provider.js';
 import { syntheticCanaries } from '../../tests/access-fixtures.js';
 import { imageHash } from './blobs.js';
+import { validateCommentAnchor } from './comments.js';
+import { nativeReservationTargets } from './change-footprint.js';
+import { CollaborationBroker } from './reservations.js';
 
 let directory: string; let destination: string; let database: AccountDatabase; let app: FastifyInstance;
 let provider: Awaited<ReturnType<typeof createOidcProvider>>; let config: Record<string, string>;
@@ -74,6 +77,39 @@ it('@07-06-01 selectable linked blocks admit comments independently of native mu
  database.prepare('UPDATE board_documents SET update_bytes=? WHERE doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(doc)), board.contentDocId); doc.destroy();
  const response = await app.inject({ url: `/api/boards/${board.summary.id}/comments/linked?docId=${board.contentDocId}`, headers: headers() });
  expect(response.statusCode).toBe(200); expect(response.json().messages).toEqual([]);
+});
+it('@07-06-01 native kind matrix rejects infrastructure and preserves parent-child reservation arrival order', () => {
+ const doc = new Y.Doc(); const blocks = doc.getMap<Y.Map<unknown>>('blocks'); const elements = new Y.Map<Y.Map<unknown>>();
+ blocks.set('surface', new Y.Map<unknown>([['sys:flavour', 'affine:surface'], ['prop:elements', new Y.Map<unknown>([['type', '$blocksuite:internal:native$'], ['value', elements]])]]));
+ for (const type of ['shape', 'text', 'brush', 'connector', 'group']) elements.set(type, new Y.Map<unknown>([['type', type], ['xywh', '[0,0,120,80]']]));
+ for (const flavour of ['affine:note', 'affine:frame', 'affine:image', 'affine:edgeless-text', 'affine:embed-linked-doc', 'affine:embed-synced-doc', 'affine:paragraph', 'djai:image-visual-edit']) blocks.set(flavour, new Y.Map<unknown>([['sys:id', flavour], ['sys:flavour', flavour], ['prop:xywh', '[0,0,120,80]'], ...(flavour === 'djai:image-visual-edit' ? [['prop:imageId', 'affine:image'] as [string, unknown]] : [])]));
+ elements.get('group')!.set('children', { shape: true });
+ for (const entity of ['shape', 'text', 'brush', 'connector', 'group', 'affine:note', 'affine:frame', 'affine:image', 'affine:edgeless-text', 'affine:embed-linked-doc', 'affine:embed-synced-doc']) expect(validateCommentAnchor(doc, entity)).toContain(entity);
+ for (const entity of ['surface', 'forged', 'affine:paragraph', 'djai:image-visual-edit']) expect(validateCommentAnchor(doc, entity)).toBeNull();
+ expect(nativeReservationTargets(doc, ['affine:embed-linked-doc'])).toBeNull();
+ for (const first of ['shape', 'group']) {
+  const broker = new CollaborationBroker(() => 0); const a = broker.connect('board', 'a', 'a'); const b = broker.connect('board', 'b', 'b');
+  const token = broker.acquire(a, validateCommentAnchor(doc, first)!)!;
+  expect(broker.acquire(b, validateCommentAnchor(doc, first === 'shape' ? 'group' : 'shape')!)).toBeNull(); broker.release(a, token);
+  expect(broker.acquire(b, validateCommentAnchor(doc, 'group')!)).toBeTruthy();
+ }
+ const shape = elements.get('shape')!; elements.get('group')!.set('children', {}); elements.delete('shape'); expect(validateCommentAnchor(doc, 'shape')).toBeNull();
+ const restored = new Y.Map<unknown>(); for (const [key, value] of shape.entries()) restored.set(key, value); // Deleted Y.Map contents may be collected; restore the native identity explicitly.
+ restored.set('type', 'shape'); restored.set('xywh', '[0,0,120,80]'); elements.set('shape', restored); expect(validateCommentAnchor(doc, 'shape')).toEqual(['shape']); doc.destroy();
+});
+it('@07-06-01 retained history hides on removal returns on undo and bounded marker pages reauthorize', async () => {
+ const operation = await intent(); expect((await send(operation)).statusCode).toBe(200); await release(operation);
+ const saved = (await history()).json();
+ const row = database.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(board.contentDocId) as { update_bytes: Buffer };
+ const doc = new Y.Doc(); Y.applyUpdate(doc, row.update_bytes); doc.getMap('blocks').delete('synthetic-image');
+ database.prepare('UPDATE board_documents SET update_bytes=? WHERE doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(doc)), board.contentDocId);
+ expect((await history()).statusCode).toBe(404); database.prepare('UPDATE board_documents SET update_bytes=? WHERE doc_id=?').run(row.update_bytes, board.contentDocId); doc.destroy();
+ expect((await history()).json().messages).toEqual(saved.messages);
+ for (let index = 0; index < 105; index++) database.prepare('INSERT INTO comment_threads(id,board_id,doc_id,entity_id,created_at) VALUES(?,?,?,?,?)').run(`synthetic-${index.toString().padStart(3, '0')}`, board.summary.id, board.contentDocId, `entity-${index}`, 1000);
+ const first = await app.inject({ url: `/api/boards/${board.summary.id}/comments`, headers: headers('viewer') }); expect(first.statusCode).toBe(200); expect(first.json().threads).toHaveLength(100);
+ const second = await app.inject({ url: `/api/boards/${board.summary.id}/comments?cursor=${first.json().nextCursor}`, headers: headers('viewer') }); expect(second.json().threads).toHaveLength(6);
+ database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(board.summary.id, actors.viewer!.accountId);
+ expect((await app.inject({ url: `/api/boards/${board.summary.id}/comments?cursor=${first.json().nextCursor}`, headers: headers('viewer') })).statusCode).toBe(404);
 });
 async function release(value: { connectionId: string; reservationToken: string }, actor = 'owner') {
   await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/release`, headers: headers(actor), payload: { connectionId: value.connectionId, token: value.reservationToken } });

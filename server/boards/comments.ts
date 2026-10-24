@@ -56,21 +56,46 @@ function targets(database: AccountDatabase, board: BoardRow, docId: string, enti
   const doc = new Y.Doc();
   try {
     Y.applyUpdate(doc, bytes);
-    // Selectable surface primitives and top-level canvas blocks only. Internal text records are excluded.
-    let selectable = false;
-    for (const block of doc.getMap<Y.Map<unknown>>('blocks').values()) {
-      if (!(block instanceof Y.Map)) continue;
-      if (block.get('sys:id') === entityId && ['affine:note', 'affine:frame', 'affine:image', 'affine:edgeless-text'].includes(block.get('sys:flavour') as string)) selectable = true;
-      const boxed = block.get('prop:elements');
-      const values = boxed instanceof Y.Map ? boxed.get('value') : undefined;
-      if (values instanceof Y.Map && values.has(entityId)) selectable = true;
-    }
-    return selectable ? nativeReservationTargets(doc, [entityId]) : null;
+    return validateCommentAnchor(doc, entityId);
   } finally { doc.destroy(); }
+}
+
+/** Comment eligibility never expands native document mutation admission. */
+export function validateCommentAnchor(doc: Y.Doc, entityId: string): string[] | null {
+  if (!id(entityId) || entityId.startsWith('$dali:')) return null;
+  let selectable = false;
+  const linked = ['affine:embed-linked-doc', 'affine:embed-synced-doc'];
+  for (const [key, block] of doc.getMap<Y.Map<unknown>>('blocks')) {
+    if (!(block instanceof Y.Map)) continue;
+    const flavour = block.get('sys:flavour');
+    if (key === entityId && (block.get('sys:id') === undefined || block.get('sys:id') === entityId) && ['affine:note', 'affine:frame', 'affine:image', 'affine:edgeless-text', ...linked].includes(flavour as string)) selectable = true;
+    if (flavour !== 'affine:surface') continue;
+    const box = block.get('prop:elements'); const values = box instanceof Y.Map ? box.get('value') : undefined;
+    const value = values instanceof Y.Map ? values.get(entityId) : undefined;
+    if (value instanceof Y.Map && ['shape', 'text', 'brush', 'connector', 'group', 'mindmap'].includes(value.get('type') as string)) selectable = true;
+  }
+  if (!selectable) return null;
+  // Use the existing dependency closure on an isolated shape-equivalent copy of
+  // linked blocks. This grants comment leases only; persisted native bytes and
+  // the document writer's allowlist stay untouched.
+  const copy = new Y.Doc();
+  try {
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
+    for (const block of copy.getMap<Y.Map<unknown>>('blocks').values()) if (block instanceof Y.Map && linked.includes(block.get('sys:flavour') as string)) block.set('sys:flavour', 'affine:image');
+    return nativeReservationTargets(copy, [entityId]);
+  } finally { copy.destroy(); }
 }
 
 export function registerCommentRoutes(app: FastifyInstance, config: AuthConfig, database: AccountDatabase, now: () => number, broker: CollaborationBroker, beforeCommit?: () => Promise<void>) {
   migrateComments(database);
+  app.get<{ Params: { boardId: string }; Querystring: { cursor?: string } }>('/api/boards/:boardId/comments', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const board = requireBoardCapability(database, request, reply, request.params.boardId, 'read', now); if (!board) return;
+    const cursor = request.query.cursor ?? '';
+    if (typeof cursor !== 'string' || cursor.length > 256) return reply.code(400).send({ code: 'INVALID_COMMENT_QUERY' });
+    const rows = database.prepare('SELECT id,doc_id AS docId,entity_id AS entityId,version,resolved FROM comment_threads WHERE board_id=? AND id>? ORDER BY id LIMIT 101').all(board.id, cursor) as { id: string }[];
+    return { threads: rows.slice(0, 100), nextCursor: rows.length > 100 ? rows[99]!.id : null };
+  });
   type Params = { boardId: string; entityId: string };
   type OperationParams = { boardId: string; operationId: string };
   const digestFor = (boardId: string, entityId: unknown, input: Record<string, unknown>) => {

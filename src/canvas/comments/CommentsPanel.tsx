@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyn
 import { createPortal } from 'react-dom';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
-import { nativeReservationTargets } from '../../../server/boards/change-footprint';
+import { commentReservationTargets, resolveCommentAnchor } from './anchors';
 import { getActiveAccessScope, subscribeAccessScope, type CanvasRuntime } from '../runtime';
 import { accessScopeCurrent } from '../account/mutation-guard';
 import { finishCanvasEditing } from '../account/reservations';
@@ -57,7 +57,7 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
           try {
             await finishCanvasEditing(host); await runtime.workspace.waitForSynced();
             if (!authority(operation.scope, true) || operation.epoch !== runtime.descriptor.recoveryEpoch) throw new CommentAccessError();
-            const targets = nativeReservationTargets(runtime.store.spaceDoc, [operation.scope.entityId]);
+            const targets = commentReservationTargets(runtime.store.spaceDoc, operation.scope.entityId);
             if (!targets?.length || !live) throw new Error('Anchor unavailable');
             token = await live.acquire(targets);
             if (!authority(operation.scope, true)) throw new CommentAccessError();
@@ -111,7 +111,10 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
   const close = () => { setOpen(false); onOpenChange(false); trigger.current?.focus(); };
   useEffect(() => {
     const gfx = host.std.get(GfxControllerIdentifier);
-    const sync = () => { if (accessScopeCurrent(runtime.scope, true)) setSelection(summarizeCanvasSelection(gfx.selection.selectedElements)); };
+    const sync = () => {
+      if (accessScopeCurrent(runtime.scope, true)) setSelection(summarizeCanvasSelection(gfx.selection.selectedElements.filter(model => resolveCommentAnchor(gfx, { ...runtime.scope, docId: runtime.descriptor.contentDocId }, model.id)?.visible)));
+      else setSelection(previous => previous && resolveCommentAnchor(gfx, { ...runtime.scope, docId: runtime.descriptor.contentDocId }, previous.key)?.visible ? previous : null);
+    };
     // Native read-only mode uses Hand navigation and has no editing selection.
     // Hit-test a click into local conversation selection without changing the document.
     let down: { x: number; y: number } | undefined;
@@ -124,8 +127,8 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
       setSelection(model ? summarizeCanvasSelection([model]) : null);
     };
     host.addEventListener('pointerdown', pointerDown, true); host.addEventListener('pointerup', pointerUp, true);
-    sync(); const subscription = gfx.selection.slots.updated.subscribe(sync);
-    return () => { subscription.unsubscribe(); host.removeEventListener('pointerdown', pointerDown, true); host.removeEventListener('pointerup', pointerUp, true); onOpenChange(false); };
+    sync(); const subscriptions = [gfx.selection.slots.updated.subscribe(sync), host.store.slots.blockUpdated.subscribe(sync), gfx.surface?.elementUpdated.subscribe(sync), gfx.surface?.elementRemoved.subscribe(sync), gfx.surface?.elementAdded.subscribe(sync)];
+    return () => { subscriptions.forEach(subscription => subscription?.unsubscribe()); host.removeEventListener('pointerdown', pointerDown, true); host.removeEventListener('pointerup', pointerUp, true); onOpenChange(false); };
   }, [host, onOpenChange]);
 
   useEffect(() => () => controller.dispose(), [controller]);
