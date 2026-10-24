@@ -7,6 +7,35 @@ import { readRecoveryEpoch } from './recovery-state.js';
 
 export const BACKUP_DATABASE_VERSION = 12;
 const tables = ['schema_migrations', 'members', 'sessions', 'login_transactions', 'boards', 'board_grants', 'pending_grants', 'board_documents', 'operations', 'board_thumbnails', 'board_blobs', 'import_staging', 'import_staging_blobs', 'recovery_state'];
+// Version 12 is an immutable backup contract, independent of runtime migrations.
+const commentSchemaV12 = `
+    CREATE TABLE comment_threads (
+      id TEXT PRIMARY KEY, board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+      doc_id TEXT NOT NULL, entity_id TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1 CHECK(version>0),
+      resolved INTEGER NOT NULL DEFAULT 0 CHECK(resolved IN(0,1)), created_at INTEGER NOT NULL,
+      UNIQUE(board_id,doc_id,entity_id)
+    );
+    CREATE TABLE comment_messages (
+      id TEXT PRIMARY KEY, thread_id TEXT NOT NULL REFERENCES comment_threads(id) ON DELETE CASCADE,
+      sequence INTEGER NOT NULL CHECK(sequence>0), body TEXT NOT NULL,
+      version INTEGER NOT NULL DEFAULT 1 CHECK(version>0), tombstone INTEGER NOT NULL DEFAULT 0 CHECK(tombstone IN(0,1)),
+      origin_author_json TEXT NOT NULL, trusted_author_id TEXT REFERENCES members(id),
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(thread_id,sequence)
+    );
+    CREATE TABLE comment_revisions (
+      board_id TEXT PRIMARY KEY REFERENCES boards(id) ON DELETE CASCADE, revision INTEGER NOT NULL CHECK(revision>=0)
+    );
+    CREATE TABLE comment_receipts (
+      board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE, account_id TEXT NOT NULL REFERENCES members(id),
+      tab_id TEXT NOT NULL, operation_id TEXT NOT NULL, epoch TEXT NOT NULL, doc_id TEXT NOT NULL, entity_id TEXT NOT NULL,
+      digest TEXT NOT NULL, result_json TEXT NOT NULL, PRIMARY KEY(board_id,account_id,tab_id,operation_id,epoch)
+    );
+    CREATE TABLE comment_import_staging (
+      member_id TEXT NOT NULL, operation_id TEXT NOT NULL, companion_json TEXT NOT NULL,
+      PRIMARY KEY(member_id,operation_id), FOREIGN KEY(member_id,operation_id) REFERENCES import_staging(member_id,operation_id) ON DELETE CASCADE
+    );
+  `;
+const normalizedSql = (sql: string) => sql.replace(/\s+/g, '').replace(/;$/, '').toLowerCase();
 const bounded = (value: unknown, maximum = 4000): value is string => typeof value === 'string' && value.length > 0 && value.length <= maximum;
 function json(value: string): any {
   if (!bounded(value, 4 * 1024 * 1024)) throw new Error('Invalid stored metadata');
@@ -27,21 +56,38 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
     const expectedTables = [...tables, ...(databaseVersion >= 10 ? ['document_receipts'] : []), ...(databaseVersion >= 11 ? ['document_action_properties'] : []), ...(databaseVersion >= 12 ? commentTables : [])];
     if (JSON.stringify(schema) !== JSON.stringify([...expectedTables].sort())) throw new Error('Unsupported schema');
     if (databaseVersion >= 12) {
+      for (const definition of commentSchemaV12.split(';').filter(sql => sql.trim())) {
+        const name = /CREATE TABLE (\w+)/.exec(definition)![1]!;
+        const stored = database.prepare("SELECT sql FROM sqlite_schema WHERE type='table' AND name=?").get(name) as { sql: string } | undefined;
+        if (!stored || normalizedSql(stored.sql) !== normalizedSql(definition)) throw new Error('Unsupported comment schema');
+      }
       for (const thread of database.prepare('SELECT * FROM comment_threads').iterate() as Iterable<{ id: string; board_id: string; doc_id: string; entity_id: string; version: number; resolved: number; created_at: number }>) {
         const board = database.prepare('SELECT content_doc_id FROM boards WHERE id=?').get(thread.board_id) as { content_doc_id: string } | undefined;
-        if (![thread.id, thread.board_id, thread.doc_id, thread.entity_id].every(value => bounded(value, 256)) || board?.content_doc_id !== thread.doc_id || !Number.isSafeInteger(thread.version) || thread.version < 1 || ![0, 1].includes(thread.resolved) || !Number.isSafeInteger(thread.created_at)) throw new Error('Invalid comment thread');
+        if (![thread.id, thread.board_id, thread.doc_id, thread.entity_id].every(value => bounded(value, 256)) || board?.content_doc_id !== thread.doc_id || !Number.isSafeInteger(thread.version) || thread.version < 1 || ![0, 1].includes(thread.resolved) || !Number.isSafeInteger(thread.created_at) || thread.created_at < 0) throw new Error('Invalid comment thread');
+        const revision = database.prepare('SELECT revision FROM comment_revisions WHERE board_id=?').get(thread.board_id) as { revision: number } | undefined;
+        const sequence = database.prepare('SELECT count(*) AS n,min(sequence) AS first,max(sequence) AS last FROM comment_messages WHERE thread_id=?').get(thread.id) as { n: number; first: number; last: number };
+        if (!revision || revision.revision < 1 || sequence.n < 1 || sequence.first !== 1 || sequence.last !== sequence.n) throw new Error('Invalid comment sequence or revision');
       }
       for (const row of database.prepare('SELECT * FROM comment_messages').iterate() as Iterable<{ id: string; thread_id: string; body: string; sequence: number; version: number; tombstone: number; origin_author_json: string; created_at: number; updated_at: number }>) {
         const author = json(row.origin_author_json);
-        if (![row.id, row.thread_id].every(value => bounded(value, 256)) || typeof row.body !== 'string' || Buffer.byteLength(row.body, 'utf8') > 16384 || (!row.tombstone && !row.body.trim()) || !Number.isSafeInteger(row.sequence) || row.sequence < 1 || !Number.isSafeInteger(row.version) || row.version < 1 || ![0, 1].includes(row.tombstone) || !bounded(author?.name) || !Number.isSafeInteger(row.created_at) || !Number.isSafeInteger(row.updated_at)) throw new Error('Invalid comment message');
+        if (![row.id, row.thread_id].every(value => bounded(value, 256)) || typeof row.body !== 'string' || Buffer.byteLength(row.body, 'utf8') > 16384 || (!row.tombstone && !row.body.trim()) || !Number.isSafeInteger(row.sequence) || row.sequence < 1 || !Number.isSafeInteger(row.version) || row.version < 1 || ![0, 1].includes(row.tombstone) || !bounded(author?.name) || !Number.isSafeInteger(row.created_at) || !Number.isSafeInteger(row.updated_at) || row.created_at < 0 || row.updated_at < row.created_at || (row.tombstone === 1 && row.body !== '')) throw new Error('Invalid comment message');
       }
       for (const row of database.prepare('SELECT * FROM comment_receipts').iterate() as Iterable<{ board_id: string; account_id: string; tab_id: string; operation_id: string; epoch: string; doc_id: string; entity_id: string; digest: string; result_json: string }>) {
         const result = json(row.result_json);
         if (![row.board_id, row.account_id, row.tab_id, row.operation_id, row.epoch, row.doc_id, row.entity_id].every(value => bounded(value, 256)) || !/^[a-f0-9]{64}$/.test(row.digest) || result?.acknowledged !== true || result.operationId !== row.operation_id || !bounded(result.message?.id, 256)) throw new Error('Invalid comment receipt');
+        const thread = database.prepare('SELECT * FROM comment_threads WHERE id=?').get(result.threadId) as { id: string; board_id: string; doc_id: string; entity_id: string } | undefined;
+        const message = database.prepare('SELECT * FROM comment_messages WHERE id=?').get(result.message.id) as { thread_id: string; sequence: number; version: number; body: string; tombstone: number; origin_author_json: string; created_at: number } | undefined;
+        const revision = database.prepare('SELECT revision FROM comment_revisions WHERE board_id=?').get(row.board_id) as { revision: number } | undefined;
+        if (!thread || thread.board_id !== row.board_id || thread.doc_id !== row.doc_id || thread.entity_id !== row.entity_id || !message || message.thread_id !== thread.id || result.message.threadId !== thread.id || result.message.sequence !== message.sequence ||
+            !Number.isSafeInteger(result.revision) || result.revision < 1 || !revision || result.revision > revision.revision || !Number.isSafeInteger(result.message.version) || result.message.version < 1 || result.message.version > message.version ||
+            result.message.createdAt !== message.created_at || JSON.stringify(result.message.author) !== JSON.stringify(json(message.origin_author_json)) || typeof result.message.deleted !== 'boolean' || typeof result.message.body !== 'string' || Buffer.byteLength(result.message.body, 'utf8') > 16384 ||
+            (result.message.version === message.version && (result.message.body !== message.body || result.message.deleted !== (message.tombstone === 1)))) throw new Error('Invalid comment receipt binding');
       }
       for (const row of database.prepare('SELECT revision FROM comment_revisions').iterate() as Iterable<{ revision: number }>) if (!Number.isSafeInteger(row.revision) || row.revision < 0) throw new Error('Invalid comment revision');
       for (const row of database.prepare('SELECT companion_json FROM comment_import_staging').iterate() as Iterable<{ companion_json: string }>) {
-        if (Buffer.byteLength(row.companion_json, 'utf8') > 8 * 1024 * 1024 || JSON.parse(row.companion_json)?.schemaVersion !== 1) throw new Error('Invalid comment staging');
+        if (Buffer.byteLength(row.companion_json, 'utf8') > 8 * 1024 * 1024) throw new Error('Invalid comment staging');
+        const companion = JSON.parse(row.companion_json);
+        if (companion?.schemaVersion !== 1 || !Array.isArray(companion.messages) || companion.messages.length > 10000 || (companion.threads !== undefined && !Array.isArray(companion.threads))) throw new Error('Invalid comment staging');
       }
     }
     if (databaseVersion >= 10) for (const receipt of database.prepare('SELECT * FROM document_receipts').iterate() as Iterable<{ board_id: string; account_id: string; tab_id: string; operation_id: string; doc_id: string; digest: string; previous_revision: number; revision: number }>) {

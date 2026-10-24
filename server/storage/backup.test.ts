@@ -125,7 +125,7 @@ it('@07-01-02 validates and backs up populated comment rows with exact receipt i
     .run(message, thread, 1, body, JSON.stringify({ name: 'Synthetic Owner' }), actors.owner!.accountId, 1000, 1000);
   database.prepare('INSERT INTO comment_revisions(board_id,revision) VALUES(?,1)').run(board.summary.id);
   database.prepare('INSERT INTO comment_receipts(board_id,account_id,tab_id,operation_id,epoch,doc_id,entity_id,digest,result_json) VALUES(?,?,?,?,?,?,?,?,?)')
-    .run(board.summary.id, actors.owner!.accountId, 'synthetic-tab', operation, epoch, board.contentDocId, 'synthetic-anchor', 'a'.repeat(64), JSON.stringify({ acknowledged: true, operationId: operation, message: { id: message } }));
+    .run(board.summary.id, actors.owner!.accountId, 'synthetic-tab', operation, epoch, board.contentDocId, 'synthetic-anchor', 'a'.repeat(64), JSON.stringify({ acknowledged: true, operationId: operation, threadId: thread, revision: 1, message: { id: message, threadId: thread, sequence: 1, body, version: 1, deleted: false, author: { name: 'Synthetic Owner' }, createdAt: 1000 } }));
   const result = await publishBackup(options());
   expect(result.manifest.counts).toMatchObject({ comment_threads: 1, comment_messages: 1, comment_receipts: 1, comment_revisions: 1 });
   const copy = new Database(join(destination, result.id, 'database.sqlite'), { readonly: true });
@@ -311,8 +311,7 @@ it('@07-02-01 backs up deleted-anchor tombstones, attribution and unfinished com
   database.prepare('INSERT INTO import_staging(member_id,operation_id,descriptor,manifest) VALUES(?,?,?,?)').run(actors.owner!.accountId, operation, JSON.stringify(descriptor), '[]');
   const companion = JSON.stringify({ schemaVersion: 1, messages: [], threads: [] });
   database.prepare('INSERT INTO comment_import_staging(member_id,operation_id,companion_json) VALUES(?,?,?)').run(actors.owner!.accountId, operation, companion);
-  // Deleted anchors retain their receipt semantics as originally captured.
-  database.prepare('DELETE FROM comment_receipts').run();
+  // The retained receipt continues to identify the hidden thread and its saved message.
   const publication = await publishBackup(options());
   expect(publication.manifest.counts).toMatchObject({ comment_threads: 1, comment_messages: 2, comment_import_staging: 1 });
   const copy = new Database(join(destination, publication.id, 'database.sqlite'), { readonly: true });
