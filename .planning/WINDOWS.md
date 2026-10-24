@@ -2,9 +2,9 @@
 schema_version: 1
 open_count: 13
 waived_count: 5
-fixed_count: 15
-total_count: 33
-last_updated: 2026-10-20T14:53:00.037Z
+fixed_count: 16
+total_count: 34
+last_updated: 2026-10-24T01:25:04.060Z
 ---
 
 # Broken Windows Ledger
@@ -48,6 +48,7 @@ last_updated: 2026-10-20T14:53:00.037Z
 | 31 | 06 | unmet-truth | tests/presentation.spec.ts | 236 | Firefox E4 fullscreen overflow: requested width 320 requires right edge at most 305, observed 1350; 37 pass, 1 fail, 5 unrun; full WebKit sweep not started | fixed |  | 2026-10-20T14:00:24.650Z | 2026-10-20T14:24:45.869Z |
 | 32 | 06 | unmet-truth | tests/follow-me-fixtures.ts | 23 | WebKit pending-admission exit console gate fails twice: cancel200 precedes delayed start409 PRESENTATION_RETIRED; 15 compatible WebKit and six Chromium geometry cases remain unrun | fixed |  | 2026-10-20T14:30:12.927Z | 2026-10-20T14:52:58.826Z |
 | 33 | 06 | unrun-verify | .planning/phases/06-follow-me/06-ACCEPTANCE.md |  | Native human fullscreen/Escape, physical touch/trackpad, 200 percent page zoom, true narrow fullscreen and participation-control disposition remain pending; four non-Chromium touch cases excluded explicitly | open |  | 2026-10-20T14:53:00.037Z |  |
+| 34 | 07 | deviation | server/storage/backup-validation.ts |  | Plan 07-01 required backup schema 12 admission and legacy fixture updates alongside the new migration; focused backup regression passes. | fixed |  | 2026-10-24T01:24:55.523Z | 2026-10-24T01:25:04.060Z |
 
 ````json
 [
@@ -468,6 +469,19 @@ last_updated: 2026-10-20T14:53:00.037Z
     "reason": "",
     "recorded_at": "2026-10-20T14:53:00.037Z",
     "resolved_at": null,
+    "milestone": null
+  },
+  {
+    "id": 34,
+    "kind": "deviation",
+    "phase": "07",
+    "file": "server/storage/backup-validation.ts",
+    "line": null,
+    "description": "Plan 07-01 required backup schema 12 admission and legacy fixture updates alongside the new migration; focused backup regression passes.",
+    "status": "fixed",
+    "reason": "",
+    "recorded_at": "2026-10-24T01:24:55.523Z",
+    "resolved_at": "2026-10-24T01:25:04.060Z",
     "milestone": null
   }
 ]
