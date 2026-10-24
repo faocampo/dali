@@ -111,3 +111,29 @@ test('@07-01-02 native comment survives movement, reopen and restart with author
     expect(lastPage.messages).toHaveLength(1); expect(lastPage.messages[0].sequence).toBe(101); expect(lastPage.nextCursor).toBeNull();
   } finally { await identities.close(); database.close(); await service.close(); }
 });
+
+
+test('@07-04-01 native author edit cancel and confirmed deletion preserve canvas and reply order', async ({ browser, baseURL }) => {
+ const service = await createDurabilityService(baseURL!); const database = openDatabase(service.databasePath); const identities = await createIdentityContexts(browser, service.origin);
+ try {
+  const context = identities.contexts.owner; const accountId = (await (await context.request.get('/api/session')).json()).accountId;
+  const headers = { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': accountId, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(database) };
+  const board = await (await context.request.post('/api/boards', { headers, data: { operationId: randomUUID(), title: 'Synthetic author actions' } })).json();
+  const page = context.pages()[0]!; const [shape] = await seedCollaborationShapes(page, database, board.summary.id);
+  await page.goto(`/?board=${board.summary.id}`); await expect(page.locator('affine-edgeless-root')).toBeVisible(); await selectShape(page, shape!);
+  const bounds = await shapeBounds(page, shape!);
+  await page.getByRole('textbox', { name: 'Write a comment', exact: true }).fill('Original message'); await page.getByRole('button', { name: 'Send comment', exact: true }).click();
+  await expect(page.getByTestId('comment-message')).toHaveText('Original message');
+  await page.getByRole('button', { name: 'More actions', exact: true }).click(); await page.getByRole('button', { name: 'Edit comment', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Edit comment', exact: true }).fill('Cancelled change'); await page.getByRole('button', { name: 'Cancel edit', exact: true }).click();
+  await expect(page.getByTestId('comment-message')).toHaveText('Original message');
+  await page.getByRole('button', { name: 'More actions', exact: true }).click(); await page.getByRole('button', { name: 'Edit comment', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Edit comment', exact: true }).fill('Edited multiline\nSynthetic 🧭'); await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByTestId('comment-message')).toHaveText('Edited multiline\nSynthetic 🧭'); await expect(page.getByText('Edited', { exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Write a reply', exact: true }).fill('Second reply'); await page.getByRole('button', { name: 'Send reply', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveCount(2);
+  await page.getByRole('button', { name: 'More actions', exact: true }).first().click(); await page.getByRole('button', { name: 'Delete comment', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Keep comment', exact: true })).toBeFocused(); await page.getByRole('dialog', { name: 'Delete comment' }).getByRole('button', { name: 'Delete comment', exact: true }).click();
+  await expect(page.getByTestId('comment-message')).toHaveText(['Comment deleted', 'Second reply']); expect(await shapeBounds(page, shape!)).toBe(bounds);
+  expect(database.prepare('SELECT sequence,version,tombstone FROM comment_messages ORDER BY sequence').all()).toEqual([{ sequence: 1, version: 3, tombstone: 1 }, { sequence: 2, version: 1, tombstone: 0 }]);
+ } finally { await identities.close(); database.close(); await service.close(); }
+});
