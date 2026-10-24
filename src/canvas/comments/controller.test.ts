@@ -5,6 +5,19 @@ import { COMMENT_STORAGE_ERROR } from './storage';
 import type { CommentDraft, CommentOperation, CommentReceipt } from './types';
 const scope = { accountId: 'synthetic', boardId: 'board', docId: 'doc', entityId: 'entity', generation: 1 };
 const message = { id: 'message', threadId: 'thread', sequence: 1, body: 'Original', version: 1, deleted: false, author: { name: 'Synthetic' }, createdAt: 1000 };
+it('@07-05-02 partial page failure retains readable rows and exact retry copy', async () => {
+ const f = setup(); f.transport.history = vi.fn(async () => ({ messages: [message], nextCursor: 'next' }));
+ await f.controller.selectEntity(scope); await f.controller.setDraft('Still composing');
+ f.transport.history = vi.fn(async () => { throw new Error('later page unavailable'); });
+ await f.controller.loadMore();
+ expect(f.controller.getState()).toMatchObject({ messages: [message], draft: 'Still composing', nextCursor: 'next', error: 'Some comments could not be loaded. Try again to load the rest.' });
+});
+it('@07-05-02 overlapping older pages merge by stable identity and newest version in chronological order', async () => {
+ const f = setup(); const later = { ...message, id: 'later', sequence: 2 };
+ f.transport.history = vi.fn(async () => ({ messages: [later], nextCursor: 'older' })); await f.controller.selectEntity(scope);
+ f.transport.history = vi.fn(async () => ({ messages: [{ ...later, version: 2, body: 'Updated' }, message], nextCursor: null }));
+ await f.controller.loadMore(); expect(f.controller.getState().messages).toEqual([message, { ...later, version: 2, body: 'Updated' }]);
+});
 function setup() {
   let drafts: CommentDraft[] = []; let operations: CommentOperation[] = []; let allowed = true; let connected = true; let epoch = 'epoch';
   const storage = {
