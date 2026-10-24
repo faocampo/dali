@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { createIdentityContexts } from './access-fixtures';
+import { createIdentityContexts, syntheticCanaries } from './access-fixtures';
+import type { MindmapElementModel } from '@blocksuite/affine/model';
 import { createDurabilityService } from './durability-fixtures';
 import { seedCollaborationShapes, shapeBounds, moveNativeShape } from './collaboration-fixtures';
 import { openDatabase } from '../server/storage/database';
@@ -19,8 +20,8 @@ async function selectShape(page: Page, id: string) {
     return { x: x + rect.left, y: y + rect.top };
   }, id);
   await page.mouse.click(point.x, point.y);
-  await expect(page.getByRole('button', { name: /^(Add comment|Open comments)$/ })).toBeVisible();
-  await page.getByRole('button', { name: /^(Add comment|Open comments)$/ }).click();
+  await expect(page.locator('.comment-entry')).toBeVisible();
+  await page.locator('.comment-entry').click();
 }
 test('@07-06-02 contextual comment entry is exact and Viewer menus contain only readable actions', async ({ browser, baseURL }) => {
  const service = await createDurabilityService(baseURL!); const database = openDatabase(service.databasePath); const identities = await createIdentityContexts(browser, service.origin);
@@ -41,6 +42,56 @@ test('@07-06-02 contextual comment entry is exact and Viewer menus contain only 
    await page.getByRole('button', { name: 'Close comments', exact: true }).click();
    await page.locator('editor-host').focus(); await page.keyboard.press('Shift+F10'); await expect(menu).toBeVisible(); await menu.getByRole('menuitem', { name: /^(Add comment|Open comments)$/ }).click(); await expect(page.getByText('No comments yet', { exact: true })).toBeVisible();
   }
+ } finally { await identities.close(); database.close(); await service.close(); }
+});
+
+test('@07-06-02 native kind matrix opens exact toolbar and keyboard targets and invalidates stale selection', async ({ browser, baseURL }) => {
+ const service = await createDurabilityService(baseURL!); const database = openDatabase(service.databasePath); const identities = await createIdentityContexts(browser, service.origin);
+ try {
+  const context = identities.contexts.owner; const accountId = (await (await context.request.get('/api/session')).json()).accountId;
+  const headers = { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': accountId, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(database) };
+  const board = await (await context.request.post('/api/boards', { headers, data: { operationId: randomUUID(), title: 'Synthetic native kind matrix' } })).json();
+  const page = context.pages()[0]!; let leaseRequests = 0; page.on('request', request => { if (request.url().endsWith('/live/reserve')) leaseRequests++; }); await page.goto(`/?board=${board.summary.id}`); await expect(page.locator('affine-edgeless-root')).toBeVisible();
+  await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: syntheticCanaries().imageBytes }); await expect(page.locator('affine-edgeless-image')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Add mind map', exact: true }).click(); await page.keyboard.press('Escape');
+  const ids = await page.locator('affine-edgeless-root').evaluate(element => {
+   const gfx = (element as HTMLElement & { gfx: GfxController }).gfx; const surface = gfx.surface!; const store = gfx.doc;
+   const map = surface.elementModels.find(m => m.type === 'mindmap') as MindmapElementModel;
+   const topic = map.addNode(map.tree.id, undefined, 'after', { text: 'Synthetic topic with a readable title' });
+   const shape = surface.addElement({ type: 'shape', xywh: '[1200,0,160,100]', shapeType: 'rect' });
+   const child = surface.addElement({ type: 'shape', xywh: '[1800,0,160,100]', shapeType: 'rect' });
+   const group = surface.addElement({ type: 'group', children: { [child]: true }, title: 'Synthetic group' });
+   const connector = surface.addElement({ type: 'connector', source: { position: [2400,0] }, target: { position: [2550,100] }, mode: 0 });
+   const drawing = surface.addElement({ type: 'brush', points: [[3000,0],[3050,20],[3100,0]], color: '#6840e8', lineWidth: 4 });
+   const frame = store.addBlock('affine:frame', { xywh: '[3600,0,200,160]' }, surface.id);
+   const sticky = store.addBlock('affine:note', { xywh: '[4200,0,200,160]' }, store.root!.id); store.addBlock('affine:paragraph', {}, sticky);
+   const text = store.addBlock('affine:edgeless-text', { xywh: '[4800,0,200,160]' }, surface.id); store.addBlock('affine:paragraph', {}, text);
+   const linked = store.addBlock('affine:embed-linked-doc', { xywh: '[5400,0,200,160]', pageId: store.id }, surface.id);
+   store.captureSync(); return [shape, child, group, connector, drawing, frame, sticky, text, linked, map.id, topic, store.getBlocksByFlavour('affine:image')[0]!.model.id];
+  });
+  await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
+  await page.goto('/'); database.prepare('UPDATE boards SET live_enabled=1 WHERE id=?').run(board.summary.id);
+  await page.goto(`/?board=${board.summary.id}`); await expect(page.locator('affine-edgeless-root')).toBeVisible();
+  await test.step('All native fixtures hydrate without runtime errors', async () => {
+   expect(identities.runtimeErrors).toEqual([]);
+   expect(await page.locator('affine-edgeless-root').evaluate((element, ids) => ids.map(id => !!(element as HTMLElement & { gfx: GfxController }).gfx.getElementById(id)), ids)).toEqual(ids.map(() => true));
+  });
+  for (const id of ids) { await test.step(`Open native entity ${ids.indexOf(id) + 1}`, async () => {
+   await page.locator('affine-edgeless-root').evaluate((element, id) => { const gfx = (element as HTMLElement & { gfx: GfxController }).gfx; const m = gfx.getElementById(id)!; if (!('elementBound' in m)) throw new Error('Missing native anchor'); const b = m.elementBound; gfx.viewport.setCenter(b.x+b.w/2,b.y+b.h/2); gfx.selection.set({ elements: [id], editing: false }); }, id);
+   const entry = page.locator('editor-toolbar').getByRole('button', { name: 'Add comment', exact: true });
+   await expect(entry).toBeVisible();
+   const leasesBeforeReading = leaseRequests;
+   const [loaded] = await Promise.all([page.waitForResponse(r => r.url().includes(`/comments/${id}?`), { timeout: 15000 }), entry.click()]); expect(loaded.ok()).toBe(true);
+   expect(leaseRequests, 'Opening a conversation is lease-free navigation').toBe(leasesBeforeReading);
+   await expect(page.getByText('No comments yet', { exact: true })).toBeVisible(); await page.getByRole('button', { name: 'Close comments', exact: true }).click();
+   await page.locator('editor-host').focus(); await page.keyboard.press('Shift+F10');
+   await page.getByRole('menu', { name: 'Object actions' }).getByRole('menuitem', { name: 'Add comment', exact: true }).click(); await expect(page.getByText('No comments yet', { exact: true })).toBeVisible();
+   await page.getByRole('button', { name: 'Close comments', exact: true }).click();
+  }); }
+  await page.locator('editor-host').focus(); await page.keyboard.press('Shift+F10');
+  await page.locator('affine-edgeless-root').evaluate((element, ids) => { (element as HTMLElement & { gfx: GfxController }).gfx.selection.set({ elements: ids.slice(0,2), editing: false }); }, ids);
+  await expect(page.getByRole('menu', { name: 'Object actions' })).toHaveCount(0);
+  await page.locator('editor-host').focus(); await page.keyboard.press('Shift+F10'); await expect(page.getByRole('menuitem', { name: 'Select one object to view comments.', exact: true })).toBeDisabled();
  } finally { await identities.close(); database.close(); await service.close(); }
 });
 
@@ -225,7 +276,7 @@ test('@07-04-02 native resolve filter reopen and partial paged history preserve 
   await expect(page.getByRole('link', { name: /opens in a new tab/ })).toHaveCount(1); await expect(page.locator('.comments-history script')).toHaveCount(0);
   const saved = database.prepare('SELECT * FROM comment_messages').get() as { id: string; thread_id: string; origin_author_json: string; created_at: number };
   await page.getByRole('button', { name: 'Resolve', exact: true }).click(); await expect(page.getByText('Thread resolved', { exact: true })).toBeVisible(); await expect(page.getByTestId('comment-message')).toHaveText(body);
-  await page.getByRole('button', { name: 'Close comments', exact: true }).click(); await page.getByRole('button', { name: 'Open comments', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close comments', exact: true }).click(); await page.locator('.comment-entry').click(); await expect(page.getByTestId('comment-message')).toHaveCount(0);
   await page.getByRole('button', { name: 'Show resolved', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveText(body); await expect(page.getByRole('button', { name: 'Send reply', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Reopen', exact: true }).click(); await expect(page.getByText('Thread reopened', { exact: true })).toBeVisible();
   database.transaction(() => { for (let sequence = 2; sequence <= 201; sequence++) database.prepare('INSERT INTO comment_messages(id,thread_id,sequence,body,origin_author_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').run(randomUUID(), saved.thread_id, sequence, `Synthetic message ${sequence}`, saved.origin_author_json, saved.created_at + sequence, saved.created_at + sequence); })();

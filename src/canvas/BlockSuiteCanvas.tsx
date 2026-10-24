@@ -1,5 +1,7 @@
 import { createPreviewScheduler } from './preview-scheduler';
 import { CommentsPanel } from './comments/CommentsPanel';
+import { resolveCommentAnchor } from './comments/anchors';
+import { installCommentEntry } from './object-actions-toolbar';
 import { beforeManualCanvasNavigation, onPresentationManualNavigation, startFollowing, stopFollowing } from './account/follow';
 import { installPresentation, getPresentation, subscribePresentation } from './account/presentation';
 import { PresentationControls } from '../header/PresentationControls';
@@ -46,6 +48,17 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
   const [host, setHost] = useState<EditorHost | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentRequest, setCommentRequest] = useState<{ entityId: string; serial: number }>();
+  const commentSerial = useRef(0);
+  const openCommentThread = useCallback((entityId: string) => {
+    if (!host || !accessScopeCurrent(runtime.scope)) return;
+    const gfx = host.std.get(GfxControllerIdentifier);
+    if (!resolveCommentAnchor(gfx, { ...runtime.scope, docId: runtime.descriptor.contentDocId }, entityId)?.visible) return;
+    gfx.selection.set({ elements: [entityId], editing: false });
+    setCommentRequest({ entityId, serial: ++commentSerial.current });
+  }, [host, runtime]);
+  const commentLabel = useCallback((entityId: string) => !accessScopeCurrent(runtime.scope, true) || runtime.workspace.live?.getCommentSnapshot()?.threads.some(thread => thread.entityId === entityId) ? 'Open comments' : 'Add comment', [runtime]);
+  useEffect(() => host ? installCommentEntry(host, { open: openCommentThread, label: commentLabel }) : undefined, [host, openCommentThread, commentLabel]);
   // Bumping this re-runs the effect, which asks for a fresh runtime. The failed
   // runtime promise is not cached, so a retry genuinely re-attempts startup.
   const [attempt, setAttempt] = useState(0);
@@ -175,11 +188,11 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
       {host && <FrameBorderOverlay host={host} />}
       {host && <CanvasMeasurements host={host} />}
       {host && writable && !commentsOpen && <MindMapInspector host={host} />}
-      {host && writable && <ObjectContextMenu host={host} />}
-      {host && <CommentsPanel host={host} runtime={runtime} onOpenChange={setCommentsOpen} />}
+      {host && <ObjectContextMenu host={host} writable={!!writable} onOpenComments={openCommentThread} commentLabel={commentLabel} />}
+      {host && <CommentsPanel host={host} runtime={runtime} onOpenChange={setCommentsOpen} openRequest={commentRequest} />}
       {host && writable && !commentsOpen && (layersOpen
         ? <LayersInspector host={host} onClose={() => setLayersOpen(false)} />
-        : <SelectionInspector host={host} />)}
+        : <SelectionInspector host={host} onOpenComments={openCommentThread} commentLabel={commentLabel} />)}
     </div>
   );
 }

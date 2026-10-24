@@ -19,8 +19,8 @@ async function selectShape(page: Page, id: string) {
     return { x: x + rect.left, y: y + rect.top };
   }, id);
   await page.mouse.click(point.x, point.y);
-  await expect(page.getByRole('button', { name: /^(Add comment|Open comments)$/ })).toBeVisible();
-  await page.getByRole('button', { name: /^(Add comment|Open comments)$/ }).click();
+  await expect(page.locator('.comment-entry')).toBeVisible();
+  await page.locator('.comment-entry').click();
 }
 
 

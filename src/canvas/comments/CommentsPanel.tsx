@@ -28,7 +28,7 @@ function DeleteCommentDialog({ busy, onKeep, onDelete }: { busy: boolean; onKeep
 }
 
 /** The controller owns durable drafts and immutable submissions; opening only reads. */
-export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHost; runtime: CanvasRuntime; onOpenChange: (open: boolean) => void }) {
+export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { host: EditorHost; runtime: CanvasRuntime; onOpenChange: (open: boolean) => void; openRequest?: { entityId: string; serial: number } }) {
   useSyncExternalStore(subscribeAccessScope, getActiveAccessScope);
   const live = runtime.workspace.live;
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -44,6 +44,12 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
   const selected = selection?.count === 1 ? selection.key : null;
   const readable = accessScopeCurrent(runtime.scope);
   const writable = accessScopeCurrent(runtime.scope, true) && !host.store.readonly;
+  useEffect(() => {
+    if (!openRequest || !accessScopeCurrent(runtime.scope)) return;
+    const anchor = resolveCommentAnchor(host.std.get(GfxControllerIdentifier), { ...runtime.scope, docId: runtime.descriptor.contentDocId }, openRequest.entityId);
+    if (!anchor?.visible) return;
+    setSelection({ key: anchor.scope.entityId, count: 1, kind: 'object', title: anchor.label }); setOpen(true); onOpenChange(true);
+  }, [openRequest, host, runtime, onOpenChange]);
   const controller = useMemo(() => {
     const authority = (scope: CommentScope, write = false) => scope.accountId === runtime.scope.accountId && scope.boardId === runtime.scope.boardId && scope.docId === runtime.descriptor.contentDocId && accessScopeCurrent(runtime.scope, write) && (!write || !host.store.readonly);
     const headers = () => ({ 'X-Dali-Account': runtime.scope.accountId, 'X-Dali-Request': '1', 'X-Dali-Recovery-Epoch': runtime.descriptor.recoveryEpoch, 'Content-Type': 'application/json' });
@@ -112,7 +118,11 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
   useEffect(() => {
     const gfx = host.std.get(GfxControllerIdentifier);
     const sync = () => {
-      if (accessScopeCurrent(runtime.scope, true)) setSelection(summarizeCanvasSelection(gfx.selection.selectedElements.filter(model => resolveCommentAnchor(gfx, { ...runtime.scope, docId: runtime.descriptor.contentDocId }, model.id)?.visible)));
+      if (accessScopeCurrent(runtime.scope, true)) {
+        const summary = summarizeCanvasSelection(gfx.selection.selectedElements.filter(model => resolveCommentAnchor(gfx, { ...runtime.scope, docId: runtime.descriptor.contentDocId }, model.id)?.visible));
+        const anchor = summary?.count === 1 ? resolveCommentAnchor(gfx, { ...runtime.scope, docId: runtime.descriptor.contentDocId }, summary.key) : null;
+        setSelection(summary && anchor ? { ...summary, title: anchor.label } : summary);
+      }
       else setSelection(previous => previous && resolveCommentAnchor(gfx, { ...runtime.scope, docId: runtime.descriptor.contentDocId }, previous.key)?.visible ? previous : null);
     };
     // Native read-only mode uses Hand navigation and has no editing selection.
@@ -124,7 +134,8 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
       if (accessScopeCurrent(runtime.scope, true) || !accessScopeCurrent(runtime.scope) || !start || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) return;
       const [x, y] = gfx.viewport.toModelCoordFromClientCoord([event.clientX, event.clientY]);
       const model = gfx.getElementByPoint(x, y);
-      setSelection(model ? summarizeCanvasSelection([model]) : null);
+      const anchor = model ? resolveCommentAnchor(gfx, { ...runtime.scope, docId: runtime.descriptor.contentDocId }, model.id) : null;
+      setSelection(anchor?.visible ? { key: anchor.scope.entityId, count: 1, kind: 'object', title: anchor.label } : null);
     };
     host.addEventListener('pointerdown', pointerDown, true); host.addEventListener('pointerup', pointerUp, true);
     sync(); const subscriptions = [gfx.selection.slots.updated.subscribe(sync), host.store.slots.blockUpdated.subscribe(sync), gfx.surface?.elementUpdated.subscribe(sync), gfx.surface?.elementRemoved.subscribe(sync), gfx.surface?.elementAdded.subscribe(sync)];
@@ -141,7 +152,7 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
       {current.messages.length || !writable ? 'Open comments' : 'Add comment'}
     </button>}
     {open && <aside className="comments-panel" aria-label="Comments" onPointerDown={event => event.stopPropagation()} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') { event.preventDefault(); close(); } }} onKeyUp={event => event.stopPropagation()}>
-      <header><div><h2>Comments</h2><p>{selection?.title ?? 'Selected object'}</p></div><button aria-label="Close comments" onClick={close}>×</button></header>
+      <header><div><h2>Comments</h2><p title={selection?.title}>{selection?.title ?? 'Selected object'}</p></div><button aria-label="Close comments" onClick={close}>×</button></header>
       {selected && current.thread && <div style={{ padding: '0 16px 8px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}><label><input type="checkbox" checked={showResolved} onChange={event => setShowResolved(event.target.checked)} /> Show resolved</label>{writable && (!hiddenResolved || showResolved) && <button disabled={busy || connection !== 'connected'} onClick={async () => { const action = current.thread?.resolved ? 'reopen' : 'resolve'; await controller.send(action, { body: '', expectedVersion: current.thread!.version }); if (controller.getState().status === 'acknowledged' && action === 'resolve') setJustResolved(true); }}>{current.thread.resolved ? 'Reopen' : 'Resolve'}</button>}</div>}
       {!selected ? <p>Select one object to view comments.</p> : <>
         {hiddenResolved ? <div className="comments-history"><p>This conversation is resolved.</p><button onClick={() => setShowResolved(true)}>Show resolved</button></div> : <div ref={historyElement} className="comments-history" style={{ overflowAnchor: 'none' }} onScroll={captureReading}>

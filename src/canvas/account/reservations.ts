@@ -249,7 +249,8 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
     const path = event.composedPath();
     const nativeButton = path.find(node => node instanceof HTMLElement && node.matches('editor-menu-action[data-testid],editor-icon-button[data-testid]')) as HTMLElement | undefined;
     const nativeAction = nativeButton?.dataset.testid;
-    if (event.type === 'click' && nativeAction === 'copy') return;
+    // Opening a conversation only reads; its mutations acquire their own scoped lease.
+    if (event.type === 'click' && (nativeAction === 'copy' || nativeAction === 'comment')) return;
     if (event.type === 'click' && nativeAction === 'duplicate') {
       stop(event);
       void import('../arrangement').then(actions => actions.duplicateCanvasSelection(host)).catch(error => {

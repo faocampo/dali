@@ -19,7 +19,7 @@ import {
 } from './image-visual-edits';
 
 /** Contextual arrangement and image controls alongside native style controls. */
-export function SelectionInspector({ host }: { host: EditorHost }) {
+export function SelectionInspector({ host, onOpenComments, commentLabel }: { host: EditorHost; onOpenComments?: (id: string) => void; commentLabel?: (id: string) => string }) {
   const [selection, setSelection] = useState<CanvasSelectionSummary | null>(null);
   const [closedForSelection, setClosedForSelection] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -322,6 +322,10 @@ export function SelectionInspector({ host }: { host: EditorHost }) {
         style={{ display: 'none' }}
       />
       <header className="selection-inspector__head">
+        {onOpenComments && <button disabled={selection.count !== 1} onClick={() => {
+          const current = summarizeCanvasSelection(host.std.get(GfxControllerIdentifier).selection.selectedElements);
+          if (current?.count === 1 && current.key === selection.key) onOpenComments(current.key);
+        }}>{selection.count === 1 ? commentLabel?.(selection.key) ?? 'Open comments' : 'Select one object to view comments.'}</button>}
         <div>
           <h2>{selection.title}</h2>
         </div>
