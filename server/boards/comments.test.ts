@@ -67,6 +67,14 @@ async function intent(action = 'send', actor = 'owner') {
 
 const send = (value: object, actor = 'owner', entity = 'synthetic-image') => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/comments/${entity}/operations`, headers: headers(actor), payload: value });
 const history = () => app.inject({ url: `/api/boards/${board.summary.id}/comments/synthetic-image?docId=${board.contentDocId}`, headers: headers() });
+it('@07-06-01 selectable linked blocks admit comments independently of native mutation admission', async () => {
+ const row = database.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(board.contentDocId) as { update_bytes: Buffer };
+ const doc = new Y.Doc(); Y.applyUpdate(doc, row.update_bytes);
+ doc.getMap('blocks').set('linked', new Y.Map<unknown>([['sys:id', 'linked'], ['sys:flavour', 'affine:embed-linked-doc'], ['prop:xywh', '[0,0,200,100]']]));
+ database.prepare('UPDATE board_documents SET update_bytes=? WHERE doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(doc)), board.contentDocId); doc.destroy();
+ const response = await app.inject({ url: `/api/boards/${board.summary.id}/comments/linked?docId=${board.contentDocId}`, headers: headers() });
+ expect(response.statusCode).toBe(200); expect(response.json().messages).toEqual([]);
+});
 async function release(value: { connectionId: string; reservationToken: string }, actor = 'owner') {
   await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/release`, headers: headers(actor), payload: { connectionId: value.connectionId, token: value.reservationToken } });
 }
