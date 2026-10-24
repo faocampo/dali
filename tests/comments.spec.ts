@@ -22,6 +22,27 @@ async function selectShape(page: Page, id: string) {
   await expect(page.getByRole('button', { name: /^(Add comment|Open comments)$/ })).toBeVisible();
   await page.getByRole('button', { name: /^(Add comment|Open comments)$/ }).click();
 }
+test('@07-06-02 contextual comment entry is exact and Viewer menus contain only readable actions', async ({ browser, baseURL }) => {
+ const service = await createDurabilityService(baseURL!); const database = openDatabase(service.databasePath); const identities = await createIdentityContexts(browser, service.origin);
+ try {
+  const accounts: Record<string, string> = {}; for (const role of ['owner', 'viewer'] as const) accounts[role] = (await (await identities.contexts[role].request.get('/api/session')).json()).accountId;
+  const headers = { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': accounts.owner!, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(database) };
+  const board = await (await identities.contexts.owner.request.post('/api/boards', { headers, data: { operationId: randomUUID(), title: 'Synthetic contextual comments' } })).json();
+  database.prepare("INSERT INTO board_grants(board_id,member_id,role) VALUES(?,?,'viewer')").run(board.summary.id, accounts.viewer!);
+  const owner = identities.contexts.owner.pages()[0]!; const [shape] = await seedCollaborationShapes(owner, database, board.summary.id);
+  for (const role of ['owner', 'viewer'] as const) {
+   const page = identities.contexts[role].pages()[0]!; await page.goto(`/?board=${board.summary.id}`); await expect(page.locator('affine-edgeless-root')).toBeVisible();
+   const point = await page.locator('affine-edgeless-root').evaluate((element, id) => { const gfx = (element as HTMLElement & { gfx: GfxController }).gfx; const m = gfx.getElementById(id)!; if (!('elementBound' in m)) throw new Error('Missing native bounds'); const b = m.elementBound; const [x,y] = gfx.viewport.toViewCoord(b.x+b.w/2,b.y+b.h/2); const r = element.getBoundingClientRect(); return { x:x+r.left,y:y+r.top }; }, shape!);
+   await page.mouse.click(point.x, point.y, { button: 'right' }); const menu = page.getByRole('menu', { name: 'Object actions', exact: true });
+   await expect(menu.getByRole('menuitem', { name: role === 'owner' ? 'Add comment' : 'Open comments', exact: true })).toBeVisible();
+   if (role === 'viewer') { await expect(menu.getByRole('menuitem')).toHaveCount(1); await expect(menu.getByText('Duplicate', { exact: true })).toHaveCount(0); }
+   await menu.getByRole('menuitem', { name: /^(Add comment|Open comments)$/ }).click(); await expect(page.getByText('No comments yet', { exact: true })).toBeVisible();
+   if (role === 'viewer') await expect(page.getByRole('textbox', { name: /^Write a/ })).toHaveCount(0);
+   await page.getByRole('button', { name: 'Close comments', exact: true }).click();
+   await page.locator('editor-host').focus(); await page.keyboard.press('Shift+F10'); await expect(menu).toBeVisible(); await menu.getByRole('menuitem', { name: /^(Add comment|Open comments)$/ }).click(); await expect(page.getByText('No comments yet', { exact: true })).toBeVisible();
+  }
+ } finally { await identities.close(); database.close(); await service.close(); }
+});
 
 test('@07-05-02 live batches preserve reading anchors, typing and focus through edits and deletion', async ({ browser, baseURL }) => {
  const service = await createDurabilityService(baseURL!); const database = openDatabase(service.databasePath); const identities = await createIdentityContexts(browser, service.origin);
