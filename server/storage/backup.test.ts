@@ -86,7 +86,7 @@ it('@04-10-01 online backup during writes publishes a complete independently reo
     return 16;
   } });
   expect(writes).toBeGreaterThan(0);
-  expect(result.manifest).toMatchObject({ schemaVersion: 1, databaseVersion: 11, epoch: board.recoveryEpoch, counts: { boards: 1, documents: 2, images: 1, grants: 2, members: 4, receipts: 1 } });
+  expect(result.manifest).toMatchObject({ schemaVersion: 1, databaseVersion: 12, epoch: board.recoveryEpoch, counts: { boards: 1, documents: 2, images: 1, grants: 2, members: 4, receipts: 1, comment_threads: 0, comment_messages: 0 } });
   expect(result.manifest.recoveryPointAt).toBeGreaterThanOrEqual(start); expect(result.manifest.completedAt).toBeGreaterThanOrEqual(result.manifest.recoveryPointAt);
   const target = join(destination, result.id); const bytes = await readFile(join(target, 'database.sqlite'));
   expect(result.manifest.byteLength).toBe(bytes.length); expect(result.manifest.sha256).toBe(createHash('sha256').update(bytes).digest('hex'));
@@ -115,6 +115,26 @@ it('@04-10-02 concurrent triggers share one complete publication', async () => {
   const [first, second] = await Promise.all([publishBackup(options()), publishBackup(options())]);
   expect(second.id).toBe(first.id); expect(second.manifest).toEqual(first.manifest);
   expect(await inspectBackupSet(options().destination)).toEqual([first]);
+});
+
+it('@07-01-02 validates and backs up populated comment rows with exact receipt identity', async () => {
+  const thread = randomUUID(), message = randomUUID(), operation = randomUUID(), epoch = readRecoveryEpoch(database);
+  const body = 'Synthetic café 🧭\nSaved discussion';
+  database.prepare('INSERT INTO comment_threads(id,board_id,doc_id,entity_id,created_at) VALUES(?,?,?,?,?)').run(thread, board.summary.id, board.contentDocId, 'synthetic-anchor', 1000);
+  database.prepare('INSERT INTO comment_messages(id,thread_id,sequence,body,origin_author_json,trusted_author_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)')
+    .run(message, thread, 1, body, JSON.stringify({ name: 'Synthetic Owner' }), actors.owner!.accountId, 1000, 1000);
+  database.prepare('INSERT INTO comment_revisions(board_id,revision) VALUES(?,1)').run(board.summary.id);
+  database.prepare('INSERT INTO comment_receipts(board_id,account_id,tab_id,operation_id,epoch,doc_id,entity_id,digest,result_json) VALUES(?,?,?,?,?,?,?,?,?)')
+    .run(board.summary.id, actors.owner!.accountId, 'synthetic-tab', operation, epoch, board.contentDocId, 'synthetic-anchor', 'a'.repeat(64), JSON.stringify({ acknowledged: true, operationId: operation, message: { id: message } }));
+  const result = await publishBackup(options());
+  expect(result.manifest.counts).toMatchObject({ comment_threads: 1, comment_messages: 1, comment_receipts: 1, comment_revisions: 1 });
+  const copy = new Database(join(destination, result.id, 'database.sqlite'), { readonly: true });
+  try {
+    expect(copy.prepare('SELECT id,body FROM comment_messages').all()).toEqual([{ id: message, body }]);
+    expect(copy.prepare('SELECT epoch,operation_id FROM comment_receipts').all()).toEqual([{ epoch, operation_id: operation }]);
+  } finally { copy.close(); }
+  database.prepare("UPDATE comment_messages SET body=? WHERE id=?").run('x'.repeat(16385), message);
+  await expect(publishBackup(options())).rejects.toThrow('Backup publication failed');
 });
 
 for (const boundary of ['snapshot', 'verification', 'digest', 'file-sync', 'manifest-sync', 'rename', 'directory-sync', 'completion-marker', 'completion-sync'] as BackupBoundary[]) it(`@04-10-02 ${boundary} failure preserves the last verified recovery point`, async () => {
@@ -195,11 +215,12 @@ for (const corruption of ['missing-image', 'document', 'image-hash', 'schema', '
   copy.close(); expect(() => validateBackupDatabase(path)).toThrow();
 });
 
-for (const version of [8, 9, 10]) it(`@05-04-02 upgrades a version ${version} backup without changing canvas or access`, async () => {
+for (const version of [8, 9, 10, 11]) it(`@05-04-02 upgrades a version ${version} backup without changing canvas or access`, async () => {
   const path = join(directory, `prior-${version}.sqlite`);
   await database.backup(path);
   const prior = new Database(path);
-  prior.exec('DROP TABLE document_action_properties; DELETE FROM schema_migrations WHERE version=11');
+  prior.exec('DROP TABLE comment_import_staging; DROP TABLE comment_receipts; DROP TABLE comment_messages; DROP TABLE comment_threads; DROP TABLE comment_revisions; DELETE FROM schema_migrations WHERE version=12');
+  if (version < 11) prior.exec('DROP TABLE document_action_properties; DELETE FROM schema_migrations WHERE version=11');
   if (version < 10) prior.exec('DROP TABLE document_receipts; ALTER TABLE boards DROP COLUMN live_enabled; DELETE FROM schema_migrations WHERE version=10');
   if (version === 8) prior.exec('ALTER TABLE recovery_state DROP COLUMN backup_point; ALTER TABLE recovery_state DROP COLUMN backup_completed; ALTER TABLE recovery_state DROP COLUMN backup_checked; DELETE FROM schema_migrations WHERE version=9');
   const content = prior.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(board.contentDocId);
@@ -212,6 +233,6 @@ for (const version of [8, 9, 10]) it(`@05-04-02 upgrades a version ${version} ba
   const second = await buildApp({ storagePolicy: { kind: 'fixture' }, database: migrated, config });
   expect(migrated.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(board.contentDocId)).toEqual(content);
   expect(migrated.prepare('SELECT * FROM board_grants ORDER BY member_id').all()).toEqual(grants);
-  expect(validateBackupDatabase(path).databaseVersion).toBe(11);
+  expect(validateBackupDatabase(path).databaseVersion).toBe(12);
   await second.close(); migrated.close();
 });

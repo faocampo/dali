@@ -23,7 +23,7 @@ async function selectShape(page: Page, id: string) {
   await page.getByRole('button', { name: /^(Add comment|Open comments)$/ }).click();
 }
 
-test('@07-01-02 native comment survives movement, reopen and restart with authorized reads and exact receipts', async ({ browser, baseURL }) => {
+test('@07-01-02 native comment survives movement, reopen and restart with authorized reads and exact receipts', async ({ browser, baseURL }, testInfo) => {
   const service = await createDurabilityService(baseURL!);
   const database = openDatabase(service.databasePath);
   let identities = await createIdentityContexts(browser, service.origin);
@@ -36,7 +36,7 @@ test('@07-01-02 native comment survives movement, reopen and restart with author
     const board = await response.json();
     database.prepare('INSERT INTO board_grants(board_id,member_id,role) VALUES(?,?,?)').run(board.summary.id, accounts.viewer!, 'viewer');
     const owner = identities.contexts.owner.pages()[0]!;
-    const [shape] = await seedCollaborationShapes(owner, database, board.summary.id);
+    const [shape, secondShape] = await seedCollaborationShapes(owner, database, board.summary.id);
     await owner.goto(`/?board=${board.summary.id}`);
     await expect(owner.locator('affine-edgeless-root')).toBeVisible();
     await selectShape(owner, shape!);
@@ -49,11 +49,17 @@ test('@07-01-02 native comment survives movement, reopen and restart with author
     const receipt = await ack.json();
     const original = ack.request().postDataJSON();
     await expect(owner.getByTestId('comment-message').filter({ hasText: 'Synthetic café' })).toHaveText(body);
+    await expect(owner.getByRole('link', { name: 'https://example.org/design (opens in a new tab)' })).toHaveAttribute('rel', 'noopener noreferrer');
+    await owner.screenshot({ path: testInfo.outputPath('native-comments.png') });
     const url = `/api/boards/${board.summary.id}/comments/${shape}`;
     const repeated = await identities.contexts.owner.request.post(url + '/operations', { headers, data: original });
     expect(repeated.status()).toBe(200); expect(await repeated.json()).toEqual(receipt);
     const changed = await identities.contexts.owner.request.post(url + '/operations', { headers, data: { ...original, body: 'Changed body' } });
     expect(changed.status()).toBe(409);
+    for (const [body, status] of [[' \n\t', 400], ['🧭'.repeat(4097), 413]] as const) {
+      const invalid = await identities.contexts.owner.request.post(url + '/operations', { headers, data: { ...original, operationId: randomUUID(), body } });
+      expect(invalid.status()).toBe(status);
+    }
     for (const [role, status] of [['viewer', 403], ['editor', 404]] as const) {
       const denied = await identities.contexts[role].request.post(url + '/operations', { headers: { ...headers, 'X-Dali-Account': accounts[role]! }, data: { ...original, operationId: randomUUID() } });
       expect(denied.status()).toBe(status);
@@ -82,5 +88,26 @@ test('@07-01-02 native comment survives movement, reopen and restart with author
     }
     const rows = database.prepare('SELECT id,body FROM comment_messages').all();
     expect(rows).toEqual([{ id: saved.messages[0].id, body }]);
+    // Two simultaneous first requests sharing a valid lease still converge in SQLite.
+    const connect = await identities.contexts.owner.request.post(`/api/boards/${board.summary.id}/live/connect`, { headers, data: { tabId: 'synthetic-concurrent-comments', activate: true } });
+    expect(connect.ok()).toBe(true); const transport = await connect.json();
+    const reserved = await identities.contexts.owner.request.post(`/api/boards/${board.summary.id}/live/reserve`, { headers, data: { connectionId: transport.connectionId, objectIds: [secondShape] } });
+    expect(reserved.ok()).toBe(true); const { token } = await reserved.json();
+    const secondUrl = `/api/boards/${board.summary.id}/comments/${secondShape}`;
+    const replies = await Promise.all(['First simultaneous reply', 'Second simultaneous reply'].map(body => identities.contexts.owner.request.post(secondUrl + '/operations', { headers,
+      data: { ...original, body, operationId: randomUUID(), tabId: 'synthetic-concurrent-comments', connectionId: transport.connectionId, reservationToken: token } })));
+    for (const reply of replies) expect(reply.ok()).toBe(true);
+    const concurrent = await (await identities.contexts.owner.request.get(secondUrl + `?docId=${board.contentDocId}`, { headers })).json();
+    expect(concurrent.messages.map((row: { sequence: number }) => row.sequence)).toEqual([1, 2]);
+    expect(new Set(concurrent.messages.map((row: { threadId: string }) => row.threadId)).size).toBe(1);
+    for (let index = 3; index <= 101; index++) {
+      const reply = await identities.contexts.owner.request.post(secondUrl + '/operations', { headers,
+        data: { ...original, body: `Synthetic page message ${index}`, operationId: randomUUID(), tabId: 'synthetic-concurrent-comments', connectionId: transport.connectionId, reservationToken: token } });
+      expect(reply.ok()).toBe(true);
+    }
+    const firstPage = await (await identities.contexts.owner.request.get(secondUrl + `?docId=${board.contentDocId}`, { headers })).json();
+    expect(firstPage.messages).toHaveLength(100); expect(firstPage.nextCursor).toBe('100');
+    const lastPage = await (await identities.contexts.owner.request.get(secondUrl + `?docId=${board.contentDocId}&cursor=${firstPage.nextCursor}`, { headers })).json();
+    expect(lastPage.messages).toHaveLength(1); expect(lastPage.messages[0].sequence).toBe(101); expect(lastPage.nextCursor).toBeNull();
   } finally { await identities.close(); database.close(); await service.close(); }
 });

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { registerCommentRoutes } from './comments.js';
 import { PresenceRegistry, type PresenceIdentity } from './presence.js';
 import { PresentationRegistry } from './presentation.js';
 import type { FastifyInstance } from 'fastify';
@@ -76,6 +77,7 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
     CREATE INDEX document_property_versions ON document_action_properties(board_id,object_id,revision);
   ` }]);
   const broker = new CollaborationBroker(now);
+  registerCommentRoutes(app, config, database, now, broker);
   // Reuse SQL compilation while reading current identity/access for every roster.
   const presenceIdentity = database.prepare(`SELECT m.display_name AS name,
       CASE WHEN b.owner_id=m.id THEN 'owner' WHEN m.system_role='viewer' THEN 'viewer' ELSE g.role END AS role

@@ -5,7 +5,7 @@ import { IMAGE_LIMITS, validateStoredImage, validateImageBytes, validBlobKey } f
 import type { BoardRow } from '../boards/routes.js';
 import { readRecoveryEpoch } from './recovery-state.js';
 
-export const BACKUP_DATABASE_VERSION = 11;
+export const BACKUP_DATABASE_VERSION = 12;
 const tables = ['schema_migrations', 'members', 'sessions', 'login_transactions', 'boards', 'board_grants', 'pending_grants', 'board_documents', 'operations', 'board_thumbnails', 'board_blobs', 'import_staging', 'import_staging_blobs', 'recovery_state'];
 const bounded = (value: unknown, maximum = 4000): value is string => typeof value === 'string' && value.length > 0 && value.length <= maximum;
 function json(value: string): any {
@@ -22,9 +22,28 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
 
     const migrations = (database.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]).map(row => row.version);
     const databaseVersion = migrations.at(-1)!;
-    if (![8, 9, 10, BACKUP_DATABASE_VERSION].includes(databaseVersion) || JSON.stringify(migrations) !== JSON.stringify(Array.from({ length: databaseVersion }, (_, index) => index + 1))) throw new Error('Unsupported database version');
-    const expectedTables = [...tables, ...(databaseVersion >= 10 ? ['document_receipts'] : []), ...(databaseVersion >= 11 ? ['document_action_properties'] : [])];
+    if (![8, 9, 10, 11, BACKUP_DATABASE_VERSION].includes(databaseVersion) || JSON.stringify(migrations) !== JSON.stringify(Array.from({ length: databaseVersion }, (_, index) => index + 1))) throw new Error('Unsupported database version');
+    const commentTables = ['comment_threads', 'comment_messages', 'comment_receipts', 'comment_revisions', 'comment_import_staging'];
+    const expectedTables = [...tables, ...(databaseVersion >= 10 ? ['document_receipts'] : []), ...(databaseVersion >= 11 ? ['document_action_properties'] : []), ...(databaseVersion >= 12 ? commentTables : [])];
     if (JSON.stringify(schema) !== JSON.stringify([...expectedTables].sort())) throw new Error('Unsupported schema');
+    if (databaseVersion >= 12) {
+      for (const thread of database.prepare('SELECT * FROM comment_threads').iterate() as Iterable<{ id: string; board_id: string; doc_id: string; entity_id: string; version: number; resolved: number; created_at: number }>) {
+        const board = database.prepare('SELECT content_doc_id FROM boards WHERE id=?').get(thread.board_id) as { content_doc_id: string } | undefined;
+        if (![thread.id, thread.board_id, thread.doc_id, thread.entity_id].every(value => bounded(value, 256)) || board?.content_doc_id !== thread.doc_id || !Number.isSafeInteger(thread.version) || thread.version < 1 || ![0, 1].includes(thread.resolved) || !Number.isSafeInteger(thread.created_at)) throw new Error('Invalid comment thread');
+      }
+      for (const row of database.prepare('SELECT * FROM comment_messages').iterate() as Iterable<{ id: string; thread_id: string; body: string; sequence: number; version: number; tombstone: number; origin_author_json: string; created_at: number; updated_at: number }>) {
+        const author = json(row.origin_author_json);
+        if (![row.id, row.thread_id].every(value => bounded(value, 256)) || typeof row.body !== 'string' || Buffer.byteLength(row.body, 'utf8') > 16384 || (!row.tombstone && !row.body.trim()) || !Number.isSafeInteger(row.sequence) || row.sequence < 1 || !Number.isSafeInteger(row.version) || row.version < 1 || ![0, 1].includes(row.tombstone) || !bounded(author?.name) || !Number.isSafeInteger(row.created_at) || !Number.isSafeInteger(row.updated_at)) throw new Error('Invalid comment message');
+      }
+      for (const row of database.prepare('SELECT * FROM comment_receipts').iterate() as Iterable<{ board_id: string; account_id: string; tab_id: string; operation_id: string; epoch: string; doc_id: string; entity_id: string; digest: string; result_json: string }>) {
+        const result = json(row.result_json);
+        if (![row.board_id, row.account_id, row.tab_id, row.operation_id, row.epoch, row.doc_id, row.entity_id].every(value => bounded(value, 256)) || !/^[a-f0-9]{64}$/.test(row.digest) || result?.acknowledged !== true || result.operationId !== row.operation_id || !bounded(result.message?.id, 256)) throw new Error('Invalid comment receipt');
+      }
+      for (const row of database.prepare('SELECT revision FROM comment_revisions').iterate() as Iterable<{ revision: number }>) if (!Number.isSafeInteger(row.revision) || row.revision < 0) throw new Error('Invalid comment revision');
+      for (const row of database.prepare('SELECT companion_json FROM comment_import_staging').iterate() as Iterable<{ companion_json: string }>) {
+        if (Buffer.byteLength(row.companion_json, 'utf8') > 8 * 1024 * 1024 || JSON.parse(row.companion_json)?.schemaVersion !== 1) throw new Error('Invalid comment staging');
+      }
+    }
     if (databaseVersion >= 10) for (const receipt of database.prepare('SELECT * FROM document_receipts').iterate() as Iterable<{ board_id: string; account_id: string; tab_id: string; operation_id: string; doc_id: string; digest: string; previous_revision: number; revision: number }>) {
       if (![receipt.board_id, receipt.account_id, receipt.tab_id, receipt.operation_id, receipt.doc_id].every(value => bounded(value, 256)) || !/^[a-f0-9]{64}$/.test(receipt.digest) || !Number.isSafeInteger(receipt.previous_revision) || receipt.previous_revision < 1 || !Number.isSafeInteger(receipt.revision) || receipt.revision < receipt.previous_revision || receipt.revision > receipt.previous_revision + 1) throw new Error('Invalid document receipt');
       const board = database.prepare('SELECT root_doc_id,content_doc_id,revision FROM boards WHERE id=?').get(receipt.board_id) as { root_doc_id: string; content_doc_id: string; revision: number } | undefined;
@@ -92,7 +111,7 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
     }
     const count = (table: string) => (database!.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
     if (count('board_documents') !== documents) throw new Error('Unbound document');
-    return { databaseVersion, epoch, counts: { boards: count('boards'), documents, images: count('board_blobs'), grants: count('board_grants'), pendingGrants: count('pending_grants'), members: count('members'), receipts: count('operations'), stagedImports: count('import_staging'), stagedImages: count('import_staging_blobs'), thumbnails: count('board_thumbnails'), ...(databaseVersion >= 10 ? { documentReceipts: count('document_receipts') } : {}), ...(databaseVersion >= 11 ? { historyProperties: count('document_action_properties') } : {}) } };
+    return { databaseVersion, epoch, counts: { boards: count('boards'), documents, images: count('board_blobs'), grants: count('board_grants'), pendingGrants: count('pending_grants'), members: count('members'), receipts: count('operations'), stagedImports: count('import_staging'), stagedImages: count('import_staging_blobs'), thumbnails: count('board_thumbnails'), ...(databaseVersion >= 10 ? { documentReceipts: count('document_receipts') } : {}), ...(databaseVersion >= 11 ? { historyProperties: count('document_action_properties') } : {}), ...(databaseVersion >= 12 ? Object.fromEntries(commentTables.map(table => [table, count(table)])) : {}) } };
   } catch { throw new Error('Backup database validation failed'); }
   finally { database?.close(); }
 }

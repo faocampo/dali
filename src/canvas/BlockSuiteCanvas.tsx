@@ -1,4 +1,5 @@
 import { createPreviewScheduler } from './preview-scheduler';
+import { CommentsPanel } from './comments/CommentsPanel';
 import { beforeManualCanvasNavigation, onPresentationManualNavigation, startFollowing, stopFollowing } from './account/follow';
 import { installPresentation, getPresentation, subscribePresentation } from './account/presentation';
 import { PresentationControls } from '../header/PresentationControls';
@@ -44,6 +45,7 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
   // successful mount, so the control is rendered from it rather than always.
   const [host, setHost] = useState<EditorHost | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   // Bumping this re-runs the effect, which asks for a fresh runtime. The failed
   // runtime promise is not cached, so a retry genuinely re-attempts startup.
   const [attempt, setAttempt] = useState(0);
@@ -172,9 +174,10 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
       {host && writable && <ConnectorQuickAdd host={host} />}
       {host && <FrameBorderOverlay host={host} />}
       {host && <CanvasMeasurements host={host} />}
-      {host && writable && <MindMapInspector host={host} />}
+      {host && writable && !commentsOpen && <MindMapInspector host={host} />}
       {host && writable && <ObjectContextMenu host={host} />}
-      {host && writable && (layersOpen
+      {host && <CommentsPanel host={host} runtime={runtime} onOpenChange={setCommentsOpen} />}
+      {host && writable && !commentsOpen && (layersOpen
         ? <LayersInspector host={host} onClose={() => setLayersOpen(false)} />
         : <SelectionInspector host={host} />)}
     </div>
