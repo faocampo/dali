@@ -55,10 +55,17 @@ for (const scenario of ['lost response and newer draft', 'storage failure and ex
       await page.reload(); await expect(page.locator('affine-edgeless-root')).toBeVisible(); await selectShape(page, shape!); await composer.fill('Synthetic offline private draft');
       await expect(page.getByText('Saved on this device', { exact: true })).toBeVisible();
       await context.setOffline(true); await expect(page.getByRole('button', { name: 'Send comment', exact: true })).toBeDisabled();
-      await context.setOffline(false); await expect(page.getByRole('button', { name: 'Send comment', exact: true })).toBeEnabled(); expect(mutations).toBe(0);
+      await context.setOffline(false); await page.getByRole('button', { name: 'Reconnect', exact: true }).click(); await expect(page.getByRole('button', { name: 'Send comment', exact: true })).toBeEnabled(); expect(mutations).toBe(0);
       await expect(composer).toHaveValue('Synthetic offline private draft'); await page.getByRole('button', { name: 'Close comments', exact: true }).click();
       await page.reload(); await expect(page.locator('affine-edgeless-root')).toBeVisible(); await selectShape(page, shape!); await expect(composer).toHaveValue('Synthetic offline private draft'); expect(mutations).toBe(0);
       await page.getByRole('button', { name: 'Send comment', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveText('Synthetic offline private draft'); expect(mutations).toBe(1);
     }
-  } finally { release(); await identities.close(); database.close(); await service.close(); }
+  } finally {
+    release();
+    // Fault injection deliberately produces these exact Chromium network diagnostics.
+    const expected = scenario === 'lost response and newer draft' ? 'owner: Failed to load resource: net::ERR_FAILED' : 'owner: Failed to load resource: net::ERR_INTERNET_DISCONNECTED';
+    expect(identities.runtimeErrors.every(error => error === expected), 'only injected network failures are allowed').toBe(true);
+    identities.runtimeErrors.length = 0;
+    await identities.close(); database.close(); await service.close();
+  }
 });

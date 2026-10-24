@@ -1,22 +1,122 @@
-import type { CommentScope, CommentOperation, CommentReceipt, CommentMessage, CommentDraft, CommentAction } from './types';
-import type { CommentStorage } from './storage';
+import { commentDigest, type CommentScope, type CommentOperation, type CommentReceipt, type CommentMessage, type CommentDraft, type CommentAction } from './types';
+import { COMMENT_STORAGE_ERROR, type CommentStorage } from './storage';
 export type CommentHistory = { messages: CommentMessage[]; nextCursor: string | null; thread?: unknown; revision?: number };
-export type CommentTransport = { history(scope: CommentScope, cursor?: string): Promise<CommentHistory>; submit(operation: CommentOperation): Promise<CommentReceipt>; check(operation: CommentOperation): Promise<CommentReceipt> };
+export type CommentTransport = { history(scope: CommentScope, cursor?: string): Promise<CommentHistory>; submit(operation: CommentOperation): Promise<CommentReceipt>; check(operation: CommentOperation, mode?: 'cancel'): Promise<CommentReceipt> };
 export type CommentControllerOptions = { storage: CommentStorage; transport: CommentTransport; authority(scope: CommentScope, write?: boolean): boolean; connected(): boolean; epoch(): string; transportTabId(): string; tabId: string };
-export type CommentState = { scope?: CommentScope; draft: string; draftVersion: number; saved: boolean; savedTabs: CommentDraft[]; loaded: boolean; loading: boolean; messages: CommentMessage[]; nextCursor: string | null; status: 'draft' | 'submitting' | 'acknowledged' | 'rejected' | 'unknown'; pending?: CommentOperation; error?: string; notice?: string };
-export const emptyCommentState = (): CommentState => ({ draft: '', draftVersion: 0, saved: false, savedTabs: [], loaded: false, loading: false, messages: [], nextCursor: null, status: 'draft' });
+export type CommentState = { hidden?: boolean; scope?: CommentScope; draft: string; draftVersion: number; saved: boolean; savedTabs: CommentDraft[]; restored: boolean; loaded: boolean; loading: boolean; messages: CommentMessage[]; nextCursor: string | null; status: 'draft' | 'submitting' | 'acknowledged' | 'rejected' | 'unknown'; pending?: CommentOperation; error?: string; notice?: string };
+export const emptyCommentState = (): CommentState => ({ draft: '', draftVersion: 0, saved: false, savedTabs: [], restored: false, loaded: false, loading: false, messages: [], nextCursor: null, status: 'draft' });
 export class CommentAccessError extends Error {}
-// Loadable contract scaffold for behavioral RED evidence.
+/** Every async result is fenced to the selected authorized scope; publication is explicit. */
 export class CommentController {
   private state = emptyCommentState();
+  private listeners = new Set<() => void>();
+  private generation = 0;
+  private disposed = false;
+  private scope?: CommentScope;
   constructor(readonly options: CommentControllerOptions) {}
   getState = () => this.state;
-  subscribe = (_listener: () => void) => () => {};
-  async selectEntity(scope: CommentScope): Promise<void> { this.state = { ...emptyCommentState(), scope }; }
-  async setDraft(text: string): Promise<void> { this.state = { ...this.state, draft: text, draftVersion: this.state.draftVersion + 1 }; }
-  async send(_action: CommentAction = 'send', _payload?: Partial<Pick<CommentOperation, 'body' | 'expectedVersion' | 'messageId'>>): Promise<void> {}
-  async checkOperation(): Promise<void> {}
-  async loadMore(): Promise<void> {}
-  refreshAuthority(): void {}
-  dispose(): void {}
+  subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
+  private publish(change: Partial<CommentState>) { this.state = { ...this.state, ...change }; for (const listener of this.listeners) listener(); }
+  private hide() { this.state = { ...emptyCommentState(), hidden: true }; for (const listener of this.listeners) listener(); }
+  private current(generation: number, write = false) {
+    if (this.disposed || generation !== this.generation || !this.scope) return false;
+    if (!this.options.authority(this.scope)) { this.hide(); return false; }
+    return !write || this.options.authority(this.scope, true);
+  }
+  async selectEntity(scope: CommentScope): Promise<void> {
+    if (this.disposed) return;
+    if (JSON.stringify(scope) === JSON.stringify(this.state.scope)) return;
+    const generation = ++this.generation; this.scope = { ...scope }; this.state = { ...emptyCommentState(), scope: { ...scope } };
+    if (!this.current(generation)) return;
+    this.publish({ loading: true });
+    const restore = async () => {
+      try {
+        const [drafts, submissions] = await Promise.all([this.options.storage.readDrafts(scope), this.options.storage.readSubmissions(scope)]);
+        if (!this.current(generation)) return;
+        const own = drafts.find(draft => draft.tabId === this.options.tabId);
+        const pending = submissions[0];
+        this.publish({ restored: true, ...(own && this.state.draftVersion === 0 ? { draft: own.text, draftVersion: own.version, saved: true } : {}), savedTabs: drafts.filter(draft => draft.tabId !== this.options.tabId && draft.text),
+          ...(pending ? { pending, status: 'unknown', notice: 'Checking whether your comment was sent. Choose Check again before retrying.' } : {}) });
+      } catch { if (this.current(generation)) this.publish({ error: COMMENT_STORAGE_ERROR }); }
+    };
+    await Promise.all([restore(), this.loadHistory(generation)]);
+  }
+  private async loadHistory(generation: number, more = false) {
+    if (!this.scope || !this.current(generation)) return;
+    const scope = this.scope; const cursor = more ? this.state.nextCursor ?? undefined : undefined;
+    this.publish({ loading: true });
+    try {
+      const history = await this.options.transport.history(scope, cursor);
+      if (!Array.isArray(history.messages)) throw new Error('Invalid history');
+      if (!this.current(generation)) return;
+      const messages = more ? [...this.state.messages, ...history.messages.filter(row => !this.state.messages.some(existing => existing.id === row.id))] : history.messages;
+      this.publish({ messages, nextCursor: history.nextCursor, loaded: true, loading: false });
+    } catch (error) {
+      if (error instanceof CommentAccessError) { if (generation === this.generation) this.hide(); return; }
+      if (this.current(generation)) this.publish({ loading: false, error: 'Comments could not be loaded. Try again.' });
+    }
+  }
+  async loadMore() { if (!this.state.loading) await this.loadHistory(this.generation, this.state.loaded); }
+  async setDraft(text: string): Promise<void> {
+    const generation = this.generation; if (!this.current(generation) || !this.scope) return;
+    const version = this.state.draftVersion + 1; const scope = this.scope;
+    this.publish({ draft: text, draftVersion: version, saved: false, error: undefined });
+    try {
+      await this.options.storage.writeDraft(scope, { text, version, tabId: this.options.tabId });
+      if (this.current(generation) && this.state.draftVersion === version) this.publish({ saved: true });
+    } catch { if (this.current(generation) && this.state.draftVersion === version) this.publish({ saved: false, error: COMMENT_STORAGE_ERROR }); }
+  }
+  async send(action: CommentAction = 'send', payload?: Partial<Pick<CommentOperation, 'body' | 'expectedVersion' | 'messageId'>>): Promise<void> {
+    const generation = this.generation;
+    if (!this.current(generation, true) || !this.scope || !this.options.connected() || !this.state.restored || this.state.pending || this.state.status === 'submitting') return;
+    const body = payload?.body ?? this.state.draft;
+    if ((['send', 'edit'].includes(action) && !body.trim()) || new TextEncoder().encode(body).length > 16384) { this.publish({ error: 'Comments must be 16,384 UTF-8 bytes or fewer.' }); return; }
+    const input = { scope: { ...this.scope }, operationId: crypto.randomUUID(), tabId: this.options.transportTabId(), epoch: this.options.epoch(), action, body, expectedVersion: payload?.expectedVersion ?? null, ...(payload?.messageId ? { messageId: payload.messageId } : {}), draftVersion: this.state.draftVersion, draftTabId: this.options.tabId };
+    this.publish({ status: 'submitting', notice: 'Sending…', error: undefined });
+    let operation: CommentOperation;
+    try { operation = { ...input, digest: await commentDigest(input) }; await this.options.storage.writeSubmission(operation); }
+    catch { if (this.current(generation)) this.publish({ status: 'draft', notice: undefined, error: COMMENT_STORAGE_ERROR }); return; }
+    if (!this.current(generation)) return;
+    this.publish({ pending: operation });
+    if (!this.current(generation, true) || !this.options.connected() || operation.epoch !== this.options.epoch()) { this.unknown(generation); return; }
+    try { await this.accept(operation, await this.options.transport.submit(operation), generation); }
+    catch (error) { if (error instanceof CommentAccessError) { if (generation === this.generation) this.hide(); } else this.unknown(generation); }
+  }
+  private unknown(generation: number) { if (this.current(generation)) this.publish({ status: 'unknown', notice: 'Checking whether your comment was sent. Choose Check again before retrying.' }); }
+  private async accept(operation: CommentOperation, receipt: CommentReceipt, generation: number) {
+    if (!this.current(generation)) return;
+    if (!['acknowledged', 'rejected'].includes(receipt.status)) { this.unknown(generation); return; }
+    const result = receipt.result;
+    if (!result || result.operationId !== operation.operationId || (receipt.status === 'acknowledged' && (result.acknowledged !== true || (operation.action === 'send' && typeof result.message?.id !== 'string'))) || (receipt.status === 'rejected' && result.rejected !== true)) { this.unknown(generation); return; }
+    const matchesDraft = this.state.draftVersion === operation.draftVersion && this.state.draft === operation.body && (operation.draftTabId ?? operation.tabId) === this.options.tabId;
+    let recovered: CommentDraft | undefined;
+    try {
+      if (receipt.status === 'rejected' && !matchesDraft) {
+        recovered = { text: operation.body, version: 1, tabId: 'rejected:' + operation.operationId };
+        await this.options.storage.writeDraft(operation.scope, recovered);
+      }
+      await this.options.storage.reconcileSubmission(operation, receipt);
+    } catch { if (this.current(generation)) { this.unknown(generation); this.publish({ error: COMMENT_STORAGE_ERROR }); } return; }
+    if (!this.current(generation)) return;
+    // Re-evaluate after the storage transaction: typing can advance while it completes.
+    const remaining = await this.options.storage.readSubmissions(operation.scope).catch(() => []);
+    if (!this.current(generation)) return;
+    const clear = receipt.status === 'acknowledged' && this.state.draftVersion === operation.draftVersion && this.state.draft === operation.body && (operation.draftTabId ?? operation.tabId) === this.options.tabId;
+    this.publish({ pending: remaining[0], status: remaining.length ? 'unknown' : receipt.status === 'acknowledged' ? 'acknowledged' : 'rejected', ...(clear ? { draft: '', saved: false } : {}),
+      messages: receipt.status === 'acknowledged' && result.message ? [...this.state.messages.filter(row => row.id !== result.message!.id), result.message].sort((a, b) => a.sequence - b.sequence) : this.state.messages,
+      ...(recovered ? { savedTabs: [...this.state.savedTabs, recovered] } : {}), error: receipt.status === 'rejected' ? 'Your comment could not be sent. Your draft is ready to try again.' : undefined,
+      notice: remaining.length ? 'Checking whether your comment was sent. Choose Check again before retrying.' : receipt.status === 'acknowledged' ? 'Comment sent' : undefined });
+  }
+  async checkOperation(mode?: 'cancel'): Promise<void> {
+    const generation = this.generation; const operation = this.state.pending;
+    if (!operation || !this.current(generation) || !this.options.connected() || this.state.status === 'submitting') return;
+    this.publish({ status: 'submitting', notice: 'Checking whether your comment was sent' });
+    try { await this.accept(operation, await (mode ? this.options.transport.check(operation, mode) : this.options.transport.check(operation)), generation); }
+    catch (error) { if (error instanceof CommentAccessError) { if (generation === this.generation) this.hide(); } else this.unknown(generation); }
+  }
+  refreshAuthority() {
+    if (!this.current(this.generation)) return;
+    if (!this.state.pending && this.state.draft && this.options.connected() && this.options.authority(this.scope!, true)) this.publish({ notice: `Draft ready. Review it and choose ${this.state.messages.length ? 'Send reply' : 'Send comment'}.` });
+  }
+  dispose() { this.disposed = true; this.generation++; this.scope = undefined; this.hide(); this.listeners.clear(); }
 }

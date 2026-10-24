@@ -30,8 +30,10 @@ export function subscribeCommentInvalidation(listener: () => void) {
   channel.onmessage = event => { if (event.data?.type === 'changed' && Object.keys(event.data).length === 1) listener(); };
   return () => channel.close();
 }
+let currentTab: string | undefined;
 export function commentTabId(): string {
-  try { const key = 'dali-comments-tab'; let tab = sessionStorage.getItem(key); if (!tab || (window.opener && (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'navigate')) { tab = crypto.randomUUID(); sessionStorage.setItem(key, tab); } return tab; } catch { return crypto.randomUUID(); }
+  if (currentTab) return currentTab;
+  try { const key = 'dali-comments-tab'; let tab = sessionStorage.getItem(key); if (!tab || (window.opener && (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'navigate')) { tab = crypto.randomUUID(); sessionStorage.setItem(key, tab); } return currentTab = tab; } catch { return currentTab = crypto.randomUUID(); }
 }
 /** Authorization is checked by the caller before loading; every durable key retains account and entity scope. */
 export class CommentStorage {

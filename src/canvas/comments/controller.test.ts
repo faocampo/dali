@@ -49,3 +49,9 @@ for (const action of ['send', 'edit', 'delete', 'resolve', 'reopen'] as const) i
   f.transport.check = vi.fn(async (op: CommentOperation) => ({ status: 'rejected' as const, result: { rejected: true, operationId: op.operationId, code: 'COMMENT_CANCELLED' } }));
   await f.controller.checkOperation(); expect(f.controller.getState()).toMatchObject({ draft: 'Original', status: 'rejected' as const }); expect(f.controller.getState().pending).toBeUndefined(); expect(f.transport.submit).toHaveBeenCalledTimes(1);
 });
+
+it('@07-03-03 typing during final receipt storage read cannot be cleared by older acknowledgment', async () => {
+  const f = setup(); await f.controller.selectEntity(scope); await f.controller.setDraft('Original');
+  f.storage.readSubmissions.mockImplementationOnce(async () => { await f.controller.setDraft('Typed during reconciliation'); return []; });
+  await f.controller.send(); expect(f.controller.getState()).toMatchObject({ draft: 'Typed during reconciliation', status: 'acknowledged' });
+});

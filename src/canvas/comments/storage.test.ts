@@ -76,3 +76,21 @@ it('@07-03-01 acknowledgment atomically clears only exact draft version and unkn
   await store.reconcileSubmission(op, { status: 'acknowledged', result: { acknowledged: true, operationId: op.operationId } });
   expect(await store.readDraft(scope, draft.tabId)).toBeUndefined(); expect(await store.readSubmissions(scope)).toEqual([]);
 });
+
+it('@07-03-01 request success cannot acknowledge durability before transaction completion', async () => {
+  let tx: any; let read: any; const close = vi.fn();
+  const db = { close, transaction: (_names: string[], _mode: string, options: { durability: string }) => {
+    expect(options.durability).toBe('strict');
+    tx = { objectStore: () => ({ get: () => { read = { result: undefined }; return read; }, put: vi.fn() }), abort: vi.fn() }; return tx;
+  } };
+  vi.stubGlobal('indexedDB', { open: () => { const request: any = { result: db }; queueMicrotask(() => request.onsuccess()); return request; } });
+  let settled = false; const writing = new CommentStorage().writeDraft(scope, draft).then(() => { settled = true; });
+  await vi.waitFor(() => expect(read).toBeDefined()); read.onsuccess(); await Promise.resolve(); expect(settled).toBe(false);
+  tx.oncomplete(); await writing; expect(settled).toBe(true); expect(close).toHaveBeenCalledTimes(1);
+});
+it('@07-03-01 blocked opening rejects and closes any late connection', async () => {
+  let request: any; const close = vi.fn();
+  vi.stubGlobal('indexedDB', { open: () => { request = { result: { close } }; queueMicrotask(() => request.onblocked()); return request; } });
+  await expect(new CommentStorage().readDrafts(scope)).rejects.toThrow('Your draft could not be saved');
+  request.onsuccess(); expect(close).toHaveBeenCalledTimes(1); request.result.onversionchange(); expect(close).toHaveBeenCalledTimes(2);
+});
