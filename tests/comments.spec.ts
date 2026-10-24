@@ -163,3 +163,26 @@ test('@07-04-02 native resolve filter reopen and partial paged history preserve 
   expect(database.prepare('SELECT count(*) AS n FROM comment_threads').get()).toEqual({ n: 1 }); await expect(page.getByTestId('comment-message').first()).toHaveText(body);
  } finally { await identities.close(); database.close(); await service.close(); }
 });
+
+
+test('@07-05-01 two accounts receive comment-only changes and revoke fences delayed history', async ({ browser, baseURL }) => {
+ const service = await createDurabilityService(baseURL!); const database = openDatabase(service.databasePath); const identities = await createIdentityContexts(browser, service.origin); let release = () => {};
+ try {
+  const accounts: Record<string, string> = {}; for (const role of ['owner','editor'] as const) accounts[role] = (await (await identities.contexts[role].request.get('/api/session')).json()).accountId;
+  const headers = { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': accounts.owner!, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(database) };
+  const board = await (await identities.contexts.owner.request.post('/api/boards', { headers, data: { operationId: randomUUID(), title: 'Synthetic live comments' } })).json();
+  database.prepare("INSERT INTO board_grants(board_id,member_id,role) VALUES(?,?,'editor')").run(board.summary.id, accounts.editor!);
+  const owner = identities.contexts.owner.pages()[0]!; const editor = identities.contexts.editor.pages()[0]!; const [shape] = await seedCollaborationShapes(owner, database, board.summary.id);
+  for (const page of [owner,editor]) { await page.goto(`/?board=${board.summary.id}`); await expect(page.locator('affine-edgeless-root')).toBeVisible(); await selectShape(page, shape!); }
+  const revision = database.prepare('SELECT revision FROM boards WHERE id=?').get(board.summary.id);
+  await owner.getByRole('textbox', { name: 'Write a comment', exact: true }).fill('Live owner message'); await owner.getByRole('button', { name: 'Send comment', exact: true }).click(); await expect(editor.getByTestId('comment-message')).toHaveText('Live owner message');
+  await editor.getByRole('textbox', { name: 'Write a reply', exact: true }).fill('Live editor reply'); await editor.getByRole('button', { name: 'Send reply', exact: true }).click(); await expect(owner.getByTestId('comment-message')).toHaveText(['Live owner message','Live editor reply']); expect(database.prepare('SELECT revision FROM boards WHERE id=?').get(board.summary.id)).toEqual(revision);
+  database.prepare("UPDATE board_grants SET role='viewer' WHERE board_id=? AND member_id=?").run(board.summary.id, accounts.editor!);
+  await expect(editor.getByRole('textbox', { name: /^Write a/ })).toHaveCount(0); await selectShape(editor, shape!); await expect(editor.getByTestId('comment-message')).toHaveText(['Live owner message','Live editor reply']);
+  let held = false; const barrier = new Promise<void>(resolve => { release = resolve; });
+  await editor.route(`**/comments/${shape}?**`, async route => { const response = await route.fetch(); held = true; await barrier; await route.fulfill({ response }); });
+  await owner.getByRole('textbox', { name: 'Write a reply', exact: true }).fill('Protected delayed reply'); await owner.getByRole('button', { name: 'Send reply', exact: true }).click(); await expect.poll(() => held).toBe(true);
+  database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(board.summary.id, accounts.editor!);
+  await expect(editor.getByRole('complementary', { name: 'Comments', exact: true })).toHaveCount(0); release(); await expect(editor.getByText('Protected delayed reply', { exact: true })).toHaveCount(0); await expect(editor.getByRole('textbox', { name: /^Write a/ })).toHaveCount(0);
+ } finally { release(); await identities.close(); database.close(); await service.close(); }
+});

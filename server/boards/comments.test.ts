@@ -168,3 +168,31 @@ it('@07-04-02 lifecycle backup rejects forged thread version state scope and rev
  database.prepare('UPDATE comment_receipts SET result_json=? WHERE operation_id=?').run(JSON.stringify(result), operation.operationId);
  expect((await publishBackup(options())).manifest.counts.comment_threads).toBe(1);
 });
+
+it('@07-05-01 independent comment cursor wakes held poll without native document bytes', async () => {
+ const value = await intent(); const base = `/api/boards/${board.summary.id}/live`;
+ const connected = (await app.inject({ method: 'POST', url: base + '/connect', headers: headers('viewer'), payload: { tabId: 'synthetic-reader' } })).json();
+ expect(connected.commentRevision).toBe(0); expect(connected.commentThreads).toEqual([]);
+ const held = app.inject({ method: 'POST', url: base + '/poll', headers: headers('viewer'), payload: { connectionId: connected.connectionId, epoch: connected.epoch, revision: connected.revision, commentRevision: 0, waitMs: 1000 } }).then(response => response);
+ const sent = (await send(value)).json(); const delivery = (await held).json();
+ expect(delivery.commentRevision).toBe(1); expect(delivery.revision).toBe(connected.revision); expect(delivery.root).toBeUndefined(); expect(delivery.content).toBeUndefined();
+ expect(delivery.commentThreads).toEqual([{ id: sent.threadId, docId: board.contentDocId, entityId: 'synthetic-image', version: 1, resolved: 0 }]);
+ expect(JSON.stringify(delivery.commentThreads)).not.toContain('Synthetic exact intent');
+});
+it('@07-05-01 held poll revocation delivers no comment metadata or history', async () => {
+ const value = await intent(); await send(value); const base = `/api/boards/${board.summary.id}/live`;
+ const connected = (await app.inject({ method: 'POST', url: base + '/connect', headers: headers('viewer'), payload: { tabId: 'synthetic-revoked' } })).json();
+ const pending = app.inject({ method: 'POST', url: base + '/poll', headers: headers('viewer'), payload: { connectionId: connected.connectionId, epoch: connected.epoch, revision: connected.revision, commentRevision: connected.commentRevision, waitMs: 1000 } }).then(response => response);
+ await new Promise(resolve => setTimeout(resolve, 20));
+ database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(board.summary.id, actors.viewer!.accountId);
+ const denied = await pending; expect(denied.statusCode).toBe(404); expect(denied.json().commentThreads).toBeUndefined();
+});
+it('@07-05-01 initial comment summaries are bounded and missing cursors request a current snapshot', async () => {
+ const value = await intent(); await send(value);
+ for (let index = 0; index < 110; index++) database.prepare('INSERT INTO comment_threads(id,board_id,doc_id,entity_id,created_at) VALUES(?,?,?,?,?)').run(randomUUID(), board.summary.id, board.contentDocId, `synthetic-${index}`, 1);
+ const base = `/api/boards/${board.summary.id}/live`;
+ const connected = (await app.inject({ method: 'POST', url: base + '/connect', headers: headers(), payload: { tabId: 'bounded-reader' } })).json();
+ expect(connected.commentThreads).toHaveLength(100); expect(connected.commentReset).toBe(true);
+ const delivery = (await app.inject({ method: 'POST', url: base + '/poll', headers: headers(), payload: { connectionId: connected.connectionId, epoch: connected.epoch, revision: connected.revision, waitMs: 0 } })).json();
+ expect(delivery.commentRevision).toBe(1); expect(delivery.commentThreads).toHaveLength(100); expect(delivery.content).toBeUndefined();
+});
