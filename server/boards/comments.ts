@@ -13,10 +13,10 @@ import type { CollaborationBroker } from './reservations.js';
 export const COMMENT_LIMITS = { bodyBytes: 16_384, page: 100, companionBytes: 8 * 1024 * 1024, companionMessages: 10_000 };
 export const COMMENT_RECOVERY_VERSION = 1;
 const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;
-export type CommentMessage = { id: string; threadId: string; sequence: number; body: string; version: number; deleted: boolean; author: { name: string }; createdAt: number };
-type MessageRow = { id: string; thread_id: string; sequence: number; body: string; version: number; tombstone: number; origin_author_json: string; created_at: number };
+export type CommentMessage = { id: string; threadId: string; sequence: number; body: string; version: number; deleted: boolean; author: { name: string }; createdAt: number; editedAt?: number; trustedAuthorId?: string | null };
+type MessageRow = { id: string; thread_id: string; sequence: number; body: string; version: number; tombstone: number; origin_author_json: string; created_at: number; updated_at?: number; trusted_author_id?: string | null };
 const message = (row: MessageRow): CommentMessage => ({ id: row.id, threadId: row.thread_id, sequence: row.sequence, body: row.body,
-  version: row.version, deleted: row.tombstone === 1, author: JSON.parse(row.origin_author_json), createdAt: row.created_at });
+  version: row.version, deleted: row.tombstone === 1, author: JSON.parse(row.origin_author_json), createdAt: row.created_at, trustedAuthorId: row.trusted_author_id ?? null, ...(row.version > 1 && !row.tombstone ? { editedAt: row.updated_at } : {}) });
 
 /** Migration identity is fixed once persisted; later changes require an additive migration. */
 export function migrateComments(database: AccountDatabase) {
@@ -153,13 +153,30 @@ export function registerCommentRoutes(app: FastifyInstance, config: AuthConfig, 
       const old = database.prepare('SELECT digest,result_json FROM comment_receipts WHERE board_id=? AND account_id=? AND tab_id=? AND operation_id=? AND epoch=?')
         .get(boardId, accountId, tabId, operationId, epoch) as { digest: string; result_json: string } | undefined;
       if (old) return old.digest === digest ? JSON.parse(old.result_json) : reply.code(409).send({ code: 'OPERATION_CONFLICT' });
-      if (action !== 'send') return reply.code(400).send({ code: 'UNSUPPORTED_COMMENT_ACTION' });
+      if (!['send', 'edit', 'delete'].includes(action as string)) return reply.code(400).send({ code: 'UNSUPPORTED_COMMENT_ACTION' });
       const required = targets(database, board, docId as string, entityId);
       if (!required?.length) return reply.code(404).send({ code: 'COMMENT_ANCHOR_UNAVAILABLE' });
       const connection = broker.find(connectionId as string, boardId, accountId);
       if (!connection || connection.tabId !== tabId || !broker.owns(connection, reservationToken as string, required)) return reply.code(409).send({ code: 'RESERVATION_REQUIRED' });
       let thread = database.prepare('SELECT id,version,resolved FROM comment_threads WHERE board_id=? AND doc_id=? AND entity_id=?').get(boardId, docId, entityId) as { id: string; version: number; resolved: number } | undefined;
-      if (thread?.resolved || (expectedVersion !== null && expectedVersion !== thread?.version)) return reply.code(409).send({ code: 'COMMENT_VERSION_CONFLICT' });
+      const saveReceipt = (result: object) => {
+        database.prepare('INSERT INTO comment_receipts(board_id,account_id,tab_id,operation_id,epoch,doc_id,entity_id,digest,result_json) VALUES(?,?,?,?,?,?,?,?,?)').run(boardId, accountId, tabId, operationId, epoch, docId, entityId, digest, JSON.stringify(result)); return result;
+      };
+      const reject = (code: string) => saveReceipt({ acknowledged: false, rejected: true, code, operationId });
+      if (action !== 'send') {
+        const row = thread && id(input.messageId) ? database.prepare('SELECT * FROM comment_messages WHERE id=? AND thread_id=?').get(input.messageId, thread.id) as MessageRow | undefined : undefined;
+        if (!row) return reject('COMMENT_MESSAGE_UNAVAILABLE');
+        if (row.trusted_author_id !== accountId && !(action === 'delete' && board.role === 'owner')) return reject('COMMENT_AUTHOR_REQUIRED');
+        if (row.version !== expectedVersion || row.tombstone) return reject('COMMENT_VERSION_CONFLICT');
+        const timestamp = now();
+        database.prepare('UPDATE comment_messages SET body=?,version=version+1,tombstone=?,updated_at=? WHERE id=?').run(action === 'delete' ? '' : body, action === 'delete' ? 1 : 0, timestamp, row.id);
+        database.prepare('UPDATE comment_threads SET version=version+1 WHERE id=?').run(thread!.id);
+        database.prepare('UPDATE comment_revisions SET revision=revision+1 WHERE board_id=?').run(boardId);
+        const revision = (database.prepare('SELECT revision FROM comment_revisions WHERE board_id=?').get(boardId) as { revision: number }).revision;
+        const updated = database.prepare('SELECT * FROM comment_messages WHERE id=?').get(row.id) as MessageRow;
+        return saveReceipt({ acknowledged: true, operationId, threadId: thread!.id, message: message(updated), revision });
+      }
+      if (thread?.resolved || (expectedVersion !== null && expectedVersion !== thread?.version)) return reject('COMMENT_VERSION_CONFLICT');
       const timestamp = now();
       if (!thread) {
         thread = { id: randomUUID(), version: 1, resolved: 0 };
@@ -167,7 +184,7 @@ export function registerCommentRoutes(app: FastifyInstance, config: AuthConfig, 
       }
       const sequence = (database.prepare('SELECT coalesce(max(sequence),0)+1 AS n FROM comment_messages WHERE thread_id=?').get(thread.id) as { n: number }).n;
       const author = database.prepare('SELECT display_name FROM members WHERE id=?').get(accountId) as { display_name: string };
-      const row: MessageRow = { id: randomUUID(), thread_id: thread.id, sequence, body, version: 1, tombstone: 0, origin_author_json: JSON.stringify({ name: author.display_name }), created_at: timestamp };
+      const row: MessageRow = { id: randomUUID(), thread_id: thread.id, sequence, body, version: 1, tombstone: 0, origin_author_json: JSON.stringify({ name: author.display_name }), created_at: timestamp, updated_at: timestamp, trusted_author_id: accountId };
       database.prepare('INSERT INTO comment_messages(id,thread_id,sequence,body,origin_author_json,trusted_author_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)')
         .run(row.id, thread.id, sequence, body, row.origin_author_json, accountId, timestamp, timestamp);
       database.prepare('INSERT INTO comment_revisions(board_id,revision) VALUES(?,1) ON CONFLICT(board_id) DO UPDATE SET revision=revision+1').run(boardId);

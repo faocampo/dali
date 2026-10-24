@@ -71,7 +71,7 @@ export class CommentStorage {
         if (!read.result || read.result.operation.digest !== operation.digest) { tx.abort(); return; }
         submissions.delete(operationKey(operation));
         const drafts = tx.objectStore('drafts'); const key = draftKey(operation.scope, operation.draftTabId ?? operation.tabId); const draft = drafts.get(key);
-        draft.onsuccess = () => { if (receipt.status === 'acknowledged' && draft.result?.draft.version === operation.draftVersion && draft.result.draft.text === operation.body) drafts.delete(key); done(undefined); };
+        draft.onsuccess = () => { if (receipt.status === 'acknowledged' && operation.action === 'send' && draft.result?.draft.version === operation.draftVersion && draft.result.draft.text === operation.body) drafts.delete(key); done(undefined); };
       };
     });
   }

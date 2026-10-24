@@ -77,7 +77,7 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
         if (![row.board_id, row.account_id, row.tab_id, row.operation_id, row.epoch, row.doc_id, row.entity_id].every(value => bounded(value, 256)) || !/^[a-f0-9]{64}$/.test(row.digest) || result?.operationId !== row.operation_id) throw new Error('Invalid comment receipt');
         if (result.rejected === true) {
           const board = database.prepare('SELECT content_doc_id FROM boards WHERE id=?').get(row.board_id) as { content_doc_id: string } | undefined;
-          if (result.acknowledged !== false || result.code !== 'COMMENT_CANCELLED' || board?.content_doc_id !== row.doc_id || result.message !== undefined) throw new Error('Invalid rejected comment receipt');
+          if (result.acknowledged !== false || !['COMMENT_CANCELLED', 'COMMENT_MESSAGE_UNAVAILABLE', 'COMMENT_AUTHOR_REQUIRED', 'COMMENT_VERSION_CONFLICT'].includes(result.code) || board?.content_doc_id !== row.doc_id || result.message !== undefined) throw new Error('Invalid rejected comment receipt');
           continue;
         }
         if (result.acknowledged !== true || !bounded(result.message?.id, 256)) throw new Error('Invalid comment receipt');

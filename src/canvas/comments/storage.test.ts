@@ -94,3 +94,8 @@ it('@07-03-01 blocked opening rejects and closes any late connection', async () 
   await expect(new CommentStorage().readDrafts(scope)).rejects.toThrow('Your draft could not be saved');
   request.onsuccess(); expect(close).toHaveBeenCalledTimes(1); request.result.onversionchange(); expect(close).toHaveBeenCalledTimes(2);
 });
+
+it('@07-04-01 acknowledged edit preserves a coincidentally identical reply draft', async () => {
+ storage(); const store = new CommentStorage(); const op = { ...await operation(), action: 'edit' as const }; op.digest = await commentDigest(op); await store.writeDraft(scope, draft); await store.writeSubmission(op);
+ await store.reconcileSubmission(op, { status: 'acknowledged', result: { acknowledged: true, operationId: op.operationId } }); expect(await store.readDraft(scope, draft.tabId)).toEqual(draft);
+});

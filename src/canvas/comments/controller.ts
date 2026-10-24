@@ -72,7 +72,7 @@ export class CommentController {
     const body = payload?.body ?? this.state.draft;
     if ((['send', 'edit'].includes(action) && !body.trim()) || new TextEncoder().encode(body).length > 16384) { this.publish({ error: 'Comments must be 16,384 UTF-8 bytes or fewer.' }); return; }
     const input = { scope: { ...this.scope }, operationId: crypto.randomUUID(), tabId: this.options.transportTabId(), epoch: this.options.epoch(), action, body, expectedVersion: payload?.expectedVersion ?? null, ...(payload?.messageId ? { messageId: payload.messageId } : {}), draftVersion: this.state.draftVersion, draftTabId: this.options.tabId };
-    this.publish({ status: 'submitting', notice: 'Sending…', error: undefined });
+    this.publish({ status: 'submitting', notice: action === 'edit' ? 'Saving changes…' : action === 'delete' ? 'Deleting comment…' : 'Sending…', error: undefined });
     let operation: CommentOperation;
     try { operation = { ...input, digest: await commentDigest(input) }; await this.options.storage.writeSubmission(operation); }
     catch { if (this.current(generation)) this.publish({ status: 'draft', notice: undefined, error: COMMENT_STORAGE_ERROR }); return; }
@@ -91,7 +91,7 @@ export class CommentController {
     const matchesDraft = this.state.draftVersion === operation.draftVersion && this.state.draft === operation.body && (operation.draftTabId ?? operation.tabId) === this.options.tabId;
     let recovered: CommentDraft | undefined;
     try {
-      if (receipt.status === 'rejected' && !matchesDraft) {
+      if (receipt.status === 'rejected' && ['send', 'edit'].includes(operation.action) && !matchesDraft) {
         recovered = { text: operation.body, version: 1, tabId: 'rejected:' + operation.operationId };
         await this.options.storage.writeDraft(operation.scope, recovered);
       }
@@ -101,11 +101,13 @@ export class CommentController {
     // Re-evaluate after the storage transaction: typing can advance while it completes.
     const remaining = await this.options.storage.readSubmissions(operation.scope).catch(() => []);
     if (!this.current(generation)) return;
-    const clear = receipt.status === 'acknowledged' && this.state.draftVersion === operation.draftVersion && this.state.draft === operation.body && (operation.draftTabId ?? operation.tabId) === this.options.tabId;
+    const clear = receipt.status === 'acknowledged' && operation.action === 'send' && this.state.draftVersion === operation.draftVersion && this.state.draft === operation.body && (operation.draftTabId ?? operation.tabId) === this.options.tabId;
+    if (receipt.status === 'rejected') await this.loadHistory(generation);
+    if (!this.current(generation)) return;
     this.publish({ pending: remaining[0], status: remaining.length ? 'unknown' : receipt.status === 'acknowledged' ? 'acknowledged' : 'rejected', ...(clear ? { draft: '', saved: false } : {}),
       messages: receipt.status === 'acknowledged' && result.message ? [...this.state.messages.filter(row => row.id !== result.message!.id), result.message].sort((a, b) => a.sequence - b.sequence) : this.state.messages,
       ...(recovered ? { savedTabs: [...this.state.savedTabs, recovered] } : {}), error: receipt.status === 'rejected' ? 'Your comment could not be sent. Your draft is ready to try again.' : undefined,
-      notice: remaining.length ? 'Checking whether your comment was sent. Choose Check again before retrying.' : receipt.status === 'acknowledged' ? 'Comment sent' : undefined });
+      notice: remaining.length ? 'Checking whether your comment was sent. Choose Check again before retrying.' : receipt.status === 'acknowledged' ? operation.action === 'edit' ? 'Comment updated' : operation.action === 'delete' ? 'Comment deleted' : 'Comment sent' : undefined });
   }
   async checkOperation(mode?: 'cancel'): Promise<void> {
     const generation = this.generation; const operation = this.state.pending;

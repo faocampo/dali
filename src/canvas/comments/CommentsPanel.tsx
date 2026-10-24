@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { nativeReservationTargets } from '../../../server/boards/change-footprint';
@@ -20,6 +21,12 @@ function LinkedText({ text }: { text: string }) {
 }
 
 
+function DeleteCommentDialog({ busy, onKeep, onDelete }: { busy: boolean; onKeep(): void; onDelete(): void }) {
+ const dialog = useRef<HTMLDialogElement>(null); const keep = useRef<HTMLButtonElement>(null);
+ useEffect(() => { const element = dialog.current!; const previous = document.activeElement; element.showModal(); keep.current?.focus(); return () => { element.close(); if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); }; }, []);
+ return createPortal(<dialog ref={dialog} className="board-action-dialog" aria-label="Delete comment" onPointerDown={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); if (!busy) onKeep(); }}><h2>Delete comment</h2><p>Delete this comment? Replies stay in their original order.</p><button ref={keep} disabled={busy} onClick={onKeep}>Keep comment</button><button className="access-destructive" disabled={busy} onClick={onDelete}>Delete comment</button></dialog>, document.body);
+}
+
 /** The controller owns durable drafts and immutable submissions; opening only reads. */
 export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHost; runtime: CanvasRuntime; onOpenChange: (open: boolean) => void }) {
   useSyncExternalStore(subscribeAccessScope, getActiveAccessScope);
@@ -27,6 +34,7 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
   const connection = useSyncExternalStore(live?.subscribeConnection ?? (() => () => {}), () => live?.connectionState ?? 'disconnected');
   const [selection, setSelection] = useState<CanvasSelectionSummary | null>(null);
   const [open, setOpen] = useState(false);
+  const [actions, setActions] = useState<string>(); const [editing, setEditing] = useState<{ id: string; body: string; version: number }>(); const [deleting, setDeleting] = useState<{ id: string; version: number }>();
   const trigger = useRef<HTMLButtonElement>(null); const composer = useRef<HTMLTextAreaElement>(null);
   const selected = selection?.count === 1 ? selection.key : null;
   const readable = accessScopeCurrent(runtime.scope);
@@ -64,6 +72,9 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
   }, [host, runtime, live]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const current = state.scope?.entityId === selected ? state : emptyCommentState();
+  useEffect(() => { setActions(undefined); setEditing(undefined); setDeleting(undefined); }, [selected, readable]);
+  const busy = current.status === 'submitting' || !!current.pending;
+  const owner = getActiveAccessScope()?.role === 'owner';
   const close = () => { setOpen(false); onOpenChange(false); trigger.current?.focus(); };
   useEffect(() => {
     const gfx = host.std.get(GfxControllerIdentifier);
@@ -99,7 +110,10 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
         <div className="comments-history">
           {current.loading && <p role="status">Loading comments…</p>}
           {current.loaded && !current.messages.length && <><h3>No comments yet</h3><p>{writable ? 'Start a conversation about this object.' : 'Comments about this object will appear here.'}</p></>}
-          {current.messages.map(row => <article key={row.id} data-comment-id={row.id}><div className="comment-author">{row.author.name || 'Author unavailable'}</div><time dateTime={new Date(row.createdAt).toISOString()}>{new Date(row.createdAt).toLocaleString()}</time><p data-testid="comment-message"><LinkedText text={row.body} /></p></article>)}
+          <ol>{current.messages.map(row => <li key={row.id} data-comment-id={row.id}><article><div className="comment-author">{row.author?.name || 'Author unavailable'}</div><time dateTime={new Date(row.createdAt).toISOString()} title={new Date(row.createdAt).toLocaleString()}>{new Date(row.createdAt).toLocaleString()}</time>{row.editedAt && <span>Edited</span>}
+            {editing?.id === row.id ? <><label htmlFor="comment-edit">Edit comment</label><textarea id="comment-edit" value={editing.body} onChange={event => setEditing({ ...editing, body: event.target.value })} /><button disabled={busy || !editing.body.trim() || connection !== 'connected'} onClick={async () => { await controller.send('edit', { body: editing.body, messageId: row.id, expectedVersion: editing.version }); if (!controller.getState().pending) setEditing(undefined); }}>Save changes</button><button disabled={busy} onClick={() => setEditing(undefined)}>Cancel edit</button></> : <p data-testid="comment-message">{row.deleted ? 'Comment deleted' : <LinkedText text={row.body} />}</p>}
+            {writable && !row.deleted && (row.trustedAuthorId === runtime.scope.accountId || owner) && <><button aria-label="More actions" aria-expanded={actions === row.id} disabled={busy} onClick={() => setActions(actions === row.id ? undefined : row.id)}>More actions</button>{actions === row.id && <div>{row.trustedAuthorId === runtime.scope.accountId && <button onClick={() => { setEditing({ id: row.id, body: row.body, version: row.version }); setActions(undefined); }}>Edit comment</button>}<button onClick={() => { setDeleting({ id: row.id, version: row.version }); setActions(undefined); }}>Delete comment</button></div>}</>}
+          </article></li>)}</ol>
           {current.nextCursor && <button disabled={current.loading} onClick={() => void controller.loadMore()}>Load more comments</button>}
           {current.error && <p role="alert">{current.error}</p>}
           {!current.loaded && !current.loading && <button onClick={() => void controller.loadMore()}>Try again</button>}
@@ -119,5 +133,6 @@ export function CommentsPanel({ host, runtime, onOpenChange }: { host: EditorHos
         </footer>
       </>}
     </aside>}
+    {deleting && writable && <DeleteCommentDialog busy={busy} onKeep={() => setDeleting(undefined)} onDelete={async () => { await controller.send('delete', { body: '', messageId: deleting.id, expectedVersion: deleting.version }); setDeleting(undefined); }} />}
   </>;
 }

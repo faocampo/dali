@@ -1,7 +1,7 @@
 export type CommentScope = { accountId: string; boardId: string; docId: string; entityId: string; generation: number };
 export type CommentDraft = { text: string; version: number; tabId: string };
 export type CommentAction = 'send' | 'edit' | 'delete' | 'resolve' | 'reopen';
-export type CommentMessage = { id: string; threadId: string; sequence: number; body: string; version: number; deleted: boolean; author: { name: string }; trustedAuthorId?: string | null; createdAt: number };
+export type CommentMessage = { id: string; threadId: string; sequence: number; body: string; version: number; deleted: boolean; author: { name: string }; trustedAuthorId?: string | null; createdAt: number; editedAt?: number };
 export type CommentThread = { id: string; version: number; resolved: boolean | number; entityId?: string; messages?: CommentMessage[] };
 export type CommentOperation = { scope: CommentScope; tabId: string; operationId: string; epoch: string; action: CommentAction; body: string; expectedVersion: number | null; messageId?: string; digest: string; draftVersion: number; draftTabId?: string };
 export type CommentResult = { acknowledged?: boolean; rejected?: boolean; code?: string; operationId: string; threadId?: string; message?: CommentMessage; revision?: number };
