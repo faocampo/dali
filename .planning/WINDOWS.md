@@ -2,9 +2,9 @@
 schema_version: 1
 open_count: 13
 waived_count: 5
-fixed_count: 18
-total_count: 36
-last_updated: 2026-10-24T02:10:06.720Z
+fixed_count: 19
+total_count: 37
+last_updated: 2026-10-24T02:40:03.469Z
 ---
 
 # Broken Windows Ledger
@@ -51,6 +51,7 @@ last_updated: 2026-10-24T02:10:06.720Z
 | 34 | 07 | deviation | server/storage/backup-validation.ts |  | Plan 07-01 required backup schema 12 admission and legacy fixture updates alongside the new migration; focused backup regression passes. | fixed |  | 2026-10-24T01:24:55.523Z | 2026-10-24T01:25:04.060Z |
 | 35 | 07 | deviation | server/storage/backup-validation.ts |  | Plan 07-02 aligned staging bounds with thread-based recovery snapshots; final 60-case backup and restore suite passed. | fixed |  | 2026-10-24T01:38:31.253Z | 2026-10-24T01:38:51.843Z |
 | 36 | 07 | deviation | server/storage/backup-validation.ts |  | Plan 07-03 wired the existing commit barrier and extended exact cancellation receipt validation; all 71 receipt, backup and restore cases passed. | fixed |  | 2026-10-24T02:09:59.776Z | 2026-10-24T02:10:06.720Z |
+| 37 | 07 | deviation | server/storage/backup-validation.ts |  | Plan 07-04 extended exact lifecycle receipt validation, preserved reply drafts after edits, and gated publication on browser offline state; final 84 server, 18 client and 5 native cases passed. | fixed |  | 2026-10-24T02:40:02.941Z | 2026-10-24T02:40:03.469Z |
 
 ````json
 [
@@ -510,6 +511,19 @@ last_updated: 2026-10-24T02:10:06.720Z
     "reason": "",
     "recorded_at": "2026-10-24T02:09:59.776Z",
     "resolved_at": "2026-10-24T02:10:06.720Z",
+    "milestone": null
+  },
+  {
+    "id": 37,
+    "kind": "deviation",
+    "phase": "07",
+    "file": "server/storage/backup-validation.ts",
+    "line": null,
+    "description": "Plan 07-04 extended exact lifecycle receipt validation, preserved reply drafts after edits, and gated publication on browser offline state; final 84 server, 18 client and 5 native cases passed.",
+    "status": "fixed",
+    "reason": "",
+    "recorded_at": "2026-10-24T02:40:02.941Z",
+    "resolved_at": "2026-10-24T02:40:03.469Z",
     "milestone": null
   }
 ]
