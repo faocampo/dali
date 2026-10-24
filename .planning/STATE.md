@@ -1,17 +1,17 @@
 ---
 gsd_state_version: "1.0"
-current_plan: 6
+current_plan: 7
 status: executing
-stopped_at: Plan 07-06 task 2 native matrix diagnosis required; task 1 complete
-last_updated: "2026-10-24T23:15:34.367Z"
+stopped_at: Completed 07-06-PLAN.md; continue approved 07-07
+last_updated: "2026-10-24T23:35:17.499Z"
 last_activity: 2026-10-24
-last_activity_desc: Plans 07-01 through 07-05 complete; continue approved Plan 07-06
-state_head: 1fbd1a42c5eb258afbb74512d2408d862d12db79
+last_activity_desc: Plans 07-01 through 07-06 complete; continue approved Plan 07-07
+state_head: 1d389081fd7d09f99a12a0101c7bf05bd90bb3a2
 progress:
   total_phases: 13
   completed_phases: 5
   total_plans: 69
-  completed_plans: 63
+  completed_plans: 64
   percent: 38
 current_phase: 07
 current_phase_name: Entity Comments
@@ -24,7 +24,7 @@ current_phase_name: Entity Comments
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-21).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 7 plans 07-01 through 07-05 are complete. Independent authorized comment delivery and reading anchors pass 67 client checks, 5 native Chromium cases, both typechecks and retained 16 service checks. Continue approved Plan 07-06. COMMENT-01 remains open; persisted contract approval remains recorded in 07-01-EXECUTION.md. Phase 5 backlogs 999.9–999.12 and Phase 6 native follow-up 999.13 remain deferred.
+**Current focus:** Phase 7 plans 07-01 through 07-06 are complete. Exact native anchors, contextual entry and markers pass 44 focused client checks, 11 native Chromium comment/recovery cases, both typechecks and retained 19 service checks. Continue approved Plan 07-07. COMMENT-01 remains open; persisted contract approval remains recorded in 07-01-EXECUTION.md. Phase 5 backlogs 999.9–999.12 and Phase 6 native follow-up 999.13 remain deferred.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -36,7 +36,7 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 6
+Current Plan: 7
 Total Plans in Phase: 10
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
@@ -44,7 +44,7 @@ Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix def
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Next phase: 07 — Entity Comments; execute the approved ten plans.
 Status: Ready to execute
-Progress: 5/13 phases accepted ([████░░░░░░] 38%); 63/69 plans have completion summaries. Eight of nine Phase 5 plans are complete; its remaining acceptance stays deferred.
+Progress: 5/13 phases accepted ([████░░░░░░] 38%); 64/69 plans have completion summaries. Eight of nine Phase 5 plans are complete; its remaining acceptance stays deferred.
 
 ## Historical prerequisite verification
 
@@ -125,6 +125,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | Phase 07 P03 | 31 min | 3 tasks | 12 files |
 | Phase 07 P04 | 28 min | 2 tasks | 10 files |
 | Phase 07 P05 | 10 min resumed; prior interrupted run separately recorded | 2 tasks | 9 files |
+| Phase 07 P06 | 40 minutes | 3 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -176,6 +177,7 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 - [Phase 07]: Persist private immutable comment intent before transport; exact original receipt lookup and explicit publication preserve drafts through reconnect and reload.
 - [Phase 07]: Trusted current authorship governs edits; Owner moderation governs foreign deletion; versioned resolution uses exact terminal snapshots and explicit reopen.
 - [Phase 07]: Keep independent authorized comment delivery and per-entity message-ID/pixel anchors; explicit New replies preserves draft and receipt identity.
+- [Phase 07]: Comment opening is lease-free read navigation; selectable validation and mutation leases remain independently authorized.
 
 ### Pending Todos
 
@@ -189,7 +191,6 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 - Resolved 04-13 prerequisite: operator reported ready; elevated rechecks confirmed Docker server 29.6.2 and pinned package provenance. Production packaging execution resumed.
 - Local Kubernetes deployment smoke passed; storage/capacity validation deferred to backlog 999.6; production ingress remains separately tracked in WINDOWS entry 18.
 - 04-15-02 local API recovery passed; independent storage/capacity validation deferred to backlog 999.6 (WINDOWS 20 waived), and cold read-only native rendering is fixed with six passing browser scenarios (WINDOWS 22). Task 3 passes Chromium/Firefox/WebKit; WINDOWS 21 is fixed.
-- Plan 07-06 task 2 native entity matrix fails with two undefined observe runtime errors; contextual Viewer case passes. Task 3 pending; executor correction limit reached.
 
 ## Deferred Items
 
@@ -200,12 +201,12 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ## Session Continuity
 
-**Resume file:** .planning/phases/07-entity-comments/07-06-EXECUTION.md
+**Resume file:** None
 
-Last session: 2026-10-24T23:15:33.878Z
-Stopped at: Plan 07-06 task 2 native matrix diagnosis required; task 1 complete
+Last session: 2026-10-24T23:35:16.426Z
+Stopped at: Completed 07-06-PLAN.md; continue approved 07-07
 Handoff file: [HANDOFF.md](../HANDOFF.md)
-Next action: Continue with Plan 07-06 native anchors and markers, then the remaining checked plans. Preserve the two scope warnings and prior-phase deferrals.
+Next action: Continue with Plan 07-07 responsive conversation panel and keyboard access, then the remaining checked plans. Preserve the two scope warnings and prior-phase deferrals.
 
 ## Phase 1 verification outcome
 
