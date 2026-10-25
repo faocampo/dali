@@ -388,7 +388,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
   1. An authorized participant can select a specific canvas entity, add a user comment attached to it, and read comments associated with that entity. (COMMENT-01)
   2. Authorized participants can move the commented entity and reopen the board while its saved comments remain readable and attached to that same entity. (COMMENT-01)
 
-**Plans**: 6/10 plans executed (23 tasks across 8 waves); checked with two retained non-blocking file-scope warnings.
+**Plans**: 7/10 plans executed (23 tasks across 8 waves); checked with two retained non-blocking file-scope warnings.
 **Wave 1**
 - [x] 07-01 — Durable selected-entity tracer
 
@@ -406,7 +406,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 - [x] 07-06 — Every native anchor, contextual entry and markers
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 07-07 — Responsive conversation panel and keyboard access
+- [x] 07-07 — Responsive conversation panel and keyboard access
 - [ ] 07-08 — Recovery capture and deterministic identity mapping
 
 **Wave 7** *(blocked on Wave 6 completion)*
@@ -550,7 +550,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 4. Durable Boards and Recovery | 17/17 | Complete    | 2026-09-29 |
 | 5. Real-Time Collaborative Editing | 7/9 | In progress | - |
 | 6. Follow Me | 7/7 | Complete    | 2026-10-21 |
-| 7. Entity Comments | 6/10 | In Progress | - |
+| 7. Entity Comments | 7/10 | In Progress | - |
 | 8. Shared Timer | 0/TBD | Not started | - |
 | 9. Voting | 0/TBD | Not started | - |
 | 10. Reusable Product and Roadmap Templates | 0/TBD | Not started | - |
