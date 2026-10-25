@@ -63,6 +63,12 @@ Anchor comments to entity identity rather than screen coordinates. Connect nativ
 The user approved placement/visibility on 2026-10-22, chose a single thread and approved formatting/authorship/resolution on 2026-10-23, then explicitly accepted all four lifecycle/collaboration recommendations. Preserve all twelve choices. The dated discussion record is `07-DISCUSSION.md`.
 </specifics>
 
+## Approved execution addendum — 2026-10-25
+
+The user explicitly chose collaboration activation on a currently authorized writer's comment Send for ordinary and recovered boards. The existing protected activation endpoint, fresh runtime authorization and reservation checks remain mandatory. Opening comments, reading history, restoring drafts and reconnecting do not initiate a send. Navigation, account replacement and permission loss cancel the active continuation; uncertain operations retain their exact identity for explicit reconciliation.
+
+Private recovery requires exact locally captured evidence or a durable local fork intent. Uploaded account claims and current source read access do not establish ownership of private bytes. Without matching local evidence, preserve the archive/private packet, explain that this browser cannot verify it, and import available acknowledged history independently. No signed cross-device private-origin protocol is included.
+
 <deferred>
 ## Deferred Ideas
 

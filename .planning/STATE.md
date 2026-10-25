@@ -1,17 +1,17 @@
 ---
 gsd_state_version: "1.0"
-current_plan: 9
-status: awaiting_decision
-stopped_at: "Checkpoint 07-09-03: explicit collaboration activation decision required"
-last_updated: "2026-10-25T01:05:27.498Z"
+current_plan: 10
+status: executing
+stopped_at: Completed 07-09-PLAN.md; continue approved 07-10
+last_updated: "2026-10-25T20:51:30.274Z"
 last_activity: 2026-10-25
-last_activity_desc: Plans 07-01 through 07-08 complete; 07-09 tasks 1 and 2 committed; task 3 awaits collaboration activation decision
-state_head: eaab4b34561b001e72cc0673b6fd38f2896cc6da
+last_activity_desc: Plans 07-01 through 07-09 complete; continue approved Plan 07-10 verification
+state_head: f91d93eb95e5bae71314218cefee1a7df63f3334
 progress:
   total_phases: 13
   completed_phases: 5
   total_plans: 69
-  completed_plans: 66
+  completed_plans: 67
   percent: 38
 current_phase: 07
 current_phase_name: Entity Comments
@@ -24,7 +24,7 @@ current_phase_name: Entity Comments
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-21).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 7 plans 07-01 through 07-08 are complete. Frozen comment recovery, bounded companions and deterministic prepared identity maps pass 42/42 capture/controller and 57/57 parser/outbox tests (75 distinct cases); both typechecks pass. Continue approved Plan 07-09 for user-visible recovery import integration. Native OS composition, actual 200% browser zoom and assistive-technology judgment remain final human review scope. COMMENT-01 remains open; persisted contract approval remains recorded in 07-01-EXECUTION.md. Phase 5 backlogs 999.9–999.12 and Phase 6 native follow-up 999.13 remain deferred.
+**Current focus:** Phase 7 plans 07-01 through 07-09 are complete. Atomic comment recovery, explicit private restoration and user-approved Send activation pass 66/66 server cases, 87/87 client cases, a 9/9 full native recovery gate and 7/7 affected native cases after private-proof tightening; both typechecks pass. Private recovery without matching local evidence remains inaccessible while preserving its bytes. Continue approved Plan 07-10 verification. Native OS composition, actual 200% browser zoom and assistive-technology judgment remain final human review scope. COMMENT-01 remains open; persisted contract approval remains recorded in 07-01-EXECUTION.md. Phase 5 backlogs 999.9–999.12 and Phase 6 native follow-up 999.13 remain deferred.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -36,7 +36,7 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 9
+Current Plan: 10
 Total Plans in Phase: 10
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
@@ -128,6 +128,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | Phase 07 P06 | 40 minutes | 3 tasks | 16 files |
 | Phase 07 P07 | 37 minutes | 2 tasks | 6 files |
 | Phase 07 P08 | 11min | 2 tasks | 11 files |
+| Phase 07 P09 | 20h18m elapsed with decision checkpoint | 3 tasks | 18 files |
 
 ## Accumulated Context
 
@@ -182,6 +183,8 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 - [Phase 07]: Comment opening is lease-free read navigation; selectable validation and mutation leases remain independently authorized.
 - [Phase 07]: Comment keyboard navigation stays local while submissions retain current authorization and scoped leases.
 - [Phase 07]: Persist recovery source intent before metadata allocation; persist prepared destination bytes, maps, envelope and digest before uploads. Cached history coverage remains partial or unavailable.
+- [Phase 07]: User approved existing write-authorized collaboration activation on explicit comment Send; read, restore and reconnect do not send.
+- [Phase 07]: Private recovery requires exact local capture evidence or durable local fork intent; source read access and uploaded account claims cannot prove private origin.
 
 ### Pending Todos
 
@@ -195,7 +198,7 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 - Resolved 04-13 prerequisite: operator reported ready; elevated rechecks confirmed Docker server 29.6.2 and pinned package provenance. Production packaging execution resumed.
 - Local Kubernetes deployment smoke passed; storage/capacity validation deferred to backlog 999.6; production ingress remains separately tracked in WINDOWS entry 18.
 - 04-15-02 local API recovery passed; independent storage/capacity validation deferred to backlog 999.6 (WINDOWS 20 waived), and cold read-only native rendering is fixed with six passing browser scenarios (WINDOWS 22). Task 3 passes Chromium/Firefox/WebKit; WINDOWS 21 is fixed.
-- Plan 07-09 task 3 awaits explicit collaboration activation decision: recovered private draft restores, but Send requires live transport while ordinary/recovered boards retain the Phase 5 activation gate. See 07-09-EXECUTION.md.
+- Resolved 07-09 task 3 activation decision: user approved existing write-authorized collaboration activation on explicit comment Send for ordinary and recovered boards. Opening/restoring/reconnecting does not authorize sending. See 07-09-EXECUTION.md.
 
 ## Deferred Items
 
@@ -206,12 +209,12 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ## Session Continuity
 
-**Resume file:** .planning/phases/07-entity-comments/07-09-EXECUTION.md
+**Resume file:** None
 
-Last session: 2026-10-25T01:05:26.972Z
-Stopped at: Checkpoint 07-09-03: explicit collaboration activation decision required
+Last session: 2026-10-25T20:51:15.519Z
+Stopped at: Completed 07-09-PLAN.md; continue approved 07-10
 Handoff file: [HANDOFF.md](../HANDOFF.md)
-Next action: Obtain the explicit collaboration activation decision in 07-09-EXECUTION.md before continuing task 3. Preserve its uncommitted implementation, failed evidence, the two scope warnings and prior-phase deferrals.
+Next action: Continue approved Plan 07-10 assertion matrix and phase verification. Preserve failed evidence, the two scope warnings, explicit private-proof limitations and prior-phase deferrals.
 
 ## Phase 1 verification outcome
 
