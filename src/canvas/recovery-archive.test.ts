@@ -24,6 +24,7 @@ vi.mock('./mindmap-compatibility', () => ({ validateMindmapDocument: () => undef
 vi.mock('./presentation-export', () => ({}));
 import { exportBoardFile, buildSnapshotArchive } from './export-board';
 import { downloadRecoveryCopy, captureRecoverySnapshot } from './recovery-archive';
+import * as recoveryArchive from './recovery-archive';
 import { resetSaveStatus, getAccountSaveSnapshot, getRecoveryDownloadState, dispatchSaveEvent } from './save-status';
 
 beforeEach(() => {
@@ -36,6 +37,27 @@ beforeEach(() => {
   vi.stubGlobal('document', { createElement: () => ({ style: {}, click: fixture.handed, remove: () => undefined }), body: { append: () => undefined } });
 });
 afterEach(() => vi.unstubAllGlobals());
+
+const recoveryParser = () => (recoveryArchive as unknown as { parseCommentRecovery(value: Uint8Array | undefined, snapshot: DocSnapshot): CommentRecoveryEnvelope | undefined }).parseCommentRecovery;
+test('@07-08-02 parses bounded attributed companion and rejects unsupported malformed dangling and oversized records', () => {
+ const parse = recoveryParser(); expect(typeof parse).toBe('function');
+ const scope = { accountId: 'origin', boardId: 'board', docId: 'doc', entityId: 'page', generation: 1 };
+ const envelope: CommentRecoveryEnvelope = { schemaVersion: 1, source: { accountId: scope.accountId, boardId: scope.boardId, docId: scope.docId }, capturedRevision: 1, coverage: 'partial', threads: [{ id: 'thread', entityId: 'page', anchorState: 'live', version: 1, resolved: false, messages: [{ id: 'message', threadId: 'thread', sequence: 1, version: 1, body: 'Exact 日本語\n🧭', author: null, trustedAuthorId: null, deleted: false, createdAt: 1 }] }], anchorMap: { page: 'page' }, privateDrafts: [{ scope, tabId: 'tab', version: 1, text: 'Private text', saved: false }], privateSubmissions: [] };
+ const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+ expect(parse(undefined, fixture.snapshot)).toBeUndefined(); expect(parse(bytes(envelope), fixture.snapshot)).toEqual(envelope);
+ for (const mutate of [
+  (value: CommentRecoveryEnvelope) => { (value as { schemaVersion: number }).schemaVersion = 2; },
+  (value: CommentRecoveryEnvelope) => { value.threads[0]!.entityId = 'dangling'; value.anchorMap = { dangling: 'dangling' }; },
+  (value: CommentRecoveryEnvelope) => { value.anchorMap = {}; },
+  (value: CommentRecoveryEnvelope) => { value.threads.push(structuredClone(value.threads[0]!)); },
+  (value: CommentRecoveryEnvelope) => { value.threads[0]!.messages[0]!.body = '🧭'.repeat(4097); },
+  (value: CommentRecoveryEnvelope) => { value.threads[0]!.messages[0]!.author = { name: 1 } as unknown as { name: string }; },
+  (value: CommentRecoveryEnvelope) => { value.privateDrafts[0]!.scope.accountId = 'other'; },
+ ]) { const copy = structuredClone(envelope); mutate(copy); expect(() => parse(bytes(copy), fixture.snapshot)).toThrow(); }
+ expect(() => parse(new Uint8Array(8 * 1024 * 1024 + 1), fixture.snapshot)).toThrow();
+ const exact = structuredClone(envelope); exact.threads[0]!.messages[0]!.body = '🧭'.repeat(4096); expect(parse(bytes(exact), fixture.snapshot)!.threads[0]!.messages[0]!.body).toBe(exact.threads[0]!.messages[0]!.body);
+ const hidden = structuredClone(envelope); hidden.threads[0]!.anchorState = 'hidden'; hidden.threads[0]!.entityId = 'removed'; hidden.anchorMap.removed = 'removed'; expect(parse(bytes(hidden), fixture.snapshot)!.threads[0]!.entityId).toBe('removed');
+});
 
 test('@07-08-01 freezes attributed comments and private source intent with native snapshot before awaits', () => {
   fixture.comments = { schemaVersion: 1, source: { accountId: 'member', boardId: 'board', docId: 'doc' }, capturedRevision: 7, coverage: 'partial', threads: [{ id: 'thread', entityId: 'entity', anchorState: 'hidden', version: 2, resolved: false, messages: [{ id: 'message', threadId: 'thread', sequence: 1, version: 1, body: 'Exact 日本語\n 🧭', author: { name: 'Historical author' }, trustedAuthorId: null, deleted: false, createdAt: 1 }] }], anchorMap: { entity: 'entity' }, privateDrafts: [{ text: 'Unsent', version: 2, tabId: 'tab', saved: true, scope: { accountId: 'member', boardId: 'board', docId: 'doc', entityId: 'entity', generation: 1 } }], privateSubmissions: [] };
