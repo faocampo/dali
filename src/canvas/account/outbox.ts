@@ -5,6 +5,7 @@ import { SourceAccessError, RecoveryEpochError, validRecoveryEpoch } from './doc
 import * as Y from 'yjs';
 import { validTitleIntent, type TitleIntent, type TitleStore } from './title-intent';
 import { advanceSharedBaseline, canonicalRecoveryUpdate, validRecoveryAttempt, validRecoveryTitleAttempt, validSharedRecoveryBaseline, type RecoveryAttempt, type RecoveryTitleReceipt, type SharedRecoveryBaseline } from './recovery-baseline';
+import type { CommentRecoveryEnvelope } from '../comments/types';
 
 export type JournalScope = { accountId: string; boardId: string; generation: number; recoveryEpoch?: string };
 export type JournalRecord = JournalScope & { id: string; sequence: number; kind: 'document' | 'blob'; resource: string; data: Uint8Array | Blob; mime?: string;
@@ -17,7 +18,8 @@ export type RecoveryForkIntent = {
   operationId: string; snapshotDigest: string; title: string; snapshot: DocSnapshot;
   assets: Record<string, { mime: string; data: Uint8Array }>;
   candidateIds: string[]; titleOperationId?: string;
-  prepared?: { descriptor: BoardDescriptor; root: string; content: string; manifest: string[] };
+  commentEnvelope?: CommentRecoveryEnvelope;
+  prepared?: { descriptor: BoardDescriptor; root: string; content: string; manifest: string[]; anchorMap?: Record<string, string>; commentEnvelope?: CommentRecoveryEnvelope; digest?: string };
 };
 export const recoveryDatabaseName = 'dali-account-recovery-v1';
 const tabId = (() => {
@@ -279,12 +281,22 @@ function assertForkIntent(value: RecoveryForkIntent, scope: JournalScope) {
     total += asset.data.length;
   }
   if (total > 256 * 1024 * 1024) throw new RecoveryStorageError('CORRUPT');
+  if (value.commentEnvelope && (value.commentEnvelope.schemaVersion !== 1 || value.commentEnvelope.source?.accountId !== scope.accountId || value.commentEnvelope.source?.boardId !== scope.boardId || new TextEncoder().encode(JSON.stringify(value.commentEnvelope)).byteLength > 8 * 1024 * 1024)) throw new RecoveryStorageError('CORRUPT');
   if (value.prepared) {
     const { descriptor: d, root, content, manifest } = value.prepared;
     if (!d || d.summary?.accountId !== scope.accountId || d.summary.role !== 'owner' || d.summary.access !== 'private' || d.recoveryEpoch !== scope.recoveryEpoch ||
         !bounded(d.summary.id) || !bounded(d.rootDocId) || !bounded(d.contentDocId) || d.rootDocId === d.contentDocId ||
         typeof root !== 'string' || typeof content !== 'string' || !root || !content || root.length > 12 * 1024 * 1024 || content.length > 12 * 1024 * 1024 ||
         !Array.isArray(manifest) || JSON.stringify([...manifest].sort()) !== JSON.stringify(keys.sort())) throw new RecoveryStorageError('CORRUPT');
+    if (value.commentEnvelope && (!value.prepared.commentEnvelope || !value.prepared.anchorMap || !/^[a-f0-9]{64}$/.test(value.prepared.digest ?? ''))) throw new RecoveryStorageError('CORRUPT');
+    if (value.prepared.anchorMap) {
+      const entries = Object.entries(value.prepared.anchorMap);
+      if (entries.length > 20000 || entries.some(([old, next]) => !bounded(old) || !bounded(next) || old === next) || new Set(entries.map(([, next]) => next)).size !== entries.length) throw new RecoveryStorageError('CORRUPT');
+      if (value.commentEnvelope && JSON.stringify({ ...value.commentEnvelope,
+        threads: value.commentEnvelope.threads.map(thread => ({ ...thread, entityId: value.prepared!.anchorMap![thread.entityId] })),
+        anchorMap: Object.fromEntries(Object.entries(value.commentEnvelope.anchorMap).map(([old, current]) => [old, value.prepared!.anchorMap![current]])),
+      }) !== JSON.stringify(value.prepared.commentEnvelope)) throw new RecoveryStorageError('CORRUPT');
+    }
   }
 }
 /** Durable operation and transformed bytes survive transport failure and reload. */
@@ -292,24 +304,30 @@ export function recoveryForkStore(scope: JournalScope, tab: string) {
   assertScope(scope); if (!bounded(tab)) throw new RecoveryStorageError('CORRUPT');
   const id = 'fork:' + checkpointId(scope, tab);
   const readRow = (row: { value: RecoveryForkIntent } | undefined) => { if (row) assertForkIntent(row.value, scope); return row?.value; };
+  const verifyDigests = async (value: RecoveryForkIntent | undefined) => {
+    if (!value) return;
+    const digest = async (payload: unknown) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload)))), byte => byte.toString(16).padStart(2, '0')).join('');
+    if (value.commentEnvelope && value.snapshotDigest !== await digest({ snapshot: value.snapshot, commentEnvelope: value.commentEnvelope, assets: Object.entries(value.assets).map(([id, asset]) => [id, asset.mime]), candidateIds: value.candidateIds, titleOperationId: value.titleOperationId })) throw new RecoveryStorageError('CORRUPT');
+    if (value.prepared?.digest) { const { digest: claimed, ...payload } = value.prepared; if (claimed !== await digest(payload)) throw new RecoveryStorageError('CORRUPT'); }
+  };
   return {
-    read: () => transaction<RecoveryForkIntent | undefined>(['sequences'], 'readonly', (tx, done) => {
+    read: async () => { const value = await transaction<RecoveryForkIntent | undefined>(['sequences'], 'readonly', (tx, done) => {
       const request = tx.objectStore('sequences').get(id);
       request.onsuccess = () => { try { done(readRow(request.result)); } catch (error) { abortWithFailure(tx, error); } };
-    }),
-    write: (value: RecoveryForkIntent) => transaction<RecoveryForkIntent>(['sequences'], 'readwrite', (tx, done) => {
+    }); await verifyDigests(value); return value; },
+    write: async (value: RecoveryForkIntent) => { value = structuredClone(value); await verifyDigests(value); return transaction<RecoveryForkIntent>(['sequences'], 'readwrite', (tx, done) => {
       assertForkIntent(value, scope); const store = tx.objectStore('sequences'); const request = store.get(id);
       request.onsuccess = () => {
         try {
           const old = readRow(request.result);
           if (old && (old.operationId !== value.operationId || old.snapshotDigest !== value.snapshotDigest || JSON.stringify(old.candidateIds) !== JSON.stringify(value.candidateIds) || old.titleOperationId !== value.titleOperationId || old.prepared && JSON.stringify(old.prepared) !== JSON.stringify(value.prepared))) throw new RecoveryStorageError('CORRUPT');
-          if (old && (old.title !== value.title || JSON.stringify(old.snapshot) !== JSON.stringify(value.snapshot) ||
+          if (old && (old.title !== value.title || JSON.stringify(old.snapshot) !== JSON.stringify(value.snapshot) || JSON.stringify(old.commentEnvelope) !== JSON.stringify(value.commentEnvelope) ||
               JSON.stringify(Object.keys(old.assets).sort()) !== JSON.stringify(Object.keys(value.assets).sort()) ||
               Object.entries(old.assets).some(([key, asset]) => asset.mime !== value.assets[key]!.mime || asset.data.length !== value.assets[key]!.data.length || asset.data.some((byte, index) => byte !== value.assets[key]!.data[index])))) throw new RecoveryStorageError('CORRUPT');
           store.put({ id, value: structuredClone(value) }); done(value);
         } catch (error) { abortWithFailure(tx, error); }
       };
-    }),
+    }); },
   };
 }
 /** Resolve only the exact displayed candidate after confirmed copy or hydration.

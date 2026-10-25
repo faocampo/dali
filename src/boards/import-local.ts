@@ -2,14 +2,13 @@ import { readLegacyValue, createLegacyReader } from '../canvas/workspace';
 import { readLegacyCatalog } from './catalog';
 import * as Y from 'yjs';
 import { Transformer, type Store, type DocSnapshot, type BlockSnapshot } from '@blocksuite/affine/store';
-import { replaceIdMiddleware } from '@blocksuite/affine/shared/adapters';
 import { validateMindmapDocument } from '../canvas/mindmap-compatibility';
 import { createStagingWorkspace } from '../canvas/account/board-workspace';
 import { regenerateSurfaceIdentities } from './operations';
 import { validDescriptor, type BoardDescriptor } from './BoardLibrary';
 import { authenticatedRecoveryEpoch, RecoveryEpochError } from '../canvas/account/doc-source';
 import { getSessionState } from '../auth/session';
-import { unzipSync } from 'fflate';
+import { decodeRecoveryArchive } from '../canvas/recovery-archive';
 
 export type LocalBoard = { id: string; title: string; updatedAt: number };
 type StoredDoc = { id: string; updates: { update: Uint8Array }[] };
@@ -92,19 +91,10 @@ export async function captureArchive(file: File, schema?: Store['schema']) {
   const stores: Store[] = [];
   try {
     if (!schema) { const schemaStore = workspace.createDoc().getStore(); stores.push(schemaStore); schema = schemaStore.schema; }
-    let totalUncompressed = 0;
-    const files = unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: entry => {
-      if (entry.name.includes('__MACOSX') || entry.name.includes('DS_Store')) return false;
-      const selected = entry.name.endsWith('.snapshot.json') || entry.name.startsWith('assets/');
-      if (selected && (entry.originalSize > (entry.name.endsWith('.snapshot.json') ? 8 : 16) * 1024 * 1024 || (totalUncompressed += entry.originalSize) > 264 * 1024 * 1024)) throw new Error('This archive exceeds the import size limit.');
-      return selected;
-    } });
-    const documents = Object.entries(files).filter(([path]) => path.endsWith('.snapshot.json'));
-    if (documents.length !== 1) throw new Error('Choose an archive containing exactly one board.');
-    const nativeSnapshot = JSON.parse(new TextDecoder().decode(documents[0]![1])) as DocSnapshot;
+    const { files, snapshot: nativeSnapshot, comments } = decodeRecoveryArchive(new Uint8Array(await file.arrayBuffer()));
     const transformer = new Transformer({ schema, blobCRUD: workspace.blobSync,
       docCRUD: { create: id => workspace.createDoc(id).getStore(), get: id => workspace.getDoc(id)?.getStore() ?? null, delete: id => workspace.removeDoc(id) },
-      middlewares: [replaceIdMiddleware(workspace.idGenerator)] });
+      middlewares: [] }); // Read-only conversion preserves source identities; destination creation remaps once.
     let store: Store;
     try {
       for (const [path, bytes] of Object.entries(files)) if (path.startsWith('assets/')) {
@@ -136,7 +126,7 @@ export async function captureArchive(file: File, schema?: Store['schema']) {
       if (hash !== key || (total += blob.size) > 256 * 1024 * 1024) throw new Error('The archive images could not be verified.');
       blobs.set(key, blob);
     }
-    return { snapshot, schema, blobs };
+    return { snapshot, schema, blobs, ...(comments ? { commentEnvelope: comments, privateDrafts: comments.privateDrafts, privateSubmissions: comments.privateSubmissions } : {}) };
   } finally { workspace.forceStop(); stores.forEach(store => store.dispose()); workspace.dispose(); workspace.doc.destroy(); }
 }
 export class LocalBoardCopy {

@@ -2,7 +2,7 @@ import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 import type { DocSnapshot } from '@blocksuite/store';
 import type { AccessScope } from './runtime';
 import type { CommentRecoveryEnvelope } from './comments/types';
-import { unzipSync } from 'fflate';
+import { unzipSync, zipSync, strToU8 } from 'fflate';
 import { CommentController, captureCommentsForRecovery } from './comments/controller';
 import type { CommentScope, CommentOperation, CommentDraft } from './comments/types';
 const fixture = vi.hoisted(() => ({ blob: new Blob(['corrupt'], { type: 'image/png' }), handed: vi.fn(),
@@ -39,6 +39,34 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const recoveryParser = () => (recoveryArchive as unknown as { parseCommentRecovery(value: Uint8Array | undefined, snapshot: DocSnapshot): CommentRecoveryEnvelope | undefined }).parseCommentRecovery;
+test('@07-08-02 archive decoder accepts legacy and rejects duplicate companions before exposing content', () => {
+ const native = strToU8(JSON.stringify(fixture.snapshot));
+ expect(recoveryArchive.decodeRecoveryArchive(zipSync({ 'board.snapshot.json': native }))).toMatchObject({ snapshot: fixture.snapshot, comments: undefined });
+ const duplicate = zipSync({ 'board.snapshot.json': native, 'comments.json': strToU8('{}'), 'commentx.json': strToU8('{}') });
+ const from = strToU8('commentx.json'); const to = strToU8('comments.json'); let replacements = 0;
+ for (let i = 0; i <= duplicate.length - from.length; i++) if (from.every((byte, offset) => duplicate[i + offset] === byte)) { duplicate.set(to, i); replacements++; }
+ expect(replacements).toBe(2); expect(() => recoveryArchive.decodeRecoveryArchive(duplicate)).toThrow(/Duplicate/);
+ expect(() => recoveryArchive.decodeRecoveryArchive(zipSync({ 'board.snapshot.json': native, 'nested/comments.json': strToU8('{}') }))).toThrow(/single root/);
+ expect(() => recoveryArchive.decodeRecoveryArchive(zipSync({ 'board.snapshot.json': native, 'comments.json': strToU8('{') }))).toThrow();
+});
+test('@07-08-02 primitive block connector group and topic identities stay distinct across origins and hidden anchors', () => {
+ const snapshot = structuredClone(fixture.snapshot);
+ const elements = { shape: { type: 'shape', id: 'shape', text: 'shape' }, brush: { type: 'brush' }, topic: { type: 'shape' }, connector: { type: 'connector', source: { id: 'shape' }, target: { id: 'topic' } }, group: { type: 'group', children: { json: { shape: true } } }, mindmap: { type: 'mindmap', children: { json: { shape: { parent: null }, topic: { parent: 'shape' } } } } };
+ snapshot.blocks.children.push({ type: 'block', id: 'surface', flavour: 'affine:surface', props: { elements }, children: [] }, { type: 'block', id: 'image', flavour: 'affine:image', props: { sourceId: 'original-bytes' }, children: [] });
+ const comments: CommentRecoveryEnvelope = { schemaVersion: 1, source: { accountId: 'origin', boardId: 'board', docId: 'doc' }, capturedRevision: 4, coverage: 'partial', threads: ['group', 'topic', 'image', 'removed'].map(entityId => ({ id: `thread-${entityId}`, entityId, anchorState: entityId === 'removed' ? 'hidden' : 'live', version: 1, resolved: false, messages: [] })), anchorMap: { group: 'group', topic: 'topic', image: 'image', removed: 'removed' }, privateDrafts: [], privateSubmissions: [] };
+ const prepare = (origin: string) => { const surface = new Map<string, string>(); let sequence = 0; const native = recoveryArchive.regenerateSurfaceIdentities(snapshot, surface, () => `${origin}-surface-${sequence++}`); const blocks = new Map(['page', 'surface', 'image'].map(id => [id, `${origin}-${id}`])); const map = recoveryArchive.mergeRecoveryIdentityMaps(snapshot, comments, surface, blocks, origin); return { native, surface, blocks, map, comments: recoveryArchive.remapRecoveryComments(comments, map) }; };
+ const first = prepare('first'); expect(prepare('first')).toEqual(first); const second = prepare('second'); expect(Object.values(first.map).some(id => Object.values(second.map).includes(id))).toBe(false);
+ const remapped = first.native.blocks.children[0]!.props.elements as typeof elements;
+ expect(remapped[first.map.connector! as keyof typeof elements]).toMatchObject({ source: { id: first.map.shape }, target: { id: first.map.topic } });
+ expect(remapped[first.map.group! as keyof typeof elements]).toMatchObject({ children: { json: { [first.map.shape!]: true } } });
+ expect(remapped[first.map.mindmap! as keyof typeof elements]).toMatchObject({ children: { json: { [first.map.topic!]: { parent: first.map.shape } } } });
+ expect(first.comments.threads.map(row => row.entityId)).toEqual(['group', 'topic', 'image', 'removed'].map(id => first.map[id])); expect(first.comments.threads[3]!.anchorState).toBe('hidden');
+ expect(first.native.blocks.children[1]!.props.sourceId).toBe('original-bytes'); expect(snapshot.blocks.children[0]!.props.elements).toEqual(elements); expect(comments.threads[0]!.entityId).toBe('group');
+ expect(() => recoveryArchive.mergeRecoveryIdentityMaps(snapshot, comments, first.surface, new Map(), 'first')).toThrow(/incomplete/);
+ expect(() => recoveryArchive.mergeRecoveryIdentityMaps(snapshot, comments, first.surface, new Map([...first.blocks, ['shape', 'duplicate']]), 'first')).toThrow(/collid/);
+ expect(() => recoveryArchive.remapRecoveryComments(comments, {})).toThrow(/missing/);
+ const duplicate = structuredClone(snapshot); duplicate.blocks.children[1]!.id = 'shape'; expect(() => recoveryArchive.recoveryNativeIds(duplicate)).toThrow(/collid/);
+});
 test('@07-08-02 parses bounded attributed companion and rejects unsupported malformed dangling and oversized records', () => {
  const parse = recoveryParser(); expect(typeof parse).toBe('function');
  const scope = { accountId: 'origin', boardId: 'board', docId: 'doc', entityId: 'page', generation: 1 };
@@ -57,6 +85,7 @@ test('@07-08-02 parses bounded attributed companion and rejects unsupported malf
  expect(() => parse(new Uint8Array(8 * 1024 * 1024 + 1), fixture.snapshot)).toThrow();
  const exact = structuredClone(envelope); exact.threads[0]!.messages[0]!.body = '🧭'.repeat(4096); expect(parse(bytes(exact), fixture.snapshot)!.threads[0]!.messages[0]!.body).toBe(exact.threads[0]!.messages[0]!.body);
  const hidden = structuredClone(envelope); hidden.threads[0]!.anchorState = 'hidden'; hidden.threads[0]!.entityId = 'removed'; hidden.anchorMap.removed = 'removed'; expect(parse(bytes(hidden), fixture.snapshot)!.threads[0]!.entityId).toBe('removed');
+ const many = structuredClone(envelope); many.threads[0]!.messages = Array.from({ length: 10000 }, (_, index) => ({ ...envelope.threads[0]!.messages[0]!, id: `message-${index}`, sequence: index + 1 })); expect(parse(bytes(many), fixture.snapshot)!.threads[0]!.messages).toHaveLength(10000); many.threads[0]!.messages.push({ ...many.threads[0]!.messages[0]!, id: 'over-limit', sequence: 10001 }); expect(() => parse(bytes(many), fixture.snapshot)).toThrow();
 });
 
 test('@07-08-01 freezes attributed comments and private source intent with native snapshot before awaits', () => {

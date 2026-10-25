@@ -1,5 +1,5 @@
 import { replaceIdMiddleware } from '@blocksuite/affine/shared/adapters';
-import type { Store } from '@blocksuite/affine/store';
+import { Transformer, type Store } from '@blocksuite/affine/store';
 import { getLegacyCanvasRuntime, initializeBlankBoard } from '../canvas/legacy-runtime';
 import { validateMindmapDocument } from '../canvas/mindmap-compatibility';
 import { forgetPersistedDoc, updateWorkspaceDocMeta } from '../canvas/workspace';
@@ -21,8 +21,10 @@ import * as Y from 'yjs';
 import { createAccountWorkspace, createStagingWorkspace } from '../canvas/account/board-workspace';
 import { getRecoveryDecision, getRecoveryRuntime, renameActiveBoard, synchronizeActiveBoard, type RecoveryDecision } from '../canvas/runtime';
 import { authenticatedRecoveryEpoch, RecoveryEpochError, SourceAccessError, validRecoveryEpoch } from '../canvas/account/doc-source';
-import { captureRecoverySnapshot, readAuthorizedRecoveryAssets } from '../canvas/recovery-archive';
+import { captureRecoverySnapshot, regenerateSurfaceIdentities, readAuthorizedRecoveryAssets, parseCommentRecovery, recoveryNativeIds, mergeRecoveryIdentityMaps, remapRecoveryComments, recoveryIntentDigest } from '../canvas/recovery-archive';
 import { recoveryForkStore, type RecoveryForkIntent } from '../canvas/account/outbox';
+import { replaceBoardIdentities } from '../canvas/account/import-identities';
+import { commentDigest } from '../canvas/comments/types';
 
 export function validateBoardTitle(draft: string, acknowledged: string): string {
   const title = draft.trim() || acknowledged;
@@ -37,35 +39,7 @@ export class BoardActionError extends Error {
 const encodeBytes = (bytes: Uint8Array) => { let value = ''; for (const byte of bytes) value += String.fromCharCode(byte); return btoa(value); };
 const decodeBytes = (value: string) => Uint8Array.from(atob(value), char => char.charCodeAt(0));
 
-/** Pinned native middleware replaces blocks, but preserves surface element IDs.
- * Remap only identity-bearing fields; text and image hashes stay verbatim. */
-export function regenerateSurfaceIdentities<T>(snapshot: T): T {
-  const copy = structuredClone(snapshot);
-  type Block = { flavour?: string; props?: Record<string, unknown>; children?: Block[] };
-  const blocks: Block[] = []; const visit = (block: Block) => { blocks.push(block); block.children?.forEach(visit); };
-  visit((copy as { blocks: Block }).blocks);
-  const ids = new Map<string, string>();
-  for (const block of blocks) if (block.flavour === 'affine:surface') for (const id of Object.keys(block.props?.elements ?? {})) ids.set(id, crypto.randomUUID());
-  const replace = (id: unknown) => typeof id === 'string' ? ids.get(id) ?? id : id;
-  for (const block of blocks) {
-    if (block.props && typeof block.props.reference === 'string') block.props.reference = replace(block.props.reference);
-    if (block.flavour !== 'affine:surface') continue;
-    const elements = block.props!.elements as Record<string, Record<string, unknown>>;
-    block.props!.elements = Object.fromEntries(Object.entries(elements).map(([id, element]) => {
-      if ('id' in element) element.id = replace(element.id);
-      if (element.type === 'connector') for (const end of ['source', 'target']) { const value = element[end] as { id?: string }; if (value?.id) value.id = replace(value.id) as string; }
-      if (element.type === 'group' || element.type === 'mindmap') {
-        const children = element.children as { json?: Record<string, unknown> };
-        if (children?.json) children.json = Object.fromEntries(Object.entries(children.json).map(([child, detail]) => {
-          if (element.type === 'mindmap' && detail && typeof detail === 'object' && 'parent' in detail) (detail as { parent: unknown }).parent = replace((detail as { parent: unknown }).parent);
-          return [replace(child), detail];
-        }));
-      }
-      return [replace(id), element];
-    }));
-  }
-  return copy;
-}
+export { regenerateSurfaceIdentities } from "../canvas/recovery-archive";
 
 async function recoveryRequest(decision: RecoveryDecision, path: string, init: RequestInit = {}) {
   decision.assertCurrent(); const { scope } = decision.candidate;
@@ -102,12 +76,20 @@ export function createPrivateRecoveryCopy(): Promise<BoardDescriptor> {
       if (!intent) {
         const blobs = await readAuthorizedRecoveryAssets(capture, decision.authorize); decision.assertCurrent();
         const snapshot = capture.captured.snapshot;
-        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(snapshot))));
+        recoveryNativeIds(snapshot);
+        const commentEnvelope = capture.captured.comments ? parseCommentRecovery(new TextEncoder().encode(JSON.stringify(capture.captured.comments)), snapshot) : undefined;
+        for (const operation of commentEnvelope?.privateSubmissions ?? []) if (await commentDigest(operation) !== operation.digest) throw new Error('A private comment submission has an invalid source digest.');
         const assets: RecoveryForkIntent['assets'] = {};
         for (const [key, blob] of blobs) assets[key] = { mime: blob.type, data: new Uint8Array(await blob.arrayBuffer()) };
         decision.assertCurrent();
-        intent = await store.write({ operationId: crypto.randomUUID(), title: capture.captured.title, snapshotDigest: Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join(''),
-          snapshot, assets, candidateIds: [...candidate.ids], titleOperationId: candidate.titleOperationId });
+        const snapshotDigest = await recoveryIntentDigest({ snapshot, commentEnvelope, assets: Object.entries(assets).map(([id, asset]) => [id, asset.mime]), candidateIds: candidate.ids, titleOperationId: candidate.titleOperationId });
+        intent = await store.write({ operationId: crypto.randomUUID(), title: capture.captured.title, snapshotDigest,
+          snapshot, assets, ...(commentEnvelope ? { commentEnvelope } : {}), candidateIds: [...candidate.ids], titleOperationId: candidate.titleOperationId });
+      }
+      recoveryNativeIds(intent.snapshot);
+      if (intent.commentEnvelope) {
+        parseCommentRecovery(new TextEncoder().encode(JSON.stringify(intent.commentEnvelope)), intent.snapshot);
+        for (const submission of intent.commentEnvelope.privateSubmissions) if (await commentDigest(submission) !== submission.digest) throw new Error('A private comment submission has an invalid source digest.');
       }
       const operation = '/api/imports/' + encodeURIComponent(intent.operationId);
       const check = () => recoveryRequest(decision, '/api/operations/' + encodeURIComponent(intent!.operationId)) as Promise<{ status: string; result?: BoardDescriptor }>;
@@ -126,15 +108,21 @@ export function createPrivateRecoveryCopy(): Promise<BoardDescriptor> {
       if (!intent.prepared) {
         const runtime = getRecoveryRuntime().runtime;
         const workspace = createStagingWorkspace({ descriptor: staged.result, accountId: candidate.scope.accountId, generation: candidate.scope.generation, isCurrent: () => { decision.assertCurrent(); return true; } });
-        let transformer: ReturnType<typeof workspace.createImportTransformer> | undefined;
+        let transformer: Transformer | undefined;
         try {
           for (const [key, asset] of Object.entries(intent.assets)) await workspace.blobSync.set(key, new Blob([new Uint8Array(asset.data)], { type: asset.mime }));
-          transformer = workspace.createImportTransformer(runtime.store.schema);
-          const copied = await transformer.snapshotToDoc(regenerateSurfaceIdentities(intent.snapshot));
+          const surface = new Map<string, string>(); const blocks = new Map<string, string>(); let surfaceIndex = 0; let blockIndex = 0;
+          transformer = new Transformer({ schema: runtime.store.schema, blobCRUD: workspace.blobSync,
+            docCRUD: { create: id => workspace.createDoc(id).getStore(), get: id => workspace.getDoc(id)?.getStore() ?? null, delete: id => workspace.removeDoc(id) },
+            middlewares: [replaceBoardIdentities(() => blockIndex++ === 0 ? staged.result.contentDocId : `${intent!.operationId}-block-${blockIndex}`, blocks)] });
+          const copied = await transformer.snapshotToDoc(regenerateSurfaceIdentities(intent.snapshot, surface, () => `${intent!.operationId}-surface-${surfaceIndex++}`));
           if (!copied) throw new Error('The local version could not be copied.');
           validateMindmapDocument(copied); copied.resetHistory(); decision.assertCurrent();
-          intent = await store.write({ ...intent, prepared: { descriptor: staged.result, manifest,
-            root: encodeBytes(Y.encodeStateAsUpdate(workspace.doc)), content: encodeBytes(Y.encodeStateAsUpdate(copied.spaceDoc)) } });
+          const anchorMap = mergeRecoveryIdentityMaps(intent.snapshot, intent.commentEnvelope, surface, blocks, intent.operationId);
+          const commentEnvelope = intent.commentEnvelope ? remapRecoveryComments(intent.commentEnvelope, anchorMap) : undefined;
+          const prepared = { descriptor: staged.result, manifest, anchorMap, ...(commentEnvelope ? { commentEnvelope } : {}),
+            root: encodeBytes(Y.encodeStateAsUpdate(workspace.doc)), content: encodeBytes(Y.encodeStateAsUpdate(copied.spaceDoc)) };
+          intent = await store.write({ ...intent, prepared: { ...prepared, digest: await recoveryIntentDigest(prepared) } });
         } finally { transformer?.[Symbol.dispose](); workspace.dispose(); }
       }
       await recoveryRequest(decision, operation + '/document', { method: 'PUT', body: JSON.stringify({ root: intent.prepared!.root, content: intent.prepared!.content, manifest }) });

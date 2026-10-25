@@ -358,6 +358,24 @@ it('@05-06-01 a durable fork intent is isolated and cannot change its frozen pay
   }
 });
 
+it('@07-08-02 prepared comments maps and native bytes are durable immutable and digest verified', async () => {
+ const db = storage(); const store = recoveryForkStore(scope, 'comment-tab');
+ const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+ const value: RecoveryForkIntent = { operationId: 'comment-fork', snapshotDigest: '', title: 'Recovery', candidateIds: [], assets: {}, snapshot: { type: 'page', meta: { id: 'content', title: 'Recovery', createDate: 1, tags: [] }, blocks: { type: 'block', id: 'page', flavour: 'affine:page', props: {}, children: [] } }, commentEnvelope: { schemaVersion: 1, source: { accountId: scope.accountId, boardId: scope.boardId, docId: 'content' }, capturedRevision: 1, coverage: 'partial', threads: [], anchorMap: {}, privateDrafts: [], privateSubmissions: [] } };
+ value.snapshotDigest = digest({ snapshot: value.snapshot, commentEnvelope: value.commentEnvelope, assets: [], candidateIds: [] });
+ await store.write(value);
+ const payload = { descriptor: { ...descriptor, summary: { ...descriptor.summary, id: 'destination', role: 'owner' as const, access: 'private' as const } }, manifest: [], anchorMap: { page: 'destination-page' }, commentEnvelope: structuredClone(value.commentEnvelope!), root: 'AA==', content: 'AQ==' };
+ const prepared = { ...value, prepared: { ...payload, digest: digest(payload) } };
+ db.fail(true); await expect(store.write(prepared)).rejects.toThrow(); db.fail(false); expect(await store.read()).toEqual(value);
+ await store.write(prepared); expect(await recoveryForkStore(scope, 'comment-tab').read()).toEqual(prepared);
+ for (const change of [{ root: 'Ag==' }, { anchorMap: { page: 'changed' } }, { commentEnvelope: { ...payload.commentEnvelope, capturedRevision: 2 } }]) {
+  const altered = { ...payload, ...change }; await expect(store.write({ ...value, prepared: { ...altered, digest: digest(altered) } })).rejects.toThrow();
+ }
+ await expect(store.write({ ...prepared, prepared: { ...prepared.prepared, digest: 'a'.repeat(64) } })).rejects.toThrow();
+ await expect(store.write({ ...value, commentEnvelope: { ...value.commentEnvelope!, capturedRevision: 2 } })).rejects.toThrow();
+ expect(await store.read()).toEqual(prepared); expect(await recoveryForkStore({ ...scope, accountId: 'another' }, 'comment-tab').read()).toBeUndefined();
+});
+
 it('@05-06-01 resolving a confirmed candidate retains other tabs and rejects newly arrived rows or titles atomically', async () => {
   const db = storage(); const journal = new AccountJournal(scope, () => {}); const doc = new Y.Doc();
   await journal.checkpoint({ root: { docId: 'root', data: Y.encodeStateAsUpdate(doc) }, content: { docId: 'content', data: Y.encodeStateAsUpdate(doc) }, title: 'Original', assets: {} });
