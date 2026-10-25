@@ -1,4 +1,4 @@
-import { commentDigest, type CommentScope, type CommentOperation, type CommentReceipt, type CommentMessage, type CommentDraft, type CommentAction, type CommentThread } from './types';
+import { commentDigest, type CommentScope, type CommentOperation, type CommentReceipt, type CommentMessage, type CommentDraft, type CommentAction, type CommentThread, type CommentRecoveryEnvelope } from './types';
 import { COMMENT_STORAGE_ERROR, type CommentStorage } from './storage';
 export type CommentHistory = { messages: CommentMessage[]; nextCursor: string | null; thread?: CommentThread | null; revision?: number };
 export type CommentTransport = { history(scope: CommentScope, cursor?: string): Promise<CommentHistory>; submit(operation: CommentOperation): Promise<CommentReceipt>; check(operation: CommentOperation, mode?: 'cancel'): Promise<CommentReceipt> };
@@ -8,6 +8,11 @@ export const emptyCommentState = (): CommentState => ({ draft: '', draftVersion:
 export class CommentAccessError extends Error {}
 export type CommentReading = { messageId?: string; offset: number; atEnd: boolean };
 export const PARTIAL_HISTORY_ERROR = 'Some comments could not be loaded. Try again to load the rest.';
+const recoveryControllers = new Set<CommentController>();
+export function captureCommentsForRecovery(source: CommentRecoveryEnvelope['source'], generation: number): CommentRecoveryEnvelope {
+  for (const controller of recoveryControllers) { const captured = controller.captureForRecovery(source, generation); if (captured) return captured; }
+  return { schemaVersion: 1, source: { ...source }, capturedRevision: 0, coverage: 'unavailable', threads: [], anchorMap: {}, privateDrafts: [], privateSubmissions: [] };
+}
 function mergeMessages(previous: CommentMessage[], incoming: CommentMessage[]) {
   const rows = new Map(previous.map(row => [row.id, row]));
   for (const row of incoming) if ((rows.get(row.id)?.version ?? 0) <= row.version) rows.set(row.id, row);
@@ -23,6 +28,23 @@ export class CommentController {
   private reading = new Map<string, CommentReading>();
   private unseen = new Map<string, string[]>();
   private loadedCounts = new Map<string, number>();
+  private recoveryCache = new Map<string, CommentState>();
+  private recoverySubmissions = new Map<string, CommentOperation[]>();
+  private recoveryRevision = 0;
+  captureForRecovery(source: CommentRecoveryEnvelope['source'], generation: number): CommentRecoveryEnvelope | undefined {
+    if (this.disposed || !this.scope || this.scope.generation !== generation || !Object.entries(source).every(([key, value]) => this.scope![key as keyof CommentScope] === value)) return;
+    if (!this.options.authority(this.scope)) { this.hide(); return; }
+    const rows = [...this.recoveryCache.values()].filter(row => row.scope && row.scope.generation === generation && Object.entries(source).every(([key, value]) => row.scope![key as keyof CommentScope] === value));
+    const threads: CommentRecoveryEnvelope['threads'] = rows.filter(row => row.thread).map(row => ({ ...row.thread!, entityId: row.scope!.entityId, anchorState: 'live', messages: row.messages }));
+    const privateDrafts: CommentRecoveryEnvelope['privateDrafts'] = rows.flatMap(row => [
+      ...(row.draft ? [{ text: row.draft, version: row.draftVersion, tabId: this.options.tabId, scope: row.scope!, saved: row.saved }] : []),
+      ...row.savedTabs.filter(draft => draft.text).map(draft => ({ ...draft, scope: row.scope!, saved: true })),
+    ]);
+    const privateSubmissions = rows.flatMap(row => this.recoverySubmissions.get(row.scope!.entityId) ?? []);
+    const anchors = new Set([...threads.map(row => row.entityId), ...privateDrafts.map(row => row.scope.entityId), ...privateSubmissions.map(row => row.scope.entityId)]);
+    // Selected/cached pages cannot establish complete board-wide history.
+    return structuredClone({ schemaVersion: 1, source: { ...source }, capturedRevision: this.recoveryRevision, coverage: rows.some(row => row.loaded) || privateDrafts.length || privateSubmissions.length ? 'partial' : 'unavailable', threads, anchorMap: Object.fromEntries([...anchors].map(id => [id, id])), privateDrafts, privateSubmissions });
+  }
   private readingKey() { return JSON.stringify(this.scope); }
   getReading = (): CommentReading => this.reading.get(this.readingKey()) ?? { offset: 0, atEnd: true };
   setReading(value: CommentReading) { if (this.scope && this.current(this.generation)) this.reading.set(this.readingKey(), value); }
@@ -33,11 +55,19 @@ export class CommentController {
     this.setReading({ messageId: first, offset: 0, atEnd: false });
     this.unseen.delete(this.readingKey()); this.publish({});
   }
-  constructor(readonly options: CommentControllerOptions) {}
+  constructor(readonly options: CommentControllerOptions) { recoveryControllers.add(this); }
   getState = () => this.state;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
-  private publish(change: Partial<CommentState>) { this.state = { ...this.state, ...change }; for (const listener of this.listeners) listener(); }
-  private hide() { this.reading.clear(); this.unseen.clear(); this.loadedCounts.clear(); this.state = { ...emptyCommentState(), hidden: true }; for (const listener of this.listeners) listener(); }
+  private publish(change: Partial<CommentState>) {
+    this.state = { ...this.state, ...change };
+    if (this.scope && this.options.authority(this.scope)) {
+      const previous = this.recoveryCache.get(this.scope.entityId);
+      this.recoveryCache.set(this.scope.entityId, structuredClone({ ...this.state, ...(!this.state.loaded && previous ? { thread: previous.thread, messages: previous.messages, loaded: previous.loaded } : {}), ...(!this.state.restored && this.state.draftVersion === 0 && previous ? { draft: previous.draft, draftVersion: previous.draftVersion, saved: previous.saved, savedTabs: previous.savedTabs } : {}) }));
+      if (this.state.pending) { const rows = this.recoverySubmissions.get(this.scope.entityId) ?? []; this.recoverySubmissions.set(this.scope.entityId, [...rows.filter(row => row.operationId !== this.state.pending!.operationId), structuredClone(this.state.pending)]); }
+    }
+    for (const listener of this.listeners) listener();
+  }
+  private hide() { this.recoveryCache.clear(); this.recoverySubmissions.clear(); this.recoveryRevision = 0; this.reading.clear(); this.unseen.clear(); this.loadedCounts.clear(); this.state = { ...emptyCommentState(), hidden: true }; for (const listener of this.listeners) listener(); }
   private current(generation: number, write = false) {
     if (this.disposed || generation !== this.generation || !this.scope) return false;
     if (!this.options.authority(this.scope)) { this.hide(); return false; }
@@ -45,6 +75,7 @@ export class CommentController {
   }
   async selectEntity(scope: CommentScope): Promise<void> {
     if (this.disposed) return;
+    if (this.scope && ['accountId', 'boardId', 'docId', 'generation'].some(key => this.scope![key as keyof CommentScope] !== scope[key as keyof CommentScope])) this.hide();
     if (JSON.stringify(scope) === JSON.stringify(this.state.scope)) return;
     if (this.scope) this.loadedCounts.set(this.readingKey(), this.state.messages.length);
     this.commentRevision = -1; this.refreshSerial++;
@@ -55,6 +86,7 @@ export class CommentController {
       try {
         const [drafts, submissions] = await Promise.all([this.options.storage.readDrafts(scope), this.options.storage.readSubmissions(scope)]);
         if (!this.current(generation)) return;
+        this.recoverySubmissions.set(scope.entityId, structuredClone(submissions));
         const own = drafts.find(draft => draft.tabId === this.options.tabId);
         const pending = submissions[0];
         this.publish({ restored: true, ...(own && this.state.draftVersion === 0 ? { draft: own.text, draftVersion: own.version, saved: true } : {}), savedTabs: drafts.filter(draft => draft.tabId !== this.options.tabId && draft.text),
@@ -81,6 +113,7 @@ export class CommentController {
         restored.push(...history.messages);
       }
       const messages = mergeMessages(this.state.messages, restored);
+      this.recoveryRevision = Math.max(this.recoveryRevision, history.revision ?? 0);
       this.publish({ messages, thread: history.thread, error: undefined, nextCursor: history.nextCursor, loaded: true, loading: false });
     } catch (error) {
       if (error instanceof CommentAccessError) { if (generation === this.generation) this.hide(); return; }
@@ -103,6 +136,7 @@ export class CommentController {
       const replies = messages.filter(row => row.sequence > lastSequence && !latest.some(old => old.id === row.id));
       if (latest.length && !this.getReading().atEnd && replies.length) this.unseen.set(this.readingKey(), [...new Set([...this.getNewReplies(), ...replies.map(row => row.id)])]);
       this.commentRevision = Math.max(snapshot.revision, history.revision ?? 0);
+      this.recoveryRevision = Math.max(this.recoveryRevision, this.commentRevision);
       this.publish({ messages: mergeMessages(latest, messages), thread: history.thread, nextCursor: history.nextCursor, loaded: true, loading: false, error: undefined });
     } catch (error) { if (generation !== this.generation || serial !== this.refreshSerial) return; if (error instanceof CommentAccessError) this.clearProtected(); else if (this.current(generation)) this.publish({ error: this.state.messages.length ? PARTIAL_HISTORY_ERROR : 'Comments could not be loaded. Try again.' }); }
   }
@@ -151,6 +185,7 @@ export class CommentController {
     // Re-evaluate after the storage transaction: typing can advance while it completes.
     const remaining = await this.options.storage.readSubmissions(operation.scope).catch(() => []);
     if (!this.current(generation)) return;
+    this.recoverySubmissions.set(operation.scope.entityId, structuredClone(remaining)); this.recoveryRevision = Math.max(this.recoveryRevision, result.revision ?? 0);
     const clear = receipt.status === 'acknowledged' && operation.action === 'send' && this.state.draftVersion === operation.draftVersion && this.state.draft === operation.body && (operation.draftTabId ?? operation.tabId) === this.options.tabId;
     if (receipt.status === 'rejected') await this.loadHistory(generation);
     if (!this.current(generation)) return;
@@ -170,5 +205,5 @@ export class CommentController {
     if (!this.current(this.generation)) return;
     if (!this.state.pending && this.state.draft && this.options.connected() && this.options.authority(this.scope!, true)) this.publish({ notice: `Draft ready. Review it and choose ${this.state.messages.length ? 'Send reply' : 'Send comment'}.` });
   }
-  dispose() { this.disposed = true; this.generation++; this.scope = undefined; this.hide(); this.listeners.clear(); }
+  dispose() { recoveryControllers.delete(this); this.disposed = true; this.generation++; this.scope = undefined; this.hide(); this.listeners.clear(); }
 }

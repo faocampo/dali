@@ -15,6 +15,7 @@ import { resolveRecoveryCandidate, type RecoveryCandidate, type RecoveryCheckpoi
 import { captureTitleIntent, replayTitleIntent, advanceLiveTitleIntent, validDocumentRevisionReceipt, validTitleIntent, type DocumentRevisionReceipt, bufferedTitleStore } from './account/title-intent';
 import { reconcileRecoveryReceipts, recoveryVersionsDiffer, validSharedRecoveryBaseline, type RecoveryReceipt, type SharedRecoveryBaseline } from './account/recovery-baseline';
 import { replayLiveCandidate, RecoveryChoiceError } from './account/live-recovery';
+import { captureCommentsForRecovery } from './comments/controller';
 
 let captureTitle: ((title: string) => Promise<void>) | undefined;
 let preserveTitle: (() => Promise<void>) | undefined;
@@ -63,7 +64,7 @@ export const getRecoveryBoard = () => current ? { accountId: current.scope.accou
 export function getRecoveryRuntime() {
   if (!current || scope?.phase !== 'active' || !journal) throw new Error('Open the authorized board before preparing a recovery copy.');
   const runtime = current; const capturedJournal = journal; const retained = recoveryAssets;
-  return { runtime, readLocalAsset: async (id: string) => {
+  return { runtime, captureCommentsForRecovery: () => captureCommentsForRecovery({ accountId: runtime.scope.accountId, boardId: runtime.scope.boardId, docId: runtime.descriptor.contentDocId }, runtime.scope.generation), readLocalAsset: async (id: string) => {
     if (retained.has(id)) return retained.get(id)!;
     const memory = capturedJournal.pendingMemory().find(row => row.kind === 'blob' && row.resource === id);
     if (memory?.data instanceof Blob) return memory.data;

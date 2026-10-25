@@ -81,7 +81,9 @@ export function downloadBlob(blob: Blob, filename: string): void {
 }
 
 /** Native editable format, with completeness checked before ZIP creation. */
-export async function buildSnapshotArchive(snapshot: DocSnapshot, assets: ReadonlyMap<string, Blob>, references: readonly { id: string; label: string }[]): Promise<Blob> {
+export async function buildSnapshotArchive(snapshot: DocSnapshot, assets: ReadonlyMap<string, Blob>, references: readonly { id: string; label: string }[], recovery?: { comments: import('./comments/types').CommentRecoveryEnvelope }): Promise<Blob> {
+  const companion = recovery ? JSON.stringify(recovery.comments) : undefined;
+  if (companion && (new TextEncoder().encode(companion).byteLength > 8 * 1024 * 1024 || recovery!.comments.threads.reduce((count, thread) => count + thread.messages.length, 0) > 10000)) throw new Error('The comments exceed the recovery archive limit. Keep the source open.');
   let total = 0;
   const verified = new Map<string, Blob>();
   for (const { id, label } of references) {
@@ -111,6 +113,7 @@ export async function buildSnapshotArchive(snapshot: DocSnapshot, assets: Readon
   if (json.length > 8 * 1024 * 1024) throw new Error('The board exceeds the archive size limit.');
   const zip = await createAssetsArchive(verified, [...verified.keys()]);
   await zip.file(`${safeFilename(snapshot.meta.title)}-${safeFilename(snapshot.meta.id)}.snapshot.json`, json);
+  if (companion !== undefined) await zip.file('comments.json', companion);
   const blob = await zip.generate();
   if (blob.size > 32 * 1024 * 1024) throw new Error('The recovery copy exceeds the 32 MB Import limit.');
   return blob;

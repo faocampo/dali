@@ -7,8 +7,9 @@ import { canExportRecoveryScope } from './account/mutation-guard';
 import { buildSnapshotArchive, downloadBlob, safeFilename } from './export-board';
 import { validateMindmapDocument } from './mindmap-compatibility';
 import { reportRecoveryDownloadState } from './save-status';
+import type { CommentRecoveryEnvelope } from './comments/types';
 
-export type RecoverySnapshot = Readonly<{ scope: AccessScope; capturedAt: number; title: string; snapshot: DocSnapshot; references: readonly Readonly<{ id: string; label: string }>[] }>;
+export type RecoverySnapshot = Readonly<{ scope: AccessScope; capturedAt: number; title: string; snapshot: DocSnapshot; comments?: CommentRecoveryEnvelope; references: readonly Readonly<{ id: string; label: string }>[] }>;
 function freezeSnapshot<T>(value: T): T {
   if (value && typeof value === 'object') { Object.values(value).forEach(freezeSnapshot); Object.freeze(value); }
   return value;
@@ -20,7 +21,7 @@ function assertAuthority(scope: AccessScope) {
 
 /** Capture completes synchronously. The transformer and live model are never retained. */
 export function captureRecoverySnapshot(): { captured: RecoverySnapshot; readAsset: (id: string) => Promise<Blob | null> } {
-  const { runtime, readLocalAsset } = getRecoveryRuntime(); const scope = getActiveAccessScope()!;
+  const { runtime, readLocalAsset, captureCommentsForRecovery } = getRecoveryRuntime(); const scope = getActiveAccessScope()!;
   assertAuthority(scope); validateMindmapDocument(runtime.store);
   const transformer = runtime.store.getTransformer();
   try {
@@ -35,7 +36,13 @@ export function captureRecoverySnapshot(): { captured: RecoverySnapshot; readAss
     });
     if (images.some(image => !ids.includes((image.model.props as { sourceId: string }).sourceId))) throw new Error('An image reference could not be captured. Keep this tab open and retry.');
     snapshot.meta.title = scope.title ?? runtime.descriptor.summary.title;
-    const captured = Object.freeze({ scope: Object.freeze({ ...scope }), capturedAt: Date.now(), title: snapshot.meta.title, snapshot: freezeSnapshot(structuredClone(snapshot)), references: Object.freeze(references) });
+    const comments = structuredClone(captureCommentsForRecovery());
+    if (comments) {
+      const ids = new Set<string>(); const visit = (block: DocSnapshot['blocks']) => { ids.add(block.id); if (block.flavour === 'affine:surface') Object.keys(block.props.elements ?? {}).forEach(id => ids.add(id)); block.children.forEach(visit); }; visit(snapshot.blocks);
+      for (const thread of comments.threads) thread.anchorState = ids.has(thread.entityId) ? 'live' : 'hidden';
+    }
+    assertAuthority(scope);
+    const captured = Object.freeze({ scope: Object.freeze({ ...scope }), capturedAt: Date.now(), title: snapshot.meta.title, snapshot: freezeSnapshot(structuredClone(snapshot)), ...(comments ? { comments: freezeSnapshot(structuredClone(comments)) } : {}), references: Object.freeze(references) });
     return { captured, readAsset: async id => { assertAuthority(scope); const value = await readLocalAsset(id); assertAuthority(scope); return value; } };
   } finally { transformer[Symbol.dispose](); }
 }
@@ -70,7 +77,7 @@ export async function downloadChosenRecoveryCopy() {
   const capture = captureRecoverySnapshot(); const decision = await getRecoveryDecision();
   try {
     const assets = await readAuthorizedRecoveryAssets(capture, decision.authorize); decision.assertCurrent();
-    const blob = await buildSnapshotArchive(capture.captured.snapshot, assets, capture.captured.references);
+    const blob = await buildSnapshotArchive(capture.captured.snapshot, assets, capture.captured.references, capture.captured.comments ? { comments: capture.captured.comments } : undefined);
     await decision.authorize(); decision.assertCurrent();
     downloadBlob(blob, `${safeFilename(capture.captured.title)}-recovery-${new Date(capture.captured.capturedAt).toISOString().replace(/:/g, '-')}.bs.zip`);
   } catch (error) { await decision.accessFailed(error); throw error; }
@@ -108,7 +115,7 @@ async function prepareRecoveryCopy({ captured, readAsset }: ReturnType<typeof ca
     if (!blob) throw new Error(`${reference.label}: image bytes are missing. Restore the image and retry.`);
     assets.set(reference.id, blob);
   }
-  const blob = await buildSnapshotArchive(captured.snapshot, assets, captured.references);
+  const blob = await buildSnapshotArchive(captured.snapshot, assets, captured.references, captured.comments ? { comments: captured.comments } : undefined);
   await confirmAuthority(captured.scope); assertAuthority(captured.scope);
   downloadBlob(blob, `${safeFilename(captured.title)}-recovery-${new Date(captured.capturedAt).toISOString().replace(/:/g, '-')}.bs.zip`);
 }

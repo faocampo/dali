@@ -3,6 +3,8 @@ import type { DocSnapshot } from '@blocksuite/store';
 import type { AccessScope } from './runtime';
 import type { CommentRecoveryEnvelope } from './comments/types';
 import { unzipSync } from 'fflate';
+import { CommentController, captureCommentsForRecovery } from './comments/controller';
+import type { CommentScope, CommentOperation, CommentDraft } from './comments/types';
 const fixture = vi.hoisted(() => ({ blob: new Blob(['corrupt'], { type: 'image/png' }), handed: vi.fn(),
   scope: { accountId: 'member', boardId: 'board', generation: 1, role: 'owner', phase: 'active', canWrite: true } as AccessScope,
   expiresAt: Date.now() + 60000, accountId: 'member', references: [] as string[], snapshot: {} as DocSnapshot, comments: undefined as CommentRecoveryEnvelope | undefined, readAsset: vi.fn(), written: '' }));
@@ -36,11 +38,13 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 test('@07-08-01 freezes attributed comments and private source intent with native snapshot before awaits', () => {
-  fixture.comments = { schemaVersion: 1, source: { accountId: 'member', boardId: 'board', docId: 'doc' }, capturedRevision: 7, coverage: 'partial', threads: [{ id: 'thread', entityId: 'entity', version: 2, resolved: false, messages: [{ id: 'message', threadId: 'thread', sequence: 1, version: 1, body: 'Exact 日本語\n 🧭', author: { name: 'Historical author' }, trustedAuthorId: null, deleted: false, createdAt: 1 }] }], anchorMap: { entity: 'entity' }, privateDrafts: [{ text: 'Unsent', version: 2, tabId: 'tab' }], privateSubmissions: [] };
+  fixture.comments = { schemaVersion: 1, source: { accountId: 'member', boardId: 'board', docId: 'doc' }, capturedRevision: 7, coverage: 'partial', threads: [{ id: 'thread', entityId: 'entity', anchorState: 'hidden', version: 2, resolved: false, messages: [{ id: 'message', threadId: 'thread', sequence: 1, version: 1, body: 'Exact 日本語\n 🧭', author: { name: 'Historical author' }, trustedAuthorId: null, deleted: false, createdAt: 1 }] }], anchorMap: { entity: 'entity' }, privateDrafts: [{ text: 'Unsent', version: 2, tabId: 'tab', saved: true, scope: { accountId: 'member', boardId: 'board', docId: 'doc', entityId: 'entity', generation: 1 } }], privateSubmissions: [] };
   const result = captureRecoverySnapshot().captured as ReturnType<typeof captureRecoverySnapshot>['captured'] & { comments?: CommentRecoveryEnvelope };
   expect(result.comments).toEqual(fixture.comments);
   fixture.comments.threads[0]!.messages![0]!.body = 'Later reply'; fixture.comments.privateDrafts[0]!.text = 'Later draft';
   expect(result.comments!.threads[0]!.messages![0]!.body).toBe('Exact 日本語\n 🧭'); expect(result.comments!.privateDrafts[0]!.text).toBe('Unsent'); expect(Object.isFrozen(result.comments!.threads)).toBe(true);
+  fixture.comments.threads[0]!.messages[0]!.author = null;
+  expect(captureRecoverySnapshot().captured.comments!.threads[0]!.messages[0]!.author).toBeNull();
 });
 
 test('@07-08-01 recovery ZIP round trips exact companion bytes while ordinary archives omit it', async () => {
@@ -49,6 +53,33 @@ test('@07-08-01 recovery ZIP round trips exact companion bytes while ordinary ar
  const recovery = unzipSync(new Uint8Array(await (await build(fixture.snapshot, new Map(), [], { comments })).arrayBuffer()));
  expect(new TextDecoder().decode(recovery['comments.json'])).toBe(JSON.stringify(comments));
  const ordinary = unzipSync(new Uint8Array(await (await buildSnapshotArchive(fixture.snapshot, new Map(), [])).arrayBuffer())); expect(ordinary['comments.json']).toBeUndefined();
+});
+
+test('@07-08-01 controller captures partial pages unsaved drafts and immutable unknown operations across selection', async () => {
+ const scope: CommentScope = { accountId: 'capture-account', boardId: 'capture-board', docId: 'capture-doc', entityId: 'primitive', generation: 8 };
+ const source = { accountId: scope.accountId, boardId: scope.boardId, docId: scope.docId }; let authorized = true; let quota = false;
+ const drafts = new Map<string, CommentDraft>(); const submissions: CommentOperation[] = [];
+ const storage = { writeDraft: vi.fn(async (s: CommentScope, draft: CommentDraft) => { if (quota) throw new Error('quota'); drafts.set(s.entityId, structuredClone(draft)); }), readDraft: vi.fn(async () => undefined), readDrafts: vi.fn(async (s: CommentScope) => drafts.has(s.entityId) ? [drafts.get(s.entityId)!] : []), writeSubmission: vi.fn(async (operation: CommentOperation) => { submissions.push(structuredClone(operation)); }), readSubmissions: vi.fn(async (s: CommentScope) => submissions.filter(row => row.scope.entityId === s.entityId)), reconcileSubmission: vi.fn(async () => {}) };
+ const history = vi.fn(async (s: CommentScope) => ({ thread: { id: `thread-${s.entityId}`, version: 1, resolved: false }, revision: 9, messages: [{ id: `message-${s.entityId}`, threadId: `thread-${s.entityId}`, version: 1, sequence: 1, body: 'Exact 日本語\n🧭', author: { name: 'Historical' }, trustedAuthorId: null, deleted: false, createdAt: 100 }], nextCursor: 'unavailable-next-page' }));
+ const controller = new CommentController({ storage, transport: { history, submit: async () => ({ status: 'unknown' }), check: async () => ({ status: 'unknown' }) }, authority: () => authorized, connected: () => true, epoch: () => 'source-epoch', transportTabId: () => 'transport-tab', tabId: 'private-tab' });
+ try {
+  expect(captureCommentsForRecovery(source, 8).coverage).toBe('unavailable');
+  await controller.selectEntity(scope); await controller.setDraft('Submitted original'); await controller.send(); const original = structuredClone(submissions[0]!);
+  quota = true; await controller.setDraft('Memory-only newer draft'); await controller.selectEntity({ ...scope, entityId: 'hidden-container' });
+  const captured = controller.captureForRecovery(source, 8)!;
+  expect(captured.coverage).toBe('partial'); expect(captured.capturedRevision).toBe(9); expect(captured.threads).toHaveLength(2); expect(captured.privateSubmissions).toEqual([original]);
+  expect(captured.privateDrafts).toEqual([expect.objectContaining({ scope, text: 'Memory-only newer draft', saved: false })]);
+  await controller.setDraft('Later text'); expect(captured.privateDrafts).toHaveLength(1);
+  expect(controller.captureForRecovery({ ...source, accountId: 'other' }, 8)).toBeUndefined();
+  authorized = false; expect(controller.captureForRecovery(source, 8)).toBeUndefined(); expect(captureCommentsForRecovery(source, 8).threads).toEqual([]);
+ } finally { controller.dispose(); }
+});
+
+test('@07-08-01 comment-only capture classifies removed anchors and account change prevents handoff', async () => {
+ fixture.comments = { schemaVersion: 1, source: { accountId: 'member', boardId: 'board', docId: 'doc' }, capturedRevision: 2, coverage: 'partial', threads: [{ id: 'retained', entityId: 'deleted-container', anchorState: 'live', version: 1, resolved: false, messages: [] }], anchorMap: { 'deleted-container': 'deleted-container' }, privateDrafts: [], privateSubmissions: [] };
+ const capture = captureRecoverySnapshot(); expect(capture.captured.comments!.threads[0]!.anchorState).toBe('hidden'); expect(fixture.comments.threads[0]!.anchorState).toBe('live');
+ vi.stubGlobal('fetch', vi.fn(async () => { fixture.accountId = 'another'; return new Response('', { status: 503 }); }));
+ await expect(downloadRecoveryCopy()).rejects.toThrow(/access/); expect(fixture.handed).not.toHaveBeenCalled(); expect(capture.captured.comments!.capturedRevision).toBe(2);
 });
 
 test('corrupt required image bytes prevent editable archive handoff', async () => {
