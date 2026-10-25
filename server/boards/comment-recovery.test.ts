@@ -71,4 +71,29 @@ describe('@07-09 comment recovery transactions', () => {
     expect(messages.map(row => row.body).sort()).toEqual(commentEnvelope.threads.map(row => row.messages[0]!.body).sort());
     expect(database.prepare('SELECT count(*) AS n FROM comment_import_staging').get()).toEqual({ n: 0 });
   });
+  it('@07-09-01 rejects malformed maps private sections oversized bodies and digest replacement without changing staged bytes', async () => {
+    const { operationId, destination } = await reserve(); const envelope = companion(); const native = document(destination);
+    for (const modify of [
+      (value: ReturnType<typeof companion>) => { value.threads[0]!.entityId = 'missing'; },
+      (value: ReturnType<typeof companion>) => { value.threads.push(structuredClone(value.threads[0]!)); },
+      (value: ReturnType<typeof companion>) => { value.threads[0]!.messages[0]!.body = '🧭'.repeat(4097); },
+      (value: ReturnType<typeof companion>) => { value.anchorMap.frame = 'new-shape'; },
+      (value: ReturnType<typeof companion>) => { value.threads[0]!.messages[0]!.author.name = 7 as unknown as string; },
+      (value: ReturnType<typeof companion>) => { (value.privateDrafts as unknown[]).push({ text: 'Private text' }); },
+    ]) { const commentEnvelope = structuredClone(envelope); modify(commentEnvelope); expect((await upload(operationId, bind({ ...native, commentEnvelope, anchorMap: commentEnvelope.anchorMap }))).statusCode).toBe(400); }
+    expect(database.prepare('SELECT count(*) AS n FROM comment_import_staging').get()).toEqual({ n: 0 });
+    const payload = bind({ ...native, commentEnvelope: envelope, anchorMap: envelope.anchorMap }); expect((await upload(operationId, { ...payload, commentDigest: 'a'.repeat(64) })).statusCode).toBe(400);
+    expect((await upload(operationId, payload)).statusCode).toBe(200); const before = database.prepare('SELECT * FROM import_staging').all();
+    const changed = structuredClone(envelope); changed.threads[0]!.messages[0]!.body = 'Replacement'; expect((await upload(operationId, bind({ ...native, commentEnvelope: changed, anchorMap: changed.anchorMap }))).statusCode).toBe(409);
+    expect((await upload(operationId, native)).statusCode).toBe(409); expect(database.prepare('SELECT * FROM import_staging').all()).toEqual(before);
+  });
+  it('@07-09-01 transaction rollback retains the complete stage and duplicate source identifiers get independent destination history', async () => {
+    const first = await reserve(); const envelope = companion(); expect((await upload(first.operationId, bind({ ...document(first.destination), commentEnvelope: envelope, anchorMap: envelope.anchorMap }))).statusCode).toBe(200);
+    database.exec("CREATE TRIGGER synthetic_comment_abort BEFORE INSERT ON comment_messages BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END;");
+    expect((await commit(first.operationId)).statusCode).toBe(500); expect(database.prepare('SELECT count(*) AS n FROM boards').get()).toEqual({ n: 0 }); expect(database.prepare('SELECT count(*) AS n FROM comment_threads').get()).toEqual({ n: 0 }); expect(database.prepare('SELECT count(*) AS n FROM comment_import_staging').get()).toEqual({ n: 1 });
+    database.exec('DROP TRIGGER synthetic_comment_abort'); expect((await commit(first.operationId)).statusCode).toBe(200);
+    const second = await reserve(); envelope.source.boardId = 'second-origin'; expect((await upload(second.operationId, bind({ ...document(second.destination), commentEnvelope: envelope, anchorMap: envelope.anchorMap }))).statusCode).toBe(200); expect((await commit(second.operationId)).statusCode).toBe(200);
+    expect(database.prepare('SELECT count(*) AS n FROM comment_messages').get()).toEqual({ n: 6 }); expect(database.prepare('SELECT count(DISTINCT id) AS n FROM comment_messages').get()).toEqual({ n: 6 });
+    const legacy = await reserve(); expect((await upload(legacy.operationId, document(legacy.destination))).statusCode).toBe(200); expect((await commit(legacy.operationId)).statusCode).toBe(200); expect(database.prepare('SELECT count(*) AS n FROM comment_threads WHERE board_id=?').get(legacy.destination.summary.id)).toEqual({ n: 0 });
+  });
 });

@@ -8,7 +8,9 @@ import { regenerateSurfaceIdentities } from './operations';
 import { validDescriptor, type BoardDescriptor } from './BoardLibrary';
 import { authenticatedRecoveryEpoch, RecoveryEpochError } from '../canvas/account/doc-source';
 import { getSessionState } from '../auth/session';
-import { decodeRecoveryArchive } from '../canvas/recovery-archive';
+import { decodeRecoveryArchive, mergeRecoveryIdentityMaps, remapRecoveryComments, recoveryIntentDigest } from '../canvas/recovery-archive';
+import { replaceBoardIdentities } from '../canvas/account/import-identities';
+import type { CommentRecoveryEnvelope } from '../canvas/comments/types';
 
 export type LocalBoard = { id: string; title: string; updatedAt: number };
 type StoredDoc = { id: string; updates: { update: Uint8Array }[] };
@@ -131,6 +133,8 @@ export async function captureArchive(file: File, schema?: Store['schema']) {
 }
 export class LocalBoardCopy {
   private epoch?: string;
+  private captured?: Promise<Awaited<ReturnType<typeof captureLocal>> & { commentEnvelope?: CommentRecoveryEnvelope }>;
+  private prepared?: { root: string; content: string; manifest: string[]; commentEnvelope?: CommentRecoveryEnvelope; anchorMap?: Record<string, string>; commentDigest?: string };
   constructor(readonly accountId: string, readonly source: LocalBoard, readonly operationId: string = crypto.randomUUID(),
     private capture?: () => ReturnType<typeof captureLocal>, private assertScope?: () => void, private authorize?: () => Promise<void>) {}
   private assertAccount() {
@@ -165,18 +169,32 @@ export class LocalBoardCopy {
     const currentEpoch = await authenticatedRecoveryEpoch(this.accountId);
     this.epoch ??= known.status === 'staging' ? known.result?.recoveryEpoch : currentEpoch;
     if (this.epoch !== currentEpoch) throw new RecoveryEpochError('RECOVERY_EPOCH_MISMATCH');
-    const captured = await (this.capture ? this.capture() : captureLocal(this.source.id)); this.assertAccount();
+    this.captured ??= this.capture ? this.capture() : captureLocal(this.source.id);
+    const captured = await this.captured; this.assertAccount();
     const manifest = [...captured.blobs.keys()];
     const reserved = known.status === 'staging' ? known : await (await this.request('/api/imports', { method: 'POST', body: JSON.stringify({ operationId: this.operationId, title: this.source.title, manifest }) })).json() as { status: string; result: BoardDescriptor };
     if (reserved.status === 'completed') return validate(reserved.result!);
     if (reserved.result?.recoveryEpoch !== this.epoch) throw new RecoveryEpochError('RECOVERY_EPOCH_MISMATCH');
     const staging = createStagingWorkspace({ descriptor: reserved.result!, accountId: this.accountId, generation: 0 });
-    const transformer = staging.createImportTransformer(captured.schema);
+    const blocks = new Map<string, string>(); const surface = new Map<string, string>(); let blockIndex = 0; let surfaceIndex = 0;
+    const transformer = captured.commentEnvelope ? new Transformer({ schema: captured.schema, blobCRUD: staging.blobSync,
+      docCRUD: { create: id => staging.createDoc(id).getStore(), get: id => staging.getDoc(id)?.getStore() ?? null, delete: id => staging.removeDoc(id) },
+      middlewares: [replaceBoardIdentities(() => blockIndex++ === 0 ? reserved.result!.contentDocId : `${this.operationId}-block-${blockIndex}`, blocks)] }) : staging.createImportTransformer(captured.schema);
     try {
       for (const [key, blob] of captured.blobs) await staging.blobSync.set(key, blob);
-      const copy = await importSnapshot(transformer, regenerateSurfaceIdentities(captured.snapshot));
-      if (!copy) throw new Error('This board could not be copied.'); validateMindmapDocument(copy);
-      await this.request(path + '/document', { method: 'PUT', body: JSON.stringify({ root: encode(Y.encodeStateAsUpdate(staging.doc)), content: encode(Y.encodeStateAsUpdate(copy.spaceDoc)), manifest }) });
+      if (!this.prepared) {
+        const copy = await importSnapshot(transformer, regenerateSurfaceIdentities(captured.snapshot, surface, () => `${this.operationId}-surface-${surfaceIndex++}`));
+        if (!copy) throw new Error('This board could not be copied.'); validateMindmapDocument(copy);
+        const native = { root: encode(Y.encodeStateAsUpdate(staging.doc)), content: encode(Y.encodeStateAsUpdate(copy.spaceDoc)), manifest };
+        if (captured.commentEnvelope) {
+          const anchorMap = mergeRecoveryIdentityMaps(captured.snapshot, captured.commentEnvelope, surface, blocks, this.operationId);
+          const commentEnvelope = remapRecoveryComments(captured.commentEnvelope, anchorMap);
+          // Private sections stay in this locally captured envelope, outside shared staging.
+          const payload = { ...native, commentEnvelope: { ...commentEnvelope, privateDrafts: [], privateSubmissions: [] }, anchorMap };
+          this.prepared = { ...payload, commentDigest: await recoveryIntentDigest(payload) };
+        } else this.prepared = native;
+      }
+      await this.request(path + '/document', { method: 'PUT', body: JSON.stringify(this.prepared) });
       for (const [key, blob] of captured.blobs) await this.request(path + '/blobs/' + encodeURIComponent(key), { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob });
     } finally { transformer[Symbol.dispose](); staging.dispose(); }
     try { return validate(await (await this.request(path + '/commit', { method: 'POST', body: '{}' })).json() as BoardDescriptor); }

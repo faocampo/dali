@@ -9,6 +9,53 @@ import { requireBoardCapability, type BoardRow } from './routes.js';
 import { documentBytes } from './documents.js';
 import { nativeReservationTargets } from './change-footprint.js';
 import type { CollaborationBroker } from './reservations.js';
+import type { CommentRecoveryEnvelope } from '../../src/canvas/comments/types.js';
+
+/** Recovery claims never establish local authorship without an authorized source comparison. */
+export function validateRecoveredComments(input: unknown, mapping: unknown, doc: Y.Doc): CommentRecoveryEnvelope {
+  const envelope = input as CommentRecoveryEnvelope;
+  const object = (value: unknown) => !!value && typeof value === 'object' && !Array.isArray(value);
+  const integer = (value: unknown, min = 0) => Number.isSafeInteger(value) && Number(value) >= min;
+  const fail = (): never => { throw new Error('INVALID_COMMENTS'); };
+  if (!object(envelope) || Buffer.byteLength(JSON.stringify(envelope)) > COMMENT_LIMITS.companionBytes || envelope.schemaVersion !== 1 || !object(envelope.source) || ![envelope.source.accountId, envelope.source.boardId, envelope.source.docId].every(id) || !integer(envelope.capturedRevision) || !['partial', 'complete', 'unavailable'].includes(envelope.coverage) || !Array.isArray(envelope.threads) || envelope.threads.length > 10000 || !object(envelope.anchorMap) || !object(mapping) || !Array.isArray(envelope.privateDrafts) || envelope.privateDrafts.length || !Array.isArray(envelope.privateSubmissions) || envelope.privateSubmissions.length) fail();
+  const maps = Object.entries(mapping as Record<string, string>); const destinations = new Set<string>();
+  if (maps.length > 20000) fail();
+  for (const [old, next] of maps) { if (!id(old) || !id(next) || old === next || destinations.has(next)) fail(); destinations.add(next); }
+  const anchors = Object.entries(envelope.anchorMap); if (anchors.length > 10000 || new Set(anchors.map(([, next]) => next)).size !== anchors.length) fail();
+  for (const [old, next] of anchors) if (!id(old) || !id(next) || !destinations.has(next)) fail();
+  const nativeIds = new Set(doc.getMap('blocks').keys());
+  for (const block of doc.getMap<Y.Map<unknown>>('blocks').values()) { const box = block.get('prop:elements'); const values = box instanceof Y.Map ? box.get('value') : undefined; if (values instanceof Y.Map) for (const key of values.keys()) { if (nativeIds.has(key)) fail(); nativeIds.add(key); } }
+  const threads = new Set<string>(); const entities = new Set<string>(); const messages = new Set<string>();
+  for (const thread of envelope.threads) {
+    if (!object(thread) || !id(thread.id) || threads.has(thread.id) || !id(thread.entityId) || entities.has(thread.entityId) || !anchors.some(([, next]) => next === thread.entityId) || !integer(thread.version, 1) || ![true, false, 0, 1].includes(thread.resolved) || !['live', 'hidden'].includes(thread.anchorState) || !Array.isArray(thread.messages)) fail();
+    if (thread.anchorState === 'live' ? !validateCommentAnchor(doc, thread.entityId) : nativeIds.has(thread.entityId)) fail();
+    threads.add(thread.id); entities.add(thread.entityId); let sequence = 0;
+    for (const message of thread.messages) {
+      if (!object(message) || !id(message.id) || messages.has(message.id) || message.threadId !== thread.id || !integer(message.sequence, sequence + 1) || !integer(message.version, 1) || typeof message.body !== 'string' || Buffer.byteLength(message.body) > COMMENT_LIMITS.bodyBytes || typeof message.deleted !== 'boolean' || (!message.deleted && !message.body.trim()) || !integer(message.createdAt) || (message.editedAt !== undefined && !integer(message.editedAt)) || (message.author != null && (!object(message.author) || typeof message.author.name !== 'string' || message.author.name.length > 4000)) || (message.trustedAuthorId != null && !id(message.trustedAuthorId))) fail();
+      sequence = message.sequence; messages.add(message.id); if (messages.size > COMMENT_LIMITS.companionMessages) fail();
+    }
+  }
+  if (envelope.coverage === 'unavailable' && threads.size) fail();
+  return structuredClone(envelope);
+}
+
+export function commitRecoveredComments(database: AccountDatabase, boardId: string, docId: string, envelope: CommentRecoveryEnvelope, authorizedSource: string | undefined, now: number) {
+  if (!database.inTransaction) throw new Error('Comment recovery requires the native commit transaction.');
+  for (const thread of envelope.threads) {
+    const threadId = randomUUID();
+    database.prepare('INSERT INTO comment_threads(id,board_id,doc_id,entity_id,version,resolved,created_at) VALUES(?,?,?,?,?,?,?)').run(threadId, boardId, docId, thread.entityId, thread.version, thread.resolved ? 1 : 0, thread.messages[0]?.createdAt ?? now);
+    const sourceEntity = Object.entries(envelope.anchorMap).find(([, destination]) => destination === thread.entityId)?.[0];
+    for (const entry of thread.messages) {
+      let author: string | null = null;
+      if (authorizedSource === envelope.source.boardId) {
+        const original = database.prepare('SELECT m.* FROM comment_messages m JOIN comment_threads t ON t.id=m.thread_id WHERE t.board_id=? AND t.doc_id=? AND t.entity_id=? AND t.id=? AND m.id=?').get(authorizedSource, envelope.source.docId, sourceEntity, thread.id, entry.id) as MessageRow | undefined;
+        if (original && original.version === entry.version && original.sequence === entry.sequence && original.body === entry.body && Boolean(original.tombstone) === entry.deleted && original.created_at === entry.createdAt && (entry.editedAt === undefined || original.updated_at === entry.editedAt) && JSON.stringify(JSON.parse(original.origin_author_json)) === JSON.stringify(entry.author) && original.trusted_author_id === entry.trustedAuthorId) author = original.trusted_author_id ?? null;
+      }
+      database.prepare('INSERT INTO comment_messages(id,thread_id,sequence,body,version,tombstone,origin_author_json,trusted_author_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)').run(randomUUID(), threadId, entry.sequence, entry.body, entry.version, entry.deleted ? 1 : 0, JSON.stringify(entry.author ?? null), author, entry.createdAt, entry.editedAt ?? entry.createdAt);
+    }
+  }
+  database.prepare('INSERT INTO comment_revisions(board_id,revision) VALUES(?,?)').run(boardId, envelope.capturedRevision);
+}
 
 export const COMMENT_LIMITS = { bodyBytes: 16_384, page: 100, companionBytes: 8 * 1024 * 1024, companionMessages: 10_000 };
 export const COMMENT_RECOVERY_VERSION = 1;

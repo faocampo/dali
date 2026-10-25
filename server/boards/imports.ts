@@ -1,5 +1,7 @@
 import { isRecoveryForkKind, registerRecoveryForkRoutes } from './recovery-forks.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { validateRecoveredComments, commitRecoveredComments } from './comments.js';
+import type { CommentRecoveryEnvelope } from '../../src/canvas/comments/types.js';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import * as Y from 'yjs';
 import type { AuthConfig } from '../app.js';
@@ -61,9 +63,9 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
   app.get<{ Params: { operationId: string } }>('/api/imports/:operationId', async (request, reply) => {
     return operationReceipt(database, request, reply, request.params.operationId, now, true);
   });
-  app.put<{ Params: { operationId: string }; Body: { root: string; content: string; manifest: string[] } }>('/api/imports/:operationId/document', {
-    bodyLimit: 24 * 1024 * 1024,
-    schema: { body: { type: 'object', required: ['root', 'content', 'manifest'], properties: { root: { type: 'string' }, content: { type: 'string' }, manifest: { type: 'array', maxItems: 10000, uniqueItems: true, items: { type: 'string', maxLength: 44 } } } } },
+  app.put<{ Params: { operationId: string }; Body: { root: string; content: string; manifest: string[]; commentEnvelope?: CommentRecoveryEnvelope; anchorMap?: Record<string, string>; commentDigest?: string } }>('/api/imports/:operationId/document', {
+    bodyLimit: 34 * 1024 * 1024,
+    schema: { body: { type: 'object', required: ['root', 'content', 'manifest'], properties: { root: { type: 'string' }, content: { type: 'string' }, manifest: { type: 'array', maxItems: 10000, uniqueItems: true, items: { type: 'string', maxLength: 44 } }, commentEnvelope: { type: 'object' }, anchorMap: { type: 'object' }, commentDigest: { type: 'string' } } } },
   }, async (request, reply) => {
     if (!requireMutation(request, reply, config)) return;
     const member = currentSession(database, request, now); if (!requireExpectedMember(request, reply, member)) return;
@@ -71,6 +73,7 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
     if (!canStage(stage, request, reply)) return;
     const d = JSON.parse(stage.descriptor); const board = { root_doc_id: d.rootDocId, content_doc_id: d.contentDocId } as BoardRow;
     const root = Buffer.from(request.body.root, 'base64'); const content = Buffer.from(request.body.content, 'base64'); const docs = [new Y.Doc(), new Y.Doc()];
+    let companion: string | undefined;
     try {
       if (root.length > DOCUMENT_LIMITS.update || content.length > DOCUMENT_LIMITS.update) throw new Error();
       Y.applyUpdate(docs[0]!, root); Y.applyUpdate(docs[1]!, content); validateDocument(docs[0]!, board, board.root_doc_id); validateDocument(docs[1]!, board, board.content_doc_id);
@@ -80,6 +83,13 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
         if (box instanceof Y.Map && box.get('value') instanceof Y.Map) objectCount += (box.get('value') as Y.Map<unknown>).size;
       });
       if (objectCount > DOCUMENT_LIMITS.objects) throw new Error();
+      if (request.body.commentEnvelope) {
+        const { commentDigest, ...payload } = request.body;
+        if (commentDigest !== createHash('sha256').update(JSON.stringify(payload)).digest('hex')) throw new Error('INVALID_COMMENTS');
+        const envelope = validateRecoveredComments(request.body.commentEnvelope, request.body.anchorMap, docs[1]!);
+        if (previous(member!.accountId, request.params.operationId)?.kind === 'duplicate') throw new Error('INVALID_COMMENTS');
+        companion = JSON.stringify({ envelope, anchorMap: request.body.anchorMap, digest: commentDigest });
+      } else if (request.body.anchorMap || request.body.commentDigest) throw new Error('INVALID_COMMENTS');
       const expected = JSON.parse(stage.manifest) as string[]; const actual = [...referencedImageKeys(docs[1]!)];
       if ([request.body.manifest, actual].some(keys => JSON.stringify([...keys].sort()) !== JSON.stringify([...expected].sort()))) throw new Error();
       // No source block or surface identity can survive a native copy.
@@ -100,7 +110,10 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
       if (!current) return reply.code(404).send({ code: 'STAGING_UNAVAILABLE' });
       if (!canStage(current, request, reply)) return;
       const operation = previous(member!.accountId, request.params.operationId);
+      const retained = database.prepare('SELECT companion_json FROM comment_import_staging WHERE member_id=? AND operation_id=?').get(member!.accountId, request.params.operationId) as { companion_json: string } | undefined;
+      if ((retained && retained.companion_json !== companion) || (current.root && companion && (!current.root.equals(root) || !current.content?.equals(content)))) return reply.code(409).send({ code: 'OPERATION_CONFLICT' });
       if (operation && isRecoveryForkKind(operation.kind) && current.root && (!current.root.equals(root) || !current.content?.equals(content))) return reply.code(409).send({ code: 'OPERATION_CONFLICT' });
+      if (companion) database.prepare('INSERT INTO comment_import_staging(member_id,operation_id,companion_json) VALUES(?,?,?) ON CONFLICT(member_id,operation_id) DO NOTHING').run(member!.accountId, request.params.operationId, companion);
       database.prepare('UPDATE import_staging SET root=?,content=? WHERE member_id=? AND operation_id=?').run(root, content, member!.accountId, request.params.operationId); return { acknowledged: true };
     })();
   });
@@ -141,9 +154,22 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
       const blobs = database.prepare('SELECT blob_key,mime,bytes FROM import_staging_blobs WHERE member_id=? AND operation_id=?').all(member!.accountId, request.params.operationId) as { blob_key: string; mime: string; bytes: Buffer }[];
       if (!stage.root || !stage.content || JSON.stringify(blobs.map(b => b.blob_key).sort()) !== JSON.stringify((JSON.parse(stage.manifest) as string[]).sort())) return reply.code(409).send({ code: 'IMPORT_INCOMPLETE' });
       const d = JSON.parse(stage.descriptor); const time = now();
+      const commentStage = database.prepare('SELECT companion_json FROM comment_import_staging WHERE member_id=? AND operation_id=?').get(member!.accountId, request.params.operationId) as { companion_json: string } | undefined;
+      let comments: CommentRecoveryEnvelope | undefined; let authorizedSource: string | undefined;
+      if (commentStage) {
+        const retained = JSON.parse(commentStage.companion_json); const doc = new Y.Doc();
+        try { Y.applyUpdate(doc, stage.content); comments = validateRecoveredComments(retained.envelope, retained.anchorMap, doc); } finally { doc.destroy(); }
+        const payload = { root: stage.root.toString('base64'), content: stage.content.toString('base64'), manifest: JSON.parse(stage.manifest), commentEnvelope: comments, anchorMap: retained.anchorMap };
+        if (createHash('sha256').update(JSON.stringify(payload)).digest('hex') !== retained.digest) return reply.code(409).send({ code: 'OPERATION_CONFLICT' });
+        if (database.prepare('SELECT id FROM boards WHERE id=?').get(comments.source.boardId)) {
+          if (!requireBoardCapability(database, request, reply, comments.source.boardId, 'read', now)) return;
+          authorizedSource = comments.source.boardId;
+        }
+      }
       database.prepare('INSERT INTO boards(id,owner_id,title,root_doc_id,content_doc_id,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,1)').run(d.summary.id, member!.accountId, d.summary.title, d.rootDocId, d.contentDocId, time, time);
       const insert = database.prepare('INSERT INTO board_documents(board_id,doc_id,update_bytes) VALUES(?,?,?)'); insert.run(d.summary.id, d.rootDocId, stage.root); insert.run(d.summary.id, d.contentDocId, stage.content);
       for (const blob of blobs) repository.set(d.summary.id, blob.blob_key, blob.bytes, blob.mime);
+      if (comments) commitRecoveredComments(database, d.summary.id, d.contentDocId, comments, authorizedSource, time);
       d.summary.updatedAt = time;
       database.prepare("UPDATE operations SET status='completed',result=? WHERE member_id=? AND operation_id=?").run(JSON.stringify(d), member!.accountId, request.params.operationId);
       database.prepare('DELETE FROM import_staging WHERE member_id=? AND operation_id=?').run(member!.accountId, request.params.operationId); return d;
