@@ -6,6 +6,12 @@ import { buildApp } from '../app.js';
 import { openDatabase, type AccountDatabase } from '../storage/database.js';
 import { createOidcProvider, IDENTITY_COOKIE } from '../../tests/oidc-provider.js';
 import * as Y from 'yjs';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { publishBackup, backupDigest } from '../storage/backup.js';
+import { restoreBackup } from '../storage/restore.js';
+import { validateBackupDatabase } from '../storage/backup-validation.js';
 
 describe('@07-09 comment recovery transactions', () => {
   let provider: Awaited<ReturnType<typeof createOidcProvider>>;
@@ -95,5 +101,27 @@ describe('@07-09 comment recovery transactions', () => {
     const second = await reserve(); envelope.source.boardId = 'second-origin'; expect((await upload(second.operationId, bind({ ...document(second.destination), commentEnvelope: envelope, anchorMap: envelope.anchorMap }))).statusCode).toBe(200); expect((await commit(second.operationId)).statusCode).toBe(200);
     expect(database.prepare('SELECT count(*) AS n FROM comment_messages').get()).toEqual({ n: 6 }); expect(database.prepare('SELECT count(DISTINCT id) AS n FROM comment_messages').get()).toEqual({ n: 6 });
     const legacy = await reserve(); expect((await upload(legacy.operationId, document(legacy.destination))).statusCode).toBe(200); expect((await commit(legacy.operationId)).statusCode).toBe(200); expect(database.prepare('SELECT count(*) AS n FROM comment_threads WHERE board_id=?').get(legacy.destination.summary.id)).toEqual({ n: 0 });
+  });
+  it('@07-09-02 fork admission rejects a companion claiming a different source board', async () => {
+    const created = await app.inject({ method: 'POST', url: '/api/boards', headers: headers(), payload: { operationId: randomUUID(), title: 'Synthetic fork source' } }); expect(created.statusCode).toBe(201); const source = created.json();
+    const operationId = randomUUID(); const reserved = await app.inject({ method: 'POST', url: `/api/boards/${source.summary.id}/recovery-forks`, headers: headers(), payload: { operationId, title: 'Synthetic fork', snapshotDigest: 'a'.repeat(64), manifest: [] } }); expect(reserved.statusCode).toBe(200);
+    const envelope = companion(); expect((await upload(operationId, bind({ ...document(reserved.json().result), commentEnvelope: envelope, anchorMap: envelope.anchorMap }))).statusCode).toBe(400);
+    expect(database.prepare('SELECT count(*) AS n FROM comment_import_staging').get()).toEqual({ n: 0 });
+  });
+  it('@07-09-02 backup and restore preserve unfinished validated comment stage and populated partial historical authors', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'dali-comment-recovery-'));
+    try {
+      const backupDir = join(directory, 'backups'); const target = join(directory, 'restored'); await mkdir(backupDir, { mode: 0o700 }); await mkdir(target, { mode: 0o700 });
+      const { operationId, destination } = await reserve(); const envelope = companion(); envelope.threads[0]!.messages[0]!.author = null as unknown as typeof envelope.threads[0]['messages'][0]['author']; envelope.threads[0]!.messages[0]!.sequence = 7;
+      expect((await upload(operationId, bind({ ...document(destination), commentEnvelope: envelope, anchorMap: envelope.anchorMap }))).statusCode).toBe(200);
+      const populated = await reserve(); expect((await upload(populated.operationId, bind({ ...document(populated.destination), commentEnvelope: envelope, anchorMap: envelope.anchorMap }))).statusCode).toBe(200); expect((await commit(populated.operationId)).statusCode).toBe(200);
+      const sourceDatabase = join(directory, 'source.sqlite'); await database.backup(sourceDatabase);
+      const publication = await publishBackup({ database, destination: { directory: backupDir, independentStorage: true }, applicationVersion: '0.1.0' }); const backup = join(backupDir, publication.id);
+      const before = ['comment_threads', 'comment_messages', 'comment_import_staging'].map(table => database.prepare(`SELECT * FROM ${table}`).all());
+      const report = await restoreBackup({ backup, destination: target, sourceDatabase, expectedManifestDigest: await backupDigest(join(backup, 'manifest.json')), maintenanceConfirmed: true, fencing: { method: 'storage-fenced', evidence: 'Synthetic closed source snapshot is isolated from the active fixture' } });
+      expect(report.counts).toMatchObject({ comment_threads: 3, comment_messages: 3, comment_import_staging: 1 });
+      const restored = openDatabase(join(target, 'database.sqlite')); try { expect(['comment_threads', 'comment_messages', 'comment_import_staging'].map(table => restored.prepare(`SELECT * FROM ${table}`).all())).toEqual(before); } finally { restored.close(); }
+      expect(validateBackupDatabase(join(backup, 'database.sqlite')).counts.comment_messages).toBe(3);
+    } finally { await rm(directory, { recursive: true, force: true }); }
   });
 });
