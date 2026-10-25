@@ -25,6 +25,7 @@ import { captureRecoverySnapshot, regenerateSurfaceIdentities, readAuthorizedRec
 import { recoveryForkStore, type RecoveryForkIntent } from '../canvas/account/outbox';
 import { replaceBoardIdentities } from '../canvas/account/import-identities';
 import { commentDigest } from '../canvas/comments/types';
+import { CommentStorage } from '../canvas/comments/storage';
 
 export function validateBoardTitle(draft: string, acknowledged: string): string {
   const title = draft.trim() || acknowledged;
@@ -92,18 +93,22 @@ export function createPrivateRecoveryCopy(): Promise<BoardDescriptor> {
         for (const submission of intent.commentEnvelope.privateSubmissions) if (await commentDigest(submission) !== submission.digest) throw new Error('A private comment submission has an invalid source digest.');
       }
       const operation = '/api/imports/' + encodeURIComponent(intent.operationId);
+      const retainPrivate = async (destination: BoardDescriptor) => {
+        if (intent!.prepared?.commentEnvelope) await new CommentStorage().retainRecovery({ accountId: candidate.scope.accountId, boardId: destination.summary.id, docId: destination.contentDocId, operationId: intent!.operationId, envelope: intent!.prepared.commentEnvelope, provenance: 'local' });
+        decision.assertCurrent();
+      };
       const check = () => recoveryRequest(decision, '/api/operations/' + encodeURIComponent(intent!.operationId)) as Promise<{ status: string; result?: BoardDescriptor }>;
       const previous = await check();
       if (previous.status === 'completed') {
         assertForkDestination(previous.result!, candidate.scope.accountId, candidate.scope.recoveryEpoch!, intent.prepared?.descriptor.summary.id);
-        await decision.complete(); return previous.result!;
+        await retainPrivate(previous.result!); await decision.complete(); return previous.result!;
       }
       await decision.authorize();
       const manifest = Object.keys(intent.assets).sort();
       const staged = await recoveryRequest(decision, `/api/boards/${encodeURIComponent(candidate.scope.boardId)}/recovery-forks`, { method: 'POST',
         body: JSON.stringify({ operationId: intent.operationId, title: intent.title, snapshotDigest: intent.snapshotDigest, manifest }) }) as { status: string; result: BoardDescriptor };
       assertForkDestination(staged.result, candidate.scope.accountId, candidate.scope.recoveryEpoch!, intent.prepared?.descriptor.summary.id);
-      if (staged.status === 'completed') { await decision.complete(); return staged.result; }
+      if (staged.status === 'completed') { await retainPrivate(staged.result); await decision.complete(); return staged.result; }
       if (staged.status !== 'staging') throw new Error('The private copy could not be prepared.');
       if (!intent.prepared) {
         const runtime = getRecoveryRuntime().runtime;
@@ -126,6 +131,7 @@ export function createPrivateRecoveryCopy(): Promise<BoardDescriptor> {
         } finally { transformer?.[Symbol.dispose](); workspace.dispose(); }
       }
       const prepared = intent.prepared!;
+      await retainPrivate(prepared.descriptor);
       const upload = { root: prepared.root, content: prepared.content, manifest, ...(prepared.commentEnvelope ? { commentEnvelope: { ...prepared.commentEnvelope, privateDrafts: [], privateSubmissions: [] }, anchorMap: prepared.anchorMap } : {}) };
       await recoveryRequest(decision, operation + '/document', { method: 'PUT', body: JSON.stringify({ ...upload, ...(prepared.commentEnvelope ? { commentDigest: await recoveryIntentDigest(upload) } : {}) }) });
       for (const [key, asset] of Object.entries(intent.assets)) await recoveryRequest(decision, operation + '/blobs/' + encodeURIComponent(key), {
@@ -138,7 +144,7 @@ export function createPrivateRecoveryCopy(): Promise<BoardDescriptor> {
         const known = await check(); if (known.status !== 'completed') throw error; completed = known.result!;
       }
       assertForkDestination(completed, candidate.scope.accountId, candidate.scope.recoveryEpoch!, intent.prepared!.descriptor.summary.id);
-      await decision.complete(); return completed;
+      await retainPrivate(completed); await decision.complete(); return completed;
     } catch (error) { await decision.accessFailed(error); throw error; }
   })();
   recoveryCopyFlight = promise;

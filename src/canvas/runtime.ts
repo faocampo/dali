@@ -1,4 +1,5 @@
 import type { Store, Workspace } from '@blocksuite/affine/store';
+import type { CommentOperation } from './comments/types';
 import { validDescriptor, type BoardDescriptor, type BoardSummary } from '../boards/BoardLibrary';
 import type { AccountWorkspaceOptions, BoardWorkspace } from './account/board-workspace';
 import { resetSaveStatus, dispatchSaveEvent, reportSaveCoverage, reportImageOutcome, getAccountSaveSnapshot } from './save-status';
@@ -35,7 +36,8 @@ export async function renameActiveBoard(title: string) { if (!captureTitle) thro
 
 export type BoardRole = BoardSummary['role'];
 export type AccessScope = Readonly<{ accountId: string; boardId: string; generation: number; role: BoardRole; canWrite: boolean; phase: 'active' | 'paused' | 'disposed'; recoveryState?: RecoveryOutcome; recoveryChoice?: 'divergent' | 'unknown' | 'unchanged' | 'restored'; storageFailure?: RecoveryStorageFailure; retainedPending?: boolean | 'unavailable'; stalled?: boolean; title?: string }>;
-export type CanvasRuntime = { workspace: Workspace & Pick<BoardWorkspace, 'docSync' | 'waitForSynced' | 'live'>; store: Store; descriptor: BoardDescriptor; scope: AccessScope; captureUnacknowledged: () => Promise<unknown>[]; stopSaveStatus: () => void; acceptLatest?: () => Promise<void>; dispose: () => void };
+export type ExplicitCommentSend = { operation: CommentOperation; claimed: boolean; cancelled: boolean; abort: () => void };
+export type CanvasRuntime = { workspace: Workspace & Pick<BoardWorkspace, 'docSync' | 'waitForSynced' | 'live'>; store: Store; descriptor: BoardDescriptor; scope: AccessScope; captureUnacknowledged: () => Promise<unknown>[]; stopSaveStatus: () => void; acceptLatest?: () => Promise<void>; activateCommentSend?: (operation: CommentOperation) => Promise<void>; explicitCommentSend?: ExplicitCommentSend; rejectAccess?: (status: number, role?: 'owner' | 'editor' | 'viewer') => void; dispose: () => void };
 let scope: AccessScope | null = null;
 let current: CanvasRuntime | null = null;
 let pending: { key: string; promise: Promise<CanvasRuntime> } | null = null;
@@ -765,6 +767,7 @@ export function getCanvasRuntime(options?: AccountWorkspaceOptions): Promise<Can
     workspace.doc.on('update', changed); store.spaceDoc.on('update', changed); coverage();
     const stopStatus = () => { workspace.doc.off('update', changed); store.spaceDoc.off('update', changed); for (const timer of timers.values()) clearTimeout(timer); timers.clear(); for (const doc of confirmed.values()) doc.destroy(); confirmed.clear(); };
     const value: CanvasRuntime = { workspace, store, descriptor: structuredClone(authorizedDescriptor), scope: scope!,
+      rejectAccess: (status, role) => { if (!isCurrent()) return; suspendAccessScope('authorization'); if (status === 401) void interruptSession(); else if (status === 409) void revalidateSession(); else options.onAuthorizationLost?.(new SourceAccessError(status, role)); },
       captureUnacknowledged: () => latestPending ? [] : [...live].flatMap(([id, doc]) => {
         const data = Y.encodeStateAsUpdate(doc);
         // Leaving must preserve uncertain work without manufacturing pending

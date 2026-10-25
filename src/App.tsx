@@ -13,6 +13,9 @@ import { getSessionState, interruptSession, preserveBeforeNavigation, recoveryBo
 import { getAccountSaveSnapshot, subscribeSaveStatus } from './canvas/save-status';
 import { installBoardNavigationGuard, requestBoardNavigation, shouldWarnOnLeave, type NavigationOperation } from './canvas/leave-policy';
 import { LeaveRecoveryDialog } from './header/LeaveRecoveryDialog';
+import { accessScopeCurrent } from './canvas/account/mutation-guard';
+import type { ExplicitCommentSend } from './canvas/runtime';
+import type { CommentOperation } from './canvas/comments/types';
 
 function RecoveryDenied({ onCheck, checking, failed }: { onCheck: () => void; checking: boolean; failed: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -49,6 +52,24 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
   const [runtime, setRuntime] = useState<CanvasRuntime>();
   const [retry, setRetry] = useState(0);
   const [accessChanged, setAccessChanged] = useState(false);
+  const commentSend = useRef<ExplicitCommentSend>();
+  useEffect(() => () => { if (commentSend.current) { commentSend.current.cancelled = true; commentSend.current.abort(); } commentSend.current = undefined; }, [member.accountId, target]);
+  const activateCommentSend = async (origin: CanvasRuntime, operation: CommentOperation) => {
+    const assert = () => { if (!accessScopeCurrent(origin.scope, true) || getActiveAccessScope()?.generation !== origin.scope.generation || operation.scope.accountId !== member.accountId || operation.scope.boardId !== target || operation.epoch !== origin.descriptor.recoveryEpoch) throw new Error('Comment activation access changed'); };
+    assert(); if (commentSend.current && !commentSend.current.cancelled && !commentSend.current.claimed) throw new Error('Comment activation is already running');
+    const activationAbort = new AbortController(); const job: ExplicitCommentSend = { operation, claimed: false, cancelled: false, abort: () => activationAbort.abort() }; commentSend.current = job;
+    const headers = { 'X-Dali-Account': member.accountId, 'X-Dali-Request': '1', 'X-Dali-Recovery-Epoch': operation.epoch, 'Content-Type': 'application/json' };
+    let connectionId: string | undefined;
+    try {
+      await origin.workspace.waitForSynced(); await preserveCanvasRuntime(); assert();
+      const response = await fetch(`/api/boards/${encodeURIComponent(target)}/live/connect`, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: activationAbort.signal, headers, body: JSON.stringify({ tabId: operation.tabId, activate: true }) });
+      if (!response.ok) { if ([401, 403, 404, 409].includes(response.status)) origin.rejectAccess?.(response.status); throw new Error('Comment activation could not be authorized'); }
+      const snapshot = await response.json(); connectionId = snapshot.connectionId;
+      assert(); if (job.cancelled || commentSend.current !== job || snapshot.epoch !== operation.epoch || typeof connectionId !== 'string') throw new Error('Comment activation changed');
+      setRetry(value => value + 1);
+    } catch (error) { job.cancelled = true; job.abort(); if (commentSend.current === job) commentSend.current = undefined; throw error; }
+    finally { if (connectionId) await fetch(`/api/boards/${encodeURIComponent(operation.scope.boardId)}/live/disconnect`, { method: 'POST', credentials: 'same-origin', headers, body: JSON.stringify({ connectionId }) }).catch(() => undefined); }
+  };
   const [checkingAccess, setCheckingAccess] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
   const checkBusy = useRef(false);
@@ -99,9 +120,11 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
         const descriptor = await response.json() as BoardDescriptor;
         if (!validDescriptor(descriptor, member.accountId) || descriptor.summary.id !== target) throw new Error('Invalid descriptor');
         if (!controller.signal.aborted) {
-          const loaded = await getCanvasRuntime({ descriptor, accountId: member.accountId, generation, signal: controller.signal, openRestored: restored, recoveryLatest: latestCandidate.current,
+          const sendJob = commentSend.current;
+          const loaded = await getCanvasRuntime({ descriptor, accountId: member.accountId, generation, signal: controller.signal, openRestored: restored, recoveryLatest: latestCandidate.current, liveTabId: sendJob && !sendJob.cancelled ? sendJob.operation.tabId : undefined,
             onAuthorizationLost: error => {
               if (controller.signal.aborted) return;
+              if (commentSend.current) { commentSend.current.cancelled = true; commentSend.current.abort(); }
               latestJob.current?.reject(error); latestJob.current = undefined;
               latestCandidate.current = undefined; setLatestChoice(undefined);
               setRuntime(undefined); setBoard(undefined); setAccessChanged(true);
@@ -110,9 +133,10 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
                 if (!controller.signal.aborted) setRetry(value => value + 1);
               }).catch(() => { if (!controller.signal.aborted) setState('error'); });
             } });
-          if (!controller.signal.aborted) { setRuntime(loaded); setBoard(loaded.descriptor); setState('ready'); }
+          if (!controller.signal.aborted) { loaded.activateCommentSend = operation => activateCommentSend(loaded, operation); if (sendJob && !sendJob.cancelled && !sendJob.claimed && sendJob.operation.scope.accountId === member.accountId && sendJob.operation.scope.boardId === target && sendJob.operation.epoch === loaded.descriptor.recoveryEpoch && accessScopeCurrent(loaded.scope, true)) loaded.explicitCommentSend = sendJob; else if (sendJob) sendJob.cancelled = true; setRuntime(loaded); setBoard(loaded.descriptor); setState('ready'); }
         }
       }).catch((cause: unknown) => {
+        if (commentSend.current) commentSend.current.cancelled = true;
         if (!controller.signal.aborted && job) {
           job.reject(cause); if (latestJob.current === job) latestJob.current = undefined;
           if (!(cause instanceof Error && ('status' in cause || 'recoveryState' in cause))) { setState('latest-error'); return; }

@@ -44,6 +44,16 @@ function setup() {
   const options = { storage, transport, authority: () => allowed, connected: () => connected, epoch: () => epoch, transportTabId: () => 'transport-tab', tabId: 'draft-tab' };
   return { storage, transport, options, controller: new CommentController(options), setAllowed: (value: boolean) => { allowed = value; }, setConnected: (value: boolean) => { connected = value; }, setEpoch: (value: string) => { epoch = value; } };
 }
+it('@07-09-03 activation freezes one operation and requires matching live authority for explicit continuation', async () => {
+ const f = setup(); await f.controller.selectEntity(scope); await f.controller.setDraft('Explicit frozen text'); f.setConnected(false);
+ const operation = await f.controller.prepareActivationSend(); expect(operation).toBeDefined(); expect(f.transport.submit).not.toHaveBeenCalled();
+ await f.controller.setDraft('Newer local text'); expect(await f.controller.prepareActivationSend()).toEqual(operation); expect(f.storage.writeSubmission).toHaveBeenCalledOnce();
+ await f.controller.continueExplicitSend(operation!); expect(f.transport.submit).not.toHaveBeenCalled(); f.setConnected(true);
+ await f.controller.continueExplicitSend(operation!); expect(f.transport.submit).not.toHaveBeenCalled(); f.options.transportTabId = () => operation!.tabId;
+ f.setAllowed(false); await f.controller.continueExplicitSend(operation!); expect(f.transport.submit).not.toHaveBeenCalled(); expect(f.controller.getState().scope).toBeUndefined(); f.setAllowed(true); await f.controller.selectEntity(scope);
+ await f.controller.continueExplicitSend(operation!); expect(f.transport.submit).toHaveBeenCalledExactlyOnceWith(operation); expect(f.controller.getState().draft).toBe('Newer local text');
+ await f.controller.continueExplicitSend(operation!); expect(f.transport.submit).toHaveBeenCalledOnce(); f.controller.dispose();
+});
 it('@07-05-02 older readers retain anchor and one unseen batch through edits, tombstones and receipt reconciliation', async () => {
  const f = setup(); let rows = [message];
  f.transport.history = vi.fn(async () => ({ messages: rows, nextCursor: null })); await f.controller.selectEntity(scope);

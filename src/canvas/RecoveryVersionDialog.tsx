@@ -5,6 +5,7 @@ import { MenuIcon } from '../header/MenuIcon';
 import { getRecoveryDecision, restorePendingRecovery } from './runtime';
 import { downloadChosenRecoveryCopy } from './recovery-archive';
 import './recovery-version.css';
+import { RecoveryCommentDetails } from './RecoveryStateView';
 
 type Action = 'copy' | 'restore' | 'download' | 'latest' | 'access';
 /** Dismissal preserves the candidate. Only an acknowledged operation resolves it. */
@@ -52,6 +53,7 @@ export function RecoveryVersionDialog({ reason, onRestored, onCopied, onLatest, 
       <h2 ref={heading} id="recovery-version-heading" tabIndex={-1}>{offer ? 'Download your local version?' : versionTitle}</h2>
       <p id="recovery-version-description">{offer ? 'Keep a recovery copy before loading the latest shared board. Loading without downloading discards this local version after the latest board opens successfully.' : reason === 'restored' ? 'This browser has pending edits. Restore them or load the latest shared board.' : 'Load the latest shared board, or create a private copy with your local changes.'}</p>
       {!offer && <p>Your local version is kept in this browser. Shared changes are paused until you decide.</p>}
+      <RecoveryCommentDetails />
       {busy && <p role="status">{busy === 'copy' ? 'Creating private copy…' : busy === 'download' ? 'Preparing local copy…' : busy === 'latest' ? 'Loading latest changes…' : 'Checking access before recovering your changes.'}</p>}
       {busy && ['copy', 'download', 'latest'].includes(busy) && <progress aria-label={busy === 'copy' ? 'Creating private copy' : busy === 'download' ? 'Preparing local copy' : 'Loading latest changes'} />}
       {error && <p role="alert">{error}</p>}

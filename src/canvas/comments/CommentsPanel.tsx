@@ -37,6 +37,8 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
   const connection = online ? transportConnection : 'disconnected';
   const [selection, setSelection] = useState<CanvasSelectionSummary | null>(null);
   const [open, setOpen] = useState(false);
+  const [activating, setActivating] = useState(false); const [activationError, setActivationError] = useState('');
+  const activationBusy = useRef(false);
   const [showResolved, setShowResolved] = useState(false); const [justResolved, setJustResolved] = useState(false);
   const [actions, setActions] = useState<string>(); const [editing, setEditing] = useState<{ id: string; body: string; version: number }>(); const [deleting, setDeleting] = useState<{ id: string; version: number }>();
   const trigger = useRef<HTMLButtonElement>(null); const composer = useRef<HTMLTextAreaElement>(null);
@@ -116,6 +118,32 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
   }, [controller, live]);
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const current = state.scope?.entityId === selected ? state : emptyCommentState();
+  const send = async () => {
+    if (live) { await controller.send(); return; }
+    if (activationBusy.current || !online || !runtime.activateCommentSend || !accessScopeCurrent(runtime.scope, true)) return;
+    activationBusy.current = true; setActivating(true); setActivationError('');
+    const priorReadonly = host.store.readonly;
+    try {
+      await finishCanvasEditing(host); await runtime.workspace.waitForSynced();
+      const operation = await controller.prepareActivationSend(); if (!operation) return;
+      host.store.readonly = true;
+      await runtime.activateCommentSend(operation);
+    } catch { if (accessScopeCurrent(runtime.scope)) setActivationError('Your comment has not been confirmed. Your draft is kept on this device. Choose Send to try activation again.'); }
+    finally { if (getActiveAccessScope()?.generation === runtime.scope.generation) host.store.readonly = priorReadonly; activationBusy.current = false; setActivating(false); }
+  };
+  useEffect(() => {
+    const request = runtime.explicitCommentSend;
+    if (!request || request.claimed || request.cancelled || !accessScopeCurrent(runtime.scope, true)) return;
+    const anchor = resolveCommentAnchor(host.std.get(GfxControllerIdentifier), { ...runtime.scope, docId: runtime.descriptor.contentDocId }, request.operation.scope.entityId);
+    if (!anchor?.visible) { request.cancelled = true; return; }
+    host.std.get(GfxControllerIdentifier).selection.set({ elements: [anchor.scope.entityId], editing: false });
+    setSelection({ key: anchor.scope.entityId, count: 1, kind: 'object', title: anchor.label }); setOpen(true); onOpenChange(true);
+  }, [host, runtime, onOpenChange]);
+  useEffect(() => {
+    const request = runtime.explicitCommentSend;
+    if (!request || request.claimed || request.cancelled || !current.loaded || !current.restored || current.pending?.operationId !== request.operation.operationId || !accessScopeCurrent(runtime.scope, true) || !live?.connected) return;
+    request.claimed = true; void controller.continueExplicitSend(request.operation);
+  }, [controller, current.loaded, current.restored, current.pending, live, runtime]);
   useLayoutEffect(() => {
     if (open && narrow && document.activeElement === document.body) (composer.current ?? panel.current?.querySelector<HTMLButtonElement>('button'))?.focus({ preventScroll: true });
   });
@@ -228,9 +256,11 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
           {writable ? current.thread?.resolved ? !hiddenResolved && <p>This conversation is resolved. Reopen it to reply.</p> : <>
             <label htmlFor="comment-body">{current.messages.length ? 'Write a reply' : 'Write a comment'}</label>
             <textarea id="comment-body" disabled={!current.restored && !current.error} ref={composer} rows={3} value={current.draft} onChange={event => void controller.setDraft(event.target.value)} />
-            {connection !== 'connected' && <p>{current.saved && current.draft ? 'You’re offline. Your draft is saved on this device. Send it when you reconnect.' : 'Connect to send your comment. Your draft stays on this device after it is saved.'}</p>}
+            {activationError && <p role="alert">{activationError}</p>}
+            {activating && <p role="status">Activating collaboration to send your comment…</p>}
+            {connection !== 'connected' && <p>{online && !live ? 'Sending activates collaboration for this board.' : current.saved && current.draft ? 'You’re offline. Your draft is saved on this device. Send it when you reconnect.' : 'Connect to send your comment. Your draft stays on this device after it is saved.'}</p>}
             {current.pending && current.status === 'unknown' && <button disabled={connection !== 'connected'} onClick={() => void controller.checkOperation('cancel')}>Keep as draft</button>}
-            {!current.pending && <button className="comment-send" disabled={!current.loaded || !current.restored || !current.draft.trim() || current.status === 'submitting' || connection !== 'connected'} onClick={() => void controller.send()}>{current.messages.length ? 'Send reply' : 'Send comment'}</button>}
+            {(!current.pending || !live) && <button className="comment-send" disabled={activating || !current.loaded || !current.restored || !current.draft.trim() || current.status === 'submitting' || !online || (!!live && connection !== 'connected')} onClick={() => void send()}>{current.messages.length ? 'Send reply' : 'Send comment'}</button>}
           </> : <p>You have Viewer access. You can read comments.</p>}
         </footer>
       </>}

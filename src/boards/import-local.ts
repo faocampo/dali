@@ -11,6 +11,7 @@ import { getSessionState } from '../auth/session';
 import { decodeRecoveryArchive, mergeRecoveryIdentityMaps, remapRecoveryComments, recoveryIntentDigest } from '../canvas/recovery-archive';
 import { replaceBoardIdentities } from '../canvas/account/import-identities';
 import type { CommentRecoveryEnvelope } from '../canvas/comments/types';
+import { CommentStorage, knownCommentCapture } from '../canvas/comments/storage';
 
 export type LocalBoard = { id: string; title: string; updatedAt: number };
 type StoredDoc = { id: string; updates: { update: Uint8Array }[] };
@@ -135,6 +136,8 @@ export class LocalBoardCopy {
   private epoch?: string;
   private captured?: Promise<Awaited<ReturnType<typeof captureLocal>> & { commentEnvelope?: CommentRecoveryEnvelope }>;
   private prepared?: { root: string; content: string; manifest: string[]; commentEnvelope?: CommentRecoveryEnvelope; anchorMap?: Record<string, string>; commentDigest?: string };
+  private recovered?: CommentRecoveryEnvelope;
+  private localOrigin = false;
   constructor(readonly accountId: string, readonly source: LocalBoard, readonly operationId: string = crypto.randomUUID(),
     private capture?: () => ReturnType<typeof captureLocal>, private assertScope?: () => void, private authorize?: () => Promise<void>) {}
   private assertAccount() {
@@ -160,9 +163,12 @@ export class LocalBoardCopy {
   async run(): Promise<BoardDescriptor> {
     const path = '/api/imports/' + this.operationId;
     const check = async () => (await this.request(path)).json() as Promise<{ status: string; result?: BoardDescriptor }>;
-    const validate = (result: BoardDescriptor) => {
+    const validate = async (result: BoardDescriptor) => {
       this.assertAccount();
       if (!validDescriptor(result, this.accountId) || result.summary.access !== 'private' || result.summary.role !== 'owner') throw new Error('The private copy could not be confirmed.');
+      if (this.recovered) {
+        await new CommentStorage().retainRecovery({ accountId: this.accountId, boardId: result.summary.id, docId: result.contentDocId, operationId: this.operationId, envelope: this.recovered, provenance: this.localOrigin ? 'local' : 'unverified' }); this.assertAccount();
+      }
       return result;
     };
     const known = await check(); if (known.status === 'completed') return validate(known.result!);
@@ -189,6 +195,8 @@ export class LocalBoardCopy {
         if (captured.commentEnvelope) {
           const anchorMap = mergeRecoveryIdentityMaps(captured.snapshot, captured.commentEnvelope, surface, blocks, this.operationId);
           const commentEnvelope = remapRecoveryComments(captured.commentEnvelope, anchorMap);
+          this.recovered = commentEnvelope; this.localOrigin = captured.commentEnvelope.source.accountId === this.accountId && knownCommentCapture(captured.commentEnvelope);
+          await new CommentStorage().retainRecovery({ accountId: this.accountId, boardId: reserved.result!.summary.id, docId: reserved.result!.contentDocId, operationId: this.operationId, envelope: commentEnvelope, provenance: this.localOrigin ? 'local' : 'unverified' }); this.assertAccount();
           // Private sections stay in this locally captured envelope, outside shared staging.
           const payload = { ...native, commentEnvelope: { ...commentEnvelope, privateDrafts: [], privateSubmissions: [] }, anchorMap };
           this.prepared = { ...payload, commentDigest: await recoveryIntentDigest(payload) };

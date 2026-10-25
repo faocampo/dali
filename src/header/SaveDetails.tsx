@@ -5,6 +5,7 @@ import { getActiveAccessScope, getRecoveryRuntime, retryRecovery, type AccessSco
 import { downloadRecoveryCopy } from '../canvas/recovery-archive';
 import type { ImageSaveRow, LocalSaveStatus, RecoveryDownloadState, SaveSnapshot } from '../canvas/save-status';
 import './save-details.css';
+import { RecoveryCommentDetails } from '../canvas/RecoveryStateView';
 
 const currentScope = (expected: AccessScope) => { const now = getActiveAccessScope(); return now?.phase === 'active' && now.accountId === expected.accountId && now.boardId === expected.boardId && now.generation === expected.generation; };
 function imageObject(id: string, scope: AccessScope) {
@@ -112,6 +113,7 @@ export function SaveDetails({ status, snapshot, scope, downloadStatus, trigger, 
     {permitted && downloadStatus && downloadStatus.phase !== 'idle' && <p className="save-details-download" role={downloadStatus.phase === 'error' ? 'alert' : undefined}>{downloadStatus.label}{downloadStatus.message && ` ${downloadStatus.message}`}</p>}
     <div className="save-details-actions">
       {(retryable || retryFocused) && <button ref={retryButton} type="button" aria-disabled={busy || !retryable} onFocus={() => setRetryFocused(true)} onBlur={() => setRetryFocused(false)} onClick={() => { if (retryable) void retry(); }}>{scope?.recoveryState === 'storage-paused' ? 'Retry saving' : 'Retry now'}</button>}
+      {permitted && <RecoveryCommentDetails />}
       {permitted && <button type="button" className={status.state === 'failed' ? 'save-details-primary' : undefined} disabled={downloadStatus?.phase === 'preparing'} onClick={() => void downloadRecoveryCopy().catch(() => undefined)}>Download recovery copy</button>}
       {permitted && scope?.recoveryState === 'epoch-mismatch' && onOpenRestored && <button type="button" onClick={onOpenRestored}>Open restored board</button>}
     </div>

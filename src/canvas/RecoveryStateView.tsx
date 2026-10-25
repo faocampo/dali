@@ -1,6 +1,66 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { RecoveryOutcome } from './account/recovery';
 import type { RecoveryDownloadState } from './save-status';
+import { getActiveAccessScope, getRecoveryRuntime, subscribeAccessScope } from './runtime';
+import { accessScopeCurrent } from './account/mutation-guard';
+import { CommentStorage, type RecoveredCommentPacket } from './comments/storage';
+import { restoreCommentDrafts, subscribeCommentRecovery } from './comments/controller';
+
+/** Measured recovery scope and explicit private actions share the existing recovery surfaces. */
+export function RecoveryCommentDetails() {
+  const scope = useSyncExternalStore(subscribeAccessScope, getActiveAccessScope); const [version, setVersion] = useState(0);
+  const [packets, setPackets] = useState<RecoveredCommentPacket[]>([]); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  useEffect(() => subscribeCommentRecovery(() => setVersion(value => value + 1)), []);
+  const current = (write = false) => { const now = getActiveAccessScope(); return !!scope && !!now && now.accountId === scope.accountId && now.boardId === scope.boardId && now.generation === scope.generation && accessScopeCurrent(now, write); };
+  useEffect(() => {
+    let disposed = false; setPackets([]); setError(''); if (!scope || !current()) return;
+    void new CommentStorage().readRecovery(scope.accountId, scope.boardId).then(rows => { if (!disposed && current()) setPackets(rows); }).catch(() => { if (!disposed && current()) setError('Private recovery information could not be read on this device. Keep the original copy.'); });
+    return () => { disposed = true; };
+  }, [scope?.accountId, scope?.boardId, scope?.generation, version]);
+  if (!scope || !current()) return null;
+  let captured; let docId: string;
+  try { const recovery = getRecoveryRuntime(); captured = recovery.captureCommentsForRecovery(); docId = recovery.runtime.descriptor.contentDocId; } catch { return null; }
+  const count = (value: number, singular: string, plural = `${singular}s`) => `${value} ${value === 1 ? singular : plural}`;
+  const acknowledged = captured.threads.reduce((total, thread) => total + thread.messages.length, 0);
+  const authorize = async (write: boolean, source?: RecoveredCommentPacket) => {
+    if (!current(write)) throw new Error('Recovery access changed');
+    const boardId = source?.envelope.source.boardId ?? scope.boardId;
+    const response = await fetch(`/api/boards/${encodeURIComponent(boardId)}`, { cache: 'no-store', credentials: 'same-origin', headers: { 'X-Dali-Account': scope.accountId } });
+    if (!response.ok) { if ((!source || [401, 409].includes(response.status)) && [401, 403, 404, 409].includes(response.status)) getRecoveryRuntime().runtime.rejectAccess?.(response.status); throw new Error('Recovery access could not be verified'); }
+    if (!current(write)) throw new Error('Recovery access could not be verified'); const board = await response.json();
+    if (!source && write && board.summary?.role === 'viewer') { getRecoveryRuntime().runtime.rejectAccess?.(403, 'viewer'); throw new Error('Recovery access changed'); }
+    if (board.summary?.accountId !== scope.accountId || board.summary?.id !== boardId || !board.capabilities?.includes(source ? 'read' : write ? 'write' : 'read') || (source && board.contentDocId !== source.envelope.source.docId) || !current(write)) throw new Error('Recovery access changed');
+  };
+  const run = async (packet: RecoveredCommentPacket, action: 'restore' | 'check') => {
+    if (busy) return; setBusy(true); setError(''); const storage = new CommentStorage();
+    try {
+      await authorize(action === 'restore'); if (packet.provenance === 'unverified' || packet.accountId !== scope.accountId || packet.envelope.source.accountId !== scope.accountId) throw new Error('Private recovery origin is unavailable');
+      if (packet.provenance === 'source' || action === 'check') await authorize(false, packet);
+      if (action === 'restore') await restoreCommentDrafts({ scope: { ...scope, docId, entityId: 'recovery' }, packet, storage, authorize: () => authorize(true), current: () => current(true) });
+      else for (const operation of storage.unresolved(packet)) {
+        const query = new URLSearchParams({ tabId: operation.tabId, epoch: operation.epoch, digest: operation.digest });
+        const response = await fetch(`/api/boards/${encodeURIComponent(operation.scope.boardId)}/comments/operations/${encodeURIComponent(operation.operationId)}?${query}`, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Dali-Account': scope.accountId } });
+        if (!response.ok || !current()) throw new Error('Source outcome is still unknown'); const receipt = await response.json();
+        if (receipt.status === 'acknowledged' || receipt.status === 'rejected') { await storage.writeSubmission(operation); if (!current()) throw new Error('Recovery access changed'); await storage.reconcileSubmission(operation, receipt); await storage.markRecoveredReconciled(packet, operation); }
+      }
+      if (current()) setVersion(value => value + 1);
+    } catch { if (current()) setError('Private recovery could not be completed. Your drafts and unresolved source submissions are still kept separately. Try again after access and storage are available.'); }
+    finally { setBusy(false); }
+  };
+  return <section aria-label="Comment recovery scope">
+    <p>{count(acknowledged, 'available acknowledged comment')}. {captured.coverage === 'unavailable' ? 'History unavailable.' : captured.coverage === 'partial' ? 'Partial history available.' : 'Complete captured history.'} {count(captured.privateDrafts.length, 'local draft')}; {count(captured.privateSubmissions.length, 'unresolved submission')}.</p>
+    {packets.map(packet => <div key={packet.operationId}>
+      <p>{count(packet.envelope.threads.reduce((total, thread) => total + thread.messages.length, 0), 'recovered acknowledged comment')}; {packet.envelope.coverage} history.</p>
+      {packet.provenance === 'unverified' ? (packet.envelope.privateDrafts.length + packet.envelope.privateSubmissions.length > 0 && <><p>Private recovery information is unavailable for this account. Keep the original archive.</p><p>This browser has no matching local recovery record to verify the private content.</p></>) : <>
+        <p>{count(packet.envelope.privateDrafts.length, 'recovered draft')}; {count(new CommentStorage().unresolved(packet).length, 'unresolved source submission')}. Drafts require explicit Send.</p>
+        {packet.restored && <p>Drafts restored privately. Select the original object and choose its recovered draft.</p>}
+        {!packet.restored && packet.envelope.privateDrafts.length > 0 && current(true) && <button type="button" disabled={busy} onClick={() => void run(packet, 'restore')}>Restore private drafts</button>}
+        {new CommentStorage().unresolved(packet).length > 0 && <button type="button" disabled={busy} onClick={() => void run(packet, 'check')}>Check original submissions</button>}
+      </>}
+    </div>)}
+    {busy && <p role="status">Checking private recovery…</p>}{error && <p role="alert">{error}</p>}
+  </section>;
+}
 
 export { RecoveryVersionDialog as RecoveryVersionChoice } from './RecoveryVersionDialog';
 
@@ -20,6 +80,7 @@ export function RecoveryStateView({ state, retry, openRestored, download, downlo
     {compact ? <button ref={trigger} className="djai-ghost" aria-expanded={expanded} aria-controls="board-recovery-details" onClick={() => setExpanded(value => !value)}>{title}</button> : <h1>{title}</h1>}
     <div id="board-recovery-details" hidden={compact && !expanded}>
       <p role="status">{message}</p>{error && <p role="alert">{error}</p>}
+      <RecoveryCommentDetails />
       {downloadStatus && <p role={downloadStatus.phase === 'error' ? 'alert' : 'status'} style={{ overflowWrap: 'anywhere' }}>{downloadStatus.label}{downloadStatus.message && ` ${downloadStatus.message}`}</p>}
       <div className="board-recovery__actions">
         {retry && !['corrupt', 'epoch-mismatch', 'denied'].includes(state) && <button disabled={busy} onClick={() => { void run(retry); }}>{state === 'storage-paused' ? 'Retry saving' : 'Retry now'}</button>}

@@ -1,6 +1,14 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { CommentStorage } from './storage';
-import { commentDigest, type CommentOperation } from './types';
+import { CommentStorage, type RecoveredCommentPacket } from './storage';
+import { commentDigest, type CommentOperation, type CommentRecoveryEnvelope } from './types';
+it('@07-09-03 exact local capture proof crosses tabs but forged claims and failed persistence grant no proof', async () => {
+ const values = new Map<string, string>(); const setItem = vi.fn((key: string, value: string) => { values.set(key, value); }); vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key) ?? null, setItem });
+ const envelope: CommentRecoveryEnvelope = { schemaVersion: 1, source: { accountId: 'synthetic-proof', boardId: 'source', docId: 'doc' }, capturedRevision: 0, coverage: 'partial', anchorMap: {}, threads: [], privateDrafts: [], privateSubmissions: [] };
+ const first = await import('./storage'); first.rememberCommentCapture(envelope); vi.resetModules(); const second = await import('./storage'); expect(second.knownCommentCapture(envelope)).toBe(true); expect(second.knownCommentCapture({ ...envelope, source: { ...envelope.source, accountId: 'forged-account' } })).toBe(false); expect(second.knownCommentCapture({ ...envelope, capturedRevision: 1 })).toBe(false);
+ for (let index = 0; index < 33; index++) second.rememberCommentCapture({ ...envelope, capturedRevision: index + 1 }); expect(JSON.parse(values.get('dali-comment-captures:synthetic-proof')!)).toHaveLength(32);
+ const writes = setItem.mock.calls.length; second.rememberCommentCapture({ ...envelope, source: { ...envelope.source, docId: 'x'.repeat(9 * 1024 * 1024) } }); expect(setItem).toHaveBeenCalledTimes(writes); expect([...values.values()].every(value => new TextEncoder().encode(value).byteLength <= 8 * 1024 * 1024)).toBe(true);
+ setItem.mockImplementation(() => { throw new DOMException('Synthetic quota', 'QuotaExceededError'); }); const unsaved = { ...envelope, capturedRevision: 99 }; second.rememberCommentCapture(unsaved); expect(second.knownCommentCapture(unsaved)).toBe(true); vi.resetModules(); const third = await import('./storage'); expect(third.knownCommentCapture(unsaved)).toBe(false); expect(third.knownCommentCapture(envelope)).toBe(false);
+});
 function storage(initial: any[] = []) {
   const rows = new Map(initial.map(row => [row.id, row]));
   const stores = new Map<string, Map<string, unknown>>([['drafts', rows], ['submissions', new Map()]]);
@@ -98,4 +106,22 @@ it('@07-03-01 blocked opening rejects and closes any late connection', async () 
 it('@07-04-01 acknowledged edit preserves a coincidentally identical reply draft', async () => {
  storage(); const store = new CommentStorage(); const op = { ...await operation(), action: 'edit' as const }; op.digest = await commentDigest(op); await store.writeDraft(scope, draft); await store.writeSubmission(op);
  await store.reconcileSubmission(op, { status: 'acknowledged', result: { acknowledged: true, operationId: op.operationId } }); expect(await store.readDraft(scope, draft.tabId)).toEqual(draft);
+});
+it('@07-09-03 explicit restore is atomic keeps newer destination text and never remaps unknown source operations', async () => {
+ const db = storage(); const store = new CommentStorage(); const op = await operation(); const destination = { ...scope, boardId: 'destination', docId: 'destination-doc', entityId: 'destination-entity' };
+ const packet: RecoveredCommentPacket = { accountId: scope.accountId, boardId: destination.boardId, docId: destination.docId, operationId: 'import', provenance: 'local', envelope: { schemaVersion: 1, source: { accountId: scope.accountId, boardId: scope.boardId, docId: scope.docId }, capturedRevision: 0, coverage: 'partial', threads: [], anchorMap: { [scope.entityId]: destination.entityId }, privateDrafts: [{ ...draft, scope, saved: true }], privateSubmissions: [op] } };
+ await store.writeDraft(destination, { ...draft, text: 'Newer destination text' }); await store.writeSubmission(op); await store.retainRecovery(packet);
+ expect(await store.readDrafts(destination)).toEqual([{ ...draft, text: 'Newer destination text' }]); expect(await store.readSubmissions(destination)).toEqual([]);
+ db.fail(true); await expect(store.restoreRecovery(destination, packet.operationId, () => {})).rejects.toThrow(); db.fail(false);
+ expect((await store.readRecovery(scope.accountId, destination.boardId))[0]!.restored).toBeUndefined(); expect(await store.readDrafts(destination)).toHaveLength(1); expect(await store.readSubmissions(scope)).toEqual([op]);
+ await store.restoreRecovery(destination, packet.operationId, () => {}); await store.restoreRecovery(destination, packet.operationId, () => {});
+ expect(await store.readDrafts(destination)).toHaveLength(2); expect((await store.readDraft(destination, draft.tabId))!.text).toBe('Newer destination text'); expect((await store.readDrafts(destination)).find(row => row.tabId.startsWith('recovered-'))!.text).toBe(draft.text);
+ expect(await store.readSubmissions(scope)).toEqual([op]); expect(await store.readSubmissions(destination)).toEqual([]); expect(await store.readRecovery('foreign', destination.boardId)).toEqual([]);
+});
+it('@07-09-03 unverified imported account claims and late authorization loss preserve inaccessible private rows', async () => {
+ storage(); const store = new CommentStorage(); const destination = { ...scope, boardId: 'destination', entityId: 'destination-entity' };
+ const packet: RecoveredCommentPacket = { accountId: scope.accountId, boardId: destination.boardId, docId: destination.docId, operationId: 'unverified', provenance: 'unverified', envelope: { schemaVersion: 1, source: { accountId: scope.accountId, boardId: scope.boardId, docId: scope.docId }, capturedRevision: 0, coverage: 'partial', threads: [], anchorMap: { [scope.entityId]: destination.entityId }, privateDrafts: [{ ...draft, scope, saved: true }], privateSubmissions: [] } };
+ await store.retainRecovery(packet); await expect(store.restoreRecovery(destination, packet.operationId, () => {})).rejects.toThrow(); expect(await store.readDrafts(destination)).toEqual([]);
+ await store.retainRecovery({ ...packet, operationId: 'verified', provenance: 'local' }); let checks = 0;
+ await expect(store.restoreRecovery(destination, 'verified', () => { if (++checks > 1) throw new Error('Access changed'); })).rejects.toThrow(); expect(await store.readDrafts(destination)).toEqual([]); expect(await store.readRecovery(scope.accountId, destination.boardId)).toHaveLength(2);
 });

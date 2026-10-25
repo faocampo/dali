@@ -173,7 +173,8 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
         if (createHash('sha256').update(JSON.stringify(payload)).digest('hex') !== retained.digest) return reply.code(409).send({ code: 'OPERATION_CONFLICT' });
         if (database.prepare('SELECT id FROM boards WHERE id=?').get(comments.source.boardId)) {
           if (!requireBoardCapability(database, request, reply, comments.source.boardId, 'read', now)) return;
-          authorizedSource = comments.source.boardId;
+          const sourceDoc = database.prepare('SELECT content_doc_id FROM boards WHERE id=?').get(comments.source.boardId) as { content_doc_id: string };
+          if (sourceDoc.content_doc_id === comments.source.docId) authorizedSource = comments.source.boardId;
         }
       }
       database.prepare('INSERT INTO boards(id,owner_id,title,root_doc_id,content_doc_id,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,1)').run(d.summary.id, member!.accountId, d.summary.title, d.rootDocId, d.contentDocId, time, time);
