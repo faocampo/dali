@@ -1,0 +1,74 @@
+import { readRecoveryEpoch } from '../storage/recovery-state.js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import { buildApp } from '../app.js';
+import { openDatabase, type AccountDatabase } from '../storage/database.js';
+import { createOidcProvider, IDENTITY_COOKIE } from '../../tests/oidc-provider.js';
+import * as Y from 'yjs';
+
+describe('@07-09 comment recovery transactions', () => {
+  let provider: Awaited<ReturnType<typeof createOidcProvider>>;
+  let app: FastifyInstance; let database: AccountDatabase;
+  let barrier: () => Promise<void> = async () => {};
+  const origin = 'http://127.0.0.1:5499';
+  const actors: Record<string, { cookie: string; accountId: string }> = {};
+  const cookieOf = (response: { headers: Record<string, unknown> }) => {
+    const values = response.headers['set-cookie'];
+    return (Array.isArray(values) ? values.at(-1) : values)?.split(';')[0] as string;
+  };
+  beforeEach(async () => {
+    const registration = { clientId: 'synthetic-library', clientSecret: randomBytes(32).toString('hex'), redirectUri: origin + '/auth/callback' };
+    provider = await createOidcProvider({ clients: [registration] }); database = openDatabase(':memory:');
+    barrier = async () => {};
+    app = await buildApp({ storagePolicy: { kind: 'fixture' }, database, beforeCommit: () => barrier(), config: { DALI_ORIGIN: origin, DALI_DATABASE_PATH: ':memory:',
+      DALI_SESSION_SECRET: randomBytes(32).toString('hex'), DALI_SESSION_TTL_MS: '86400000',
+      DALI_OIDC_ISSUER: provider.issuer, DALI_OIDC_CLIENT_ID: registration.clientId, DALI_OIDC_CLIENT_SECRET: registration.clientSecret,
+      DALI_OIDC_CALLBACK_URL: registration.redirectUri, DALI_INTERNAL_CLAIM: 'membership',
+      DALI_INTERNAL_VALUES_JSON: '["internal"]', DALI_INTERNAL_EMAIL_DOMAINS_JSON: '["example.org"]' } });
+    for (const identity of ['owner', 'editor', 'viewer', 'nonMember']) {
+      const start = await app.inject('/auth/start');
+      const authorize = await fetch(start.headers.location!, { redirect: 'manual', headers: { cookie: `${IDENTITY_COOKIE}=${identity}` } });
+      const callback = new URL(authorize.headers.get('location')!);
+      const response = await app.inject({ url: callback.pathname + callback.search, headers: { cookie: cookieOf(start) } });
+      const cookie = cookieOf(response); const session = await app.inject({ url: '/api/session', headers: { cookie } });
+      expect(session.statusCode).toBe(200); actors[identity] = { cookie, accountId: session.json().accountId };
+    }
+  });
+  afterEach(async () => { await app?.close(); database?.close(); await provider?.close(); });
+  const headers = (identity = 'owner') => ({ "x-dali-recovery-epoch": readRecoveryEpoch(database), cookie: actors[identity]!.cookie, 'x-dali-account': actors[identity]!.accountId, 'x-dali-request': '1', origin });
+
+  const document = (destination: { contentDocId: string }) => {
+    const root = new Y.Doc(); const content = new Y.Doc();
+    root.getMap('spaces').set(destination.contentDocId, new Y.Doc({ guid: destination.contentDocId }));
+    root.getMap('meta').set('pages', Y.Array.from([{ id: destination.contentDocId, title: 'Synthetic recovery', createDate: 1, tags: [] }]));
+    const elements = new Y.Map<unknown>([['new-shape', new Y.Map<unknown>([['type', 'shape'], ['xywh', '[0,0,100,100]']])]]);
+    content.getMap('blocks').set('new-page', new Y.Map([['sys:id', 'new-page'], ['sys:flavour', 'affine:page']]));
+    content.getMap('blocks').set('new-surface', new Y.Map<unknown>([['sys:id', 'new-surface'], ['sys:flavour', 'affine:surface'], ['prop:elements', new Y.Map<unknown>([['type', '$blocksuite:internal:native$'], ['value', elements]])]]));
+    content.getMap('blocks').set('new-frame', new Y.Map<unknown>([['sys:flavour', 'affine:frame'], ['sys:id', 'new-frame'], ['prop:xywh', '[0,0,100,100]']]));
+    const payload = { root: Buffer.from(Y.encodeStateAsUpdate(root)).toString('base64'), content: Buffer.from(Y.encodeStateAsUpdate(content)).toString('base64'), manifest: [] as string[] }; root.destroy(); content.destroy(); return payload;
+  };
+  const companion = () => ({ schemaVersion: 1, source: { accountId: actors.owner!.accountId, boardId: 'external-board', docId: 'external-doc' }, capturedRevision: 7, coverage: 'partial',
+    anchorMap: { shape: 'new-shape', frame: 'new-frame', removed: 'new-hidden' }, privateDrafts: [], privateSubmissions: [],
+    threads: ['shape', 'frame', 'removed'].map((kind, index) => ({ id: `old-thread-${kind}`, entityId: `new-${kind === 'removed' ? 'hidden' : kind}`, anchorState: kind === 'removed' ? 'hidden' : 'live', version: 3, resolved: index === 1, messages: [{ id: `old-message-${kind}`, threadId: `old-thread-${kind}`, sequence: 1, version: 2, body: `Exact 日本語 ${kind}\n🧭`, author: { name: 'Historical writer', email: 'synthetic@example.org' }, trustedAuthorId: actors.owner!.accountId, deleted: false, createdAt: 1, editedAt: 2 }] })) });
+  const bind = (payload: object) => ({ ...payload, commentDigest: createHash('sha256').update(JSON.stringify(payload)).digest('hex') });
+  const reserve = async () => { const operationId = randomUUID(); const response = await app.inject({ method: 'POST', url: '/api/imports', headers: headers(), payload: { operationId, title: 'Synthetic recovery', manifest: [] } }); expect(response.statusCode).toBe(200); return { operationId, destination: response.json().result }; };
+  const upload = (operationId: string, payload: object) => app.inject({ method: 'PUT', url: `/api/imports/${operationId}/document`, headers: headers(), payload });
+  const commit = (operationId: string) => app.inject({ method: 'POST', url: `/api/imports/${operationId}/commit`, headers: headers(), payload: {} });
+
+  it('@07-09-01 commits acknowledged comments atomically and never trusts forged archive identity', async () => {
+    const { operationId, destination } = await reserve(); const commentEnvelope = companion();
+    const payload = bind({ ...document(destination), commentEnvelope, anchorMap: commentEnvelope.anchorMap });
+    expect((await upload(operationId, payload)).statusCode).toBe(200);
+    expect(database.prepare('SELECT count(*) AS n FROM comment_import_staging').get()).toEqual({ n: 1 });
+    expect(database.prepare('SELECT count(*) AS n FROM boards').get()).toEqual({ n: 0 });
+    const first = await commit(operationId); expect(first.statusCode).toBe(200); expect((await commit(operationId)).json()).toEqual(first.json());
+    expect(database.prepare('SELECT count(*) AS n FROM boards').get()).toEqual({ n: 1 });
+    const rows = database.prepare('SELECT entity_id,resolved,version FROM comment_threads ORDER BY entity_id').all(); expect(rows).toHaveLength(3);
+    expect(rows).toContainEqual({ entity_id: 'new-frame', resolved: 1, version: 3 });
+    const messages = database.prepare('SELECT id,body,origin_author_json,trusted_author_id,version,updated_at FROM comment_messages').all() as { id: string; body: string; origin_author_json: string; trusted_author_id: string | null; version: number; updated_at: number }[];
+    expect(messages).toHaveLength(3); for (const row of messages) { expect(row.id).not.toMatch(/^old-/); expect(row.trusted_author_id).toBeNull(); expect(JSON.parse(row.origin_author_json).name).toBe('Historical writer'); expect(row.version).toBe(2); expect(row.updated_at).toBe(2); }
+    expect(messages.map(row => row.body).sort()).toEqual(commentEnvelope.threads.map(row => row.messages[0]!.body).sort());
+    expect(database.prepare('SELECT count(*) AS n FROM comment_import_staging').get()).toEqual({ n: 0 });
+  });
+});
