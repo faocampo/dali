@@ -1,10 +1,24 @@
 import { BoardLiveSource } from '../account/live-source';
 import { expect, it, vi } from 'vitest';
+import * as recoveryController from './controller';
 import { CommentController, type CommentTransport } from './controller';
 import { COMMENT_STORAGE_ERROR } from './storage';
 import type { CommentDraft, CommentOperation, CommentReceipt } from './types';
 const scope = { accountId: 'synthetic', boardId: 'board', docId: 'doc', entityId: 'entity', generation: 1 };
 const message = { id: 'message', threadId: 'thread', sequence: 1, body: 'Original', version: 1, deleted: false, author: { name: 'Synthetic' }, createdAt: 1000 };
+it('@07-09-03 private restore requires verified same-account origin and current authorization without publishing', async () => {
+ const restore = (recoveryController as unknown as { restoreCommentDrafts(input: { scope: typeof scope; packet: { accountId: string; boardId: string; docId: string; operationId: string; provenance: string }; storage: { restoreRecovery: (...args: unknown[]) => Promise<void> }; authorize: () => Promise<void>; current: () => boolean }): Promise<void> }).restoreCommentDrafts;
+ expect(typeof restore).toBe('function');
+ const f = setup(); await f.controller.selectEntity(scope); let current = true;
+ const storage = { restoreRecovery: vi.fn(async () => {}) }; const authorize = vi.fn(async () => {});
+ const packet = { accountId: scope.accountId, boardId: scope.boardId, docId: scope.docId, operationId: 'retained-import', provenance: 'local' };
+ await restore({ scope, packet, storage, authorize, current: () => current }); expect(storage.restoreRecovery).toHaveBeenCalledOnce(); expect(authorize).toHaveBeenCalledOnce(); expect(f.transport.submit).not.toHaveBeenCalled();
+ storage.restoreRecovery.mockClear(); authorize.mockClear();
+ await expect(restore({ scope, packet: { ...packet, accountId: 'foreign' }, storage, authorize, current: () => current })).rejects.toThrow(); expect(storage.restoreRecovery).not.toHaveBeenCalled(); expect(authorize).not.toHaveBeenCalled();
+ await expect(restore({ scope, packet: { ...packet, provenance: 'unverified' }, storage, authorize, current: () => current })).rejects.toThrow();
+ authorize.mockImplementation(async () => { current = false; }); await expect(restore({ scope, packet, storage, authorize, current: () => current })).rejects.toThrow(); expect(storage.restoreRecovery).not.toHaveBeenCalled(); expect(f.transport.submit).not.toHaveBeenCalled();
+ f.controller.dispose();
+});
 it('@07-05-02 partial page failure retains readable rows and exact retry copy', async () => {
  const f = setup(); f.transport.history = vi.fn(async () => ({ messages: [message], nextCursor: 'next' }));
  await f.controller.selectEntity(scope); await f.controller.setDraft('Still composing');
