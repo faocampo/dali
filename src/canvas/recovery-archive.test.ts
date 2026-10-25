@@ -1,17 +1,19 @@
 import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 import type { DocSnapshot } from '@blocksuite/store';
 import type { AccessScope } from './runtime';
+import type { CommentRecoveryEnvelope } from './comments/types';
+import { unzipSync } from 'fflate';
 const fixture = vi.hoisted(() => ({ blob: new Blob(['corrupt'], { type: 'image/png' }), handed: vi.fn(),
   scope: { accountId: 'member', boardId: 'board', generation: 1, role: 'owner', phase: 'active', canWrite: true } as AccessScope,
-  expiresAt: Date.now() + 60000, accountId: 'member', references: [] as string[], snapshot: {} as DocSnapshot, readAsset: vi.fn(), written: '' }));
-vi.mock('@blocksuite/affine/widgets/linked-doc', () => ({ createAssetsArchive: async () => ({ file: async (_path: string, data: string) => { fixture.written = data; }, generate: async () => new Blob(['zip']) }) }));
+  expiresAt: Date.now() + 60000, accountId: 'member', references: [] as string[], snapshot: {} as DocSnapshot, comments: undefined as CommentRecoveryEnvelope | undefined, readAsset: vi.fn(), written: '' }));
+vi.mock('@blocksuite/affine/widgets/linked-doc', async () => { const { zipSync, strToU8 } = await import('fflate'); return { createAssetsArchive: async () => { const files: Record<string, Uint8Array> = {}; return { file: async (path: string, data: string) => { files[path] = strToU8(data); if (path.endsWith('.snapshot.json')) fixture.written = data; }, generate: async () => new Blob([new Uint8Array(zipSync(files))]) }; } }; });
 vi.mock('./runtime', () => {
   const runtime = () => ({ scope: { ...fixture.scope }, descriptor: { summary: { title: 'Synthetic' } }, store: {
     getBlocksByFlavour: () => fixture.references.map(id => ({ model: { props: { sourceId: id, caption: 'Synthetic image' } } })),
     getTransformer: () => ({ docToSnapshot: () => fixture.snapshot,
       assetsManager: { getPathBlobIdMap: () => new Map(fixture.references.map(id => [id, id])), readFromBlob: async () => undefined },
       assets: new Map(fixture.references.map(id => [id, fixture.blob])), [Symbol.dispose]: () => undefined }) } });
-  return { getActiveAccessScope: () => fixture.scope, getCanvasRuntime: async () => runtime(), getRecoveryRuntime: () => ({ runtime: runtime(), readLocalAsset: fixture.readAsset }), suspendAccessScope: () => { fixture.scope = { ...fixture.scope, phase: 'paused' }; } };
+  return { getActiveAccessScope: () => fixture.scope, getCanvasRuntime: async () => runtime(), getRecoveryRuntime: () => ({ runtime: runtime(), readLocalAsset: fixture.readAsset, captureCommentsForRecovery: () => fixture.comments }), suspendAccessScope: () => { fixture.scope = { ...fixture.scope, phase: 'paused' }; } };
 });
 vi.mock('./account/mutation-guard', () => ({ accessScopeCurrent: () => true, canExportRecoveryScope: (scope: AccessScope) => fixture.scope.phase === 'active' && fixture.scope.role !== 'viewer' && fixture.scope.generation === scope.generation }));
 vi.mock('../auth/session', () => ({ getSessionState: () => ({ phase: 'authenticated', member: { accountId: fixture.accountId, expiresAt: fixture.expiresAt } }) }));
@@ -27,11 +29,27 @@ beforeEach(() => {
   fixture.scope = { accountId: 'member', boardId: 'board', generation: 1, role: 'owner', phase: 'active', canWrite: true };
   fixture.expiresAt = Date.now() + 60000; fixture.accountId = 'member'; fixture.references = [];
   fixture.snapshot = { type: 'page', meta: { id: 'board', title: 'Synthetic', createDate: 1, tags: [] }, blocks: { type: 'block', id: 'page', flavour: 'affine:page', props: {}, children: [] } };
-  fixture.handed.mockClear(); fixture.readAsset.mockReset(); fixture.written = '';
+  fixture.handed.mockClear(); fixture.readAsset.mockReset(); fixture.written = ''; fixture.comments = undefined;
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ descriptor: { summary: { id: 'board', accountId: 'member', title: 'Synthetic', role: 'owner' }, capabilities: ['write'] } }))));
   vi.stubGlobal('document', { createElement: () => ({ style: {}, click: fixture.handed, remove: () => undefined }), body: { append: () => undefined } });
 });
 afterEach(() => vi.unstubAllGlobals());
+
+test('@07-08-01 freezes attributed comments and private source intent with native snapshot before awaits', () => {
+  fixture.comments = { schemaVersion: 1, source: { accountId: 'member', boardId: 'board', docId: 'doc' }, capturedRevision: 7, coverage: 'partial', threads: [{ id: 'thread', entityId: 'entity', version: 2, resolved: false, messages: [{ id: 'message', threadId: 'thread', sequence: 1, version: 1, body: 'Exact 日本語\n 🧭', author: { name: 'Historical author' }, trustedAuthorId: null, deleted: false, createdAt: 1 }] }], anchorMap: { entity: 'entity' }, privateDrafts: [{ text: 'Unsent', version: 2, tabId: 'tab' }], privateSubmissions: [] };
+  const result = captureRecoverySnapshot().captured as ReturnType<typeof captureRecoverySnapshot>['captured'] & { comments?: CommentRecoveryEnvelope };
+  expect(result.comments).toEqual(fixture.comments);
+  fixture.comments.threads[0]!.messages![0]!.body = 'Later reply'; fixture.comments.privateDrafts[0]!.text = 'Later draft';
+  expect(result.comments!.threads[0]!.messages![0]!.body).toBe('Exact 日本語\n 🧭'); expect(result.comments!.privateDrafts[0]!.text).toBe('Unsent'); expect(Object.isFrozen(result.comments!.threads)).toBe(true);
+});
+
+test('@07-08-01 recovery ZIP round trips exact companion bytes while ordinary archives omit it', async () => {
+ const comments: CommentRecoveryEnvelope = { schemaVersion: 1, source: { accountId: 'member', boardId: 'board', docId: 'doc' }, capturedRevision: 0, coverage: 'unavailable', threads: [], anchorMap: {}, privateDrafts: [], privateSubmissions: [] };
+ const build = buildSnapshotArchive as typeof buildSnapshotArchive & ((snapshot: DocSnapshot, assets: Map<string, Blob>, references: [], recovery: { comments: CommentRecoveryEnvelope }) => Promise<Blob>);
+ const recovery = unzipSync(new Uint8Array(await (await build(fixture.snapshot, new Map(), [], { comments })).arrayBuffer()));
+ expect(new TextDecoder().decode(recovery['comments.json'])).toBe(JSON.stringify(comments));
+ const ordinary = unzipSync(new Uint8Array(await (await buildSnapshotArchive(fixture.snapshot, new Map(), [])).arrayBuffer())); expect(ordinary['comments.json']).toBeUndefined();
+});
 
 test('corrupt required image bytes prevent editable archive handoff', async () => {
   fixture.references = ['A'.repeat(43) + '='];
