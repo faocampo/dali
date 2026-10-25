@@ -1,12 +1,12 @@
 ---
 gsd_state_version: "1.0"
 current_plan: 10
-status: executing
-stopped_at: Completed 07-09-PLAN.md; continue approved 07-10
-last_updated: "2026-10-25T20:51:30.274Z"
+status: awaiting_decision
+stopped_at: 07-10-01 node-repair budget exhausted; WebKit composer Undo checkpoint
+last_updated: "2026-10-25T22:05:00.395141+00:00"
 last_activity: 2026-10-25
-last_activity_desc: Plans 07-01 through 07-09 complete; continue approved Plan 07-10 verification
-state_head: f91d93eb95e5bae71314218cefee1a7df63f3334
+last_activity_desc: Plan 07-10 final acceptance blocked on diagnosed WebKit double Undo; explicit repair direction required
+state_head: 92db19b
 progress:
   total_phases: 13
   completed_phases: 5
@@ -24,7 +24,7 @@ current_phase_name: Entity Comments
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-21).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 7 plans 07-01 through 07-09 are complete. Atomic comment recovery, explicit private restoration and user-approved Send activation pass 66/66 server cases, 87/87 client cases, a 9/9 full native recovery gate and 7/7 affected native cases after private-proof tightening; both typechecks pass. Private recovery without matching local evidence remains inaccessible while preserving its bytes. Continue approved Plan 07-10 verification. Native OS composition, actual 200% browser zoom and assistive-technology judgment remain final human review scope. COMMENT-01 remains open; persisted contract approval remains recorded in 07-01-EXECUTION.md. Phase 5 backlogs 999.9–999.12 and Phase 6 native follow-up 999.13 remain deferred.
+**Current focus:** Phase 7 plans 07-01 through 07-09 are complete. Plan 07-10 task 01 is blocked at the exhausted node-repair budget: WebKit performs two native Undo operations when the comment dialog stops keydown propagation. Plain textarea experiments reproduce the boundary; the scoped native-chord correction is proposed and unapplied. Retained evidence: client 401/401, server 536/536, earlier Chromium 30/30, Firefox 29/30 then affected native cases 2/2, WebKit 25/30 then focused 4/6 with both keyboard widths still failing. Final matrices and mapped regressions remain pending. See [07-10-EXECUTION.md](phases/07-entity-comments/07-10-EXECUTION.md) (repair history, causal evidence and remaining gates). Await explicit user repair direction. Task 02 final human review and COMMENT-01 remain open; Phase 5 backlogs 999.9–999.12 and Phase 6 follow-up 999.13 remain deferred.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -43,7 +43,7 @@ Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix def
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Next phase: 07 — Entity Comments; execute the approved ten plans.
-Status: Ready to execute
+Status: Awaiting explicit repair direction for 07-10-01
 Progress: 5/13 phases accepted ([████░░░░░░] 38%); 66/69 plans have completion summaries. Eight of nine Phase 5 plans are complete; its remaining acceptance stays deferred.
 
 ## Historical prerequisite verification
@@ -209,10 +209,10 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ## Session Continuity
 
-**Resume file:** None
+**Resume file:** phases/07-entity-comments/07-10-EXECUTION.md
 
 Last session: 2026-10-25T20:51:15.519Z
-Stopped at: Completed 07-09-PLAN.md; continue approved 07-10
+Stopped at: 07-10-01 WebKit Undo verification checkpoint; repair budget exhausted
 Handoff file: [HANDOFF.md](../HANDOFF.md)
 Next action: Continue approved Plan 07-10 assertion matrix and phase verification. Preserve failed evidence, the two scope warnings, explicit private-proof limitations and prior-phase deferrals.
 
