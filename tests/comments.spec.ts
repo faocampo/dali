@@ -21,7 +21,12 @@ async function selectShape(page: Page, id: string) {
   }, id);
   await page.mouse.click(point.x, point.y);
   await expect(page.locator('.comment-entry')).toBeVisible();
-  await page.locator('.comment-entry').click();
+  const panel = page.getByRole('dialog', { name: 'Comments', exact: true });
+  if (!await panel.isVisible()) await page.locator('.comment-entry').click({ timeout: 10000 });
+  await expect(panel).toBeVisible();
+  if (!await page.locator('editor-host').evaluate(element => (element as HTMLElement & { store: { readonly: boolean } }).store.readonly)) {
+    await expect.poll(() => page.locator('affine-edgeless-root').evaluate((element) => (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedElements.map(model => model.id))).toEqual([id]);
+  }
 }
 test('@07-06-03 markers track native geometry, one thread, resolution and account-local visibility', async ({ browser, baseURL }) => {
  const service = await createDurabilityService(baseURL!); const database = openDatabase(service.databasePath); const identities = await createIdentityContexts(browser, service.origin);
@@ -320,14 +325,14 @@ test('@07-04-01 native author edit cancel and confirmed deletion preserve canvas
   const bounds = await shapeBounds(page, shape!);
   await page.getByRole('textbox', { name: 'Write a comment', exact: true }).fill('Original message'); await page.getByRole('button', { name: 'Send comment', exact: true }).click();
   await expect(page.getByTestId('comment-message')).toHaveText('Original message');
-  await page.getByRole('button', { name: 'More actions', exact: true }).click(); await page.getByRole('button', { name: 'Edit comment', exact: true }).click();
+  await page.getByRole('button', { name: 'More actions', exact: true }).click(); await page.getByRole('menuitem', { name: 'Edit comment', exact: true }).click();
   await page.getByRole('textbox', { name: 'Edit comment', exact: true }).fill('Cancelled change'); await page.getByRole('button', { name: 'Cancel edit', exact: true }).click();
   await expect(page.getByTestId('comment-message')).toHaveText('Original message');
-  await page.getByRole('button', { name: 'More actions', exact: true }).click(); await page.getByRole('button', { name: 'Edit comment', exact: true }).click();
+  await page.getByRole('button', { name: 'More actions', exact: true }).click(); await page.getByRole('menuitem', { name: 'Edit comment', exact: true }).click();
   await page.getByRole('textbox', { name: 'Edit comment', exact: true }).fill('Edited multiline\nSynthetic 🧭'); await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByTestId('comment-message')).toHaveText('Edited multiline\nSynthetic 🧭'); await expect(page.getByText('Edited', { exact: true })).toBeVisible();
   await page.getByRole('textbox', { name: 'Write a reply', exact: true }).fill('Second reply'); await page.getByRole('button', { name: 'Send reply', exact: true }).click(); await expect(page.getByTestId('comment-message')).toHaveCount(2);
-  await page.getByRole('button', { name: 'More actions', exact: true }).first().click(); await page.getByRole('button', { name: 'Delete comment', exact: true }).click();
+  await page.getByRole('button', { name: 'More actions', exact: true }).first().click(); await page.getByRole('menuitem', { name: 'Delete comment', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Keep comment', exact: true })).toBeFocused(); await page.getByRole('dialog', { name: 'Delete comment' }).getByRole('button', { name: 'Delete comment', exact: true }).click();
   await expect(page.getByTestId('comment-message')).toHaveText(['Comment deleted', 'Second reply']); expect(await shapeBounds(page, shape!)).toBe(bounds);
   expect(database.prepare('SELECT sequence,version,tombstone FROM comment_messages ORDER BY sequence').all()).toEqual([{ sequence: 1, version: 3, tombstone: 1 }, { sequence: 2, version: 1, tombstone: 0 }]);

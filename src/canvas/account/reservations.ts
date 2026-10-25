@@ -247,6 +247,9 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
   const action = (event: Event) => {
     if (replay || host.store.readonly) return;
     const path = event.composedPath();
+    // Comment UI handles its own keyboard navigation and acquires a scoped lease
+    // only when explicitly submitting a comment operation.
+    if (event instanceof KeyboardEvent && !path.includes(host) && path.some(node => node instanceof Element && node.matches('.comments-panel, .comment-delete-dialog, .comment-entry, .comment-marker'))) return;
     const nativeButton = path.find(node => node instanceof HTMLElement && node.matches('editor-menu-action[data-testid],editor-icon-button[data-testid]')) as HTMLElement | undefined;
     const nativeAction = nativeButton?.dataset.testid;
     // Opening a conversation only reads; its mutations acquire their own scoped lease.

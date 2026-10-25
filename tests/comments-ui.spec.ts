@@ -55,6 +55,12 @@ for (const width of [320, 390, 767, 768, 1440]) test(`@07-07-01 responsive ${wid
   await f.page.locator('editor-host').focus();
   expect(await panel.evaluate(element => element.contains(document.activeElement))).toBe(width < 768);
   if (width < 768) { await f.page.setViewportSize({ width, height:450 }); await reachable(f.page); }
+  if (width === 1440) {
+   for (const ids of [[], [f.shape, f.other]]) {
+    await f.page.locator('affine-edgeless-root').evaluate((element, elements) => { (element as HTMLElement & { gfx: GfxController }).gfx.selection.set({ elements, editing: false }); }, ids);
+    await expect(panel.getByText('Select one object to view comments.', { exact: true })).toBeVisible();
+   }
+  }
  } finally { await f.close(); }
 });
 
@@ -63,7 +69,7 @@ for (const width of [390, 1440]) test(`@07-07-02 keyboard ${width}px preserves n
  const nativeState = () => f.page.locator('editor-host').evaluate(element => (element as EditorHost).store.spaceDoc.getMap('blocks').toJSON());
  try {
   await f.open(); let composer = f.page.getByRole('textbox', { name: 'Write a comment', exact: true }); await expect(composer).toBeFocused();
-  await composer.fill('Synthetic initial comment'); await composer.press('Tab'); await f.page.keyboard.press('Enter');
+  await composer.fill('Synthetic initial comment'); await expect(f.page.getByRole('button', { name: 'Send comment', exact: true })).toBeEnabled(); await composer.press('Tab'); await expect(f.page.getByRole('button', { name: 'Send comment', exact: true })).toBeFocused(); await f.page.keyboard.press('Enter');
   await expect(f.page.getByText('Comment sent', { exact: true })).toBeVisible();
   await f.page.getByRole('button', { name: 'Close comments', exact: true }).focus(); await f.page.keyboard.press('Enter'); await f.open();
   const heading = f.page.getByRole('heading', { name: 'Comments', exact: true }); await expect(heading).toBeFocused();
@@ -94,13 +100,35 @@ test('@07-07-02 status metadata and persistence errors announce once without los
   await expect(panel.getByText('No comments yet', { exact: true })).toBeVisible();
   await expect(panel.getByRole('status')).toHaveCount(1);
   await panel.evaluate(element => { const status = element.querySelector('[role=status]')!; (window as unknown as { commentAnnouncements: string[] }).commentAnnouncements = []; new MutationObserver(() => { (window as unknown as { commentAnnouncements: string[] }).commentAnnouncements.push(status.textContent || ''); }).observe(status, { childList: true, subtree: true, characterData: true }); });
-  const composer = panel.getByRole('textbox', { name: 'Write a comment', exact: true }); await composer.fill('Synthetic status text'); await panel.getByRole('button', { name: 'Send comment', exact: true }).click(); await expect(panel.getByRole('status')).toHaveText('Comment sent');
+  const composer = panel.locator('#comment-body'); await composer.fill('Synthetic status text'); await panel.getByRole('button', { name: 'Send comment', exact: true }).click(); await expect(panel.getByRole('status')).toHaveText('Comment sent');
   await composer.fill('Synthetic later draft'); await expect(composer).toBeFocused(); await expect(panel.getByText('Saved on this device', { exact: true })).toBeVisible();
   expect(await f.page.evaluate(() => (window as unknown as { commentAnnouncements: string[] }).commentAnnouncements.filter(text => text === 'Comment sent').length)).toBe(1);
   await f.page.evaluate(() => { const open = indexedDB.open.bind(indexedDB); indexedDB.open = ((name: string, version?: number) => { if (name === 'dali-comments') throw new DOMException('Synthetic persistence failure', 'QuotaExceededError'); return open(name, version); }) as typeof indexedDB.open; });
   await composer.fill('Synthetic unsaved text'); await expect(panel.getByRole('alert')).toHaveText('Your draft could not be saved on this device. Keep this page open and try again.'); await expect(panel.getByText('Saved on this device', { exact: true })).toHaveCount(0); await expect(composer).toBeFocused();
   await panel.getByRole('button', { name: 'Close comments', exact: true }).click();
   const marker = f.page.locator('[data-comment-marker]').first(); await marker.focus(); await expect(f.page.getByRole('tooltip', { name: /Open comments on Shape, 1 open thread/ })).toBeVisible();
+ } finally { await f.close(); }
+});
+
+test('@07-07-02 version conflicts preserve edit text and metadata fallback stays readable', async ({ browser, baseURL }) => {
+ const f = await fixture(browser, baseURL!);
+ try {
+  await f.open(); await f.page.getByRole('textbox', { name: 'Write a comment', exact: true }).fill('Synthetic original'); await f.page.getByRole('button', { name: 'Send comment', exact: true }).click(); await expect(f.page.getByText('Comment sent', { exact: true })).toBeVisible();
+  await f.page.getByRole('button', { name: 'More actions', exact: true }).click(); await f.page.getByRole('menuitem', { name: 'Edit comment', exact: true }).click();
+  const edit = f.page.getByRole('textbox', { name: 'Edit comment', exact: true }); await expect(edit).toBeFocused(); await edit.fill('Synthetic preserved edit');
+  f.database.prepare('UPDATE comment_messages SET version=version+1,body=?').run('Synthetic concurrent change');
+  await f.page.getByRole('button', { name: 'Save changes', exact: true }).click(); await expect(f.page.getByRole('alert')).toHaveText('This comment changed while you were editing. Your text is preserved. Review the latest version before trying again.'); await expect(edit).toHaveValue('Synthetic preserved edit');
+  await edit.press('Escape'); await expect(f.page.getByRole('button', { name: 'More actions', exact: true })).toBeFocused();
+  await f.page.route(`**/comments/${f.shape}?**`, async route => { const response = await route.fetch(); const body = await response.json(); for (const row of body.messages) row.author = null; await route.fulfill({ response, json: body }); });
+  await f.page.reload(); await f.open(); await expect(f.page.locator('.comment-author')).toHaveText('Author unavailable');
+  const author = f.page.locator('.comment-disclosure').filter({ has: f.page.locator('.comment-author') }); await author.focus(); await expect(author.getByRole('tooltip')).toHaveText('Author unavailable');
+  await expect(f.page.getByTestId('comment-message')).toHaveText('Synthetic concurrent change');
+  await f.page.getByRole('button', { name: 'More actions', exact: true }).click(); await f.page.getByRole('menuitem', { name: 'Delete comment', exact: true }).click();
+  f.database.prepare('UPDATE comment_messages SET version=version+1').run();
+  await f.page.getByRole('dialog', { name: 'Delete comment?', exact: true }).getByRole('button', { name: 'Delete comment', exact: true }).click();
+  await expect(f.page.getByRole('alert')).toHaveText('The comment could not be deleted. Try again.'); await expect(f.page.getByTestId('comment-message')).toHaveText('Synthetic concurrent change');
+  await f.page.route(`**/comments/${f.shape}/operations`, route => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await f.page.getByRole('button', { name: 'Resolve thread', exact: true }).click(); await expect(f.page.getByRole('status').filter({ hasText: 'This change may already be saved. Choose Check again to confirm.' })).toBeVisible(); await expect(f.page.getByRole('button', { name: 'Check again', exact: true })).toBeEnabled();
  } finally { await f.close(); }
 });
 

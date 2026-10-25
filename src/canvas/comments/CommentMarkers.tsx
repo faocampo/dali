@@ -84,10 +84,11 @@ export function CommentMarkers({ host, runtime, onOpen }: { host: EditorHost; ru
   }, [host, runtime, threads, readable, visible]);
   if (!readable) return null;
   return <div ref={overlay} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 30 }}>
-    {visible && positions.map(item => <button key={item.id} data-comment-marker={item.id} aria-label={`Open comments on ${item.label}, 1 open thread`} title={`Open comments on ${item.label}, 1 open thread`}
-      style={{ position: 'absolute', left: item.x, top: item.y, width: 44, height: 44, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2, pointerEvents: 'auto', zIndex: item.selected ? 2 : 1, background: 'white', color: '#422183', border: '1px solid #b6a3d8', borderRadius: 10 }}
+    {visible && positions.map(item => <button key={item.id} className="comment-marker comment-tooltip-trigger" data-active={item.selected} data-comment-marker={item.id} aria-label={`Open comments on ${item.label}, 1 open thread`}
+      style={{ position: 'absolute', left: item.x, top: item.y, width: 44, height: 44, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2, pointerEvents: 'auto', zIndex: item.selected ? 2 : 1 }}
       onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); if (accessScopeCurrent(runtime.scope)) onOpen(item.id); }}>
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 4h16v12H9l-5 4V4Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg><span aria-hidden="true">1</span>
+      <span className="comment-tooltip" role="tooltip">{`Open comments on ${item.label}, 1 open thread`}</span>
     </button>)}
   </div>;
 }

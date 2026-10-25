@@ -8,7 +8,7 @@ import { accessScopeCurrent } from '../account/mutation-guard';
 import { finishCanvasEditing } from '../account/reservations';
 import { summarizeCanvasSelection, type CanvasSelectionSummary } from '../selection-summary';
 import { CommentStorage, commentTabId } from './storage';
-import { semanticPayload, type CommentReceipt, type CommentScope } from './types';
+import { semanticPayload, type CommentOperation, type CommentReceipt, type CommentScope } from './types';
 import { CommentController, CommentAccessError, emptyCommentState } from './controller';
 import './comments.css';
 
@@ -21,10 +21,10 @@ function LinkedText({ text }: { text: string }) {
 }
 
 
-function DeleteCommentDialog({ busy, onKeep, onDelete }: { busy: boolean; onKeep(): void; onDelete(): void }) {
+function DeleteCommentDialog({ busy, onKeep, onDelete, onRestore }: { busy: boolean; onKeep(): void; onDelete(): void; onRestore(): void }) {
  const dialog = useRef<HTMLDialogElement>(null); const keep = useRef<HTMLButtonElement>(null);
- useEffect(() => { const element = dialog.current!; const previous = document.activeElement; element.showModal(); keep.current?.focus(); return () => { element.close(); if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); }; }, []);
- return createPortal(<dialog ref={dialog} className="board-action-dialog" aria-label="Delete comment" onPointerDown={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); if (!busy) onKeep(); }}><h2>Delete comment</h2><p>Delete this comment? Replies stay in their original order.</p><button ref={keep} disabled={busy} onClick={onKeep}>Keep comment</button><button className="access-destructive" disabled={busy} onClick={onDelete}>Delete comment</button></dialog>, document.body);
+ useEffect(() => { const element = dialog.current!; element.showModal(); keep.current?.focus(); return () => { element.close(); onRestore(); }; }, []);
+ return createPortal(<dialog ref={dialog} className="board-action-dialog comment-delete-dialog" aria-label="Delete comment?" aria-busy={busy} onPointerDown={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()} onKeyUp={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); if (!busy) onKeep(); }}><h2>Delete comment?</h2><p>Delete this comment? Existing replies will remain.</p><button ref={keep} disabled={busy} onClick={onKeep}>Keep comment</button><button className="access-destructive" disabled={busy} onClick={onDelete}>Delete comment</button></dialog>, document.body);
 }
 
 /** The controller owns durable drafts and immutable submissions; opening only reads. */
@@ -41,6 +41,13 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
   const [actions, setActions] = useState<string>(); const [editing, setEditing] = useState<{ id: string; body: string; version: number }>(); const [deleting, setDeleting] = useState<{ id: string; version: number }>();
   const trigger = useRef<HTMLButtonElement>(null); const composer = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
+  const mutationError = useRef<{ entityId: string; action: string; code?: string }>();
+  const heading = useRef<HTMLHeadingElement>(null); const initiator = useRef<HTMLElement | null>(null); const focusedThread = useRef<string>();
+  const actionMenu = useRef<HTMLDivElement>(null);
+  const editComposer = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => { if (editing) editComposer.current?.focus(); }, [editing?.id]);
+  const restoreActions = (id: string) => { const button = panel.current?.querySelector<HTMLButtonElement>(`[data-comment-id="${CSS.escape(id)}"] button[aria-haspopup="menu"]`); (button ?? heading.current)?.focus({ preventScroll: true }); };
+  useLayoutEffect(() => { if (actions) actionMenu.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus(); }, [actions]);
   const [viewport, setViewport] = useState(() => ({ width: window.visualViewport?.width ?? innerWidth, height: window.visualViewport?.height ?? innerHeight, left: window.visualViewport?.offsetLeft ?? 0, top: window.visualViewport?.offsetTop ?? 0 }));
   const narrow = viewport.width < 768;
   useEffect(() => {
@@ -64,6 +71,7 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
     if (!openRequest || !accessScopeCurrent(runtime.scope)) return;
     const anchor = resolveCommentAnchor(host.std.get(GfxControllerIdentifier), { ...runtime.scope, docId: runtime.descriptor.contentDocId }, openRequest.entityId);
     if (!anchor?.visible) return;
+    if (!open) initiator.current = document.activeElement instanceof HTMLElement ? document.activeElement : host;
     setSelection({ key: anchor.scope.entityId, count: 1, kind: 'object', title: anchor.label }); setOpen(true); onOpenChange(true);
   }, [openRequest, host, runtime, onOpenChange]);
   const controller = useMemo(() => {
@@ -71,6 +79,7 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
     const headers = () => ({ 'X-Dali-Account': runtime.scope.accountId, 'X-Dali-Request': '1', 'X-Dali-Recovery-Epoch': runtime.descriptor.recoveryEpoch, 'Content-Type': 'application/json' });
     const base = `/api/boards/${encodeURIComponent(runtime.scope.boardId)}/comments`;
     const decoded = async (response: Response) => { if ([401, 403].includes(response.status)) throw new CommentAccessError(); const value = await response.json(); if (!response.ok) { if (response.status === 404 && value.code !== 'COMMENT_ANCHOR_UNAVAILABLE') throw new CommentAccessError(); throw new Error('Comment request failed'); } return value; };
+    const rememberReceipt = (operation: CommentOperation, result: { rejected?: boolean; code?: string } | undefined) => { mutationError.current = result?.rejected ? { entityId: operation.scope.entityId, action: operation.action, code: result.code } : undefined; };
     return new CommentController({ storage: new CommentStorage(), authority, connected: () => navigator.onLine && !!live?.connected, epoch: () => runtime.descriptor.recoveryEpoch, transportTabId: () => live?.transportTabId ?? '', tabId: commentTabId(),
       transport: {
         history: async (scope, cursor) => decoded(await fetch(`${base}/${encodeURIComponent(scope.entityId)}?docId=${encodeURIComponent(scope.docId)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { headers: headers(), cache: 'no-store' })),
@@ -84,15 +93,17 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
             token = await live.acquire(targets);
             if (!authority(operation.scope, true)) throw new CommentAccessError();
             const result = await decoded(await fetch(`${base}/${encodeURIComponent(operation.scope.entityId)}/operations`, { method: 'POST', headers: headers(), cache: 'no-store', body: JSON.stringify({ ...semanticPayload(operation), connectionId: live.transportConnectionId, reservationToken: token }) }));
+            rememberReceipt(operation, result);
             return { status: result.rejected === true ? 'rejected' : result.acknowledged === true ? 'acknowledged' : 'unknown', result } as CommentReceipt;
           } finally { if (token) try { await live?.release(token); } catch { /* Server lease expiry fences interruption. */ } }
         },
         check: async (operation, mode) => {
           if (!authority(operation.scope, mode === 'cancel')) throw new CommentAccessError();
           const path = `${base}/operations/${encodeURIComponent(operation.operationId)}`;
-          return mode === 'cancel'
+          const receipt = mode === 'cancel'
             ? decoded(await fetch(path + '/reconcile', { method: 'POST', headers: headers(), cache: 'no-store', body: JSON.stringify({ ...semanticPayload(operation), digest: operation.digest, mode }) }))
             : decoded(await fetch(path + `?tabId=${encodeURIComponent(operation.tabId)}&digest=${operation.digest}&epoch=${encodeURIComponent(operation.epoch)}`, { headers: headers(), cache: 'no-store' }));
+          const result = await receipt; rememberReceipt(operation, result.result); return result;
         },
       },
     });
@@ -114,6 +125,20 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
   useEffect(() => { if (current.notice === 'Thread resolved') setJustResolved(true); if (current.notice === 'Comment updated') setEditing(undefined); }, [current.notice]);
   const hiddenResolved = !!current.thread?.resolved && !showResolved && !justResolved;
   const newReplies = controller.getNewReplies();
+  const notice = current.pending?.action !== 'send' && current.pending && current.status === 'unknown' ? 'This change may already be saved. Choose Check again to confirm.' : current.notice;
+  const rejected = current.status === 'rejected' && mutationError.current?.entityId === selected ? mutationError.current : undefined;
+  const errorMessage = current.error && rejected?.action === 'delete' ? 'The comment could not be deleted. Try again.' : current.error && rejected?.action === 'edit' && rejected.code === 'COMMENT_VERSION_CONFLICT' ? 'This comment changed while you were editing. Your text is preserved. Review the latest version before trying again.' : current.error;
+  const [announcement, setAnnouncement] = useState('');
+  const announced = useRef({ notice: '', loading: false, replies: false });
+  useEffect(() => {
+    if (!open || !readable) { setAnnouncement(''); announced.current = { notice: readable ? announced.current.notice : '', loading: false, replies: false }; return; }
+    const previous = announced.current;
+    if (current.loading && !previous.loading) setAnnouncement('Loading comments…');
+    else if (notice && notice !== previous.notice) setAnnouncement(notice);
+    else if (newReplies.length > 0 && !previous.replies) setAnnouncement('New replies');
+    else if (!current.loading && previous.loading && !notice) setAnnouncement('');
+    announced.current = { notice: notice ?? previous.notice, loading: current.loading, replies: newReplies.length > 0 };
+  }, [open, readable, notice, current.loading, newReplies.length]);
   const captureReading = () => {
     const element = historyElement.current;
     if (!element || current.scope?.entityId !== selected || !current.loaded) return;
@@ -134,7 +159,7 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
   });
   const busy = current.status === 'submitting' || !!current.pending;
   const owner = getActiveAccessScope()?.role === 'owner';
-  const close = () => { setOpen(false); onOpenChange(false); trigger.current?.focus(); };
+  const close = () => { panel.current?.close(); setOpen(false); setActions(undefined); onOpenChange(false); const target = initiator.current; (target?.isConnected ? target : host).focus({ preventScroll: true }); };
   useEffect(() => {
     const gfx = host.std.get(GfxControllerIdentifier);
     const sync = () => {
@@ -165,35 +190,40 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
   useEffect(() => () => controller.dispose(), [controller]);
   useEffect(() => { controller.refreshAuthority(); if (!readable) { setOpen(false); onOpenChange(false); } }, [controller, readable, writable, connection, onOpenChange]);
   useEffect(() => { if (open && selected && readable) void controller.selectEntity({ accountId: runtime.scope.accountId, boardId: runtime.scope.boardId, generation: runtime.scope.generation, docId: runtime.descriptor.contentDocId, entityId: selected }); }, [controller, open, selected, readable, runtime]);
-  useEffect(() => { if (open && current.loaded && writable && !current.messages.length) composer.current?.focus(); }, [open, selected, current.loaded, writable]);
+  useEffect(() => {
+    if (!open) { focusedThread.current = undefined; return; }
+    if (!selected || !current.loaded || !current.restored || focusedThread.current === selected) return;
+    focusedThread.current = selected;
+    (writable && !current.messages.length && !current.thread?.resolved ? composer.current : heading.current)?.focus({ preventScroll: true });
+  }, [open, selected, current.loaded, current.restored, writable, current.messages.length, current.thread?.resolved]);
   if (!readable || state.hidden) return null;
   const panelWidth = Math.min(360, viewport.width - 32);
   const panelTop = narrow ? viewport.top + 16 : Math.max(viewport.top + 16, (document.querySelector('header')?.getBoundingClientRect().bottom ?? 56) + 16);
   const panelHeight = Math.max(0, viewport.height - (panelTop - viewport.top) - (narrow ? 16 : 80));
   return <>
-    {selected && <button ref={trigger} className="comment-entry" aria-expanded={open} onClick={() => { setOpen(true); onOpenChange(true); }}>
+    {selected && <button ref={trigger} className="comment-entry" aria-expanded={open} onClick={event => { initiator.current = event.currentTarget; setOpen(true); onOpenChange(true); }}>
       {current.messages.length || !writable ? 'Open comments' : 'Add comment'}
     </button>}
-    {open && createPortal(<dialog ref={panel} className="comments-panel" data-compact={panelHeight < 600} aria-label="Comments" aria-modal={narrow} style={{ width: panelWidth, height: panelHeight, left: viewport.left + viewport.width - panelWidth - 16, top: panelTop }} onCancel={event => { event.preventDefault(); close(); }} onPointerDown={event => event.stopPropagation()} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') { event.preventDefault(); close(); } }} onKeyUp={event => event.stopPropagation()}>
-      <header><div><h2>Comments</h2><p title={selection?.title}>{selection?.title ?? 'Selected object'}</p></div><button aria-label="Close comments" onClick={close}>×</button></header>
+    {open && createPortal(<dialog ref={panel} className="comments-panel" data-compact={panelHeight < 600} aria-label="Comments" aria-modal={narrow} style={{ width: panelWidth, height: panelHeight, left: viewport.left + viewport.width - panelWidth - 16, top: panelTop }} onCancel={event => { event.preventDefault(); if (actions) { const id = actions; setActions(undefined); restoreActions(id); } else close(); }} onPointerDown={event => event.stopPropagation()} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); if (actions) { const id = actions; setActions(undefined); restoreActions(id); } else if (editing) { setEditing(undefined); restoreActions(editing.id); } else close(); } }} onKeyUp={event => event.stopPropagation()}>
+      <header><div><h2 ref={heading} tabIndex={-1}>Comments</h2><div className="comment-disclosure" tabIndex={0} aria-label={selection?.title ?? 'Selected object'}><p>{selection?.title ?? 'Selected object'}</p><span className="comment-tooltip" role="tooltip">{selection?.title ?? 'Selected object'}</span></div></div><button className="comment-tooltip-trigger" aria-label="Close comments" onClick={close}>×<span className="comment-tooltip" role="tooltip">Close comments</span></button></header>
       {selected && current.thread && <div className="comments-thread-controls"><label><input type="checkbox" checked={showResolved} onChange={event => setShowResolved(event.target.checked)} /> Show resolved</label>{writable && (!hiddenResolved || showResolved) && <button disabled={busy || connection !== 'connected'} onClick={async () => { const action = current.thread?.resolved ? 'reopen' : 'resolve'; await controller.send(action, { body: '', expectedVersion: current.thread!.version }); if (controller.getState().status === 'acknowledged' && action === 'resolve') setJustResolved(true); }}>{current.thread.resolved ? 'Reopen thread' : 'Resolve thread'}</button>}</div>}
       {!selected ? <p>Select one object to view comments.</p> : <>
         {hiddenResolved ? <div className="comments-history"><p>This conversation is resolved. Choose Show resolved to read it.</p><button onClick={() => setShowResolved(true)}>Show resolved</button></div> : <div ref={historyElement} className="comments-history" style={{ overflowAnchor: 'none' }} onScroll={captureReading}>
-          {current.loading && <p role="status">Loading comments…</p>}
+
           {current.loaded && !current.messages.length && <><h3>No comments yet</h3><p>{writable ? 'Start a conversation about this object.' : 'Comments about this object will appear here.'}</p></>}
-          <ol>{current.messages.map(row => <li key={row.id} data-comment-id={row.id}><article><div className="comment-author" title={row.author?.name || 'Author unavailable'}>{row.author?.name || 'Author unavailable'}</div><time dateTime={new Date(row.createdAt).toISOString()} title={new Date(row.createdAt).toLocaleString()}>{new Date(row.createdAt).toLocaleString()}</time>{row.editedAt && <span className="comment-metadata">Edited</span>}
-            {editing?.id === row.id ? <><label htmlFor="comment-edit">Edit comment</label><textarea id="comment-edit" value={editing.body} onChange={event => setEditing({ ...editing, body: event.target.value })} /><button disabled={busy || !editing.body.trim() || connection !== 'connected'} onClick={async () => { await controller.send('edit', { body: editing.body, messageId: row.id, expectedVersion: editing.version }); if (!controller.getState().pending) setEditing(undefined); }}>Save changes</button><button disabled={busy} onClick={() => setEditing(undefined)}>Cancel edit</button></> : <p data-testid="comment-message">{row.deleted ? 'Comment deleted' : <LinkedText text={row.body} />}</p>}
-            {writable && !row.deleted && (row.trustedAuthorId === runtime.scope.accountId || owner) && <><button aria-label="More actions" aria-expanded={actions === row.id} disabled={busy} onClick={() => setActions(actions === row.id ? undefined : row.id)}>More actions</button>{actions === row.id && <div>{row.trustedAuthorId === runtime.scope.accountId && <button onClick={() => { setEditing({ id: row.id, body: row.body, version: row.version }); setActions(undefined); }}>Edit comment</button>}<button onClick={() => { setDeleting({ id: row.id, version: row.version }); setActions(undefined); }}>Delete comment</button></div>}</>}
+          <ol>{current.messages.map(row => <li key={row.id} data-comment-id={row.id}><article><div className="comment-disclosure" tabIndex={0} aria-label={row.author?.name || 'Author unavailable'}><div className="comment-author">{row.author?.name || 'Author unavailable'}</div><span className="comment-tooltip" role="tooltip">{row.author?.name || 'Author unavailable'}</span></div><time dateTime={new Date(row.createdAt).toISOString()} title={new Date(row.createdAt).toLocaleString()}>{new Date(row.createdAt).toLocaleString()}</time>{row.editedAt && <span className="comment-metadata">Edited</span>}
+            {editing?.id === row.id ? <><label htmlFor="comment-edit">Edit comment</label><textarea ref={editComposer} id="comment-edit" value={editing.body} onChange={event => setEditing({ ...editing, body: event.target.value })} /><button disabled={busy || !editing.body.trim() || connection !== 'connected'} onClick={async () => { await controller.send('edit', { body: editing.body, messageId: row.id, expectedVersion: editing.version }); if (controller.getState().status === 'acknowledged') { setEditing(undefined); restoreActions(row.id); } }}>Save changes</button><button disabled={busy} onClick={() => { setEditing(undefined); restoreActions(row.id); }}>Cancel edit</button></> : <p data-testid="comment-message">{row.deleted ? 'Comment deleted' : <LinkedText text={row.body} />}</p>}
+            {writable && !row.deleted && (row.trustedAuthorId === runtime.scope.accountId || owner) && <><button aria-label="More actions" aria-haspopup="menu" aria-expanded={actions === row.id} disabled={busy} onClick={() => setActions(actions === row.id ? undefined : row.id)}>More actions</button>{actions === row.id && <div ref={actionMenu} role="menu" aria-label="Comment actions" onKeyDown={event => { if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=menuitem]')]; const index = items.indexOf(document.activeElement as HTMLButtonElement); items[event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length]?.focus(); } }}>{row.trustedAuthorId === runtime.scope.accountId && <button role="menuitem" onClick={() => { setEditing({ id: row.id, body: row.body, version: row.version }); setActions(undefined); }}>Edit comment</button>}<button role="menuitem" onClick={() => { setDeleting({ id: row.id, version: row.version }); setActions(undefined); }}>Delete comment</button></div>}</>}
           </article></li>)}</ol>
           {current.nextCursor && <button disabled={current.loading} onClick={() => void controller.loadMore()}>Load more comments</button>}
-          {current.error && <p role="alert">{current.error}</p>}
+          {errorMessage && <p role="alert">{errorMessage}</p>}
           {!current.loaded && !current.loading && <button onClick={() => void controller.loadMore()}>Try again</button>}
         </div>}
-        <footer>
-          {newReplies.length > 0 && <div><p role="status" aria-live="polite">New replies</p><button onClick={() => controller.revealNewReplies()}>New replies</button></div>}
-          {current.saved && current.draft && <p role="status">Saved on this device</p>}
+        <footer aria-busy={current.status === 'submitting'}>
+          {newReplies.length > 0 && <div><button onClick={() => controller.revealNewReplies()}>New replies</button></div>}
+          {current.saved && current.draft && <p>Saved on this device</p>}
           {current.savedTabs?.map(draft => <button key={draft.tabId} onClick={() => void controller.setDraft(draft.text)}>Use saved draft from another tab ({draft.tabId.slice(0, 6)})</button>)}
-          {current.notice && <p role="status">{current.notice}</p>}
+          <p role="status" aria-live="polite" aria-atomic="true">{announcement}</p>
           {current.pending && <button disabled={current.status === 'submitting' || connection !== 'connected'} onClick={() => void controller.checkOperation()}>Check again</button>}
           {writable ? current.thread?.resolved ? !hiddenResolved && <p>This conversation is resolved. Reopen it to reply.</p> : <>
             <label htmlFor="comment-body">{current.messages.length ? 'Write a reply' : 'Write a comment'}</label>
@@ -205,6 +235,6 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
         </footer>
       </>}
     </dialog>, document.body)}
-    {deleting && writable && <DeleteCommentDialog busy={busy} onKeep={() => setDeleting(undefined)} onDelete={async () => { await controller.send('delete', { body: '', messageId: deleting.id, expectedVersion: deleting.version }); setDeleting(undefined); }} />}
+    {deleting && writable && <DeleteCommentDialog busy={busy} onRestore={() => restoreActions(deleting.id)} onKeep={() => setDeleting(undefined)} onDelete={async () => { await controller.send('delete', { body: '', messageId: deleting.id, expectedVersion: deleting.version }); setDeleting(undefined); }} />}
   </>;
 }
