@@ -44,14 +44,14 @@ describe('@07-09 comment recovery transactions', () => {
   afterEach(async () => { await app?.close(); database?.close(); await provider?.close(); });
   const headers = (identity = 'owner') => ({ "x-dali-recovery-epoch": readRecoveryEpoch(database), cookie: actors[identity]!.cookie, 'x-dali-account': actors[identity]!.accountId, 'x-dali-request': '1', origin });
 
-  const document = (destination: { contentDocId: string }) => {
+  const document = (destination: { contentDocId: string }, prefix = 'new') => {
     const root = new Y.Doc(); const content = new Y.Doc();
     root.getMap('spaces').set(destination.contentDocId, new Y.Doc({ guid: destination.contentDocId }));
     root.getMap('meta').set('pages', Y.Array.from([{ id: destination.contentDocId, title: 'Synthetic recovery', createDate: 1, tags: [] }]));
-    const elements = new Y.Map<unknown>([['new-shape', new Y.Map<unknown>([['type', 'shape'], ['xywh', '[0,0,100,100]']])]]);
-    content.getMap('blocks').set('new-page', new Y.Map([['sys:id', 'new-page'], ['sys:flavour', 'affine:page']]));
-    content.getMap('blocks').set('new-surface', new Y.Map<unknown>([['sys:id', 'new-surface'], ['sys:flavour', 'affine:surface'], ['prop:elements', new Y.Map<unknown>([['type', '$blocksuite:internal:native$'], ['value', elements]])]]));
-    content.getMap('blocks').set('new-frame', new Y.Map<unknown>([['sys:flavour', 'affine:frame'], ['sys:id', 'new-frame'], ['prop:xywh', '[0,0,100,100]']]));
+    const elements = new Y.Map<unknown>([[`${prefix}-shape`, new Y.Map<unknown>([['type', 'shape'], ['xywh', '[0,0,100,100]']])]]);
+    content.getMap('blocks').set(`${prefix}-page`, new Y.Map([['sys:id', `${prefix}-page`], ['sys:flavour', 'affine:page']]));
+    content.getMap('blocks').set(`${prefix}-surface`, new Y.Map<unknown>([['sys:id', `${prefix}-surface`], ['sys:flavour', 'affine:surface'], ['prop:elements', new Y.Map<unknown>([['type', '$blocksuite:internal:native$'], ['value', elements]])]]));
+    content.getMap('blocks').set(`${prefix}-frame`, new Y.Map<unknown>([['sys:flavour', 'affine:frame'], ['sys:id', `${prefix}-frame`], ['prop:xywh', '[0,0,100,100]']]));
     const payload = { root: Buffer.from(Y.encodeStateAsUpdate(root)).toString('base64'), content: Buffer.from(Y.encodeStateAsUpdate(content)).toString('base64'), manifest: [] as string[] }; root.destroy(); content.destroy(); return payload;
   };
   const companion = () => ({ schemaVersion: 1, source: { accountId: actors.owner!.accountId, boardId: 'external-board', docId: 'external-doc' }, capturedRevision: 7, coverage: 'partial',
@@ -122,6 +122,26 @@ describe('@07-09 comment recovery transactions', () => {
       expect(report.counts).toMatchObject({ comment_threads: 3, comment_messages: 3, comment_import_staging: 1 });
       const restored = openDatabase(join(target, 'database.sqlite')); try { expect(['comment_threads', 'comment_messages', 'comment_import_staging'].map(table => restored.prepare(`SELECT * FROM ${table}`).all())).toEqual(before); } finally { restored.close(); }
       expect(validateBackupDatabase(join(backup, 'database.sqlite')).counts.comment_messages).toBe(3);
+      const proof = database.prepare("SELECT result FROM operations WHERE operation_id=?").get(populated.operationId) as { result: string };
+      const malformed = JSON.parse(proof.result); malformed.commentRecovery.coverage = 'complete'; database.prepare('UPDATE operations SET result=? WHERE operation_id=?').run(JSON.stringify(malformed), populated.operationId);
+      const invalid = join(directory, 'invalid.sqlite'); await database.backup(invalid); expect(() => validateBackupDatabase(invalid)).toThrow();
+      database.prepare('UPDATE operations SET result=? WHERE operation_id=?').run(proof.result, populated.operationId);
+      const stage = database.prepare('SELECT companion_json FROM comment_import_staging WHERE operation_id=?').get(operationId) as { companion_json: string }; const corrupted = JSON.parse(stage.companion_json); corrupted.digest = '0'.repeat(64); database.prepare('UPDATE comment_import_staging SET companion_json=? WHERE operation_id=?').run(JSON.stringify(corrupted), operationId);
+      const invalidStage = join(directory, 'invalid-stage.sqlite'); await database.backup(invalidStage); expect(() => validateBackupDatabase(invalidStage)).toThrow();
     } finally { await rm(directory, { recursive: true, force: true }); }
+  });
+  it('@07-09-02 reauthorizes source and retains only independently verified original writers', async () => {
+    const source = await reserve(); const original = companion(); expect((await upload(source.operationId, bind({ ...document(source.destination), commentEnvelope: original, anchorMap: original.anchorMap }))).statusCode).toBe(200); expect((await commit(source.operationId)).statusCode).toBe(200);
+    database.prepare('UPDATE comment_messages SET trusted_author_id=?').run(actors.editor!.accountId);
+    const thread = database.prepare("SELECT id FROM comment_threads WHERE entity_id='new-shape'").get() as { id: string }; const message = database.prepare('SELECT id FROM comment_messages WHERE thread_id=?').get(thread.id) as { id: string };
+    const envelope = companion(); envelope.source = { accountId: actors.owner!.accountId, boardId: source.destination.summary.id, docId: source.destination.contentDocId }; envelope.threads = [envelope.threads[0]!]; Object.assign(envelope.threads[0]!, { id: thread.id, entityId: 'fork-shape' }); Object.assign(envelope.threads[0]!.messages[0]!, { id: message.id, threadId: thread.id, trustedAuthorId: actors.editor!.accountId }); envelope.anchorMap = { 'new-shape': 'fork-shape' } as unknown as typeof envelope.anchorMap;
+    const operationId = randomUUID(); const intent = { operationId, title: 'Verified fork', snapshotDigest: 'b'.repeat(64), manifest: [] }; const reserveFork = () => app.inject({ method: 'POST', url: `/api/boards/${source.destination.summary.id}/recovery-forks`, headers: headers(), payload: intent });
+    const reserved = await reserveFork(); expect(reserved.statusCode).toBe(200); const destination = reserved.json().result; expect((await reserveFork()).json().result.summary.id).toBe(destination.summary.id);
+    expect((await upload(operationId, bind({ ...document(destination, 'fork'), commentEnvelope: envelope, anchorMap: envelope.anchorMap }))).statusCode).toBe(200);
+    const expiry = database.prepare('SELECT expires_at FROM sessions WHERE member_id=?').get(actors.owner!.accountId) as { expires_at: number };
+    barrier = async () => { database.prepare('UPDATE sessions SET expires_at=0 WHERE member_id=?').run(actors.owner!.accountId); }; expect((await commit(operationId)).statusCode).toBe(401); barrier = async () => {}; database.prepare('UPDATE sessions SET expires_at=? WHERE member_id=?').run(expiry.expires_at, actors.owner!.accountId);
+    expect((await commit(operationId)).statusCode).toBe(200);
+    const copied = database.prepare('SELECT m.trusted_author_id,m.origin_author_json FROM comment_messages m JOIN comment_threads t ON m.thread_id=t.id WHERE t.board_id=?').get(destination.summary.id) as { trusted_author_id: string; origin_author_json: string };
+    expect(copied.trusted_author_id).toBe(actors.editor!.accountId); expect(copied.trusted_author_id).not.toBe(actors.owner!.accountId); expect(JSON.parse(copied.origin_author_json)).toEqual(original.threads[0]!.messages[0]!.author);
   });
 });

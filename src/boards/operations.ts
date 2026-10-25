@@ -125,7 +125,9 @@ export function createPrivateRecoveryCopy(): Promise<BoardDescriptor> {
           intent = await store.write({ ...intent, prepared: { ...prepared, digest: await recoveryIntentDigest(prepared) } });
         } finally { transformer?.[Symbol.dispose](); workspace.dispose(); }
       }
-      await recoveryRequest(decision, operation + '/document', { method: 'PUT', body: JSON.stringify({ root: intent.prepared!.root, content: intent.prepared!.content, manifest }) });
+      const prepared = intent.prepared!;
+      const upload = { root: prepared.root, content: prepared.content, manifest, ...(prepared.commentEnvelope ? { commentEnvelope: { ...prepared.commentEnvelope, privateDrafts: [], privateSubmissions: [] }, anchorMap: prepared.anchorMap } : {}) };
+      await recoveryRequest(decision, operation + '/document', { method: 'PUT', body: JSON.stringify({ ...upload, ...(prepared.commentEnvelope ? { commentDigest: await recoveryIntentDigest(upload) } : {}) }) });
       for (const [key, asset] of Object.entries(intent.assets)) await recoveryRequest(decision, operation + '/blobs/' + encodeURIComponent(key), {
         method: 'PUT', headers: { 'Content-Type': asset.mime }, body: new Blob([new Uint8Array(asset.data)], { type: asset.mime }),
       });

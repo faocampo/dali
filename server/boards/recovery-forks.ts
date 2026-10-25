@@ -6,6 +6,13 @@ import { currentSession, requireMutation } from '../auth/session-store.js';
 import { requireRecoveryEpoch } from '../storage/recovery-state.js';
 import { boardCapabilities, operationReceipt, requireBoardCapability } from './routes.js';
 import type { BeforeCommit } from './documents.js';
+import type { CommentRecoveryEnvelope } from '../../src/canvas/comments/types.js';
+
+export function validateForkCommentSource(database: AccountDatabase, sourceId: string, accountId: string, envelope: CommentRecoveryEnvelope) {
+  const source = database.prepare('SELECT content_doc_id FROM boards WHERE id=?').get(sourceId) as { content_doc_id: string } | undefined;
+  const revision = (database.prepare('SELECT revision FROM comment_revisions WHERE board_id=?').get(sourceId) as { revision: number } | undefined)?.revision ?? 0;
+  if (!source || envelope.source.boardId !== sourceId || envelope.source.docId !== source.content_doc_id || envelope.source.accountId !== accountId || envelope.capturedRevision > revision) throw new Error('INVALID_COMMENT_SOURCE');
+}
 
 /** A receipt binds the immutable intent without storing native content in metadata. */
 export const isRecoveryForkKind = (kind: string) => /^recovery-fork:[a-f0-9]{64}$/.test(kind);

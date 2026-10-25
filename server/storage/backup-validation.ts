@@ -4,6 +4,9 @@ import { validateStoredDocument } from '../boards/documents.js';
 import { IMAGE_LIMITS, validateStoredImage, validateImageBytes, validBlobKey } from '../boards/blobs.js';
 import type { BoardRow } from '../boards/routes.js';
 import { readRecoveryEpoch } from './recovery-state.js';
+import { createHash } from 'node:crypto';
+import * as Y from 'yjs';
+import { validateRecoveredComments } from '../boards/comments.js';
 
 export const BACKUP_DATABASE_VERSION = 12;
 const tables = ['schema_migrations', 'members', 'sessions', 'login_transactions', 'boards', 'board_grants', 'pending_grants', 'board_documents', 'operations', 'board_thumbnails', 'board_blobs', 'import_staging', 'import_staging_blobs', 'recovery_state'];
@@ -61,16 +64,28 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
         const stored = database.prepare("SELECT sql FROM sqlite_schema WHERE type='table' AND name=?").get(name) as { sql: string } | undefined;
         if (!stored || normalizedSql(stored.sql) !== normalizedSql(definition)) throw new Error('Unsupported comment schema');
       }
+      const recoveredThreads = new Map<string, string>();
+      for (const operation of database.prepare("SELECT member_id,result FROM operations WHERE status='completed'").iterate() as Iterable<{ member_id: string; result: string }>) {
+        const result = json(operation.result); const recovery = result?.commentRecovery;
+        if (recovery === undefined) continue;
+        if (recovery?.schemaVersion !== 1 || !['partial', 'complete', 'unavailable'].includes(recovery.coverage) || !Number.isSafeInteger(recovery.capturedRevision) || recovery.capturedRevision < 0 || !Number.isSafeInteger(recovery.acknowledgedCount) || recovery.acknowledgedCount < 0 || recovery.acknowledgedCount > 10000 || !Array.isArray(recovery.threadIds) || recovery.threadIds.length > 10000 || new Set(recovery.threadIds).size !== recovery.threadIds.length || (recovery.sourceVerifiedFor !== null && recovery.sourceVerifiedFor !== operation.member_id)) throw new Error('Invalid recovered comment coverage');
+        for (const id of recovery.threadIds) {
+          const thread = database.prepare('SELECT board_id FROM comment_threads WHERE id=?').get(id) as { board_id: string } | undefined;
+          if (!bounded(id, 256) || thread?.board_id !== result.summary?.id || recoveredThreads.has(id)) throw new Error('Invalid recovered comment binding');
+          recoveredThreads.set(id, recovery.coverage);
+        }
+      }
       for (const thread of database.prepare('SELECT * FROM comment_threads').iterate() as Iterable<{ id: string; board_id: string; doc_id: string; entity_id: string; version: number; resolved: number; created_at: number }>) {
         const board = database.prepare('SELECT content_doc_id FROM boards WHERE id=?').get(thread.board_id) as { content_doc_id: string } | undefined;
         if (![thread.id, thread.board_id, thread.doc_id, thread.entity_id].every(value => bounded(value, 256)) || board?.content_doc_id !== thread.doc_id || !Number.isSafeInteger(thread.version) || thread.version < 1 || ![0, 1].includes(thread.resolved) || !Number.isSafeInteger(thread.created_at) || thread.created_at < 0) throw new Error('Invalid comment thread');
         const revision = database.prepare('SELECT revision FROM comment_revisions WHERE board_id=?').get(thread.board_id) as { revision: number } | undefined;
         const sequence = database.prepare('SELECT count(*) AS n,min(sequence) AS first,max(sequence) AS last FROM comment_messages WHERE thread_id=?').get(thread.id) as { n: number; first: number; last: number };
-        if (!revision || revision.revision < 1 || sequence.n < 1 || sequence.first !== 1 || sequence.last !== sequence.n) throw new Error('Invalid comment sequence or revision');
+        const partial = recoveredThreads.get(thread.id) === 'partial';
+        if (!revision || revision.revision < 1 || (!partial && (sequence.n < 1 || sequence.first !== 1 || sequence.last !== sequence.n)) || (partial && sequence.n > 0 && (!Number.isSafeInteger(sequence.first) || sequence.first < 1 || sequence.last < sequence.first || sequence.last < sequence.n))) throw new Error('Invalid comment sequence or revision');
       }
       for (const row of database.prepare('SELECT * FROM comment_messages').iterate() as Iterable<{ id: string; thread_id: string; body: string; sequence: number; version: number; tombstone: number; origin_author_json: string; created_at: number; updated_at: number }>) {
         const author = json(row.origin_author_json);
-        if (![row.id, row.thread_id].every(value => bounded(value, 256)) || typeof row.body !== 'string' || Buffer.byteLength(row.body, 'utf8') > 16384 || (!row.tombstone && !row.body.trim()) || !Number.isSafeInteger(row.sequence) || row.sequence < 1 || !Number.isSafeInteger(row.version) || row.version < 1 || ![0, 1].includes(row.tombstone) || !bounded(author?.name) || !Number.isSafeInteger(row.created_at) || !Number.isSafeInteger(row.updated_at) || row.created_at < 0 || row.updated_at < row.created_at || (row.tombstone === 1 && row.body !== '')) throw new Error('Invalid comment message');
+        if (![row.id, row.thread_id].every(value => bounded(value, 256)) || typeof row.body !== 'string' || Buffer.byteLength(row.body, 'utf8') > 16384 || (!row.tombstone && !row.body.trim()) || !Number.isSafeInteger(row.sequence) || row.sequence < 1 || !Number.isSafeInteger(row.version) || row.version < 1 || ![0, 1].includes(row.tombstone) || !(author === null && recoveredThreads.has(row.thread_id) || bounded(author?.name)) || !Number.isSafeInteger(row.created_at) || !Number.isSafeInteger(row.updated_at) || row.created_at < 0 || row.updated_at < row.created_at || (row.tombstone === 1 && row.body !== '')) throw new Error('Invalid comment message');
       }
       for (const row of database.prepare('SELECT * FROM comment_receipts').iterate() as Iterable<{ board_id: string; account_id: string; tab_id: string; operation_id: string; epoch: string; doc_id: string; entity_id: string; digest: string; result_json: string }>) {
         const result = json(row.result_json);
@@ -96,9 +111,17 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
             (result.message.version === message.version && (result.message.body !== message.body || result.message.deleted !== (message.tombstone === 1)))) throw new Error('Invalid comment receipt binding');
       }
       for (const row of database.prepare('SELECT revision FROM comment_revisions').iterate() as Iterable<{ revision: number }>) if (!Number.isSafeInteger(row.revision) || row.revision < 0) throw new Error('Invalid comment revision');
-      for (const row of database.prepare('SELECT companion_json FROM comment_import_staging').iterate() as Iterable<{ companion_json: string }>) {
-        if (Buffer.byteLength(row.companion_json, 'utf8') > 8 * 1024 * 1024) throw new Error('Invalid comment staging');
-        const companion = JSON.parse(row.companion_json);
+      for (const row of database.prepare('SELECT c.companion_json,s.root,s.content,s.manifest FROM comment_import_staging c JOIN import_staging s USING(member_id,operation_id)').iterate() as Iterable<{ companion_json: string; root: Buffer | null; content: Buffer | null; manifest: string }>) {
+        if (Buffer.byteLength(row.companion_json, 'utf8') > 10 * 1024 * 1024) throw new Error('Invalid comment staging');
+        const retained = JSON.parse(row.companion_json);
+        let companion = retained;
+        if (retained?.envelope) {
+          if (JSON.stringify(Object.keys(retained).sort()) !== JSON.stringify(['anchorMap', 'digest', 'envelope']) || !row.root || !row.content || !/^[a-f0-9]{64}$/.test(retained.digest)) throw new Error('Invalid comment staging');
+          const doc = new Y.Doc();
+          try { Y.applyUpdate(doc, row.content); companion = validateRecoveredComments(retained.envelope, retained.anchorMap, doc); } finally { doc.destroy(); }
+          const payload = { root: row.root.toString('base64'), content: row.content.toString('base64'), manifest: JSON.parse(row.manifest), commentEnvelope: companion, anchorMap: retained.anchorMap };
+          if (createHash('sha256').update(JSON.stringify(payload)).digest('hex') !== retained.digest) throw new Error('Invalid comment staging digest');
+        } else if (Buffer.byteLength(row.companion_json, 'utf8') > 8 * 1024 * 1024) throw new Error('Invalid comment staging');
         if (companion?.schemaVersion !== 1 || !Array.isArray(companion.threads) || companion.threads.length > 10000) throw new Error('Invalid comment staging');
         // The recovery parser owns the complete envelope contract. Backups also enforce
         // the aggregate bounds on retained acknowledged thread snapshots.

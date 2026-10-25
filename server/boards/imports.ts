@@ -1,4 +1,4 @@
-import { isRecoveryForkKind, registerRecoveryForkRoutes } from './recovery-forks.js';
+import { isRecoveryForkKind, registerRecoveryForkRoutes, validateForkCommentSource } from './recovery-forks.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { validateRecoveredComments, commitRecoveredComments } from './comments.js';
 import type { CommentRecoveryEnvelope } from '../../src/canvas/comments/types.js';
@@ -61,7 +61,12 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
     return true;
   };
   app.get<{ Params: { operationId: string } }>('/api/imports/:operationId', async (request, reply) => {
-    return operationReceipt(database, request, reply, request.params.operationId, now, true);
+    const receipt = operationReceipt(database, request, reply, request.params.operationId, now, true);
+    if (receipt?.status === 'completed') {
+      const old = previous(request.headers['x-dali-account'] as string, request.params.operationId); const recovery = old && JSON.parse(old.result).commentRecovery;
+      if (recovery) receipt.result = { ...receipt.result, commentRecovery: recovery };
+    }
+    return receipt;
   });
   app.put<{ Params: { operationId: string }; Body: { root: string; content: string; manifest: string[]; commentEnvelope?: CommentRecoveryEnvelope; anchorMap?: Record<string, string>; commentDigest?: string } }>('/api/imports/:operationId/document', {
     bodyLimit: 34 * 1024 * 1024,
@@ -87,6 +92,7 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
         const { commentDigest, ...payload } = request.body;
         if (commentDigest !== createHash('sha256').update(JSON.stringify(payload)).digest('hex')) throw new Error('INVALID_COMMENTS');
         const envelope = validateRecoveredComments(request.body.commentEnvelope, request.body.anchorMap, docs[1]!);
+        if (stage.source_id && isRecoveryForkKind(previous(member!.accountId, request.params.operationId)?.kind ?? '')) validateForkCommentSource(database, stage.source_id, member!.accountId, envelope);
         if (previous(member!.accountId, request.params.operationId)?.kind === 'duplicate') throw new Error('INVALID_COMMENTS');
         companion = JSON.stringify({ envelope, anchorMap: request.body.anchorMap, digest: commentDigest });
       } else if (request.body.anchorMap || request.body.commentDigest) throw new Error('INVALID_COMMENTS');
@@ -144,7 +150,10 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
       if (!requireRecoveryEpoch(database, request, reply)) return;
       const old = previous(member!.accountId, request.params.operationId);
       if (old && !['import', 'duplicate'].includes(old.kind) && !isRecoveryForkKind(old.kind)) return reply.code(409).send({ code: 'OPERATION_CONFLICT' });
-      if (old?.status === 'completed') return operationReceipt(database, request, reply, request.params.operationId, now, true)?.result;
+      if (old?.status === 'completed') {
+        const result = operationReceipt(database, request, reply, request.params.operationId, now, true)?.result;
+        return result ? { ...result, ...(JSON.parse(old.result).commentRecovery ? { commentRecovery: JSON.parse(old.result).commentRecovery } : {}) } : result;
+      }
       const stage = stageFor(member!.accountId, request.params.operationId); if (!stage) return reply.code(404).send({ code: 'STAGING_UNAVAILABLE' });
       if (!canStage(stage, request, reply)) return;
       if (stage.source_id) {
@@ -159,6 +168,7 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
       if (commentStage) {
         const retained = JSON.parse(commentStage.companion_json); const doc = new Y.Doc();
         try { Y.applyUpdate(doc, stage.content); comments = validateRecoveredComments(retained.envelope, retained.anchorMap, doc); } finally { doc.destroy(); }
+        if (stage.source_id && old && isRecoveryForkKind(old.kind)) validateForkCommentSource(database, stage.source_id, member!.accountId, comments);
         const payload = { root: stage.root.toString('base64'), content: stage.content.toString('base64'), manifest: JSON.parse(stage.manifest), commentEnvelope: comments, anchorMap: retained.anchorMap };
         if (createHash('sha256').update(JSON.stringify(payload)).digest('hex') !== retained.digest) return reply.code(409).send({ code: 'OPERATION_CONFLICT' });
         if (database.prepare('SELECT id FROM boards WHERE id=?').get(comments.source.boardId)) {
@@ -169,7 +179,10 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
       database.prepare('INSERT INTO boards(id,owner_id,title,root_doc_id,content_doc_id,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,1)').run(d.summary.id, member!.accountId, d.summary.title, d.rootDocId, d.contentDocId, time, time);
       const insert = database.prepare('INSERT INTO board_documents(board_id,doc_id,update_bytes) VALUES(?,?,?)'); insert.run(d.summary.id, d.rootDocId, stage.root); insert.run(d.summary.id, d.contentDocId, stage.content);
       for (const blob of blobs) repository.set(d.summary.id, blob.blob_key, blob.bytes, blob.mime);
-      if (comments) commitRecoveredComments(database, d.summary.id, d.contentDocId, comments, authorizedSource, time);
+      if (comments) {
+        const threadIds = commitRecoveredComments(database, d.summary.id, d.contentDocId, comments, authorizedSource, time);
+        d.commentRecovery = { schemaVersion: 1, coverage: comments.coverage, capturedRevision: comments.capturedRevision, threadIds, acknowledgedCount: comments.threads.reduce((count, thread) => count + thread.messages.length, 0), sourceVerifiedFor: authorizedSource && comments.source.accountId === member!.accountId ? member!.accountId : null };
+      }
       d.summary.updatedAt = time;
       database.prepare("UPDATE operations SET status='completed',result=? WHERE member_id=? AND operation_id=?").run(JSON.stringify(d), member!.accountId, request.params.operationId);
       database.prepare('DELETE FROM import_staging WHERE member_id=? AND operation_id=?').run(member!.accountId, request.params.operationId); return d;

@@ -35,14 +35,15 @@ export function validateRecoveredComments(input: unknown, mapping: unknown, doc:
       sequence = message.sequence; messages.add(message.id); if (messages.size > COMMENT_LIMITS.companionMessages) fail();
     }
   }
-  if (envelope.coverage === 'unavailable' && threads.size) fail();
+  if (threads.size && (envelope.coverage === 'unavailable' || envelope.capturedRevision < 1)) fail();
   return structuredClone(envelope);
 }
 
 export function commitRecoveredComments(database: AccountDatabase, boardId: string, docId: string, envelope: CommentRecoveryEnvelope, authorizedSource: string | undefined, now: number) {
   if (!database.inTransaction) throw new Error('Comment recovery requires the native commit transaction.');
+  const threadIds: string[] = [];
   for (const thread of envelope.threads) {
-    const threadId = randomUUID();
+    const threadId = randomUUID(); threadIds.push(threadId);
     database.prepare('INSERT INTO comment_threads(id,board_id,doc_id,entity_id,version,resolved,created_at) VALUES(?,?,?,?,?,?,?)').run(threadId, boardId, docId, thread.entityId, thread.version, thread.resolved ? 1 : 0, thread.messages[0]?.createdAt ?? now);
     const sourceEntity = Object.entries(envelope.anchorMap).find(([, destination]) => destination === thread.entityId)?.[0];
     for (const entry of thread.messages) {
@@ -55,6 +56,7 @@ export function commitRecoveredComments(database: AccountDatabase, boardId: stri
     }
   }
   database.prepare('INSERT INTO comment_revisions(board_id,revision) VALUES(?,?)').run(boardId, envelope.capturedRevision);
+  return threadIds;
 }
 
 export const COMMENT_LIMITS = { bodyBytes: 16_384, page: 100, companionBytes: 8 * 1024 * 1024, companionMessages: 10_000 };
