@@ -1,17 +1,17 @@
 ---
 gsd_state_version: "1.0"
-current_plan: 8
+current_plan: 9
 status: executing
-stopped_at: Completed 07-07-PLAN.md; continue approved 07-08
-last_updated: "2026-10-25T00:13:45.612Z"
+stopped_at: Completed 07-08-PLAN.md; continue approved 07-09
+last_updated: "2026-10-25T00:29:02.368Z"
 last_activity: 2026-10-25
-last_activity_desc: Plans 07-01 through 07-07 complete; continue approved Plan 07-08
-state_head: ed49883aeacd9c80b944e401ac91d9a7f918456c
+last_activity_desc: Plans 07-01 through 07-08 complete; continue approved Plan 07-09
+state_head: 2e4ee48f60e99f7cb7b3adb42f25fd89588d25a5
 progress:
   total_phases: 13
   completed_phases: 5
   total_plans: 69
-  completed_plans: 65
+  completed_plans: 66
   percent: 38
 current_phase: 07
 current_phase_name: Entity Comments
@@ -24,7 +24,7 @@ current_phase_name: Entity Comments
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-21).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 7 plans 07-01 through 07-07 are complete. Responsive comments and keyboard feedback have passing evidence for 22 distinct native Chromium cases: 21/22 in the combined run, followed by 6/6 affected helper callers after a test-only compatibility correction. Both typechecks pass; prior 44 focused client and 19 service checks retain their recorded scope. Continue approved Plan 07-08. Native OS composition, actual 200% browser zoom and assistive-technology judgment remain final human review scope. COMMENT-01 remains open; persisted contract approval remains recorded in 07-01-EXECUTION.md. Phase 5 backlogs 999.9–999.12 and Phase 6 native follow-up 999.13 remain deferred.
+**Current focus:** Phase 7 plans 07-01 through 07-08 are complete. Frozen comment recovery, bounded companions and deterministic prepared identity maps pass 42/42 capture/controller and 57/57 parser/outbox tests (75 distinct cases); both typechecks pass. Continue approved Plan 07-09 for user-visible recovery import integration. Native OS composition, actual 200% browser zoom and assistive-technology judgment remain final human review scope. COMMENT-01 remains open; persisted contract approval remains recorded in 07-01-EXECUTION.md. Phase 5 backlogs 999.9–999.12 and Phase 6 native follow-up 999.13 remain deferred.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -36,7 +36,7 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 8
+Current Plan: 9
 Total Plans in Phase: 10
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
@@ -44,7 +44,7 @@ Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix def
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Next phase: 07 — Entity Comments; execute the approved ten plans.
 Status: Ready to execute
-Progress: 5/13 phases accepted ([████░░░░░░] 38%); 65/69 plans have completion summaries. Eight of nine Phase 5 plans are complete; its remaining acceptance stays deferred.
+Progress: 5/13 phases accepted ([████░░░░░░] 38%); 66/69 plans have completion summaries. Eight of nine Phase 5 plans are complete; its remaining acceptance stays deferred.
 
 ## Historical prerequisite verification
 
@@ -127,6 +127,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | Phase 07 P05 | 10 min resumed; prior interrupted run separately recorded | 2 tasks | 9 files |
 | Phase 07 P06 | 40 minutes | 3 tasks | 16 files |
 | Phase 07 P07 | 37 minutes | 2 tasks | 6 files |
+| Phase 07 P08 | 11min | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -180,6 +181,7 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 - [Phase 07]: Keep independent authorized comment delivery and per-entity message-ID/pixel anchors; explicit New replies preserves draft and receipt identity.
 - [Phase 07]: Comment opening is lease-free read navigation; selectable validation and mutation leases remain independently authorized.
 - [Phase 07]: Comment keyboard navigation stays local while submissions retain current authorization and scoped leases.
+- [Phase 07]: Persist recovery source intent before metadata allocation; persist prepared destination bytes, maps, envelope and digest before uploads. Cached history coverage remains partial or unavailable.
 
 ### Pending Todos
 
@@ -205,10 +207,10 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 **Resume file:** None
 
-Last session: 2026-10-25T00:13:45.078Z
-Stopped at: Completed 07-07-PLAN.md; continue approved 07-08
+Last session: 2026-10-25T00:28:45.667Z
+Stopped at: Completed 07-08-PLAN.md; continue approved 07-09
 Handoff file: [HANDOFF.md](../HANDOFF.md)
-Next action: Continue with Plan 07-07 responsive conversation panel and keyboard access, then the remaining checked plans. Preserve the two scope warnings and prior-phase deferrals.
+Next action: Continue with Plan 07-09 recovery import integration, then the remaining checked plan. Preserve the two scope warnings and prior-phase deferrals.
 
 ## Phase 1 verification outcome
 
