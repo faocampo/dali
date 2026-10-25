@@ -1,6 +1,6 @@
 # Plan 07-10 execution evidence
 
-Task 01 is blocked at the exhausted node-repair budget, awaiting explicit user direction for the diagnosed WebKit keyboard defect. Task 02 remains the mandatory final human review. COMMENT-01 remains open. No completed summary is claimed.
+Task 01 resumed after explicit user authorization: “Continue with the Undo fix and resume final verification.” The renewed bounded repair is scoped to diagnosed native textarea Undo/Redo propagation, followed by the required final gates. Earlier failures and the exhausted-budget checkpoint remain recorded below. Task 02 remains the mandatory final human review. COMMENT-01 remains open. No completed summary is claimed.
 
 ## Scope and baseline
 
@@ -88,4 +88,42 @@ Checkpoint validation after removal of diagnostics: both TypeScript checks and `
 
 ## Local evidence inventory
 
+## Authorized continuation and corrected keyboard diagnosis
+
+The user explicitly authorized continuation: **“Continue with the Undo fix and resume final verification.”** One renewed bounded product attempt allowed native textarea Undo/Redo keydown chords through the comment dialog. The original four-case WebKit focus/keyboard gate returned **2/4 passed, 2 failed**, with both keyboard widths still failing the same original Undo assertion. That ineffective source change was removed; no alternate editing command or custom undo stack was introduced.
+
+**Correction to the earlier causal claim:** the initial one-run plain-textarea comparison did not establish propagation suppression as the cause. Repeated isolated browser experiments recorded two historyUndo input events and empty text both with and without that suppression. An instrumented application run with the proposed exception recorded two native `historyUndo` input events before keyup, without suppression of the Z key or an intervening React value assignment. The earlier propagation-only attribution is withdrawn.
+
+A further supported-API comparison on fresh plain textareas reproduced two native Undo events for each of `locator.press('Meta+z')`, explicit `keyboard.down`/`keyboard.up`, and `Meta+KeyZ`, twice per method. `Control+z` produced no Undo on the Mac target and is not a substitute. Two headed-browser repetitions also recorded two historyUndo input events and empty text. A 150 ms documented keypress delay did not resolve the behavior. These are observations about the installed Playwright/WebKit environment; they do not establish how a physical Safari keyboard behaves.
+
+The native-app inspection call returned no usable UI state and was interrupted; no native input action or physical-keyboard result is claimed. Its owned persistent diagnostic window was closed. Temporary event instrumentation was removed. A second product repair has not been spent on an unproven hypothesis.
+
+Fresh continuation gates: client **401/401**, 35 files, 12.10 seconds; serialized server **536/536**, 28 files, 174.05 seconds; both TypeScript checks pass; production build passes with 12.80 seconds of Vite compilation. Complete Chromium **31/31**, 3.0 minutes, with all 54 UI rows, twelve decisions and six edges validated on source digest `086a883fb84d46f560f7da08c78a7c63bc1601a4ebd9ff2c035f6de789967c66`. Firefox, WebKit and mapped regression results remain pending this continuation.
+
 Ignored `.gsd/07-10-*` artifacts retain reporter RED/GREEN, smoke, both intermediate Chromium logs and failed matrix JSON, toolbar RED/GREEN, client initial/final, server initial/final, cursor compatibility and static logs. They may contain local operational diagnostics and are not publishable repository artifacts. This document records only organization-neutral outcomes.
+
+
+## Renewed bounded checkpoint: final observed results
+
+The prior single-run attribution and references to duplicate dispatch are superseded: **two `historyUndo` input events do not establish two keyboard dispatches**. A native Undo group can contain multiple editing operations. The observed discrepancy remains unresolved; neither a production defect nor an automation-only cause has been established.
+
+The second renewed repair explored edit-transaction timing. In fresh plain textareas, immediate typing/deletion failed twice; an ArrowRight boundary plus 80 ms Backspace timing passed four repetitions. The first application experiment also added an unproven Undo chord delay and failed all four repeated keyboard cases. That added delay was removed. The exact baseline-established edit timing then failed all four repeated application cases, at the original first Undo assertion; added Redo assertions were never reached. Both failed experiments are retained. Ineffective timing and Redo additions were removed, restoring the exact measured source digest below. No additional product workaround was applied. The renewed bounded effort is exhausted.
+
+| Final resumed gate | Result |
+| --- | --- |
+| Full client | 401/401; 35 files; 12.10 seconds |
+| Full serialized server | 536/536; 28 files; 174.05 seconds |
+| TypeScript / production build | Both checks pass; build passes, Vite 12.80 seconds |
+| Chromium 151.0.7922.34 | 31/31; 179.441 seconds; all 72 criteria pass |
+| Firefox 153.0 | 31/31; 322.682 seconds; all 72 criteria pass |
+| WebKit 26.5 | 29/31; 323.037 seconds; both keyboard widths fail first Undo |
+| Reservations and recovery archive browser regressions | 47/47; 3.4 minutes |
+| Tagged Follow Me browser regressions | 12/12; 1.1 minutes |
+| Named Follow Me/presentation server regressions | 26/26; two files; 359 ms |
+| Restored-source checkpoint checks | Both TypeScript checks and diff whitespace check pass |
+
+All three complete browser matrices used source digest `086a883fb84d46f560f7da08c78a7c63bc1601a4ebd9ff2c035f6de789967c66`, restored after the failed timing experiments. WebKit receives empty text where the original assertion expects the full multiline composition text. Its reporter correctly rejects the failed cases and missing UI-E7-zero-one-many/UI-E7-long-text evidence. There are no retries or accepted skipped cases. Earlier reporter self-test and real smoke evidence retain their recorded source scope.
+
+A reachable synthetic diagnostic environment is prepared with an actual acknowledged Dali thread and an independent plain textarea comparison. Both rendered screenshots were personally inspected: the real board has a selected yellow shape, readable acknowledged history and reachable reply composer; the comparison page exposes the board link, native comparison steps and plain textarea. Synthetic Owner, Editor and Viewer contexts are available through the ordinary fixture login. Local URLs and instructions live in ignored diagnostic artifacts. These screenshots establish rendering only; no physical keyboard, native OS IME, actual 200% zoom or assistive-technology result is inferred. The earlier native-app lookup returned no usable state or completed input action.
+
+All automated test processes have finished. Two owned diagnostic services intentionally remain available for native comparison. The installed node-repair workflow requires **“Wait for user direction before continuing.”** Further repairs stop at this renewed checkpoint. Task 01 remains incomplete; task 02 final human acceptance has not begun. Both bespoke prohibition judgments remain pending that final review. No complete SUMMARY, COMMENT-01 closure or phase advancement is recorded. Unrelated work and incomplete source/test changes remain preserved.
