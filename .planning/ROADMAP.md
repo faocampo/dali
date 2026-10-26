@@ -742,3 +742,14 @@ Plans:
 
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)
+
+### Phase 999.14: AI agent canvas editing through an MCP server (BACKLOG)
+
+**Goal:** Allow users to connect an AI agent to Dali through an MCP server connection so the agent can edit the canvas as a participant, with capabilities comparable to a person using the app.
+**Requirements:** TBD; extends the deferred MCP-01 direction beyond diagram and mind-map creation to canvas editing.
+**Plans:** 0 plans
+**Context:** Capture user-connected AI agent participation and editing through MCP for future planning. Define supported editing actions, agent identity and attribution, board authorization, and collaboration/conflict behavior when promoted. Agent actions should respect the connected user's current board permissions and the canvas's collaboration rules.
+**Scope:** Future backlog capability; MCP remains deferred from the initial release.
+
+Plans:
+- [ ] TBD (promote with $gsd-review-backlog when ready)
