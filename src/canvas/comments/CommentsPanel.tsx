@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useLayoutEffect, type MutableRefObject, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
@@ -28,7 +28,57 @@ function DeleteCommentDialog({ busy, onKeep, onDelete, onRestore }: { busy: bool
 }
 
 /** The controller owns durable drafts and immutable submissions; opening only reads. */
-export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { host: EditorHost; runtime: CanvasRuntime; onOpenChange: (open: boolean) => void; openRequest?: { entityId: string; serial: number } }) {
+type CommentsPanelProps = { host: EditorHost; runtime: CanvasRuntime; onOpenChange: (open: boolean) => void; openRequest?: { entityId: string; serial: number } };
+type MutationError = { entityId: string; action: string; code?: string };
+
+export function CommentsPanel(props: CommentsPanelProps) {
+  const { host, runtime } = props;
+  const live = runtime.workspace.live;
+  const mutationError = useRef<MutationError>();
+  const [active, setActive] = useState<{ host: EditorHost; runtime: CanvasRuntime; controller: CommentController }>();
+  // Own the controller in the same effect that disposes it. StrictMode replays
+  // setup/cleanup, and a disposed controller must never be reused by the view.
+  useEffect(() => {
+    const authority = (scope: CommentScope, write = false) => scope.accountId === runtime.scope.accountId && scope.boardId === runtime.scope.boardId && scope.docId === runtime.descriptor.contentDocId && accessScopeCurrent(runtime.scope, write) && (!write || !host.store.readonly);
+    const headers = () => ({ 'X-Dali-Account': runtime.scope.accountId, 'X-Dali-Request': '1', 'X-Dali-Recovery-Epoch': runtime.descriptor.recoveryEpoch, 'Content-Type': 'application/json' });
+    const base = `/api/boards/${encodeURIComponent(runtime.scope.boardId)}/comments`;
+    const decoded = async (response: Response) => { if ([401, 403].includes(response.status)) throw new CommentAccessError(); const value = await response.json(); if (!response.ok) { if (response.status === 404 && value.code !== 'COMMENT_ANCHOR_UNAVAILABLE') throw new CommentAccessError(); throw new Error('Comment request failed'); } return value; };
+    const rememberReceipt = (operation: CommentOperation, result: { rejected?: boolean; code?: string } | undefined) => { mutationError.current = result?.rejected ? { entityId: operation.scope.entityId, action: operation.action, code: result.code } : undefined; };
+    const controller = new CommentController({ storage: new CommentStorage(), authority, connected: () => navigator.onLine && !!live?.connected, epoch: () => runtime.descriptor.recoveryEpoch, transportTabId: () => live?.transportTabId ?? '', tabId: commentTabId(),
+      transport: {
+        history: async (scope, cursor) => decoded(await fetch(`${base}/${encodeURIComponent(scope.entityId)}?docId=${encodeURIComponent(scope.docId)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { headers: headers(), cache: 'no-store' })),
+        submit: async operation => {
+          let token: string | undefined;
+          try {
+            await finishCanvasEditing(host); await runtime.workspace.waitForSynced();
+            if (!authority(operation.scope, true) || operation.epoch !== runtime.descriptor.recoveryEpoch) throw new CommentAccessError();
+            const targets = commentReservationTargets(runtime.store.spaceDoc, operation.scope.entityId);
+            if (!targets?.length || !live) throw new Error('Anchor unavailable');
+            token = await live.acquire(targets);
+            if (!authority(operation.scope, true)) throw new CommentAccessError();
+            const result = await decoded(await fetch(`${base}/${encodeURIComponent(operation.scope.entityId)}/operations`, { method: 'POST', headers: headers(), cache: 'no-store', body: JSON.stringify({ ...semanticPayload(operation), connectionId: live.transportConnectionId, reservationToken: token }) }));
+            rememberReceipt(operation, result);
+            return { status: result.rejected === true ? 'rejected' : result.acknowledged === true ? 'acknowledged' : 'unknown', result } as CommentReceipt;
+          } finally { if (token) try { await live?.release(token); } catch { /* Server lease expiry fences interruption. */ } }
+        },
+        check: async (operation, mode) => {
+          if (!authority(operation.scope, mode === 'cancel')) throw new CommentAccessError();
+          const path = `${base}/operations/${encodeURIComponent(operation.operationId)}`;
+          const receipt = mode === 'cancel'
+            ? decoded(await fetch(path + '/reconcile', { method: 'POST', headers: headers(), cache: 'no-store', body: JSON.stringify({ ...semanticPayload(operation), digest: operation.digest, mode }) }))
+            : decoded(await fetch(path + `?tabId=${encodeURIComponent(operation.tabId)}&digest=${operation.digest}&epoch=${encodeURIComponent(operation.epoch)}`, { headers: headers(), cache: 'no-store' }));
+          const result = await receipt; rememberReceipt(operation, result.result); return result;
+        },
+      },
+    });
+    setActive({ host, runtime, controller });
+    return () => controller.dispose();
+  }, [host, runtime, live]);
+  if (!active || active.host !== host || active.runtime !== runtime) return null;
+  return <CommentsPanelView {...props} controller={active.controller} mutationError={mutationError} />;
+}
+
+function CommentsPanelView({ host, runtime, onOpenChange, openRequest, controller, mutationError }: CommentsPanelProps & { controller: CommentController; mutationError: MutableRefObject<MutationError | undefined> }) {
   useSyncExternalStore(subscribeAccessScope, getActiveAccessScope);
   const live = runtime.workspace.live;
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -43,7 +93,6 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
   const [actions, setActions] = useState<string>(); const [editing, setEditing] = useState<{ id: string; body: string; version: number }>(); const [deleting, setDeleting] = useState<{ id: string; version: number }>();
   const trigger = useRef<HTMLButtonElement>(null); const composer = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
-  const mutationError = useRef<{ entityId: string; action: string; code?: string }>();
   const heading = useRef<HTMLHeadingElement>(null); const initiator = useRef<HTMLElement | null>(null); const focusedThread = useRef<string>();
   const actionMenu = useRef<HTMLDivElement>(null);
   const editComposer = useRef<HTMLTextAreaElement>(null);
@@ -76,40 +125,6 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
     if (!open) initiator.current = document.activeElement instanceof HTMLElement ? document.activeElement : host;
     setSelection({ key: anchor.scope.entityId, count: 1, kind: 'object', title: anchor.label }); setOpen(true); onOpenChange(true);
   }, [openRequest, host, runtime, onOpenChange]);
-  const controller = useMemo(() => {
-    const authority = (scope: CommentScope, write = false) => scope.accountId === runtime.scope.accountId && scope.boardId === runtime.scope.boardId && scope.docId === runtime.descriptor.contentDocId && accessScopeCurrent(runtime.scope, write) && (!write || !host.store.readonly);
-    const headers = () => ({ 'X-Dali-Account': runtime.scope.accountId, 'X-Dali-Request': '1', 'X-Dali-Recovery-Epoch': runtime.descriptor.recoveryEpoch, 'Content-Type': 'application/json' });
-    const base = `/api/boards/${encodeURIComponent(runtime.scope.boardId)}/comments`;
-    const decoded = async (response: Response) => { if ([401, 403].includes(response.status)) throw new CommentAccessError(); const value = await response.json(); if (!response.ok) { if (response.status === 404 && value.code !== 'COMMENT_ANCHOR_UNAVAILABLE') throw new CommentAccessError(); throw new Error('Comment request failed'); } return value; };
-    const rememberReceipt = (operation: CommentOperation, result: { rejected?: boolean; code?: string } | undefined) => { mutationError.current = result?.rejected ? { entityId: operation.scope.entityId, action: operation.action, code: result.code } : undefined; };
-    return new CommentController({ storage: new CommentStorage(), authority, connected: () => navigator.onLine && !!live?.connected, epoch: () => runtime.descriptor.recoveryEpoch, transportTabId: () => live?.transportTabId ?? '', tabId: commentTabId(),
-      transport: {
-        history: async (scope, cursor) => decoded(await fetch(`${base}/${encodeURIComponent(scope.entityId)}?docId=${encodeURIComponent(scope.docId)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { headers: headers(), cache: 'no-store' })),
-        submit: async operation => {
-          let token: string | undefined;
-          try {
-            await finishCanvasEditing(host); await runtime.workspace.waitForSynced();
-            if (!authority(operation.scope, true) || operation.epoch !== runtime.descriptor.recoveryEpoch) throw new CommentAccessError();
-            const targets = commentReservationTargets(runtime.store.spaceDoc, operation.scope.entityId);
-            if (!targets?.length || !live) throw new Error('Anchor unavailable');
-            token = await live.acquire(targets);
-            if (!authority(operation.scope, true)) throw new CommentAccessError();
-            const result = await decoded(await fetch(`${base}/${encodeURIComponent(operation.scope.entityId)}/operations`, { method: 'POST', headers: headers(), cache: 'no-store', body: JSON.stringify({ ...semanticPayload(operation), connectionId: live.transportConnectionId, reservationToken: token }) }));
-            rememberReceipt(operation, result);
-            return { status: result.rejected === true ? 'rejected' : result.acknowledged === true ? 'acknowledged' : 'unknown', result } as CommentReceipt;
-          } finally { if (token) try { await live?.release(token); } catch { /* Server lease expiry fences interruption. */ } }
-        },
-        check: async (operation, mode) => {
-          if (!authority(operation.scope, mode === 'cancel')) throw new CommentAccessError();
-          const path = `${base}/operations/${encodeURIComponent(operation.operationId)}`;
-          const receipt = mode === 'cancel'
-            ? decoded(await fetch(path + '/reconcile', { method: 'POST', headers: headers(), cache: 'no-store', body: JSON.stringify({ ...semanticPayload(operation), digest: operation.digest, mode }) }))
-            : decoded(await fetch(path + `?tabId=${encodeURIComponent(operation.tabId)}&digest=${operation.digest}&epoch=${encodeURIComponent(operation.epoch)}`, { headers: headers(), cache: 'no-store' }));
-          const result = await receipt; rememberReceipt(operation, result.result); return result;
-        },
-      },
-    });
-  }, [host, runtime, live]);
   useEffect(() => {
     if (!live) return;
     const changed = () => { const snapshot = live.getCommentSnapshot(); if (snapshot) void controller.applySnapshot(snapshot); else controller.clearProtected(); };
@@ -215,7 +230,6 @@ export function CommentsPanel({ host, runtime, onOpenChange, openRequest }: { ho
     return () => { subscriptions.forEach(subscription => subscription?.unsubscribe()); host.removeEventListener('pointerdown', pointerDown, true); host.removeEventListener('pointerup', pointerUp, true); onOpenChange(false); };
   }, [host, onOpenChange]);
 
-  useEffect(() => () => controller.dispose(), [controller]);
   useEffect(() => { controller.refreshAuthority(); if (!readable) { setOpen(false); onOpenChange(false); } }, [controller, readable, writable, connection, onOpenChange]);
   useEffect(() => { if (open && selected && readable) void controller.selectEntity({ accountId: runtime.scope.accountId, boardId: runtime.scope.boardId, generation: runtime.scope.generation, docId: runtime.descriptor.contentDocId, entityId: selected }); }, [controller, open, selected, readable, runtime]);
   useEffect(() => {
