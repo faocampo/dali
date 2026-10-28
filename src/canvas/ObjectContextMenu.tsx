@@ -89,7 +89,7 @@ export function ObjectContextMenu({host, writable = !host.store.readonly, onOpen
               {onOpenComments && <button role="menuitem" disabled={selection.count !== 1} onClick={() => {
                 if (host.isConnected && currentSelection() === openedSelection.current && selection.count === 1) onOpenComments(selection.key);
                 setPoint(null);
-              }}>{selection.count === 1 ? commentLabel?.(selection.key) ?? 'Open comments' : 'Select one object to view comments.'}</button>}
+              }}><MenuIcon name="comment" />{selection.count === 1 ? commentLabel?.(selection.key) ?? 'Open comments' : 'Select one object to view comments.'}</button>}
               {writable && <>
               {onProperties&&<button role="menuitem" onClick={()=>{
                 if(host.isConnected&&currentSelection()===openedSelection.current)onProperties();

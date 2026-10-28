@@ -1,4 +1,5 @@
 const menuIconPaths = {
+  comment: 'M4 4h16v12H9l-5 4Z',
   present: 'M3 3h18M4 3v13h16V3M12 16v5m-4 0 4-3 4 3M10 7l5 3-5 3Z',
   stop: 'M6 6h12v12H6Z',
   people: 'M9 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8M2 21v-3a7 7 0 0 1 14 0v3M17 4a4 4 0 0 1 0 8M19 15a5 5 0 0 1 3 5',
