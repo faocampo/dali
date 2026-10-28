@@ -227,7 +227,7 @@ function AccountImagesAndPreview({ host, runtime }: { host: EditorHost; runtime:
       try {
         await runtime.workspace.waitForSynced();
         if (!active() || controller.signal.aborted || !scheduler.current(version) || !getActiveAccessScope()?.canWrite) return;
-        const { canvas } = await renderBoardPresentation({ scope: 'board', scale: 1 });
+        const { canvas } = await renderBoardPresentation({ scope: 'board', scale: 1, transparent: true });
         const preview = document.createElement('canvas');
         const scale = Math.min(1, 480 / canvas.width, 320 / canvas.height);
         preview.width = Math.max(1, Math.round(canvas.width * scale)); preview.height = Math.max(1, Math.round(canvas.height * scale));
@@ -241,6 +241,9 @@ function AccountImagesAndPreview({ host, runtime }: { host: EditorHost; runtime:
     const scheduler = createPreviewScheduler(publish);
     const changed = () => scheduler.changed();
     runtime.store.spaceDoc.on('update', changed);
+    // Refresh stored previews on reopening, through the same synchronized,
+    // cancellable debounce used for edits. Rendering an empty board is a no-op.
+    scheduler.changed();
     return () => { scheduler.dispose(); controller.abort(); runtime.store.spaceDoc.off('update', changed); };
   }, [host, runtime]);
   return <div style={{ position: 'absolute', top: 16, left: 88, zIndex: 10, background: 'var(--board-surface)' }}>
