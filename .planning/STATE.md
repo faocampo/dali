@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 current_plan: 10
 status: awaiting_decision
 stopped_at: 07-10-01 renewed WebKit Undo repair exhausted; native comparison prepared
-last_updated: "2026-10-28T16:58:04.063Z"
+last_updated: "2026-10-28T17:57:21.791Z"
 last_activity: 2026-10-28
 last_activity_desc: Plan 07-10 WebKit Undo acceptance unresolved after renewed bounded repair; direction required
-state_head: 59dd0cc2dce3d9c376ccd1f1659bef5191661662
+state_head: 47c0d786aabe9e02728397a7444ad0a74bdda385
 progress:
   total_phases: 13
   completed_phases: 5
@@ -260,6 +260,7 @@ Last activity: 2026-10-28 — Completed quick task 261028-iun: native Add commen
 | 261005-pqq | Connector label orientation: Follow line or Stay horizontal | 2026-10-05 | ce28c5a | complete | [261005-pqq-add-connector-text-orientation](./quick/261005-pqq-add-connector-text-orientation/) |
 | 261028-iun | Fix native Add comment click and focused composer lifecycle | 2026-10-28 | 55110f3 | — | [261028-iun-fix-unresponsive-native-add-comment-acti](./quick/261028-iun-fix-unresponsive-native-add-comment-acti/) |
 | 20 | Add comment icon to object context menu; user confirmed canvas Undo/Redo buttons and shortcuts pass (comment-composer Undo remains separately pending) | 2026-10-28 | 59dd0cc | complete | — |
+| 261028-kci | Preserve transparent board previews and verify sustained comment drawer after refreshing stale development backend | 2026-10-28 | 47c0d78 | complete | [261028-kci-fix-transparent-board-previews-and-comme](./quick/261028-kci-fix-transparent-board-previews-and-comme/) |
 
 Phase 2 was tested and approved on 2026-09-15. Canonical phase verification records the acceptance revision; subsequent quick tasks retain separate validation provenance. Quick task 260915-s9s passed 79 unit tests and 51 distinct browser/project cases across focused runs, with TypeScript checks and production build passing.
 
