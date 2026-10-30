@@ -74,3 +74,10 @@ Private recovery requires exact locally captured evidence or a durable local for
 
 No new capability was deferred during this discussion. Existing Phase 5 acceptance backlogs 999.9–999.12 and Phase 6 native browser/touch follow-up 999.13 remain deferred with their original evidence boundaries.
 </deferred>
+
+
+## User-approved resolved-thread amendment — 2026-10-30
+
+The user requested removing the Show resolved checkbox and keeping the selected thread visible with a visual resolution mark. This supersedes D-08's hidden-by-default/filter behavior and all resolved-filter references above. Resolved history remains readable after closing and reopening the panel; the header shows a checkmark and Resolved label. Authorized writers retain explicit Reopen before replying. Viewer permissions, draft isolation and explicit-send requirements remain unchanged. Resolution does not automatically publish drafts.
+
+Implementation: `21f2eb5`. The focused development-browser resolve/close/reopen/history case passed, along with client type checking. Broader final-candidate and native acceptance remain separate gates; this amendment does not close COMMENT-01.

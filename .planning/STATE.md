@@ -367,3 +367,12 @@ The user requested parking the text-shape measurement failure and continuing wit
 The user accepted the scoped Phase 6 review and automated follow-up, deferred remaining native browser/touch checks to 999.13, accepted the historical collection-log limitation, and authorized Phase 7. The completion helper initially selected incomplete Phase 5; that derived route is superseded by the preserved Phase 5 deferral and this direct user instruction. Phase 6 has seven completion summaries and a fresh passed verifier. COMMENT-01 remains pending.
 
 The completion scanner reported three command strings from earlier Phase 6 summaries as missing file paths. These are test-command labels, not missing implementation files; the verifier already inspected the real test paths. No additional runtime evidence is inferred.
+
+
+## Needs Human — revalidated 2026-10-30
+
+| Phase | Status | Resume |
+| --- | --- | --- |
+| 07 | needs_human | Disposition the persistent WebKit comment-composer Undo failure, then resume `$gsd-autonomous --from 7` |
+
+Current focused revalidation: 7/9 passed; both WebKit keyboard widths reproduce empty text after Undo. Resolved-thread history passed in all three production engines. The approved resolved-visibility contract amendment is recorded. The exhausted repair checkpoint and mandatory final Phase 7 human review remain open; no later phase is advanced.

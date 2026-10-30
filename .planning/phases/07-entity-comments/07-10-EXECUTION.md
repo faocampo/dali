@@ -127,3 +127,14 @@ All three complete browser matrices used source digest `086a883fb84d46f560f7da08
 A reachable synthetic diagnostic environment is prepared with an actual acknowledged Dali thread and an independent plain textarea comparison. Both rendered screenshots were personally inspected: the real board has a selected yellow shape, readable acknowledged history and reachable reply composer; the comparison page exposes the board link, native comparison steps and plain textarea. Synthetic Owner, Editor and Viewer contexts are available through the ordinary fixture login. Local URLs and instructions live in ignored diagnostic artifacts. These screenshots establish rendering only; no physical keyboard, native OS IME, actual 200% zoom or assistive-technology result is inferred. The earlier native-app lookup returned no usable state or completed input action.
 
 All automated test processes have finished. Two owned diagnostic services intentionally remain available for native comparison. The installed node-repair workflow requires **“Wait for user direction before continuing.”** Further repairs stop at this renewed checkpoint. Task 01 remains incomplete; task 02 final human acceptance has not begun. Both bespoke prohibition judgments remain pending that final review. No complete SUMMARY, COMMENT-01 closure or phase advancement is recorded. Unrelated work and incomplete source/test changes remain preserved.
+
+
+## Autonomous checkpoint revalidation — 2026-10-30
+
+After the user-approved compact controls and resolved-history changes, ran:
+
+`npm run test:browser -- tests/comments.spec.ts tests/comments-ui.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1 --grep '@07-04-02|@07-07-02 keyboard' --reporter=line`
+
+Result: **7 passed, 2 failed, 2.1 minutes**. Resolved history/close/reopen/pagination passed in all three production browser projects. Keyboard cases passed at both widths in Chromium and Firefox. WebKit 26.5 still fails both 390px and 1440px cases at `tests/comments-ui.spec.ts:137`: after deleting the final character and performing one Undo, the reply field is empty instead of the expected full multiline text. This confirms the existing failure on the current working candidate; no repair was attempted and no failed assertion was weakened. The production build completed as part of setup.
+
+The user-approved resolved-thread amendment is recorded in CONTEXT, UI-SPEC and COVERAGE. Prior hidden/filter requirements are superseded. Full final acceptance is still incomplete. The earlier exhausted repair checkpoint remains in force and requires human direction. Previous native-comparison URLs did not respond during this check; a newly prepared reachable environment is required before requesting physical comparison. Prior Phase 5/6 deferrals and COMMENT-01 remain unchanged.
