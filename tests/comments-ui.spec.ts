@@ -172,3 +172,34 @@ test('@07-07-01 narrow loading error partial resolved and pending states stay re
  } catch (error) { console.error('Primary comment state-flow failure:', error); throw error; }
  finally { release(); await f.close(); }
 });
+
+for (const width of [390, 1440]) test(`@07-10-keyboard-tail ${width}px preserves composition menus and nested focus independently of deferred Undo`, async ({ browser, baseURL }) => {
+ const f = await fixture(browser, baseURL!, width);
+ const nativeState = () => f.page.locator('editor-host').evaluate(element => (element as EditorHost).store.spaceDoc.getMap('blocks').toJSON());
+ try {
+  await f.open(); let composer = f.page.getByRole('textbox', { name: 'Write a comment', exact: true }); await expect(composer).toBeFocused();
+  await composer.fill('Synthetic initial comment'); await expect(f.page.getByRole('button', { name: 'Send comment', exact: true })).toBeEnabled(); await composer.press('Tab'); await expect(f.page.getByRole('button', { name: 'Send comment', exact: true })).toBeFocused(); await f.page.keyboard.press('Enter');
+  await expect(f.page.getByText('Comment sent', { exact: true })).toBeVisible();
+  await f.page.getByRole('button', { name: 'Close comments', exact: true }).focus(); await f.page.keyboard.press('Enter'); await f.open();
+  const heading = f.page.getByRole('heading', { name: 'Comments', exact: true }); await expect(heading).toBeFocused();
+  const before = await nativeState(); let submissions = 0;
+  f.page.on('request', request => { if (request.method() === 'POST' && /\/comments\/[^/]+\/operations$/.test(new URL(request.url()).pathname)) submissions++; });
+  composer = f.page.getByRole('textbox', { name: 'Write a reply', exact: true }); await composer.focus(); await composer.pressSequentially('Synthetic multiline'); await composer.press('Enter');
+  await composer.dispatchEvent('compositionstart', { data: '' }); await f.page.keyboard.insertText('日本語'); await composer.dispatchEvent('compositionend', { data: '日本語' });
+  await expect(composer).toHaveValue('Synthetic multiline\n日本語');
+  expect(submissions).toBe(0); expect(await nativeState()).toEqual(before);
+  await criterion('UI-E7-long-text', 'Multiline composition and draft reopening preserve text and native objects independently of Undo', async () => { await expect(composer).toHaveValue('Synthetic multiline\n日本語'); expect(submissions).toBe(0); expect(await nativeState()).toEqual(before); });
+  await composer.press('Escape'); await expect(f.page.getByRole('dialog', { name: 'Comments', exact: true })).toHaveCount(0); await expect(f.page.locator('.comment-entry')).toBeFocused();
+  await f.page.keyboard.press('Enter'); await expect(heading).toBeFocused(); await expect(composer).toHaveValue('Synthetic multiline\n日本語');
+  const more = f.page.getByRole('button', { name: 'More actions', exact: true }); await more.focus(); await f.page.keyboard.press('Enter');
+  await expect(f.page.getByRole('menuitem', { name: 'Edit comment', exact: true })).toBeFocused(); await f.page.keyboard.press('Escape'); await expect(more).toBeFocused(); await expect(heading).toBeVisible();
+  await f.page.keyboard.press('Enter'); await f.page.keyboard.press('ArrowDown'); await expect(f.page.getByRole('menuitem', { name: 'Delete comment', exact: true })).toBeFocused(); await f.page.keyboard.press('Enter');
+  const confirmation = f.page.getByRole('dialog', { name: 'Delete comment?', exact: true }); await expect(confirmation.getByRole('button', { name: 'Keep comment', exact: true })).toBeFocused();
+  await expect(confirmation).toHaveText(/Delete this comment\? Existing replies will remain\./);
+  await criterion('UI-E7-zero-one-many', 'A message action menu opens a confirmation with safe initial focus', async () => { await expect(confirmation.getByRole('button', { name: 'Keep comment', exact: true })).toBeFocused(); await expect(confirmation.getByRole('button')).toHaveCount(2); }); await f.page.keyboard.press('Escape'); await expect(confirmation).toHaveCount(0); await expect(more).toBeFocused();
+  await f.page.keyboard.press('Enter'); await f.page.keyboard.press('ArrowDown'); await f.page.keyboard.press('Enter'); await f.page.keyboard.press('Tab'); await f.page.keyboard.press('Enter');
+  await expect(f.page.getByTestId('comment-message')).toHaveText('Comment deleted'); await expect(heading).toBeFocused(); expect(await nativeState()).toEqual(before);
+  const close = f.page.getByRole('button', { name: 'Close comments', exact: true }); await close.focus(); await expect(f.page.getByRole('tooltip', { name: 'Close comments', exact: true })).toBeVisible();
+  await f.page.emulateMedia({ reducedMotion: 'reduce' }); expect(await close.evaluate(element => getComputedStyle(element).transitionDuration)).toBe('0s');
+ } finally { await f.close(); }
+});

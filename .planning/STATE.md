@@ -5,7 +5,7 @@ status: in_progress
 stopped_at: 07-10 remaining acceptance; WebKit composer Undo deferred to 999.16
 last_updated: "2026-10-30T16:05:57.681Z"
 last_activity: 2026-10-28
-last_activity_desc: Plan 07-10 WebKit Undo acceptance unresolved after renewed bounded repair; direction required
+last_activity_desc: Remaining automated acceptance recorded; preparing human review with Undo deferred
 state_head: 21f2eb500ad801879877e6321dfbb5b806a423f7
 progress:
   total_phases: 13
@@ -24,7 +24,7 @@ current_phase_name: Entity Comments
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-21).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 7 plans 07-01 through 07-09 are complete. Plan 07-10 task 01 remains blocked after the user-authorized renewed Undo repair effort. Propagation and edit-timing changes failed and were removed. Two native historyUndo events do not establish duplicate keyboard dispatch; the causal attribution remains unresolved. Fresh client 401/401, server 536/536, both typechecks, build, Chromium 31/31, Firefox 31/31, mapped browser 47/47 and 12/12, and named server 26/26 pass. WebKit passes 29/31; both keyboard widths fail the original Undo assertion. A reachable synthetic Dali/plain-textarea diagnostic comparison is prepared and its rendered screenshots inspected. Physical input remains unverified. See [07-10-EXECUTION.md](phases/07-entity-comments/07-10-EXECUTION.md) (renewed repair history, corrected diagnosis and final gate evidence). Task 02 human review and COMMENT-01 remain open; Phase 5 backlogs 999.9–999.12 and Phase 6 follow-up 999.13 remain deferred.
+**Current focus:** Phase 7 plans 07-01 through 07-09 are complete. User deferred WebKit composer Undo to backlog 999.16 and authorized remaining acceptance. Final core matrix: 91 passed, two deferred failures. Supplemental keyboard coverage: 6/6. Mapped browser checks: 47/47 and 12/12; named server checks: 26/26. A synthetic human-review fixture is prepared. Final numeric thread-state label correction passes both static checks and three-browser lifecycle coverage (3/3). Task 02 human review and COMMENT-01 remain pending. Prior Phase 5/6 deferrals remain unchanged. See [07-10-EXECUTION.md](phases/07-entity-comments/07-10-EXECUTION.md) for source-scoped evidence and retained failures.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -43,7 +43,7 @@ Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix def
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Next phase: 07 — Entity Comments; execute the approved ten plans.
-Status: Awaiting direction at renewed 07-10-01 verification checkpoint
+Status: Final scoped automated follow-up; preparing 07-10-02 human review
 Progress: 5/13 phases accepted ([████░░░░░░] 38%); 66/69 plans have completion summaries. Eight of nine Phase 5 plans are complete; its remaining acceptance stays deferred.
 
 ## Historical prerequisite verification

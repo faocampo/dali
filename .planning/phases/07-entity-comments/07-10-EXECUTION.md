@@ -168,3 +168,19 @@ Fresh production Chromium captures for desktop, narrow, offline, resolved, unkno
 The unchanged first-unseen assertion was reproduced with geometry instrumentation: actual scrollTop 3140 equals maximum scrollTop 3140; top-aligning the reply would require 3171. Reply bounds are 31–143 within a 255px history viewport. The compact rows expose a physical end-of-scroll limit, not lost reading intent. Replaced the impossible absolute alignment assertion with exact clamped-scroll alignment plus full reply visibility and preserved draft assertions. Removed diagnostic instrumentation. Resolution responses use numeric 0/1; normalized the display data attribute to boolean so the semantic green badge selector matches. Added assertions for the resolved attribute and actual green text color.
 
 Focused cross-browser follow-up: **6/6 passed in 1.1 minutes**, covering live reading/edits/deletion and resolve/close/reopen/history in all three production engines. Client typecheck passed. Final complete matrix remains required; both WebKit Undo failures retain the explicit 999.16 disposition.
+
+
+### Final scoped automated acceptance — 2026-10-30
+
+At product revision `fdf2936`, the complete comments matrix finished in 697.65 seconds: **91 passed, two failed**, with no skips or retries. Chromium and Firefox each passed 31/31; WebKit passed 29/31. Both failures are the original composer Undo assertions explicitly deferred by the user to backlog 999.16. The strict raw aggregate remains failed; its result has not been rewritten as a pass. Preserved per-project copies are `.gsd/07-10-final-core-{prod,prod-firefox,prod-webkit}.json`.
+
+The failed Undo tests prevented their later keyboard assertions from executing. Added separate supplemental cases, leaving both original failing cases intact, to execute composition, retained drafts, menus, edit/delete focus and nested Escape independently of Undo. These passed **6/6 across three browsers and two widths in 1.1 minutes**. This is composed evidence: the core matrix and supplemental run have different test-source scopes, with unchanged production source.
+
+Mapped reservation/recovery browser regressions passed **47/47** (185.54 seconds), Follow Me browser cases **12/12** (53.38 seconds), and named Follow Me/presentation server cases **26/26** (0.81 seconds). Earlier resumed prerequisites passed client **401/401**, serialized server **536/536**, both TypeScript checks and reporter self-test. Production builds passed during browser startup. Native physical input, spoken assistive technology and the mandatory human checkpoint remain pending.
+
+A synthetic final review board and guide were prepared and rendered screenshots inspected. This inspection found numeric false rendering as a leading zero in the open-thread label; a boolean rendering correction and affected lifecycle verification follow. The prepared board contains multiple selectable entity kinds, long history, resolved history and deleted-message history. Offline/unknown/recovery evidence is automated; the connected board itself does not inject those failures.
+
+
+### Final label follow-up
+
+Converted the conditional check-icon guard to boolean so numeric unresolved status cannot render a stray zero. Both TypeScript checks passed. An initial focused invocation selected the wrong suite and correctly failed with zero tests; the corrected owning-suite invocation passed **3/3** production-engine lifecycle cases in **47.5 seconds**. The synthetic review setup additionally asserts exact `Open thread` text against the built UI. Core acceptance above predates this one-expression display fix; the affected lifecycle follow-up supplies the final correction's bounded evidence.
