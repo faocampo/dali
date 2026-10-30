@@ -753,3 +753,20 @@ Plans:
 
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)
+
+
+### Phase 999.15: Apply Astryx Design System (BACKLOG)
+
+**Goal:** Apply Astryx Design System to Dali using the package setup and user-approved theme workflow below.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+**Captured implementation instructions:**
+
+1. Install `@astryxdesign/core`, `@stylexjs/stylex`, `@astryxdesign/theme-neutral`, and `@astryxdesign/cli` in this project, then run `npx @astryxdesign/cli init` to set up agent docs. Read the generated files to learn the conventions.
+2. Ask the user what look and feel this app should have. Run `npx @astryxdesign/cli theme list`, install the closest theme package, and run `theme add <slug>`; use `--package` when owners share a slug. Import `themes` and `defaultThemeSlug` from the generated module once and pass `themes[defaultThemeSlug]` to `<Theme>`. Customize with `defineTheme({extends: importedTheme, ...})`. Use `theme eject` only when the user asks for an independent source fork. Default to neutral if the user has no preference, and show the user the result before moving on.
+
+**Disposition:** Captured for future planning. Confirm the desired look and feel during implementation and retain the requested visual review checkpoint.
+
+Plans:
+- [ ] TBD (promote with $gsd-review-backlog when ready)
