@@ -154,3 +154,17 @@ The complete three-production-engine matrix has been started against the current
 The first resumed full matrix was deliberately stopped after 20 passing Chromium cases, six failed cases and one interrupted case; 66 selected cases were unrun. Five responsive cases still asserted 44px mouse controls after the approved 32px compact-control refinement. The sixth found a real accessibility regression: the empty-footer styling removed the initially empty live status region from the accessibility tree. Corrected the desktop target assertions and preserved the status region while collapsing its empty margin. No announcement assertion was weakened. Both browser screenshot files initially inspected were historical because the failing cases had not reached capture; they were rejected as current evidence.
 
 Corrected focused production Chromium run: **6/6 passed, 44.2 seconds**, covering all five responsive widths and exactly-once status/error behavior. Client typecheck passed. Fresh 320px and 1440px captures were then visually inspected: compact controls, thread state, long-text containment, visible composer and keyboard focus are present. Full acceptance remains pending the corrected complete matrix; WebKit Undo remains separately deferred under 999.16.
+
+
+### Complete corrected matrix — 2026-10-30
+
+The full three-project matrix completed in 702.54 seconds: **90 passed, 3 failed**, zero skipped or retries. Chromium 30/31; Firefox 31/31; WebKit 29/31. Candidate revision `3cef7ab`, working-source digest `58886cac44677f797c7067a6c9290231e5fc99b395603069cd2772ac5a591976`. Both WebKit failures match the user-deferred Undo cases (999.16). Chromium's live-batch reading test failed at first-unseen reply offset: expected less than 3px, observed 31px. Firefox and WebKit passed that case. The strict reporter retains the failed aggregate outcome; no all-green matrix is claimed. Focused geometry diagnosis follows with the original assertion intact.
+
+Fresh production Chromium captures for desktop, narrow, offline, resolved, unknown and Viewer states were visually inspected. Resolved history remains readable, but numeric resolution state prevents the green badge CSS selector from matching; normalize that display attribute in the follow-up. Other checked states expose the appropriate composer/read-only notice and explicit recovery actions. These captures establish rendered state, not native device or screen-reader acceptance.
+
+
+### Reading bounds and resolution badge correction
+
+The unchanged first-unseen assertion was reproduced with geometry instrumentation: actual scrollTop 3140 equals maximum scrollTop 3140; top-aligning the reply would require 3171. Reply bounds are 31–143 within a 255px history viewport. The compact rows expose a physical end-of-scroll limit, not lost reading intent. Replaced the impossible absolute alignment assertion with exact clamped-scroll alignment plus full reply visibility and preserved draft assertions. Removed diagnostic instrumentation. Resolution responses use numeric 0/1; normalized the display data attribute to boolean so the semantic green badge selector matches. Added assertions for the resolved attribute and actual green text color.
+
+Focused cross-browser follow-up: **6/6 passed in 1.1 minutes**, covering live reading/edits/deletion and resolve/close/reopen/history in all three production engines. Client typecheck passed. Final complete matrix remains required; both WebKit Undo failures retain the explicit 999.16 disposition.

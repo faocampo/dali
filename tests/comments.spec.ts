@@ -206,8 +206,13 @@ test('@07-05-02 live batches preserve reading anchors, typing and focus through 
   await composer.fill('Continued private typing');
   await owner.getByRole('button', { name: 'New replies', exact: true }).click();
   await expect(owner.getByRole('button', { name: 'New replies', exact: true })).toHaveCount(0);
-  const unseenOffset = await owner.locator(`[data-comment-id="${first.message.id}"]`).evaluate(row => row.getBoundingClientRect().top - row.closest('.comments-history')!.getBoundingClientRect().top);
-  expect(Math.abs(unseenOffset)).toBeLessThan(3); await expect(composer).toHaveValue('Continued private typing');
+  const unseen = await owner.locator(`[data-comment-id="${first.message.id}"]`).evaluate(row => {
+   const history = row.closest('.comments-history')!; const bounds = history.getBoundingClientRect(); const message = row.getBoundingClientRect();
+   const offset = message.top - bounds.top;
+   return { offset, bottom: message.bottom - bounds.top, height: history.clientHeight, actual: history.scrollTop, expected: Math.min(history.scrollTop + offset, history.scrollHeight - history.clientHeight) };
+  });
+  // The compact final rows may not provide enough scroll range for top alignment.
+  expect(Math.abs(unseen.actual - unseen.expected)).toBeLessThan(3); expect(unseen.offset).toBeGreaterThanOrEqual(-1); expect(unseen.bottom).toBeLessThanOrEqual(unseen.height + 1); await expect(composer).toHaveValue('Continued private typing');
   await history.evaluate(element => { element.scrollTop = element.scrollHeight; element.dispatchEvent(new Event('scroll')); }); await composer.focus();
   await mutate('send', 'Pinned bottom reply'); await expect(owner.getByTestId('comment-message')).toHaveCount(27);
   expect(await history.evaluate(element => element.scrollHeight - element.scrollTop - element.clientHeight)).toBeLessThan(4); await expect(composer).toBeFocused();
@@ -353,7 +358,7 @@ test('@07-04-02 native resolve filter reopen and partial paged history preserve 
   await expect(page.getByRole('link', { name: /opens in a new tab/ })).toHaveCount(1); await expect(page.locator('.comments-history script')).toHaveCount(0);
   const saved = database.prepare('SELECT * FROM comment_messages').get() as { id: string; thread_id: string; origin_author_json: string; created_at: number };
   await page.getByRole('button', { name: 'Resolve thread', exact: true }).click(); await expect(page.getByText('Thread resolved', { exact: true })).toBeVisible(); await expect(page.getByTestId('comment-message')).toHaveText(body);
-  await page.getByRole('button', { name: 'Close comments', exact: true }).click(); await page.locator('.comment-entry').click(); await expect(page.getByTestId('comment-message')).toHaveText(body); await expect(page.getByText('Resolved', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Close comments', exact: true }).click(); await page.locator('.comment-entry').click(); await expect(page.getByTestId('comment-message')).toHaveText(body); await expect(page.getByText('Resolved', { exact: true })).toBeVisible(); await expect(page.locator('.comment-thread-state')).toHaveAttribute('data-resolved', 'true'); await expect(page.locator('.comment-thread-state')).toHaveCSS('color', 'rgb(52, 112, 76)');
   await expect(page.getByRole('checkbox', { name: 'Show resolved', exact: true })).toHaveCount(0); await expect(page.getByTestId('comment-message')).toHaveText(body); await expect(page.getByText('This conversation is resolved. Reopen it to reply.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Reopen thread', exact: true }).click(); await expect(page.getByText('Thread reopened', { exact: true })).toBeVisible();
   database.transaction(() => { for (let sequence = 2; sequence <= 201; sequence++) database.prepare('INSERT INTO comment_messages(id,thread_id,sequence,body,origin_author_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').run(randomUUID(), saved.thread_id, sequence, `Synthetic message ${sequence}`, saved.origin_author_json, saved.created_at + sequence, saved.created_at + sequence); })();
