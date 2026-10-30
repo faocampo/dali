@@ -138,3 +138,19 @@ After the user-approved compact controls and resolved-history changes, ran:
 Result: **7 passed, 2 failed, 2.1 minutes**. Resolved history/close/reopen/pagination passed in all three production browser projects. Keyboard cases passed at both widths in Chromium and Firefox. WebKit 26.5 still fails both 390px and 1440px cases at `tests/comments-ui.spec.ts:137`: after deleting the final character and performing one Undo, the reply field is empty instead of the expected full multiline text. This confirms the existing failure on the current working candidate; no repair was attempted and no failed assertion was weakened. The production build completed as part of setup.
 
 The user-approved resolved-thread amendment is recorded in CONTEXT, UI-SPEC and COVERAGE. Prior hidden/filter requirements are superseded. Full final acceptance is still incomplete. The earlier exhausted repair checkpoint remains in force and requires human direction. Previous native-comparison URLs did not respond during this check; a newly prepared reachable environment is required before requesting physical comparison. Prior Phase 5/6 deferrals and COMMENT-01 remain unchanged.
+
+
+## Approved deferral and resumed final gates — 2026-10-30
+
+The user explicitly deferred the persistent WebKit comment-composer Undo issue to backlog 999.16 and authorized continuing the remaining Phase 7 acceptance. The failed assertions remain intact; no automatic pass or hidden skip was introduced.
+
+Current prerequisite rerun: client 401/401 (13.20 seconds), serialized server 536/536 (169.63 seconds), client typecheck (7.01 seconds), server typecheck (2.30 seconds), and reporter self-test (0.11 seconds) all passed. The typography assertion was reconciled with the earlier user-requested compact drawer: 14px body/composer and 18px heading, retaining behavioral layout checks. The comment component's Impeccable detector returned no mechanical findings; this does not establish a completed rendered UX review.
+
+The complete three-production-engine matrix has been started against the current working candidate, including both known WebKit Undo cases. Final result reconciliation, rendered screenshot inspection, remaining native/human judgments and COMMENT-01 verification are pending. Preserve source identity while the matrix is running.
+
+
+### Compact drawer follow-up verification
+
+The first resumed full matrix was deliberately stopped after 20 passing Chromium cases, six failed cases and one interrupted case; 66 selected cases were unrun. Five responsive cases still asserted 44px mouse controls after the approved 32px compact-control refinement. The sixth found a real accessibility regression: the empty-footer styling removed the initially empty live status region from the accessibility tree. Corrected the desktop target assertions and preserved the status region while collapsing its empty margin. No announcement assertion was weakened. Both browser screenshot files initially inspected were historical because the failing cases had not reached capture; they were rejected as current evidence.
+
+Corrected focused production Chromium run: **6/6 passed, 44.2 seconds**, covering all five responsive widths and exactly-once status/error behavior. Client typecheck passed. Fresh 320px and 1440px captures were then visually inspected: compact controls, thread state, long-text containment, visible composer and keyboard focus are present. Full acceptance remains pending the corrected complete matrix; WebKit Undo remains separately deferred under 999.16.

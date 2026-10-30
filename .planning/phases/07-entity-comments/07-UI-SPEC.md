@@ -297,3 +297,8 @@ Verify one selectable entity of each supported kind; zero/multiple selection; em
 The user requested removing the Show resolved checkbox and keeping the selected thread visible with a visual resolution mark. This supersedes D-08's hidden-by-default/filter behavior and all resolved-filter references above. Resolved history remains readable after closing and reopening the panel; the header shows a checkmark and Resolved label. Authorized writers retain explicit Reopen before replying. Viewer permissions, draft isolation and explicit-send requirements remain unchanged. Resolution does not automatically publish drafts.
 
 Implementation: `21f2eb5`. The focused development-browser resolve/close/reopen/history case passed, along with client type checking. Broader final-candidate and native acceptance remain separate gates; this amendment does not close COMMENT-01.
+
+
+### Compact-controls follow-up
+
+The user-requested compact drawer refinement (`8c4bdf0`) uses 14px body/composer text, an 18px heading and 32px desktop icon controls, with 44px minimum controls for coarse pointers. Secondary message actions live in a compact ellipsis menu. These values supersede the original typography/control sizing above. Current responsive acceptance uses these values while retaining overflow, focus and reachability assertions.

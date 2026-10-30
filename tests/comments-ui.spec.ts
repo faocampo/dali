@@ -46,11 +46,11 @@ for (const width of [320, 390, 767, 768, 1440]) test(`@07-07-01 responsive ${wid
   await composer.fill(Array.from({length:20}, (_,index)=>`Synthetic line ${index}`).join('\n'));
   await expect.poll(async()=>Math.round((await composer.boundingBox())!.height)).toBe(160);
   expect(await composer.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
-  expect(await composer.evaluate(element => getComputedStyle(element).fontSize)).toBe('16px'); expect(await panel.locator('h2').evaluate(element => getComputedStyle(element).fontSize)).toBe('20px');
+  expect(await composer.evaluate(element => getComputedStyle(element).fontSize)).toBe('14px'); expect(await panel.locator('h2').evaluate(element => getComputedStyle(element).fontSize)).toBe('18px');
   const long = 'Synthetic multiline\nhttps://example.org/'+'long'.repeat(130); await composer.fill(long); await panel.getByRole('button', { name:'Send comment', exact:true }).click(); await expect(panel.getByTestId('comment-message')).toHaveText(long);
   expect(await panel.getByRole('link').evaluate(element => getComputedStyle(element).textDecorationLine)).toContain('underline');
   const footer = await panel.locator('footer').boundingBox(); const history = await panel.locator('.comments-history').boundingBox(); expect(history!.y+history!.height).toBeLessThanOrEqual(footer!.y+1);
-  await reachable(f.page); expect(await panel.locator('button').evaluateAll(elements => elements.every(element=>{const b=element.getBoundingClientRect();return b.width>=44&&b.height>=44;}))).toBe(true);
+  await reachable(f.page); expect(await panel.locator('button').evaluateAll(elements => elements.every(element=>{const b=element.getBoundingClientRect();return b.width>=32&&b.height>=32;}))).toBe(true);
   if (width === 320 || width === 1440) await f.page.screenshot({ path: `.gsd/07-07-01-${width}.png` });
   await f.page.locator('editor-host').focus();
   expect(await panel.evaluate(element => element.contains(document.activeElement))).toBe(width < 768);

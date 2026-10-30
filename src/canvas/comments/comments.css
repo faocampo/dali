@@ -69,7 +69,8 @@
 .comments-panel textarea { padding: 10px 12px; min-height: 80px; border-radius: 8px; }
 .comments-panel .comment-send { min-height: 36px; padding: 8px 14px; border-color: transparent; }
 .comments-panel .comment-send:hover:not(:disabled) { background: var(--dali-accent-hover); }
-.comments-panel footer > p:empty { display: none; }
+.comments-panel footer > p:empty:not([role="status"]) { display: none; }
+.comments-panel footer > p[role="status"]:empty { margin: 0; }
 .comments-panel footer > p { color: var(--dali-muted); }
 .comments-panel article > textarea ~ button { margin: 8px 6px 0 0; }
 @media (pointer: coarse) {
