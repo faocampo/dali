@@ -1,8 +1,8 @@
 ---
 gsd_state_version: "1.0"
 current_plan: 10
-status: awaiting_decision
-stopped_at: 07-10-01 renewed WebKit Undo repair exhausted; native comparison prepared
+status: in_progress
+stopped_at: 07-10 remaining acceptance; WebKit composer Undo deferred to 999.16
 last_updated: "2026-10-30T16:05:57.681Z"
 last_activity: 2026-10-28
 last_activity_desc: Plan 07-10 WebKit Undo acceptance unresolved after renewed bounded repair; direction required
@@ -376,3 +376,8 @@ The completion scanner reported three command strings from earlier Phase 6 summa
 | 07 | needs_human | Disposition the persistent WebKit comment-composer Undo failure, then resume `$gsd-autonomous --from 7` |
 
 Current focused revalidation: 7/9 passed; both WebKit keyboard widths reproduce empty text after Undo. Resolved-thread history passed in all three production engines. The approved resolved-visibility contract amendment is recorded. The exhausted repair checkpoint and mandatory final Phase 7 human review remain open; no later phase is advanced.
+
+
+## User-authorized continuation — 2026-10-30
+
+The user deferred the two known WebKit comment-composer Undo failures to backlog 999.16 and authorized continuing remaining Phase 7 acceptance. This supersedes the preceding Needs Human repair-budget checkpoint for this issue. Preserve failed results and original assertions; label the two scenarios deferred rather than passed. Continue final-candidate automated verification and prepare the required human comments review. COMMENT-01 remains pending until the remaining acceptance and scoped disposition are verified.

@@ -770,3 +770,17 @@ Plans:
 
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)
+
+
+### Phase 999.16: WebKit comment-composer Undo behavior (BACKLOG)
+
+**Goal:** Diagnose and correct the comment-composer Undo behavior observed in WebKit without weakening native editing, canvas isolation or draft preservation.
+**Requirements:** Deferred keyboard verification portion of COMMENT-01, Plan 07-10.
+**Plans:** 0 plans
+**Disposition:** On 2026-10-30 the user explicitly deferred this issue and authorized continuing remaining Phase 7 acceptance. Both 390px and 1440px keyboard cases fail at `tests/comments-ui.spec.ts:137`: after deleting the last character and performing one Undo, the reply textarea becomes empty instead of restoring the complete multiline text. Chromium and Firefox pass the same checks. Cause remains unresolved after bounded repairs; native Safari/physical-input comparison remains unverified.
+**Evidence:** [07-10 execution record](phases/07-entity-comments/07-10-EXECUTION.md) (failed experiments and current 7/9 focused revalidation). Preserve the original assertions and failed results.
+**Acceptance:** Establish the cause with application/plain-textarea comparisons, verify native editing and Undo/Redo without modifying canvas content or sending drafts, then pass the original cases in both layouts and relevant cross-browser regressions.
+**Scope:** Only these two known Undo failures are deferred. Remaining Phase 7 automated acceptance, visual review and mandatory human judgments remain required. A deferred result does not count as a pass.
+
+Plans:
+- [ ] TBD (promote with $gsd-review-backlog when ready)
