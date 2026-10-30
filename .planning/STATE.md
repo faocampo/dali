@@ -188,8 +188,7 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ### Pending Todos
 
-- Continue Phase 7 with Plan 07-06, followed by the remaining approved plans. Phase 5 acceptance remains parked.
-- Preserve the distinction between engineering acceptance and actual-provider, storage and native UI follow-ups in [the internal release runbook](../docs/internal-release.md).
+- [2026-10-30] [planning] Require visual UX audits before phase and milestone closure — [todo file](.planning/todos/pending/2026-10-30-require-visual-ux-audits-before-closure.md)
 
 ### Blockers/Concerns
 
