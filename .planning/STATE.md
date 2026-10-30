@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 current_plan: 10
 status: awaiting_decision
 stopped_at: 07-10-01 renewed WebKit Undo repair exhausted; native comparison prepared
-last_updated: "2026-10-28T21:33:31.660Z"
+last_updated: "2026-10-30T16:05:57.681Z"
 last_activity: 2026-10-28
 last_activity_desc: Plan 07-10 WebKit Undo acceptance unresolved after renewed bounded repair; direction required
-state_head: 8c4bdf0cfe424ce2a716f11d6960e450254bc7b4
+state_head: 21f2eb500ad801879877e6321dfbb5b806a423f7
 progress:
   total_phases: 13
   completed_phases: 5
@@ -262,6 +262,7 @@ Last activity: 2026-10-28 — Completed quick task 261028-iun: native Add commen
 | 20 | Add comment icon to object context menu; user confirmed canvas Undo/Redo buttons and shortcuts pass (comment-composer Undo remains separately pending) | 2026-10-28 | 59dd0cc | complete | — |
 | 261028-kci | Preserve transparent board previews and verify sustained comment drawer after refreshing stale development backend | 2026-10-28 | 47c0d78 | complete | [261028-kci-fix-transparent-board-previews-and-comme](./quick/261028-kci-fix-transparent-board-previews-and-comme/) |
 | 20 | Polish comments drawer with compact icons, floating action menu and composer hierarchy; typecheck and desktop/390px UI plus Escape focus passed | 2026-10-28 | 8c4bdf0 | complete | — |
+| 20 | Keep resolved comment history visible with status badge; remove resolved filter. Typecheck and focused browser lifecycle test passed (21f2eb5). | 2026-10-30 | 21f2eb5 | complete | — |
 
 Phase 2 was tested and approved on 2026-09-15. Canonical phase verification records the acceptance revision; subsequent quick tasks retain separate validation provenance. Quick task 260915-s9s passed 79 unit tests and 51 distinct browser/project cases across focused runs, with TypeScript checks and production build passing.
 
