@@ -77,3 +77,6 @@
   .comments-panel .comment-actions-menu { top: 58px; }
   .comments-history article > .comment-disclosure { padding-right: 48px; }
 }
+
+.comment-thread-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dali-muted); }
+.comment-thread-state[data-resolved=true] { color: var(--dali-success); background: var(--dali-success-soft); padding: 4px 8px; border-radius: 6px; font-weight: 600; }

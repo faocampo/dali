@@ -158,8 +158,8 @@ test('@07-07-01 narrow loading error partial resolved and pending states stay re
   await expect(f.page.getByRole('alert')).toHaveText('Comments could not be loaded. Try again.'); fail=false; await f.page.getByRole('button', {name:'Try again',exact:true}).click();
   await expect(f.page.getByText('No comments yet',{exact:true})).toBeVisible(); await f.page.getByRole('textbox',{name:'Write a comment',exact:true}).fill('Synthetic acknowledged message'); await f.page.getByRole('button',{name:'Send comment',exact:true}).click(); await expect(f.page.getByTestId('comment-message')).toHaveCount(1);
   await f.page.getByRole('button',{name:'Resolve thread',exact:true}).click(); await expect(f.page.getByText('This conversation is resolved. Reopen it to reply.',{exact:true})).toBeVisible(); await reachable(f.page);
-  await f.page.getByRole('button',{name:'Close comments',exact:true}).click(); await f.open(); await expect(f.page.getByText('This conversation is resolved. Choose Show resolved to read it.',{exact:true})).toBeVisible();
-  await f.page.getByRole('button',{name:'Show resolved',exact:true}).click(); await f.page.getByRole('button',{name:'Reopen thread',exact:true}).click();
+  await f.page.getByRole('button',{name:'Close comments',exact:true}).click(); await f.open(); await expect(f.page.getByText('This conversation is resolved. Reopen it to reply.',{exact:true})).toBeVisible();
+  await expect(f.page.getByText('Resolved',{exact:true})).toBeVisible(); await f.page.getByRole('button',{name:'Reopen thread',exact:true}).click();
   await expect(f.page.getByText('Thread reopened', { exact: true })).toBeVisible();
   const row = f.database.prepare('SELECT thread_id,origin_author_json,created_at FROM comment_messages').get() as {thread_id:string;origin_author_json:string;created_at:number};
   for(let sequence=2;sequence<=101;sequence++) f.database.prepare('INSERT INTO comment_messages(id,thread_id,sequence,body,origin_author_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').run(randomUUID(),row.thread_id,sequence,'Synthetic long history '+sequence,row.origin_author_json,row.created_at+sequence,row.created_at+sequence);

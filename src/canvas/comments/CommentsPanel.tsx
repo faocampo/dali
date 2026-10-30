@@ -90,7 +90,6 @@ function CommentsPanelView({ host, runtime, onOpenChange, openRequest, controlle
   const [open, setOpen] = useState(false);
   const [activating, setActivating] = useState(false); const [activationError, setActivationError] = useState('');
   const activationBusy = useRef(false);
-  const [showResolved, setShowResolved] = useState(false); const [justResolved, setJustResolved] = useState(false);
   const [actions, setActions] = useState<string>(); const [editing, setEditing] = useState<{ id: string; body: string; version: number }>(); const [deleting, setDeleting] = useState<{ id: string; version: number }>();
   const trigger = useRef<HTMLButtonElement>(null); const composer = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
@@ -165,9 +164,7 @@ function CommentsPanelView({ host, runtime, onOpenChange, openRequest, controlle
   });
   useLayoutEffect(() => { const element = composer.current; if (!element) return; element.style.height = 'auto'; element.style.height = `${Math.min(160, Math.max(90, element.scrollHeight + 2))}px`; }, [current.draft, open, viewport.width, current.thread?.resolved]);
   useEffect(() => { setActions(undefined); setEditing(undefined); setDeleting(undefined); }, [selected, readable]);
-  useEffect(() => { setJustResolved(false); if (open) setShowResolved(false); }, [open, selected]);
-  useEffect(() => { if (current.notice === 'Thread resolved') setJustResolved(true); if (current.notice === 'Comment updated') setEditing(undefined); }, [current.notice]);
-  const hiddenResolved = !!current.thread?.resolved && !showResolved && !justResolved;
+  useEffect(() => { if (current.notice === 'Comment updated') setEditing(undefined); }, [current.notice]);
   const newReplies = controller.getNewReplies();
   const notice = current.pending?.action !== 'send' && current.pending && current.status === 'unknown' ? 'This change may already be saved. Choose Check again to confirm.' : current.notice;
   const rejected = current.status === 'rejected' && mutationError.current?.entityId === selected ? mutationError.current : undefined;
@@ -249,9 +246,9 @@ function CommentsPanelView({ host, runtime, onOpenChange, openRequest, controlle
     </button>}
     {open && createPortal(<dialog ref={panel} className="comments-panel" data-compact={panelHeight < 600} aria-label="Comments" aria-modal={narrow} style={{ width: panelWidth, height: panelHeight, left: viewport.left + viewport.width - panelWidth - 16, top: panelTop }} onCancel={event => { event.preventDefault(); if (actions) { const id = actions; setActions(undefined); restoreActions(id); } else close(); }} onPointerDown={event => event.stopPropagation()} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); if (actions) { const id = actions; setActions(undefined); restoreActions(id); } else if (editing) { setEditing(undefined); restoreActions(editing.id); } else close(); } }} onKeyUp={event => event.stopPropagation()}>
       <header><div><h2 ref={heading} tabIndex={-1}>Comments</h2><div className="comment-disclosure" tabIndex={0} aria-label={selection?.title ?? 'Selected object'}><p>{selection?.title ?? 'Selected object'}</p><span className="comment-tooltip" role="tooltip">{selection?.title ?? 'Selected object'}</span></div></div><button className="comment-tooltip-trigger comment-icon-button" aria-label="Close comments" onClick={close}><MenuIcon name="close" /><span className="comment-tooltip" role="tooltip">Close comments</span></button></header>
-      {selected && current.thread && <div className="comments-thread-controls"><label><input type="checkbox" checked={showResolved} onChange={event => setShowResolved(event.target.checked)} /> Show resolved</label>{writable && (!hiddenResolved || showResolved) && <button disabled={busy || connection !== 'connected'} onClick={async () => { const action = current.thread?.resolved ? 'reopen' : 'resolve'; await controller.send(action, { body: '', expectedVersion: current.thread!.version }); if (controller.getState().status === 'acknowledged' && action === 'resolve') setJustResolved(true); }}><MenuIcon name={current.thread.resolved ? 'refresh' : 'check'} />{current.thread.resolved ? 'Reopen thread' : 'Resolve thread'}</button>}</div>}
+      {selected && current.thread && <div className="comments-thread-controls"><span className="comment-thread-state" data-resolved={current.thread.resolved}>{current.thread.resolved && <MenuIcon name="check" />}{current.thread.resolved ? 'Resolved' : 'Open thread'}</span>{writable && <button disabled={busy || connection !== 'connected'} onClick={async () => { const action = current.thread?.resolved ? 'reopen' : 'resolve'; await controller.send(action, { body: '', expectedVersion: current.thread!.version }); }}><MenuIcon name={current.thread.resolved ? 'refresh' : 'check'} />{current.thread.resolved ? 'Reopen thread' : 'Resolve thread'}</button>}</div>}
       {!selected ? <p>Select one object to view comments.</p> : <>
-        {hiddenResolved ? <div className="comments-history"><p>This conversation is resolved. Choose Show resolved to read it.</p><button onClick={() => setShowResolved(true)}>Show resolved</button></div> : <div ref={historyElement} className="comments-history" style={{ overflowAnchor: 'none' }} onScroll={captureReading}>
+        <div ref={historyElement} className="comments-history" style={{ overflowAnchor: 'none' }} onScroll={captureReading}>
 
           {current.loaded && !current.messages.length && <><h3>No comments yet</h3><p>{writable ? 'Start a conversation about this object.' : 'Comments about this object will appear here.'}</p></>}
           <ol>{current.messages.map(row => <li key={row.id} data-comment-id={row.id}><article><div className="comment-disclosure" tabIndex={0} aria-label={row.author?.name || 'Author unavailable'}><div className="comment-author">{row.author?.name || 'Author unavailable'}</div><span className="comment-tooltip" role="tooltip">{row.author?.name || 'Author unavailable'}</span></div><time dateTime={new Date(row.createdAt).toISOString()} title={new Date(row.createdAt).toLocaleString()}>{new Date(row.createdAt).toLocaleString()}</time>{row.editedAt && <span className="comment-metadata">Edited</span>}
@@ -261,14 +258,14 @@ function CommentsPanelView({ host, runtime, onOpenChange, openRequest, controlle
           {current.nextCursor && <button disabled={current.loading} onClick={() => void controller.loadMore()}>Load more comments</button>}
           {errorMessage && <p role="alert">{errorMessage}</p>}
           {!current.loaded && !current.loading && <button onClick={() => void controller.loadMore()}>Try again</button>}
-        </div>}
+        </div>
         <footer aria-busy={current.status === 'submitting'}>
           {newReplies.length > 0 && <div><button onClick={() => controller.revealNewReplies()}>New replies</button></div>}
           {current.saved && current.draft && <p>Saved on this device</p>}
           {current.savedTabs?.map(draft => <button key={draft.tabId} onClick={() => void controller.setDraft(draft.text)}>Use saved draft from another tab ({draft.tabId.slice(0, 6)})</button>)}
           <p role="status" aria-live="polite" aria-atomic="true">{announcement}</p>
           {current.pending && <button disabled={current.status === 'submitting' || connection !== 'connected'} onClick={() => void controller.checkOperation()}>Check again</button>}
-          {writable ? current.thread?.resolved ? !hiddenResolved && <p>This conversation is resolved. Reopen it to reply.</p> : <>
+          {writable ? current.thread?.resolved ? <p>This conversation is resolved. Reopen it to reply.</p> : <>
             <label htmlFor="comment-body">{current.messages.length ? 'Write a reply' : 'Write a comment'}</label>
             <textarea id="comment-body" disabled={!current.restored && !current.error} ref={composer} rows={3} value={current.draft} onChange={event => void controller.setDraft(event.target.value)} />
             {activationError && <p role="alert">{activationError}</p>}
