@@ -8,9 +8,28 @@
 
 ## Overview
 
-Dali will deliver the approved canvas workflows through small sequential phases, each with an end-to-end capability that can be demonstrated. Core canvas editing and image portability come first, followed immediately by daily mind maps. Authenticated board access, durable recovery, and real-time collaboration establish shared use before facilitation, reusable planning content, mockups, technical diagrams, and the Gantt widget complete the initial release.
+## Project status for collaborators
 
-All 42 v1 requirements are approved; the phase allocation and order below are user-approved. Phases 1 through 3 retain their recorded implementation evidence and user acceptance. Remaining phase success criteria are future acceptance obligations.
+Dali is an open-source collaborative canvas built on DJAI Open Canvas. The project is developing an editable workspace for product and engineering planning, with signed-in board access and durable storage.
+
+### Delivered
+
+- **Canvas editing and image export:** create and arrange common canvas objects, import reference images, and export boards, frames, or selections as PNG.
+- **Mind maps:** build styled hierarchical maps, edit them from the keyboard, collapse branches, and let their layout adapt as they change.
+- **Board access:** sign in through configurable OpenID Connect, create private boards, and share boards with internal Editors or Viewers.
+- **Persistence and recovery:** save account boards to the application backend, reopen them across sessions, and use documented backup and restore workflows.
+
+These capabilities correspond to Phases 1–4. Their acceptance includes documented scope limits and deferred operator checks; it does not declare an internal pilot or production release.
+
+### In progress: real-time collaboration
+
+Phase 5 is underway. Plans 05-01 through 05-07 are complete, and plan 05-08 is ready. The work covers live editing, presence, personal undo and redo, reconnect and recovery flows, and access changes. Phase 5 remains open until the remaining collaborative mind-map and cross-browser acceptance work is finished. The approved acceptance also requires a measured test with 20 authenticated participants editing one canvas together.
+
+### Planned after Phase 5
+
+The approved v1 sequence continues with presenter-follow navigation, entity comments, a shared timer, voting, reusable product and roadmap templates, editable mockups, technical diagram palettes, and a manual task-and-date Gantt widget. These are planned capabilities, not current features. The detailed phase goals and acceptance criteria below remain the source for the complete scope.
+
+All 42 v1 requirements and the phase order are approved. The plan is to deliver phases sequentially, verifying each capability before moving on.
 
 ## Phases
 
@@ -22,7 +41,7 @@ All 42 v1 requirements are approved; the phase allocation and order below are us
 - [x] **Phase 4: Durable Boards and Recovery** - Reopen saved work across browsers and service restarts, and deploy, back up, and restore it.
 - [ ] **Phase 5: Real-Time Collaborative Editing** - Coedit with presence, personal undo, safe reconnect, and active access revocation.
 - [x] **Phase 6: Follow Me** - Follow a presenter's viewport and return to independent navigation. (completed 2026-10-21)
-- [ ] **Phase 7: Entity Comments** - Keep persistent discussion attached to specific canvas entities.
+- [x] **Phase 7: Entity Comments** - Keep persistent discussion attached to specific canvas entities. (completed 2026-11-02)
 - [ ] **Phase 8: Shared Timer** - Run a timer that remains consistent across participants, refreshes, and late joins.
 - [ ] **Phase 9: Voting** - Invite participants to vote on selected cards with individual allowances and reveal results.
 - [ ] **Phase 10: Reusable Product and Roadmap Templates** - Reuse product exercises and ordinary-object roadmap compositions.
@@ -388,7 +407,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
   1. An authorized participant can select a specific canvas entity, add a user comment attached to it, and read comments associated with that entity. (COMMENT-01)
   2. Authorized participants can move the commented entity and reopen the board while its saved comments remain readable and attached to that same entity. (COMMENT-01)
 
-**Plans**: 9/10 plans executed (23 tasks across 8 waves); checked with two retained non-blocking file-scope warnings.
+**Plans**: 10/10 plans complete; user accepted final UI and draft/recovery rules on 2026-11-02. WebKit composer Undo remains deferred under 999.16.
 **Wave 1**
 - [x] 07-01 — Durable selected-entity tracer
 
@@ -413,7 +432,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 - [x] 07-09 — Atomic recovery imports, forks and private restoration
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 07-10 — Complete assertion matrix and human review
+- [x] 07-10 — Complete assertion matrix and human review
 
 **UI hint**: yes
 
@@ -550,7 +569,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 4. Durable Boards and Recovery | 17/17 | Complete    | 2026-09-29 |
 | 5. Real-Time Collaborative Editing | 7/9 | In progress | - |
 | 6. Follow Me | 7/7 | Complete    | 2026-10-21 |
-| 7. Entity Comments | 9/10 | In Progress | - |
+| 7. Entity Comments | 10/10 | Complete    | 2026-11-02 |
 | 8. Shared Timer | 0/TBD | Not started | - |
 | 9. Voting | 0/TBD | Not started | - |
 | 10. Reusable Product and Roadmap Templates | 0/TBD | Not started | - |
@@ -567,7 +586,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 - [config.json](config.json) (fine granularity and enabled research, plan-check, and verification settings).
 - [research/SUMMARY.md](research/SUMMARY.md) (research findings and risks, including the final scope update that supersedes the earlier phase proposal).
 
-*Last updated: 2026-10-06 — Plans 05-01 through 05-03 have verified automated gates. Current stabilization passes 85 Chromium and 26 focused Firefox/WebKit cases; Phase 5 remains incomplete. Phase 4 acceptance and backlog 999.7 remain unchanged.*
+*Last updated: 2026-10-08 — Plans 05-01 through 05-07 are complete; 05-08 is ready. Phase 5 and the whole v1 roadmap remain incomplete. See [Project State](STATE.md) (current execution position and acceptance evidence) and [HANDOFF.md](../HANDOFF.md) (maintainer continuation and known limits).*
 
 ## Backlog
 
@@ -754,7 +773,6 @@ Plans:
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)
 
-
 ### Phase 999.15: Apply Astryx Design System (BACKLOG)
 
 **Goal:** Apply Astryx Design System to Dali using the package setup and user-approved theme workflow below.
@@ -770,7 +788,6 @@ Plans:
 
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)
-
 
 ### Phase 999.16: WebKit comment-composer Undo behavior (BACKLOG)
 

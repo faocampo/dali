@@ -51,7 +51,7 @@ These are the agreed capabilities to scope into requirements and phases, rather 
 #### Collaboration and facilitation
 
 - [ ] Participants can edit a board together in real time with no product-enforced concurrent-user cap; validate with 20 simultaneous users on one canvas.
-- [ ] Users can attach persistent comments to specific canvas entities, using Miro's entity-anchored comments as an interaction reference.
+- [x] Users can attach persistent comments to specific canvas entities, using Miro's entity-anchored comments as an interaction reference.
 - [ ] Facilitators can run a shared timer.
 - [ ] Facilitators select eligible cards, invite participants into voting, assign configurable vote allowances per participant, and reveal results after voting.
 - [ ] Teams can continue editing and discussing prioritized ideas after a vote.
@@ -198,3 +198,8 @@ Phase 6 accepted on 2026-10-21 within its recorded scope. Phase 7 Entity Comment
 ## Autonomous verification refresh — 2026-10-07
 
 The user resumed autonomous milestone execution. Phase 1 refresh fixes final export revision checks, stable PDF physical dimensions and bounded/cancellable authorization. Fresh verification passed 50 browser cases across Chromium, Firefox and WebKit, with 14 export-dispatch and 8 selected export-plan unit cases. Existing accepted scope and deferrals remain unchanged; see [01-VERIFICATION.md](phases/01-editable-canvas-and-image-portability/01-VERIFICATION.md) (current evidence and preserved history).
+
+
+## Phase 7 acceptance — 2026-11-02
+
+COMMENT-01 is accepted after final comments refinements and explicit draft/recovery-rule confirmation. Native review scope: Chrome on macOS. WebKit composer Undo remains deferred under 999.16. See [07-VERIFICATION.md](phases/07-entity-comments/07-VERIFICATION.md) (scoped verification and exceptions). Next: Phase 8 Shared Timer.

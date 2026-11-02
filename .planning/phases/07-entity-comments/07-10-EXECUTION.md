@@ -184,3 +184,48 @@ A synthetic final review board and guide were prepared and rendered screenshots 
 ### Final label follow-up
 
 Converted the conditional check-icon guard to boolean so numeric unresolved status cannot render a stray zero. Both TypeScript checks passed. An initial focused invocation selected the wrong suite and correctly failed with zero tests; the corrected owning-suite invocation passed **3/3** production-engine lifecycle cases in **47.5 seconds**. The synthetic review setup additionally asserts exact `Open thread` text against the built UI. Core acceptance above predates this one-expression display fix; the affected lifecycle follow-up supplies the final correction's bounded evidence.
+
+
+### Human checkpoint prepared
+
+The final synthetic review board passed the exact open-thread label assertion, and its rendered screenshot was inspected after the correction. The review guide and application both returned HTTP 200 during the handoff and subsequent availability check. Local runtime metadata is retained in the ignored `.gsd/07-10-final-review.json`; screenshots and the guide contain synthetic content only. The guide includes automated offline, uncertain-submission, Viewer and resolved-state captures, explicitly distinguished from interactive failure injection.
+
+Requested native review with browser/platform scope and explicit dispositions for private-draft/uncertain-receipt behavior and authorship versus current edit authority. The response remains pending. Task 07-10-02, COMMENT-01 and Phase 7 remain open; Phase 8 has not started. The two composer Undo cases retain backlog 999.16.
+
+
+### User review refinements — 2026-10-30
+
+The user reports items 2 (live replies/reading/drafts and Viewer access) and 3 (layout, keyboard, zoom and physical input) OK, and requests the revised conversation presentation and dismissal behavior recorded in CONTEXT/UI-SPEC/COVERAGE. Browser/platform and explicit bespoke prohibition dispositions are still unspecified in this reply.
+
+Implemented: compact confirmation footer; hidden deleted rows with persistent backend tombstones/replies; compact author/initials avatar headings shared across consecutive messages from the same trusted author; fixed-space local-draft indicator; transient acknowledged-send highlight and reduced-motion support; screen-reader-only send announcement; accessible placeholder-based composer; footer Resolve/Reopen/Send and resolved badge; removal of entity subtitle and open-thread strip; deliberate outside/selection dismissal; icon-only native comment action.
+
+Initial smoke startup rejected a JSX syntax defect; corrected before successful browser execution. The first refined cases passed the smoke and reached deletion, then failed because a scalar text assertion encountered the two pre-acknowledgment rows. Replaced that assertion with the exact eventual one-row array. A subsequent three-browser run passed nine layout/smoke cases and failed six keyboard cases due to an over-broad status selector matching application-wide live regions. Scoped it to the comments panel. The corrected focused run passed **15/15 in 2.6 minutes**, including stable typing geometry, transient highlight expiry, author grouping, deleted-row disappearance, confirmation action order and initial safe focus, selection/focus/backdrop dismissal and independent keyboard/IME coverage. The original deferred Undo tests remain intact.
+
+Full client suite passed **401/401 in 23.91 seconds**. Both TypeScript checks passed. Inspected synthetic desktop/narrow screenshots and created `.gsd/07-review-refinement-report.html` as a self-contained scoped visual report. This is not the globally captured pre-closure UX audit workflow. The complete revised 111-case comments/recovery/toolbar matrix is in progress; focused results do not close Phase 7.
+
+
+The first complete revised matrix was stopped after **50 passed, four failed, one interrupted and 56 unrun** (6.2 minutes). Two stale expectations reproduced in Chromium and Firefox: long-author headers expected two lines, while the approved compact heading uses one line with full accessible disclosure; the reconnect scenario expected the pane to remain open after a page-level outside click. Updated the author assertion to one line while retaining full name/tooltip checks. Updated reconnection to assert pane dismissal, explicitly reopen it, then retain the original saved-draft/no-automatic-submit/reload/explicit-send checks. Product behavior was unchanged for these corrections. Raw failed evidence remains retained; a focused three-engine follow-up precedes the final full run.
+
+
+### Revised candidate verification and review handoff — 2026-10-30
+
+The corrected complete matrix finished with **107 passed and four failed in 13.3 minutes**: Chromium 37/37, Firefox 37/37, WebKit 33/37. Two failures are the unchanged composer Undo cases deferred under 999.16. The other two occurred in recovery-test cleanup: closing a duplicate context before its library fetch finished, and an unclassified 401 from the deliberately held request after account replacement. All behavioral assertions preceding those cleanup checks completed. Preserved raw reports retain these failures.
+
+With production source unchanged, corrected the fixtures to await the actual duplicate library card before closing and classify only the exact deliberately held request returning 401. Added missing browser-version evidence to toolbar cases. The follow-up passed **24/24 in 4.3 minutes**, each affected recovery and toolbar case twice in Chromium, Firefox and WebKit, without skips or retries. Composed evidence in `.gsd/07-review-composed-evidence.json` covers 72 criterion IDs per engine, references both raw runs and preserves the two Undo exceptions. This is composed verification, not an all-green single run. Full client 401/401 and both TypeScript checks passed for the revised UI.
+
+Refreshed the synthetic review fixture and self-contained visual report. An immediate post-transition screenshot showed empty history despite nine DOM messages; a fresh authenticated browser opened the native comment action, verified all nine messages and the last reply in the viewport, and produced a correct rendered capture. The verified capture replaces that inconclusive review image. Native browser/platform scope and explicit private-draft/uncertain-receipt and authorship/authority judgments remain pending. COMMENT-01 and Phase 7 remain open.
+
+
+### Native review scope clarified — 2026-11-01
+
+The user identified **Chrome on macOS** as the environment for the checks previously marked OK. Record those results as user-reported native review with browser/OS versions unspecified. This resolves the browser/platform question only. Review of the subsequent comments refinements and explicit private-draft/uncertain-receipt and recovery-authorship/authority judgments remain pending. WebKit composer Undo stays deferred under 999.16; Phase 7 remains open.
+
+
+## Final user acceptance — 2026-11-02
+
+The user explicitly approved the latest UI refinements, confirmed both draft/recovery rules, requested closing Phase 7 with WebKit composer Undo deferred, and authorized the next phase. Earlier reported native checks are scoped to Chrome on macOS; versions remain unspecified.
+
+- Private drafts require deliberate Send; uncertain submissions remain unconfirmed. **Human confirmed.**
+- Recovery preserves authorship without granting edit permission over another author's comments. **Human confirmed.**
+- WebKit composer Undo at 390px and 1440px remains failed and deferred under 999.16. Its assertions and failed evidence remain intact.
+- Acceptance is based on the recorded composed automated results and user review. No new native platform results are inferred. Existing Phase 5/6 and other backlog dispositions remain unchanged.

@@ -1,7 +1,7 @@
 ---
 phase: "07"
 slug: "entity-comments"
-status: planned
+status: complete_with_accepted_exception
 nyquist_compliant: false
 wave_0_complete: false
 created: "2026-10-23"
@@ -106,3 +106,8 @@ Retain Phase5backlogs999.9–999.12 and Phase6native999.13; no automatic expansi
 - [ ] nyquist_compliant true only when evidence supports it
 
 **Approval:** task-level plans authored; independent plan check and all runtime evidence remain pending. nyquist_compliant and wave_0_complete remain false until their evidence exists. No implementation tests ran during planning.
+
+
+## Final disposition — 2026-11-02
+
+The planning table above is historical. Executed evidence and human acceptance are reconciled in [07-VERIFICATION.md](07-VERIFICATION.md) (scoped final verdict) and [07-10-EXECUTION.md](07-10-EXECUTION.md) (actual runs). User accepts final refinements and both draft/recovery rules. WebKit composer Undo remains deferred under 999.16; Nyquist metadata is not promoted to an unconditional all-green claim.

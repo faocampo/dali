@@ -81,3 +81,17 @@ No new capability was deferred during this discussion. Existing Phase 5 acceptan
 The user requested removing the Show resolved checkbox and keeping the selected thread visible with a visual resolution mark. This supersedes D-08's hidden-by-default/filter behavior and all resolved-filter references above. Resolved history remains readable after closing and reopening the panel; the header shows a checkmark and Resolved label. Authorized writers retain explicit Reopen before replying. Viewer permissions, draft isolation and explicit-send requirements remain unchanged. Resolution does not automatically publish drafts.
 
 Implementation: `21f2eb5`. The focused development-browser resolve/close/reopen/history case passed, along with client type checking. Broader final-candidate and native acceptance remain separate gates; this amendment does not close COMMENT-01.
+
+
+## User review amendment — 2026-10-30
+
+The user reports incoming reply/reading-position/draft behavior and Viewer read-only behavior working, and marks narrow layout, keyboard focus, native zoom and physical input review OK. The response does not name a new browser/platform scope or explicitly resolve the two bespoke prohibition judgments; retain those evidence limits. Phase 7 stays open while the requested UI refinements are implemented and verified.
+
+Requested contract changes: deleted comments disappear from visible history while durable deletion records and existing replies remain; compact author headings include initials avatars, and consecutive messages from the same known author share the heading. Confirmation actions align together at the bottom of a compact deletion dialog. Draft persistence uses a fixed-space visual indicator, and acknowledged sends use a subtle transient highlight with reduced-motion support and an accessible announcement. Remove visible reply labels while retaining accessible textarea names. Place Resolve/Reopen beside Send at the bottom, retain a resolved badge, remove the open-thread strip and entity subtitle. Keep the shape-toolbar comment action icon-only with an accessible name and tooltip. Close the pane on outside interaction/selection loss or switching to an uncommented object, while deliberate Add comment still opens an empty composer. Opening comments retains the relevant object selection/highlight.
+
+These user-requested changes supersede prior placeholder, entity-subtitle, open-thread-strip and selection-guidance requirements. They do not change send authorization, recovery attribution, retained private drafts or backlog 999.16.
+
+
+### Native review scope clarified — 2026-11-01
+
+The user confirms **Chrome on macOS** for the checks previously marked OK (incoming replies, reading position, drafts, Viewer read-only behavior, layout, keyboard focus, native zoom and available physical input). Browser and OS versions were not supplied. This clarification scopes the earlier review; acceptance of the subsequent UI refinements and the two explicit draft/recovery judgments remain pending.

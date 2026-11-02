@@ -45,7 +45,7 @@ Initial release includes the capabilities below. Delivery proceeds through small
 ### Facilitation
 
 - [x] **FOLLOW-01**: Participants can follow a presenter's viewport and leave following to navigate independently.
-- [ ] **COMMENT-01**: Authorized participants can add and read persistent user comments attached to a specific canvas entity, following the entity-anchored interaction described by the user with Miro as a reference.
+- [x] **COMMENT-01**: Authorized participants can add and read persistent user comments attached to a specific canvas entity, following the entity-anchored interaction described by the user with Miro as a reference.
 - [ ] **TIMER-01**: A facilitator can run a shared timer whose remaining time stays consistent for participants, including those who refresh or join late.
 - [ ] **VOTE-01**: A facilitator can choose eligible cards and invite participants to a voting session.
 - [ ] **VOTE-02**: A facilitator can assign a vote allowance to each participant.
@@ -149,7 +149,7 @@ The phase allocation below is approved in [ROADMAP.md](ROADMAP.md) (sequential M
 | MIND-04 | Phase 2 | Complete |
 | MIND-05 | Phase 5 | Pending |
 | FOLLOW-01 | Phase 6 | Complete |
-| COMMENT-01 | Phase 7 | Pending |
+| COMMENT-01 | Phase 7 | Complete; Undo deferred 999.16 |
 | TIMER-01 | Phase 8 | Pending |
 | VOTE-01 | Phase 9 | Pending |
 | VOTE-02 | Phase 9 | Pending |
