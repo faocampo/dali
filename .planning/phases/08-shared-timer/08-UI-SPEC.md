@@ -1,7 +1,8 @@
 ---
 phase: "08"
 slug: shared-timer
-status: draft
+status: approved
+reviewed_at: 2026-11-04
 shadcn_initialized: false
 preset: none
 created: 2026-11-02
@@ -9,7 +10,7 @@ created: 2026-11-02
 
 # Phase 8 — Shared Timer UI Design Contract
 
-Uses the twelve user-approved decisions in [08-CONTEXT.md](08-CONTEXT.md) (timer behavior contract). Visual defaults below reuse the current application; state classification review remains pending.
+Uses the twelve user-approved decisions in [08-CONTEXT.md](08-CONTEXT.md) (timer behavior contract). The user approved this contract as written on 2026-11-04, including the three surfaces and their state coverage.
 
 ## Design System
 
@@ -65,7 +66,7 @@ White dominant surfaces; subtle #f4f1f8 secondary areas; ink #171126 and muted #
 
 ## UI Considerations
 
-Pending workflow classification confirmation for E1 status/action, E2 popover/form and E3 feedback/preference. Proposed explicit coverage:
+User-confirmed classification: E1 status/action, E2 popover/form and E3 feedback/preference. The following are resolved explicit acceptance criteria for each applicable surface:
 
 - Empty: no timer does not imply loading; show writer setup entry only once server state is known.
 - Loading: reserve trigger space; never show a fabricated running countdown.

@@ -447,7 +447,27 @@ All three tasks are complete within the accepted local scope. The local Kubernet
   1. A facilitator can run a shared timer and participants on the board see a consistent remaining time. (TIMER-01)
   2. A participant who refreshes or joins after the timer starts sees the remaining time for the same running timer, accounting for elapsed time. (TIMER-01)
 
-**Plans**: TBD
+**Plans**: 6 plans across 6 sequential waves; planning checked on 2026-11-04.
+
+**Wave 1**
+- [ ] 08-01 — Durable timer tracer and persistence checkpoint
+
+**Wave 2** *(blocked on preceding wave)*
+- [ ] 08-02 — Shared controls and conflicts
+
+**Wave 3** *(blocked on preceding wave)*
+- [ ] 08-03 — Clock, reconnect and access lifecycle
+
+**Wave 4** *(blocked on preceding wave)*
+- [ ] 08-04 — Responsive controls and presentation
+
+**Wave 5** *(blocked on preceding wave)*
+- [ ] 08-05 — Completion feedback and individual sound
+
+**Wave 6** *(blocked on preceding wave)*
+- [ ] 08-06 — Final automated and native acceptance
+
+Browser/build execution is serialized; persisted-format approval precedes the first migration.
 **UI hint**: yes
 
 ### Phase 9: Voting
