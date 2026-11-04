@@ -1,11 +1,11 @@
 ---
 gsd_state_version: "1.0"
-current_plan: 1
-status: awaiting_decision
-stopped_at: 08-01 persistence contract checkpoint; UI and planning approved
+current_plan: 2
+status: executing
+stopped_at: 08-01 complete; ready for shared timer controls
 last_updated: "2026-11-04T14:09:37.942Z"
 last_activity: 2026-11-04
-last_activity_desc: Phase 8 UI approved; six plans checked; persistence checkpoint prepared
+last_activity_desc: Durable timer tracer verified; continue 08-02
 state_head: 3ef55333daf9739cd822a921f7ead95c1fbc08a6
 progress:
   total_phases: 13
@@ -24,7 +24,7 @@ current_phase: 8
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-21).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 7 and COMMENT-01 accepted on 2026-11-02 after final UI approval and both draft/recovery-rule confirmations. Chrome/macOS native review and composed browser evidence retain their recorded scopes; WebKit Undo remains deferred under 999.16. Phase 8 Shared Timer has twelve accepted decisions recorded in 08-CONTEXT.md; the UI contract was approved as written on 2026-11-04. Six sequential plans pass structure and coverage checks; 08-01 awaits the concrete persisted-format decision. The completion helper selected earlier incomplete Phase 5; that derived route is superseded by the existing Phase 5 deferral and the user's explicit instruction to continue to the next phase.
+**Current focus:** Phase 7 and COMMENT-01 accepted on 2026-11-02 after final UI approval and both draft/recovery-rule confirmations. Chrome/macOS native review and composed browser evidence retain their recorded scopes; WebKit Undo remains deferred under 999.16. Phase 8 Shared Timer has twelve accepted decisions recorded in 08-CONTEXT.md; the UI contract was approved as written on 2026-11-04. Six sequential plans pass structure and coverage checks; The persistence contract is approved; 08-01 is complete with 75 scoped server checks and one real cold-restart browser case. Continue 08-02 shared controls. The completion helper selected earlier incomplete Phase 5; that derived route is superseded by the existing Phase 5 deferral and the user's explicit instruction to continue to the next phase.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
