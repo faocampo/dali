@@ -86,7 +86,7 @@ it('@04-10-01 online backup during writes publishes a complete independently reo
     return 16;
   } });
   expect(writes).toBeGreaterThan(0);
-  expect(result.manifest).toMatchObject({ schemaVersion: 1, databaseVersion: 12, epoch: board.recoveryEpoch, counts: { boards: 1, documents: 2, images: 1, grants: 2, members: 4, receipts: 1, comment_threads: 0, comment_messages: 0 } });
+  expect(result.manifest).toMatchObject({ schemaVersion: 1, databaseVersion: 13, epoch: board.recoveryEpoch, counts: { boards: 1, documents: 2, images: 1, grants: 2, members: 4, receipts: 1, comment_threads: 0, comment_messages: 0 } });
   expect(result.manifest.recoveryPointAt).toBeGreaterThanOrEqual(start); expect(result.manifest.completedAt).toBeGreaterThanOrEqual(result.manifest.recoveryPointAt);
   const target = join(destination, result.id); const bytes = await readFile(join(target, 'database.sqlite'));
   expect(result.manifest.byteLength).toBe(bytes.length); expect(result.manifest.sha256).toBe(createHash('sha256').update(bytes).digest('hex'));
@@ -215,11 +215,12 @@ for (const corruption of ['missing-image', 'document', 'image-hash', 'schema', '
   copy.close(); expect(() => validateBackupDatabase(path)).toThrow();
 });
 
-for (const version of [8, 9, 10, 11]) it(`@05-04-02 upgrades a version ${version} backup without changing canvas or access`, async () => {
+for (const version of [8, 9, 10, 11, 12]) it(`@05-04-02 upgrades a version ${version} backup without changing canvas or access`, async () => {
   const path = join(directory, `prior-${version}.sqlite`);
   await database.backup(path);
   const prior = new Database(path);
-  prior.exec('DROP TABLE comment_import_staging; DROP TABLE comment_receipts; DROP TABLE comment_messages; DROP TABLE comment_threads; DROP TABLE comment_revisions; DELETE FROM schema_migrations WHERE version=12');
+  prior.exec('DROP TABLE board_timer_receipts; DROP TABLE board_timers; DELETE FROM schema_migrations WHERE version=13');
+  if (version < 12) prior.exec('DROP TABLE comment_import_staging; DROP TABLE comment_receipts; DROP TABLE comment_messages; DROP TABLE comment_threads; DROP TABLE comment_revisions; DELETE FROM schema_migrations WHERE version=12');
   if (version < 11) prior.exec('DROP TABLE document_action_properties; DELETE FROM schema_migrations WHERE version=11');
   if (version < 10) prior.exec('DROP TABLE document_receipts; ALTER TABLE boards DROP COLUMN live_enabled; DELETE FROM schema_migrations WHERE version=10');
   if (version === 8) prior.exec('ALTER TABLE recovery_state DROP COLUMN backup_point; ALTER TABLE recovery_state DROP COLUMN backup_completed; ALTER TABLE recovery_state DROP COLUMN backup_checked; DELETE FROM schema_migrations WHERE version=9');
@@ -233,8 +234,20 @@ for (const version of [8, 9, 10, 11]) it(`@05-04-02 upgrades a version ${version
   const second = await buildApp({ storagePolicy: { kind: 'fixture' }, database: migrated, config });
   expect(migrated.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(board.contentDocId)).toEqual(content);
   expect(migrated.prepare('SELECT * FROM board_grants ORDER BY member_id').all()).toEqual(grants);
-  expect(validateBackupDatabase(path).databaseVersion).toBe(12);
+  expect(validateBackupDatabase(path).databaseVersion).toBe(13);
   await second.close(); migrated.close();
+});
+
+it('@08-01 backups preserve timer actions and reject malformed timer data', async () => {
+  const action = { operationId: randomUUID(), tabId: 'synthetic-timer', epoch: board.recoveryEpoch, expectedRevision: 0, action: 'start', durationMs: 300000 };
+  expect((await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/timer/actions`, headers: headers(), payload: action })).statusCode).toBe(200);
+  const result = await publishBackup(options());
+  expect(result.manifest.counts).toMatchObject({ board_timers: 1, board_timer_receipts: 1 });
+  const path = join(directory, 'timer-copy.sqlite'); await copyFile(join(destination, result.id, 'database.sqlite'), path);
+  expect(validateBackupDatabase(path).counts.board_timers).toBe(1);
+  const copy = new Database(path);
+  copy.prepare('UPDATE board_timers SET ends_at=updated_at-1').run(); copy.close();
+  expect(() => validateBackupDatabase(path)).toThrow('Backup database validation failed');
 });
 
 async function committedComment() {
@@ -292,7 +305,7 @@ for (const defect of ['receipt-document', 'receipt-anchor', 'receipt-message', '
 it('@07-02-01 failed additive migration rolls back schema, data and ledger together', () => {
   const before = database.prepare('SELECT * FROM schema_migrations ORDER BY version').all();
   const original = database.prepare('SELECT title FROM boards WHERE id=?').get(board.summary.id);
-  expect(() => runMigrations(database, [{ version: 13, sql: `CREATE TABLE synthetic_migration_probe(id TEXT); UPDATE boards SET title='Uncommitted'; INSERT INTO missing_migration_table VALUES(1);` }])).toThrow();
+  expect(() => runMigrations(database, [{ version: 14, sql: `CREATE TABLE synthetic_migration_probe(id TEXT); UPDATE boards SET title='Uncommitted'; INSERT INTO missing_migration_table VALUES(1);` }])).toThrow();
   expect(database.prepare("SELECT name FROM sqlite_schema WHERE name='synthetic_migration_probe'").get()).toBeUndefined();
   expect(database.prepare('SELECT * FROM schema_migrations ORDER BY version').all()).toEqual(before);
   expect(database.prepare('SELECT title FROM boards WHERE id=?').get(board.summary.id)).toEqual(original);

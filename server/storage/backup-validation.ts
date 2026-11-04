@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import * as Y from 'yjs';
 import { validateRecoveredComments } from '../boards/comments.js';
 
-export const BACKUP_DATABASE_VERSION = 12;
+export const BACKUP_DATABASE_VERSION = 13;
 const tables = ['schema_migrations', 'members', 'sessions', 'login_transactions', 'boards', 'board_grants', 'pending_grants', 'board_documents', 'operations', 'board_thumbnails', 'board_blobs', 'import_staging', 'import_staging_blobs', 'recovery_state'];
 // Version 12 is an immutable backup contract, independent of runtime migrations.
 const commentSchemaV12 = `
@@ -38,6 +38,22 @@ const commentSchemaV12 = `
       PRIMARY KEY(member_id,operation_id), FOREIGN KEY(member_id,operation_id) REFERENCES import_staging(member_id,operation_id) ON DELETE CASCADE
     );
   `;
+// Version 13 is frozen independently of future runtime migrations.
+const timerSchemaV13 = `
+    CREATE TABLE board_timers (
+      board_id TEXT PRIMARY KEY REFERENCES boards(id) ON DELETE CASCADE, timer_id TEXT NOT NULL,
+      revision INTEGER NOT NULL CHECK(revision>0), state TEXT NOT NULL CHECK(state IN ('running','paused','stopped','expired')),
+      original_duration_ms INTEGER NOT NULL CHECK(original_duration_ms BETWEEN 1000 AND 86400000),
+      remaining_ms INTEGER NOT NULL CHECK(remaining_ms BETWEEN 0 AND 86400000),
+      ends_at INTEGER, updated_at INTEGER NOT NULL,
+      CHECK((state='running' AND ends_at IS NOT NULL) OR (state<>'running' AND ends_at IS NULL))
+    );
+    CREATE TABLE board_timer_receipts (
+      board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE, account_id TEXT NOT NULL REFERENCES members(id),
+      tab_id TEXT NOT NULL, operation_id TEXT NOT NULL, epoch TEXT NOT NULL, digest TEXT NOT NULL, result_json TEXT NOT NULL,
+      PRIMARY KEY(board_id,account_id,tab_id,operation_id,epoch)
+    );
+  `;
 const normalizedSql = (sql: string) => sql.replace(/\s+/g, '').replace(/;$/, '').toLowerCase();
 const bounded = (value: unknown, maximum = 4000): value is string => typeof value === 'string' && value.length > 0 && value.length <= maximum;
 function json(value: string): any {
@@ -54,10 +70,36 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
 
     const migrations = (database.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]).map(row => row.version);
     const databaseVersion = migrations.at(-1)!;
-    if (![8, 9, 10, 11, BACKUP_DATABASE_VERSION].includes(databaseVersion) || JSON.stringify(migrations) !== JSON.stringify(Array.from({ length: databaseVersion }, (_, index) => index + 1))) throw new Error('Unsupported database version');
+    if (![8, 9, 10, 11, 12, BACKUP_DATABASE_VERSION].includes(databaseVersion) || JSON.stringify(migrations) !== JSON.stringify(Array.from({ length: databaseVersion }, (_, index) => index + 1))) throw new Error('Unsupported database version');
     const commentTables = ['comment_threads', 'comment_messages', 'comment_receipts', 'comment_revisions', 'comment_import_staging'];
-    const expectedTables = [...tables, ...(databaseVersion >= 10 ? ['document_receipts'] : []), ...(databaseVersion >= 11 ? ['document_action_properties'] : []), ...(databaseVersion >= 12 ? commentTables : [])];
+    const timerTables = ['board_timers', 'board_timer_receipts'];
+    const expectedTables = [...tables, ...(databaseVersion >= 10 ? ['document_receipts'] : []), ...(databaseVersion >= 11 ? ['document_action_properties'] : []), ...(databaseVersion >= 12 ? commentTables : []), ...(databaseVersion >= 13 ? timerTables : [])];
     if (JSON.stringify(schema) !== JSON.stringify([...expectedTables].sort())) throw new Error('Unsupported schema');
+    if (databaseVersion >= 13) {
+      for (const definition of timerSchemaV13.split(';').filter(sql => sql.trim())) {
+        const name = /CREATE TABLE (\w+)/.exec(definition)![1]!;
+        const stored = database.prepare("SELECT sql FROM sqlite_schema WHERE type='table' AND name=?").get(name) as { sql: string } | undefined;
+        if (!stored || normalizedSql(stored.sql) !== normalizedSql(definition)) throw new Error('Unsupported timer schema');
+      }
+      for (const row of database.prepare('SELECT * FROM board_timers').iterate() as Iterable<{ board_id: string; timer_id: string; revision: number; state: string; original_duration_ms: number; remaining_ms: number; ends_at: number | null; updated_at: number }>) {
+        if (![row.board_id, row.timer_id].every(value => bounded(value, 256)) || !Number.isSafeInteger(row.revision) || row.revision < 1 ||
+          !Number.isSafeInteger(row.original_duration_ms) || row.original_duration_ms < 1000 || row.original_duration_ms > 86400000 ||
+          !Number.isSafeInteger(row.remaining_ms) || row.remaining_ms < 0 || row.remaining_ms > 86400000 ||
+          !Number.isSafeInteger(row.updated_at) || row.updated_at < 0 ||
+          (row.state === 'running' ? !Number.isSafeInteger(row.ends_at) || row.ends_at! <= row.updated_at || row.ends_at! - row.updated_at > 86400000 : row.ends_at !== null) ||
+          !['running', 'paused', 'stopped', 'expired'].includes(row.state) || (['stopped', 'expired'].includes(row.state) && row.remaining_ms !== 0)) throw new Error('Invalid timer');
+      }
+      for (const row of database.prepare('SELECT * FROM board_timer_receipts').iterate() as Iterable<{ board_id: string; account_id: string; tab_id: string; operation_id: string; epoch: string; digest: string; result_json: string }>) {
+        const result = json(row.result_json);
+        const timer = database.prepare('SELECT revision FROM board_timers WHERE board_id=?').get(row.board_id) as { revision: number } | undefined;
+        if (![row.board_id, row.account_id, row.tab_id, row.operation_id, row.epoch].every(value => bounded(value, 256)) || !/^[a-f0-9]{64}$/.test(row.digest) ||
+          !timer || result?.acknowledged !== true || result.operationId !== row.operation_id || result.epoch !== row.epoch ||
+          !Number.isSafeInteger(result.revision) || result.revision < 1 || result.revision > timer.revision || !bounded(result.timer?.id, 256) ||
+          !Number.isSafeInteger(result.serverNow) || result.serverNow < 0 || !['running', 'paused', 'stopped', 'expired'].includes(result.timer.state) ||
+          !Number.isSafeInteger(result.timer.originalDurationMs) || result.timer.originalDurationMs < 1000 || result.timer.originalDurationMs > 86400000 ||
+          !Number.isSafeInteger(result.timer.remainingMs) || result.timer.remainingMs < 0 || result.timer.remainingMs > 86400000) throw new Error('Invalid timer receipt');
+      }
+    }
     if (databaseVersion >= 12) {
       for (const definition of commentSchemaV12.split(';').filter(sql => sql.trim())) {
         const name = /CREATE TABLE (\w+)/.exec(definition)![1]!;
@@ -201,7 +243,7 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
     }
     const count = (table: string) => (database!.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
     if (count('board_documents') !== documents) throw new Error('Unbound document');
-    return { databaseVersion, epoch, counts: { boards: count('boards'), documents, images: count('board_blobs'), grants: count('board_grants'), pendingGrants: count('pending_grants'), members: count('members'), receipts: count('operations'), stagedImports: count('import_staging'), stagedImages: count('import_staging_blobs'), thumbnails: count('board_thumbnails'), ...(databaseVersion >= 10 ? { documentReceipts: count('document_receipts') } : {}), ...(databaseVersion >= 11 ? { historyProperties: count('document_action_properties') } : {}), ...(databaseVersion >= 12 ? Object.fromEntries(commentTables.map(table => [table, count(table)])) : {}) } };
+    return { databaseVersion, epoch, counts: { boards: count('boards'), documents, images: count('board_blobs'), grants: count('board_grants'), pendingGrants: count('pending_grants'), members: count('members'), receipts: count('operations'), stagedImports: count('import_staging'), stagedImages: count('import_staging_blobs'), thumbnails: count('board_thumbnails'), ...(databaseVersion >= 10 ? { documentReceipts: count('document_receipts') } : {}), ...(databaseVersion >= 11 ? { historyProperties: count('document_action_properties') } : {}), ...(databaseVersion >= 12 ? Object.fromEntries(commentTables.map(table => [table, count(table)])) : {}), ...(databaseVersion >= 13 ? Object.fromEntries(timerTables.map(table => [table, count(table)])) : {}) } };
   } catch { throw new Error('Backup database validation failed'); }
   finally { database?.close(); }
 }

@@ -106,6 +106,9 @@ describe('@03-08-01 board action transactions', () => {
 
   it.each(['editor', 'legacy-owner'] as const)('%s duplicate publishes complete fresh documents and images; source changes and revocation block atomically', async mode => {
     const board = await create(); grant(board.summary.id, 'editor');
+    const timer = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/timer/actions`, headers: headers(),
+      payload: { operationId: randomUUID(), tabId: 'synthetic-copy-timer', epoch: readRecoveryEpoch(database), expectedRevision: 0, action: 'start', durationMs: 300000 } });
+    expect(timer.statusCode).toBe(200);
     if (mode === 'legacy-owner') {
       database.prepare('UPDATE boards SET owner_id=? WHERE id=?').run(actors.editor!.accountId, board.summary.id);
       database.prepare("UPDATE members SET system_role='viewer' WHERE id=?").run(actors.editor!.accountId);
@@ -144,6 +147,9 @@ describe('@03-08-01 board action transactions', () => {
     expect(database.prepare('SELECT id FROM boards').all()).toEqual([{ id: board.summary.id }]); expect(database.prepare('SELECT * FROM board_documents WHERE board_id=?').all(board.summary.id)).toEqual(before);
     barrier = async () => {}; grant(board.summary.id, 'editor'); if (mode === 'legacy-owner') database.prepare('UPDATE boards SET owner_id=? WHERE id=?').run(actors.editor!.accountId, board.summary.id); const completed = await commit(); expect(completed.statusCode).toBe(200); expect((await commit()).json()).toEqual(completed.json());
     expect(completed.json().summary).toMatchObject({ role: 'owner', access: 'private', accountId: actors.editor!.accountId }); expect(database.prepare('SELECT * FROM board_grants WHERE board_id=?').all(d.summary.id)).toEqual([]);
+    expect((await app.inject({ url: `/api/boards/${d.summary.id}/timer`, headers: headers('editor') })).json()).toMatchObject({ revision: 0, timer: null });
+    expect(database.prepare('SELECT * FROM board_timer_receipts WHERE board_id=?').all(d.summary.id)).toEqual([]);
+    expect((await app.inject({ url: `/api/boards/${board.summary.id}/timer`, headers: headers('editor') })).json().timer.id).toBe(timer.json().timer.id);
     expect((database.prepare('SELECT bytes FROM board_blobs WHERE board_id=?').get(d.summary.id) as { bytes: Buffer }).bytes).toEqual(image);
     expect(database.prepare('SELECT * FROM board_documents WHERE board_id=?').all(board.summary.id)).toEqual(before);
     root.destroy(); content.destroy(); source.destroy();

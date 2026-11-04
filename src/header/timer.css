@@ -1,0 +1,9 @@
+.shared-timer { position: relative; color: var(--dali-ink, #171126); }
+.shared-timer__trigger { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.shared-timer__trigger:hover, .shared-timer__trigger[aria-expanded=true] { background: var(--dali-primary-soft, #eee8ff); color: #6840e8; }
+.shared-timer__trigger:focus-visible { outline: 2px solid #6840e8; outline-offset: 2px; }
+.shared-timer__trigger > span:first-of-type { min-width: 5ch; }
+.shared-timer__popover { position: absolute; z-index: 50; right: 0; top: calc(100% + 8px); width: min(320px, calc(100vw - 32px)); box-sizing: border-box; padding: 16px; border: 1px solid #e3ddef; border-radius: 12px; background: white; box-shadow: 0 8px 24px #17112620; font-size: 14px; }
+.shared-timer__popover p { margin: 16px 0; }
+.shared-timer__time { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) { .shared-timer__trigger { min-height: 44px; min-width: 44px; } }

@@ -15,11 +15,15 @@ export type RestoreOptions = {
 export type RestoreReport = { schemaVersion: 1; backupId: string; manifestDigest: string; recoveryPointAt: number; restoredAt: number; epoch: string; previousEpoch: string; counts: Record<string, number>; integrity: 'verified'; sessionsInvalidated: true; ingress: 'closed' };
 /** Old backups have no comment tables. Normalize reports only after validating that exact legacy schema. */
 function restoreCounts(counts: Record<string, number>, databaseVersion: number): Record<string, number> {
-  if (![8, 9, 10, 11, 12].includes(databaseVersion)) throw new Error('Unsupported restore counts');
+  if (![8, 9, 10, 11, 12, 13].includes(databaseVersion)) throw new Error('Unsupported restore counts');
   const normalized = { ...counts };
   for (const name of ['comment_threads', 'comment_messages', 'comment_receipts', 'comment_revisions', 'comment_import_staging']) {
     if (databaseVersion < 12 && normalized[name] === undefined) normalized[name] = 0;
     if (!Number.isSafeInteger(normalized[name]) || normalized[name]! < 0 || (databaseVersion < 12 && normalized[name] !== 0)) throw new Error('Invalid comment count');
+  }
+  for (const name of ['board_timers', 'board_timer_receipts']) {
+    if (databaseVersion < 13 && normalized[name] === undefined) normalized[name] = 0;
+    if (!Number.isSafeInteger(normalized[name]) || normalized[name]! < 0 || (databaseVersion < 13 && normalized[name] !== 0)) throw new Error('Invalid timer count');
   }
   return normalized;
 }

@@ -65,6 +65,22 @@ async function selected(now?: () => number) {
   return { backup, destination: target, sourceDatabase, expectedManifestDigest: await backupDigest(join(backup, 'manifest.json')),
     maintenanceConfirmed: true, fencing: { method: 'writer-stopped' as const, evidence: 'Synthetic writer closed and awaited' } };
 }
+it('@08-01 selected restore preserves the timer deadline and fences old actions', async () => {
+  const action = { operationId: randomUUID(), tabId: 'synthetic-timer', epoch: board.recoveryEpoch, expectedRevision: 0, action: 'start', durationMs: 300000 };
+  const started = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/timer/actions`, headers: headers(), payload: action });
+  expect(started.statusCode).toBe(200);
+  const snapshot = started.json();
+  const input = await selected();
+  const report = await restoreBackup(input);
+  expect(report.counts).toMatchObject({ board_timers: 1, board_timer_receipts: 1 });
+  database = openDatabase(join(input.destination, 'database.sqlite'));
+  app = await buildApp({ database, config, storagePolicy: { kind: 'fixture' }, now: () => snapshot.serverNow + 60000 });
+  actors.owner = await signIn(app, 'owner');
+  const current = await app.inject({ url: `/api/boards/${board.summary.id}/timer`, headers: headers() });
+  expect(current.json()).toMatchObject({ revision: 1, epoch: report.epoch, timer: { id: snapshot.timer.id, remainingMs: 240000, endsAt: snapshot.timer.endsAt } });
+  const stale = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/timer/actions`, headers: headers(), payload: action });
+  expect(stale.statusCode).toBe(409);
+});
 it('@04-12-01 selected restore preserves content and access while invalidating sessions and rotating epoch', async () => {
   const input = await selected(); const oldBytes = await readFile(input.sourceDatabase);
   await expect(restoreBackup(input)).resolves.toMatchObject({ integrity: 'verified', sessionsInvalidated: true, ingress: 'closed' });
@@ -124,8 +140,9 @@ it('@04-12-01 future-dated selected backup cannot publish an unverifiable restor
   expect(await readdir(input.destination)).toEqual([]);
 });
 
-for (const version of [8, 9, 10, 11]) it(`@07-02-02 restores version ${version} with zero comment aggregates and upgrades on startup`, async () => {
-  database.exec('DROP TABLE comment_import_staging; DROP TABLE comment_receipts; DROP TABLE comment_messages; DROP TABLE comment_threads; DROP TABLE comment_revisions; DELETE FROM schema_migrations WHERE version=12');
+for (const version of [8, 9, 10, 11, 12]) it(`@07-02-02 restores version ${version} with zero comment aggregates and upgrades on startup`, async () => {
+  database.exec('DROP TABLE board_timer_receipts; DROP TABLE board_timers; DELETE FROM schema_migrations WHERE version=13');
+  if (version < 12) database.exec('DROP TABLE comment_import_staging; DROP TABLE comment_receipts; DROP TABLE comment_messages; DROP TABLE comment_threads; DROP TABLE comment_revisions; DELETE FROM schema_migrations WHERE version=12');
   if (version < 11) database.exec('DROP TABLE document_action_properties; DELETE FROM schema_migrations WHERE version=11');
   if (version < 10) database.exec('DROP TABLE document_receipts; ALTER TABLE boards DROP COLUMN live_enabled; DELETE FROM schema_migrations WHERE version=10');
   if (version === 8) database.exec('ALTER TABLE recovery_state DROP COLUMN backup_point; ALTER TABLE recovery_state DROP COLUMN backup_completed; ALTER TABLE recovery_state DROP COLUMN backup_checked; DELETE FROM schema_migrations WHERE version=9');
@@ -136,7 +153,7 @@ for (const version of [8, 9, 10, 11]) it(`@07-02-02 restores version ${version} 
   expect(await verifyRestore(input.destination)).toEqual(report);
   database = openDatabase(join(input.destination, 'database.sqlite'));
   app = await buildApp({ database, config, storagePolicy: { kind: 'fixture' } });
-  expect(database.prepare('SELECT max(version) AS n FROM schema_migrations').get()).toEqual({ n: 12 });
+  expect(database.prepare('SELECT max(version) AS n FROM schema_migrations').get()).toEqual({ n: 13 });
   expect(database.prepare('SELECT * FROM board_documents ORDER BY doc_id').all()).toEqual(documents);
   expect(database.prepare('SELECT count(*) AS n FROM comment_messages').get()).toEqual({ n: 0 });
   actors.owner = await signIn(app, 'owner');

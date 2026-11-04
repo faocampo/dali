@@ -1,4 +1,5 @@
 import { LiveConnectionStatus, Participants } from './Participants';
+import { TimerControls } from './TimerControls';
 /**
  * The app header: local board access, save state, and shared export dialog.
  */
@@ -133,6 +134,7 @@ export function Header({
       </div>
 
       <nav className="djai-header-actions">
+        {board && <TimerControls board={board} />}
         {board?.summary.role === 'owner' && <button className="djai-ghost" onClick={event => { event.currentTarget.focus(); setSharing(true); }}>Share board</button>}
         {board && <Participants boardId={board.summary.id} loading={!!board.liveEnabled && scope?.phase === 'active'} />}
         {member && <AccountMenu member={member} signOut={signOut} role={board?.summary.role} boardId={board?.summary.id} />}
