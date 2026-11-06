@@ -69,8 +69,8 @@ export function CommentMarkers({ host, runtime, onOpen }: { host: EditorHost; ru
     const gfx = host.std.get(GfxControllerIdentifier); let frame = 0;
     const sync = () => {
       frame = 0;
-      if (!overlay.current || !readable || !visible || !accessScopeCurrent(runtime.scope)) { setPositions([]); return; }
-      const shell = host.parentElement!.getBoundingClientRect(); const origin = overlay.current.getBoundingClientRect();
+      if (!host.isConnected || !host.parentElement || !overlay.current || !readable || !visible || !accessScopeCurrent(runtime.scope)) { setPositions([]); return; }
+      const shell = host.parentElement.getBoundingClientRect(); const origin = overlay.current.getBoundingClientRect();
       const selected = new Set(gfx.selection.selectedElements.map(model => model.id));
       setPositions(listVisibleCommentAnchors(gfx, { ...runtime.scope, docId: runtime.descriptor.contentDocId }, threads.map(thread => thread.entityId)).map(anchor => {
         const [x, y] = gfx.viewport.toViewCoord(anchor.bound.x + anchor.bound.w, anchor.bound.y);

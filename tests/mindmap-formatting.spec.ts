@@ -41,11 +41,11 @@ async function state(page: Page) {
   });
 }
 async function format(page: Page) {
-  await expect(page.getByRole('spinbutton', { name: 'Font size', exact: true })).toBeVisible({ timeout: 2000 });
-  await page.getByRole('spinbutton', { name: 'Font size', exact: true }).fill('31');
-  await page.getByRole('spinbutton', { name: 'Font size', exact: true }).press('Tab');
+  await expect(page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByRole('spinbutton', { name: 'Font size', exact: true })).toBeVisible({ timeout: 2000 });
+  await page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByRole('spinbutton', { name: 'Font size', exact: true }).fill('31');
+  await page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByRole('spinbutton', { name: 'Font size', exact: true }).press('Tab');
   await page.getByRole('combobox', { name: 'Font weight', exact: true }).selectOption('700');
-  await page.getByLabel('Text color', { exact: true }).fill('#234567');
+  await page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByLabel('Text color', { exact: true }).fill('#234567');
 }
 
 test('@02-05-02 selected typography survives four branch presets collapse direction history copy reload', async ({ page }) => {
@@ -122,24 +122,24 @@ test('@02-05-02 absent multi unrelated readonly and locked selections cannot for
     await page.locator('affine-edgeless-root').evaluate((el, elements) => {
       (el as HTMLElement & { gfx: GfxController }).gfx.selection.set({ elements, editing: false });
     }, selection);
-    await expect(page.getByRole('spinbutton', { name: 'Font size' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByRole('spinbutton', { name: 'Font size' })).toHaveCount(0);
   }
   await page.locator('affine-edgeless-root').evaluate((el, id) => {
     const gfx = (el as HTMLElement & { gfx: GfxController }).gfx;
     gfx.surface!.getElementById(id)!.lock(); gfx.selection.set({ elements: [id], editing: false });
   }, ids.a);
   await openMindmapProperties(page);
-  await expect(page.getByRole('spinbutton', { name: 'Font size' })).toBeDisabled();
+  await expect(page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByRole('spinbutton', { name: 'Font size' })).toBeDisabled();
   await page.locator('affine-edgeless-root').evaluate((el, id) => {
     const gfx = (el as HTMLElement & { gfx: GfxController }).gfx;
     gfx.doc.readonly = true; gfx.selection.set({ elements: [id], editing: false });
   }, ids.root);
-  await expect(page.getByRole('spinbutton', { name: 'Font size' })).toBeDisabled();
+  await expect(page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByRole('spinbutton', { name: 'Font size' })).toBeDisabled();
 });
 
 test('@02-05-02 external color-field composition cannot consume a topic Enter', async ({ page }) => {
   await seed(page);
-  const color = page.getByLabel('Text color', { exact: true });
+  const color = page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByLabel('Text color', { exact: true });
   await color.dispatchEvent('compositionstart'); await color.dispatchEvent('compositionend');
   await page.getByRole('button', { name: 'Add child', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('New topic');

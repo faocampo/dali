@@ -39,22 +39,28 @@ function typographyActions(kind: 'shape' | 'text'): ToolbarGenericAction[] {
       const selected = models(ctx);
       if (JSON.stringify(selected.map(model => model.id).sort()) !== JSON.stringify(ids)) throw new Error('Selection changed. Apply the format again.');
       ctx.store.captureSync();
-      ctx.store.transact(() => selected.filter(model => !model.isLocked()).forEach(model => ctx.std.get(EdgelessCRUDIdentifier).updateElement(model.id, props)));
+      ctx.store.transact(() => {
+        selected.filter(model => !model.isLocked()).forEach(model => ctx.std.get(EdgelessCRUDIdentifier).updateElement(model.id, props));
+        const maps = new Set(selected.map(model => model.group).filter(group => group instanceof MindmapElementModel));
+        maps.forEach(map => map.layout());
+      });
       ctx.store.captureSync();
     }).catch(() => { /* The reservation helper presents unavailable editing access. */ });
   };
   const prefix = kind === 'shape' ? 'g.text-' : '';
   const actions: ToolbarGenericAction[] = kind === 'shape' ? createTextActions(ShapeElementModel, 'shape', (ctx, model, props) => {
     if (!ctx.store.readonly && !model.isLocked()) ctx.std.get(EdgelessCRUDIdentifier).updateElement(model.id, props);
-  }).map(action => ({ ...action, id: prefix + action.id, when: ctx => models(ctx).every(model => !!model.text && !(model.group instanceof MindmapElementModel)) })) : [];
+  }).map(action => ({ ...action, id: prefix + action.id, when: ctx => models(ctx).length > 0 && models(ctx).every(model => !!model.text) })) : [];
   return [...actions, {
     id: prefix + 'a.font',
+    when: ctx => kind === 'text' || (models(ctx).length > 0 && models(ctx).every(model => !!model.text)),
     content: ctx => html`<select style=${controlStyle} class="dali-format-select" aria-label="Font" @pointerdown=${stop} @mousedown=${stop} @click=${stop} @input=${stop} @keydown=${stop}
       @change=${(event: Event) => { const fontFamily = (event.target as HTMLSelectElement).value as FontFamily; const model = models(ctx)[0]; const faces = canvasFonts.filter(face => face.font === fontFamily); const match = faces.find(face => face.weight === model?.fontWeight && face.style === model?.fontStyle) ?? faces.find(face => face.weight === FontWeight.Regular && face.style === FontStyle.Normal); if (match) apply(ctx, { fontFamily, fontWeight: match.weight, fontStyle: match.style }); }}>
       ${FontFamilyList.filter(([value]) => canvasFontFamilies.includes(value) || models(ctx)[0]?.fontFamily === value).map(([value, name]) => html`<option value=${value} ?selected=${models(ctx)[0]?.fontFamily === value}>${name}</option>`)}
     </select>`,
   }, {
     id: prefix + 'c.font-style',
+    when: ctx => kind === 'text' || (models(ctx).length > 0 && models(ctx).every(model => !!model.text)),
     content: ctx => {
       const model = models(ctx)[0];
       const faces = canvasFonts.filter(face => face.font === (model?.fontFamily ?? FontFamily.Inter));
@@ -66,6 +72,7 @@ function typographyActions(kind: 'shape' | 'text'): ToolbarGenericAction[] {
     },
   }, {
     id: prefix + 'd.font-size',
+    when: ctx => kind === 'text' || (models(ctx).length > 0 && models(ctx).every(model => !!model.text)),
     content: ctx => html`<input style=${controlStyle + ";width:64px"} class="dali-font-size" aria-label="Font size" type="number" min="1" max="400" step="1" .value=${String(models(ctx)[0]?.fontSize ?? 16)}
       @pointerdown=${stop} @mousedown=${stop} @click=${stop} @input=${stop} @keydown=${(event: KeyboardEvent) => { stop(event); if (event.key === 'Enter') (event.target as HTMLInputElement).blur(); }}
       @change=${(event: Event) => { const input = event.target as HTMLInputElement; const value = Number(input.value); if (Number.isFinite(value) && value >= 1 && value <= 400) apply(ctx, { fontSize: value }); else input.value = String(models(ctx)[0]?.fontSize ?? 16); }} />`,

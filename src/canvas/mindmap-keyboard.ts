@@ -8,10 +8,27 @@ export function installMindmapShortcuts(host: EditorHost, onError: (error: unkno
   installations.get(host)?.();
   const doc = host.ownerDocument;
   const store = host.store;
+  type NativeCompletion = HTMLElement & { current?: { id: string }; _getMindmapButtons(): { buttons: [unknown, 'child' | 'sibling', unknown][] } | undefined };
+  const admitCompletion = (event: PointerEvent) => {
+    const path = event.composedPath();
+    if (event.button !== 0 || !path.includes(host)) return;
+    const wrapper = path.find(node => node instanceof Element && node.matches('.edgeless-auto-complete-arrow-wrapper.mindmap')) as Element | undefined;
+    const widget = path.find(node => node instanceof HTMLElement && typeof (node as Partial<NativeCompletion>)._getMindmapButtons === 'function') as NativeCompletion | undefined;
+    if (!wrapper?.parentElement || !widget) return;
+    const index = [...wrapper.parentElement.querySelectorAll('.edgeless-auto-complete-arrow-wrapper.mindmap')].indexOf(wrapper);
+    const target = widget._getMindmapButtons()?.buttons[index]?.[1];
+    if (!target) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    const selected = selectedMindmapTopic(host);
+    if (!host.isConnected || host.store !== store || store.readonly || !selected || selected.shape.id !== widget.current?.id) return;
+    void runMindmapCommand(host, target === 'sibling' ? addMindmapSibling : addMindmapChild, true).catch(onError);
+  };
+  // Own the button before generic canvas gesture admission can replay it.
+  doc.addEventListener('pointerdown', admitCompletion, true);
   const previousTabIndex = host.getAttribute('tabindex');
   host.tabIndex = -1;
   const focusCanvas = (event: PointerEvent) => {
-    const interactive = event.composedPath().some(target => target instanceof HTMLElement && (target.isContentEditable || target.matches('input,textarea,select,button,[role="button"],[role="textbox"],editor-menu-button')));
+    const interactive = event.composedPath().some(target => target instanceof HTMLElement && (target.isContentEditable || target.matches('input,textarea,select,button,[role="button"],[role="textbox"],editor-menu-button,.edgeless-auto-complete-arrow-wrapper.mindmap')));
     if (!interactive) host.focus({ preventScroll: true });
   };
   host.addEventListener('pointerdown', focusCanvas, true);
@@ -91,6 +108,7 @@ export function installMindmapShortcuts(host: EditorHost, onError: (error: unkno
   doc.defaultView?.addEventListener('blur', reset);
   const dispose = () => {
     host.removeEventListener('pointerdown', focusCanvas, true);
+    doc.removeEventListener('pointerdown', admitCompletion, true);
     if (previousTabIndex === null) host.removeAttribute('tabindex'); else host.setAttribute('tabindex', previousTabIndex);
     doc.removeEventListener('keydown', key, true); doc.removeEventListener('keyup', up, true);
     doc.removeEventListener('compositionstart', start, true); doc.removeEventListener('compositionend', end, true);

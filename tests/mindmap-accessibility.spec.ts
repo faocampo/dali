@@ -71,7 +71,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
       expect(Number(box!.width.toFixed(3))).toBeGreaterThanOrEqual(44 * scale);
       expect(Number(box!.height.toFixed(3))).toBeGreaterThanOrEqual(44 * scale);
     }
-    const size = page.getByRole('spinbutton', { name: 'Font size', exact: true });
+    const size = page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByRole('spinbutton', { name: 'Font size', exact: true });
     await size.focus(); await expect(size).toBeFocused();
     await page.keyboard.press('Tab'); await expect(page.getByRole('combobox', { name: 'Font weight' })).toBeFocused();
     await page.keyboard.press('Shift+Tab'); await expect(size).toBeFocused();
@@ -117,7 +117,7 @@ test('@02-05-03 empty loading populated partial and long-text states retain usab
   await page.keyboard.press('Enter');
   await openMindmapProperties(page);
   await expect(page.getByText('Topic: Empty topic', { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('spinbutton', { name: 'Font size' })).toBeEnabled();
+  await expect(page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByRole('spinbutton', { name: 'Font size' })).toBeEnabled();
   await page.getByRole('button', { name: 'Add child', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('New topic');
   await page.keyboard.type('A long accessible topic '.repeat(12)); await page.keyboard.press('Enter');

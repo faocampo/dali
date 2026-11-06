@@ -23,8 +23,8 @@ test('@02-uat-properties Properties opens only from the context menu and stays c
   const box = (await panel.boundingBox())!;
   expect(box.y).toBeLessThan(100);
   expect(box.x + box.width).toBeGreaterThan(page.viewportSize()!.width - 24);
-  await page.getByRole('spinbutton', { name: 'Font size', exact: true }).fill('28');
-  await page.getByRole('spinbutton', { name: 'Font size', exact: true }).press('Tab');
+  await page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByRole('spinbutton', { name: 'Font size', exact: true }).fill('28');
+  await page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByRole('spinbutton', { name: 'Font size', exact: true }).press('Tab');
   await expect.poll(() => page.locator('affine-edgeless-root').evaluate(el => {
     const gfx = (el as HTMLElement & { gfx: GfxController }).gfx;
     return (gfx.selection.selectedElements[0] as unknown as { fontSize: number }).fontSize;
@@ -121,9 +121,12 @@ test('@02-uat-properties context menu owns Escape and keyboard navigation', asyn
   await expect(trigger).toBeFocused();
   await trigger.press('Shift+F10');
   const menu = page.getByRole('menu', { name: 'Object actions', exact: true });
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem', { name: 'Properties', exact: true })).toBeFocused();
   await page.keyboard.press('End'); await expect(menu.getByRole('menuitem').last()).toBeFocused();
-  await page.keyboard.press('Home'); await expect(menu.getByRole('menuitem', { name: 'Properties', exact: true })).toBeFocused();
+  await page.keyboard.press('Home'); await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('ArrowDown'); await expect(menu.getByRole('menuitem', { name: 'Properties', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowDown'); await expect(menu.getByRole('menuitem', { name: 'Duplicate', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Close mind-map controls', exact: true })).toBeFocused();

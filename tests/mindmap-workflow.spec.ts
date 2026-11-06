@@ -47,9 +47,9 @@ test('@02-06-03 daily workflow retains formatted collapsed independent maps besi
   await page.keyboard.press('ControlOrMeta+a');await page.keyboard.type('Evidence');await page.keyboard.press('Shift+Enter');await page.keyboard.type('Next line');await page.keyboard.press('Enter');
   await expect(page.locator('edgeless-shape-text-editor')).toHaveCount(0);
   await openMindmapProperties(page);
-  await page.getByLabel('Font size',{exact:true}).fill('31');await page.getByLabel('Font size',{exact:true}).press('Tab');
+  await page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByLabel('Font size',{exact:true}).fill('31');await page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByLabel('Font size',{exact:true}).press('Tab');
   await page.getByRole('combobox',{name:'Font weight',exact:true}).selectOption('700');
-  await page.getByLabel('Text color',{exact:true}).fill('#234567');
+  await page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByLabel('Text color',{exact:true}).fill('#234567');
   const original=(await maps(page))[0]!;const branch=original.nodes.find(n=>n.text==='Research')!;
   await selectLayer(page,branch.id);await page.getByRole('button',{name:'Collapse branch',exact:true}).click();
   await page.getByRole('group',{name:'Mind-map layout',exact:true}).getByRole('button',{name:'Left',exact:true}).click();
@@ -63,7 +63,7 @@ test('@02-06-03 daily workflow retains formatted collapsed independent maps besi
   expect(copy.nodes.every(n=>!source.nodes.some(s=>s.id===n.id))).toBe(true);
   await selectLayer(page,copy.nodes.find(n=>!n.parent)!.id);
   await openMindmapProperties(page);
-  await page.getByLabel('Font size',{exact:true}).fill('40');await page.getByLabel('Font size',{exact:true}).press('Tab');
+  await page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByLabel('Font size',{exact:true}).fill('40');await page.getByRole('region', { name: 'Mind-map topic', exact: true }).getByLabel('Font size',{exact:true}).press('Tab');
   expect((await maps(page)).find(m=>m.id===source.id)).toEqual(source);
   await page.getByRole('button',{name:'Saved, Open save details',exact:true}).waitFor();const saved=await maps(page);
   await page.reload();await expect.poll(()=>maps(page)).toEqual(saved);
