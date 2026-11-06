@@ -65,6 +65,31 @@ async function selected(now?: () => number) {
   return { backup, destination: target, sourceDatabase, expectedManifestDigest: await backupDigest(join(backup, 'manifest.json')),
     maintenanceConfirmed: true, fencing: { method: 'writer-stopped' as const, evidence: 'Synthetic writer closed and awaited' } };
 }
+it('@09-01 restores a durable invitation with a fresh login and epoch', async () => {
+  expect(database.prepare("SELECT name FROM sqlite_schema WHERE name='voting_sessions'").get()).toEqual({ name: 'voting_sessions' });
+  const row = database.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(board.contentDocId) as { update_bytes: Buffer };
+  const doc = new Y.Doc(); Y.applyUpdate(doc, row.update_bytes);
+  const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+  const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>;
+  const shape = new Y.Map<unknown>(); shape.set('id', 'synthetic-vote'); shape.set('type', 'shape'); shape.set('xywh', '[0,0,160,120]'); shape.set('text', new Y.Text('Synthetic vote'));
+  elements.set('synthetic-vote', shape);
+  database.prepare('UPDATE board_documents SET update_bytes=? WHERE doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(doc)), board.contentDocId); doc.destroy();
+  const action = { action: 'start', boardId: board.summary.id, docId: board.contentDocId, epoch: board.recoveryEpoch, tabId: 'synthetic-vote', operationId: randomUUID(), expectedRevision: 0,
+    cardIds: ['synthetic-vote'], participants: [{ accountId: actors.owner!.accountId, allowance: 5 }] };
+  const started = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/voting/actions`, headers: headers(), payload: action });
+  expect(started.statusCode).toBe(200);
+  const prior = (await app.inject({ url: `/api/boards/${board.summary.id}/voting`, headers: headers() })).json();
+  const input = await selected(); const report = await restoreBackup(input);
+  expect(report.counts).toMatchObject({ voting_sessions: 1, voting_participants: 1, voting_receipts: 1 });
+  await expect(verifyRestore(input.destination)).resolves.toMatchObject({ epoch: report.epoch });
+  database = openDatabase(join(input.destination, 'database.sqlite'));
+  app = await buildApp({ database, config, storagePolicy: { kind: 'fixture' } });
+  expect((await app.inject({ url: '/api/session', headers: headers() })).statusCode).toBe(401);
+  actors.owner = await signIn(app, 'owner');
+  expect((await app.inject({ url: `/api/boards/${board.summary.id}/voting`, headers: headers() })).json()).toEqual({ ...prior, epoch: report.epoch });
+  expect((await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/voting/actions`, headers: headers(), payload: action })).statusCode).toBe(409);
+});
+
 it.each(['running', 'paused', 'expired'] as const)('@08-06 selected restore preserves %s timer state and fences old actions', async state => {
   const action = { operationId: randomUUID(), tabId: 'synthetic-timer', epoch: board.recoveryEpoch, expectedRevision: 0, action: 'start', durationMs: 300000 };
   const started = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/timer/actions`, headers: headers(), payload: action });
@@ -144,8 +169,9 @@ it('@04-12-01 future-dated selected backup cannot publish an unverifiable restor
   expect(await readdir(input.destination)).toEqual([]);
 });
 
-for (const version of [8, 9, 10, 11, 12]) it(`@07-02-02 restores version ${version} with zero comment aggregates and upgrades on startup`, async () => {
-  database.exec('DROP TABLE board_timer_receipts; DROP TABLE board_timers; DELETE FROM schema_migrations WHERE version=13');
+for (const version of [8, 9, 10, 11, 12, 13]) it(`@07-02-02 restores version ${version} with zero comment aggregates and upgrades on startup`, async () => {
+  database.exec('DROP TABLE voting_receipts; DROP TABLE voting_results; DROP TABLE voting_ballots; DROP TABLE voting_participants; DROP TABLE voting_cards; DROP TABLE voting_board_state; DROP TABLE voting_sessions; DELETE FROM schema_migrations WHERE version=14');
+  if (version < 13) database.exec('DROP TABLE board_timer_receipts; DROP TABLE board_timers; DELETE FROM schema_migrations WHERE version=13');
   if (version < 12) database.exec('DROP TABLE comment_import_staging; DROP TABLE comment_receipts; DROP TABLE comment_messages; DROP TABLE comment_threads; DROP TABLE comment_revisions; DELETE FROM schema_migrations WHERE version=12');
   if (version < 11) database.exec('DROP TABLE document_action_properties; DELETE FROM schema_migrations WHERE version=11');
   if (version < 10) database.exec('DROP TABLE document_receipts; ALTER TABLE boards DROP COLUMN live_enabled; DELETE FROM schema_migrations WHERE version=10');
@@ -157,7 +183,7 @@ for (const version of [8, 9, 10, 11, 12]) it(`@07-02-02 restores version ${versi
   expect(await verifyRestore(input.destination)).toEqual(report);
   database = openDatabase(join(input.destination, 'database.sqlite'));
   app = await buildApp({ database, config, storagePolicy: { kind: 'fixture' } });
-  expect(database.prepare('SELECT max(version) AS n FROM schema_migrations').get()).toEqual({ n: 13 });
+  expect(database.prepare('SELECT max(version) AS n FROM schema_migrations').get()).toEqual({ n: 14 });
   expect(database.prepare('SELECT * FROM board_documents ORDER BY doc_id').all()).toEqual(documents);
   expect(database.prepare('SELECT count(*) AS n FROM comment_messages').get()).toEqual({ n: 0 });
   actors.owner = await signIn(app, 'owner');

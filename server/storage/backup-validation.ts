@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import * as Y from 'yjs';
 import { validateRecoveredComments } from '../boards/comments.js';
 
-export const BACKUP_DATABASE_VERSION = 13;
+export const BACKUP_DATABASE_VERSION = 14;
 const tables = ['schema_migrations', 'members', 'sessions', 'login_transactions', 'boards', 'board_grants', 'pending_grants', 'board_documents', 'operations', 'board_thumbnails', 'board_blobs', 'import_staging', 'import_staging_blobs', 'recovery_state'];
 // Version 12 is an immutable backup contract, independent of runtime migrations.
 const commentSchemaV12 = `
@@ -54,6 +54,60 @@ const timerSchemaV13 = `
       PRIMARY KEY(board_id,account_id,tab_id,operation_id,epoch)
     );
   `;
+// Frozen backup contract; deliberately independent of runtime migrations.
+const votingSchemaV14 = `
+CREATE TABLE voting_sessions (
+ id TEXT PRIMARY KEY, board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+ doc_id TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('active','ended','canceled')),
+ public_revision INTEGER NOT NULL CHECK(typeof(public_revision)='integer' AND public_revision>0),
+ created_at INTEGER NOT NULL, ended_at INTEGER,
+ UNIQUE(board_id,id), FOREIGN KEY(board_id,doc_id) REFERENCES board_documents(board_id,doc_id),
+ CHECK((state='active' AND ended_at IS NULL) OR (state<>'active' AND ended_at IS NOT NULL))
+);
+CREATE UNIQUE INDEX voting_one_active ON voting_sessions(board_id) WHERE state='active';
+CREATE TABLE voting_board_state (
+ board_id TEXT PRIMARY KEY REFERENCES boards(id) ON DELETE CASCADE, session_id TEXT NOT NULL,
+ public_revision INTEGER NOT NULL CHECK(typeof(public_revision)='integer' AND public_revision>0),
+ FOREIGN KEY(board_id,session_id) REFERENCES voting_sessions(board_id,id) ON DELETE CASCADE
+);
+CREATE TABLE voting_cards (
+ board_id TEXT NOT NULL, session_id TEXT NOT NULL, card_id TEXT NOT NULL, label TEXT NOT NULL,
+ position INTEGER NOT NULL CHECK(typeof(position)='integer' AND position>=0),
+ available INTEGER NOT NULL CHECK(available IN(0,1)),
+ generation INTEGER NOT NULL CHECK(typeof(generation)='integer' AND generation>0),
+ PRIMARY KEY(session_id,card_id), UNIQUE(session_id,position), UNIQUE(board_id,session_id,card_id),
+ FOREIGN KEY(board_id,session_id) REFERENCES voting_sessions(board_id,id) ON DELETE CASCADE
+);
+CREATE TABLE voting_participants (
+ board_id TEXT NOT NULL, session_id TEXT NOT NULL, account_id TEXT NOT NULL REFERENCES members(id),
+ allowance INTEGER NOT NULL CHECK(typeof(allowance)='integer' AND allowance BETWEEN 1 AND 99),
+ joined INTEGER NOT NULL DEFAULT 0 CHECK(joined IN(0,1)),
+ private_revision INTEGER NOT NULL DEFAULT 0 CHECK(typeof(private_revision)='integer' AND private_revision>=0),
+ PRIMARY KEY(session_id,account_id), UNIQUE(board_id,session_id,account_id),
+ FOREIGN KEY(board_id,session_id) REFERENCES voting_sessions(board_id,id) ON DELETE CASCADE
+);
+CREATE TABLE voting_ballots (
+ board_id TEXT NOT NULL, session_id TEXT NOT NULL, card_id TEXT NOT NULL, account_id TEXT NOT NULL,
+ count INTEGER NOT NULL CHECK(typeof(count)='integer' AND count BETWEEN 1 AND 99),
+ generation INTEGER NOT NULL CHECK(typeof(generation)='integer' AND generation>0),
+ PRIMARY KEY(session_id,card_id,account_id),
+ FOREIGN KEY(board_id,session_id,card_id) REFERENCES voting_cards(board_id,session_id,card_id) ON DELETE CASCADE,
+ FOREIGN KEY(board_id,session_id,account_id) REFERENCES voting_participants(board_id,session_id,account_id) ON DELETE CASCADE
+);
+CREATE TABLE voting_results (
+ board_id TEXT NOT NULL, session_id TEXT NOT NULL, card_id TEXT NOT NULL,
+ total INTEGER NOT NULL CHECK(typeof(total)='integer' AND total>=0),
+ PRIMARY KEY(session_id,card_id),
+ FOREIGN KEY(board_id,session_id,card_id) REFERENCES voting_cards(board_id,session_id,card_id) ON DELETE CASCADE
+);
+CREATE TABLE voting_receipts (
+ board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE, account_id TEXT NOT NULL REFERENCES members(id),
+ tab_id TEXT NOT NULL, operation_id TEXT NOT NULL, epoch TEXT NOT NULL, doc_id TEXT NOT NULL,
+ digest TEXT NOT NULL, result_json TEXT NOT NULL,
+ PRIMARY KEY(board_id,account_id,tab_id,operation_id,epoch),
+ FOREIGN KEY(board_id,doc_id) REFERENCES board_documents(board_id,doc_id)
+);
+`;
 const normalizedSql = (sql: string) => sql.replace(/\s+/g, '').replace(/;$/, '').toLowerCase();
 const bounded = (value: unknown, maximum = 4000): value is string => typeof value === 'string' && value.length > 0 && value.length <= maximum;
 function json(value: string): any {
@@ -70,11 +124,40 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
 
     const migrations = (database.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]).map(row => row.version);
     const databaseVersion = migrations.at(-1)!;
-    if (![8, 9, 10, 11, 12, BACKUP_DATABASE_VERSION].includes(databaseVersion) || JSON.stringify(migrations) !== JSON.stringify(Array.from({ length: databaseVersion }, (_, index) => index + 1))) throw new Error('Unsupported database version');
+    if (![8, 9, 10, 11, 12, 13, BACKUP_DATABASE_VERSION].includes(databaseVersion) || JSON.stringify(migrations) !== JSON.stringify(Array.from({ length: databaseVersion }, (_, index) => index + 1))) throw new Error('Unsupported database version');
     const commentTables = ['comment_threads', 'comment_messages', 'comment_receipts', 'comment_revisions', 'comment_import_staging'];
     const timerTables = ['board_timers', 'board_timer_receipts'];
-    const expectedTables = [...tables, ...(databaseVersion >= 10 ? ['document_receipts'] : []), ...(databaseVersion >= 11 ? ['document_action_properties'] : []), ...(databaseVersion >= 12 ? commentTables : []), ...(databaseVersion >= 13 ? timerTables : [])];
+    const votingTables = ["voting_sessions","voting_board_state","voting_cards","voting_participants","voting_ballots","voting_results","voting_receipts"];
+    const expectedTables = [...tables, ...(databaseVersion >= 10 ? ['document_receipts'] : []), ...(databaseVersion >= 11 ? ['document_action_properties'] : []), ...(databaseVersion >= 12 ? commentTables : []), ...(databaseVersion >= 13 ? timerTables : []), ...(databaseVersion >= 14 ? votingTables : [])];
     if (JSON.stringify(schema) !== JSON.stringify([...expectedTables].sort())) throw new Error('Unsupported schema');
+    if (databaseVersion >= 14) {
+      for (const definition of votingSchemaV14.split(';').filter(sql => sql.trim())) {
+        const match = /CREATE (TABLE|UNIQUE INDEX) (\w+)/.exec(definition)!;
+        const stored = database.prepare('SELECT sql FROM sqlite_schema WHERE type=? AND name=?').get(match[1] === 'TABLE' ? 'table' : 'index',match[2]!) as { sql: string } | undefined;
+        if (!stored || normalizedSql(stored.sql) !== normalizedSql(definition)) throw new Error('Unsupported voting schema');
+      }
+      for (const table of votingTables) for (const row of database.prepare(`SELECT * FROM ${table}`).iterate() as Iterable<Record<string, unknown>>) {
+        for (const field of ['board_id','session_id','card_id','account_id','doc_id','tab_id','operation_id','epoch','id']) if (field in row && !bounded(row[field],256)) throw new Error('Invalid voting identity');
+        for (const field of ['public_revision','private_revision','position','generation','allowance','count','total','created_at','ended_at']) if (field in row && row[field] !== null && (!Number.isSafeInteger(row[field]) || (row[field] as number) < 0)) throw new Error('Invalid voting number');
+        if ('label' in row && !bounded(row.label,4000)) throw new Error('Invalid voting label');
+      }
+      const invalid = (sql: string) => !!database!.prepare(sql).get();
+      if (invalid(`SELECT 1 FROM voting_sessions s JOIN boards b ON b.id=s.board_id WHERE s.doc_id<>b.content_doc_id OR (s.ended_at IS NOT NULL AND s.ended_at<s.created_at)`)) throw new Error('Invalid voting document scope');
+      if (invalid(`SELECT 1 FROM voting_board_state b JOIN voting_sessions s ON s.id=b.session_id WHERE b.public_revision<>s.public_revision`)) throw new Error('Invalid voting public revision');
+      if (invalid(`SELECT 1 FROM voting_sessions s LEFT JOIN voting_board_state b ON b.board_id=s.board_id WHERE b.board_id IS NULL OR (s.state='active' AND b.session_id<>s.id) OR s.public_revision>b.public_revision`)) throw new Error('Invalid voting latest session');
+      if (invalid(`SELECT 1 FROM voting_sessions WHERE state='active' GROUP BY board_id HAVING count(*)>1`)) throw new Error('Multiple active votes');
+      if (invalid(`SELECT 1 FROM voting_sessions s WHERE NOT EXISTS(SELECT 1 FROM voting_cards c WHERE c.session_id=s.id) OR NOT EXISTS(SELECT 1 FROM voting_participants p WHERE p.session_id=s.id)`)) throw new Error('Empty voting setup');
+      if (invalid(`SELECT 1 FROM voting_participants p LEFT JOIN voting_ballots b ON b.session_id=p.session_id AND b.account_id=p.account_id GROUP BY p.session_id,p.account_id HAVING coalesce(sum(b.count),0)>p.allowance`)) throw new Error('Overspent voting allowance');
+      if (invalid(`SELECT 1 FROM voting_ballots b JOIN voting_sessions s ON s.id=b.session_id JOIN voting_cards c ON c.session_id=b.session_id AND c.card_id=b.card_id JOIN voting_participants p ON p.session_id=b.session_id AND p.account_id=b.account_id WHERE s.state<>'active' OR c.available<>1 OR b.generation<>c.generation OR p.joined<>1`)) throw new Error('Invalid voting ballot binding');
+      if (invalid(`SELECT 1 FROM voting_results r JOIN voting_sessions s ON s.id=r.session_id WHERE s.state<>'ended'`)) throw new Error('Premature voting result');
+      if (invalid(`SELECT 1 FROM voting_cards c JOIN voting_sessions s ON s.id=c.session_id LEFT JOIN voting_results r ON r.session_id=c.session_id AND r.card_id=c.card_id WHERE s.state='ended' AND r.card_id IS NULL`)) throw new Error('Incomplete voting results');
+      for (const row of database.prepare('SELECT * FROM voting_receipts').iterate() as Iterable<{ board_id: string; doc_id: string; operation_id: string; digest: string; result_json: string }>) {
+        if (!bounded(row.result_json,1024) || !/^[a-f0-9]{64}$/.test(row.digest)) throw new Error('Invalid voting receipt');
+        const result = json(row.result_json);
+        if (!result || Object.keys(result).sort().join(',') !== 'acknowledged,operationId,sessionId' || result.acknowledged !== true || result.operationId !== row.operation_id || !bounded(result.sessionId,256) ||
+          !database.prepare('SELECT 1 FROM voting_sessions WHERE board_id=? AND doc_id=? AND id=?').get(row.board_id,row.doc_id,result.sessionId)) throw new Error('Invalid voting receipt result');
+      }
+    }
     if (databaseVersion >= 13) {
       for (const definition of timerSchemaV13.split(';').filter(sql => sql.trim())) {
         const name = /CREATE TABLE (\w+)/.exec(definition)![1]!;
@@ -243,7 +326,7 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
     }
     const count = (table: string) => (database!.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
     if (count('board_documents') !== documents) throw new Error('Unbound document');
-    return { databaseVersion, epoch, counts: { boards: count('boards'), documents, images: count('board_blobs'), grants: count('board_grants'), pendingGrants: count('pending_grants'), members: count('members'), receipts: count('operations'), stagedImports: count('import_staging'), stagedImages: count('import_staging_blobs'), thumbnails: count('board_thumbnails'), ...(databaseVersion >= 10 ? { documentReceipts: count('document_receipts') } : {}), ...(databaseVersion >= 11 ? { historyProperties: count('document_action_properties') } : {}), ...(databaseVersion >= 12 ? Object.fromEntries(commentTables.map(table => [table, count(table)])) : {}), ...(databaseVersion >= 13 ? Object.fromEntries(timerTables.map(table => [table, count(table)])) : {}) } };
+    return { databaseVersion, epoch, counts: { boards: count('boards'), documents, images: count('board_blobs'), grants: count('board_grants'), pendingGrants: count('pending_grants'), members: count('members'), receipts: count('operations'), stagedImports: count('import_staging'), stagedImages: count('import_staging_blobs'), thumbnails: count('board_thumbnails'), ...(databaseVersion >= 10 ? { documentReceipts: count('document_receipts') } : {}), ...(databaseVersion >= 11 ? { historyProperties: count('document_action_properties') } : {}), ...(databaseVersion >= 12 ? Object.fromEntries(commentTables.map(table => [table, count(table)])) : {}), ...(databaseVersion >= 13 ? Object.fromEntries(timerTables.map(table => [table, count(table)])) : {}), ...(databaseVersion >= 14 ? Object.fromEntries(votingTables.map(table => [table, count(table)])) : {}) } };
   } catch { throw new Error('Backup database validation failed'); }
   finally { database?.close(); }
 }

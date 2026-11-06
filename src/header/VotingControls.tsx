@@ -1,0 +1,128 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { GfxController } from '@blocksuite/affine/std/gfx';
+import { isPrimitiveModel } from '@blocksuite/affine/std/gfx';
+import { getActiveAccessScope, subscribeAccessScope } from '../canvas/runtime';
+import { canvasModelVisible } from '../canvas/selection-summary';
+import type { BoardDescriptor } from '../boards/BoardLibrary';
+import './timer.css';
+
+type Card = { id: string; label: string; generation: number; available: number };
+export type VotingSnapshot = { epoch: string; revision: number; session: null | { id: string; docId: string; state: string; cards: Card[] }; invitation: null | { allowance: number; joined: boolean } };
+type Participant = { accountId: string; name: string };
+export type VotingView = { snapshot?: VotingSnapshot; participants?: Participant[]; connected: boolean; busy: boolean; uncertain: boolean; message?: string };
+type Options = { boardId: string; docId: string; accountId: string; epoch: string; isCurrent(): boolean; canWrite(): boolean };
+function decode(value: unknown, options: Options): VotingSnapshot {
+  const v = value as VotingSnapshot;
+  if (!v || v.epoch !== options.epoch || !Number.isSafeInteger(v.revision) || v.revision < 0 ||
+    (v.session !== null && (!v.session || typeof v.session.id !== 'string' || v.session.docId !== options.docId || !['active','ended','canceled'].includes(v.session.state) || !Array.isArray(v.session.cards) || v.session.cards.some(c => typeof c.id !== 'string' || typeof c.label !== 'string' || !Number.isSafeInteger(c.generation) || c.generation < 1 || ![0,1].includes(c.available)))) ||
+    (v.invitation !== null && (!v.invitation || !Number.isSafeInteger(v.invitation.allowance) || v.invitation.allowance < 1 || v.invitation.allowance > 99 || typeof v.invitation.joined !== 'boolean'))) throw new Error('Invalid voting response');
+  return v;
+}
+/** Owns exactly one authenticated board/document lifetime; mutations require explicit intent. */
+export function installVoting(options: Options) {
+  let view: VotingView = { connected: false, busy: false, uncertain: false }, disposed = false, serial = 0;
+  const listeners = new Set<() => void>(), lifetime = new AbortController(), tabId = crypto.randomUUID();
+  const current = () => !disposed && options.isCurrent();
+  const emit = (next: Partial<VotingView>) => { if (current()) { view = { ...view, ...next }; listeners.forEach(fn => fn()); } };
+  const path = `/api/boards/${encodeURIComponent(options.boardId)}/voting`;
+  const headers = { 'X-Dali-Account': options.accountId, 'X-Dali-Request': '1', 'X-Dali-Recovery-Epoch': options.epoch, 'Content-Type': 'application/json' };
+  const signal = () => AbortSignal.any([lifetime.signal, AbortSignal.timeout(10000)]);
+  const read = async () => {
+    if (!current() || view.busy) return;
+    const turn = ++serial;
+    try {
+      const response = await fetch(path, { headers, cache: 'no-store', signal: signal() });
+      if ([401,403,404,409].includes(response.status)) { emit({ snapshot: undefined, participants: undefined, connected: false }); return; }
+      if (!response.ok) throw new Error('Voting unavailable');
+      const snapshot = decode(await response.json(),options);
+      let participants: Participant[] | undefined;
+      if (options.canWrite() && !snapshot.session) {
+        const roster = await fetch(path + '/participants', { headers, cache: 'no-store', signal: signal() });
+        if (!roster.ok) throw new Error('Roster unavailable');
+        const value = await roster.json();
+        if (!Array.isArray(value.participants) || value.participants.some((p: Participant) => !p || typeof p.accountId !== 'string' || typeof p.name !== 'string')) throw new Error('Invalid roster');
+        participants = value.participants;
+      }
+      if (turn === serial) emit({ snapshot, participants, connected: navigator.onLine, message: view.uncertain ? view.message : undefined });
+    } catch { if (turn === serial) emit({ connected: false, message: 'Voting could not be loaded. Retry loading to get the latest session.' }); }
+  };
+  const start = async (cardIds: string[], participants: { accountId: string; allowance: number }[]) => {
+    if (!current() || !options.canWrite() || !view.connected || view.busy || view.uncertain || !view.snapshot) return;
+    ++serial; emit({ busy: true, message: undefined });
+    const input = { action: 'start', boardId: options.boardId, docId: options.docId, epoch: options.epoch, tabId, operationId: crypto.randomUUID(), expectedRevision: view.snapshot.revision, cardIds, participants };
+    try {
+      const response = await fetch(path + '/actions', { method: 'POST', headers, body: JSON.stringify(input), signal: signal() });
+      if (!response.ok) {
+        if (response.status >= 400 && response.status < 500) { emit({ connected: false, message: 'Voting changed. Review the latest session before choosing again.' }); return; }
+        throw new Error('Unconfirmed');
+      }
+      const payload = await response.json();
+      if (payload.acknowledged !== true || payload.operationId !== input.operationId) throw new Error('Unconfirmed');
+      emit({ snapshot: decode(payload,options), connected: true, participants: undefined });
+    } catch { emit({ uncertain: true, connected: false, message: 'This action is unconfirmed. Check its status before trying again.' }); }
+    finally { emit({ busy: false }); }
+  };
+  const offline = () => { ++serial; emit({ connected: false, message: 'Connection lost. Voting is paused on this device until connection and access are restored.' }); };
+  window.addEventListener('offline',offline);
+  void read();
+  return { get: () => view, subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; }, read, start,
+    dispose() { disposed = true; ++serial; lifetime.abort(); listeners.clear(); window.removeEventListener('offline',offline); } };
+}
+
+export function VotingControls({ board }: { board: BoardDescriptor }) {
+  const scope = useSyncExternalStore(subscribeAccessScope,getActiveAccessScope);
+  const controller = useRef<ReturnType<typeof installVoting>>();
+  const [view,setView] = useState<VotingView>({ connected: false, busy: false, uncertain: false });
+  const [open,setOpen] = useState(false), [cards,setCards] = useState<{ id: string; label: string }[]>([]);
+  const [invites,setInvites] = useState<Record<string,string>>({});
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    setOpen(false); setInvites({}); setCards([]); setView({ connected: false, busy: false, uncertain: false });
+    if (!scope || scope.phase !== 'active' || scope.boardId !== board.summary.id) return;
+    const matches = () => { const active = getActiveAccessScope(); return active?.phase === 'active' && active.generation === scope.generation && active.accountId === scope.accountId && active.boardId === scope.boardId; };
+    const installed = installVoting({ boardId: board.summary.id, docId: board.contentDocId, epoch: board.recoveryEpoch, accountId: scope.accountId, isCurrent: matches, canWrite: () => matches() && getActiveAccessScope()?.canWrite === true });
+    controller.current = installed;
+    const unsubscribe = installed.subscribe(() => setView(installed.get()));
+    return () => { unsubscribe(); installed.dispose(); controller.current = undefined; };
+  }, [scope?.generation,scope?.phase,scope?.canWrite,scope?.accountId,board.summary.id,board.contentDocId,board.recoveryEpoch]);
+  useEffect(() => {
+    if (!open) return;
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } };
+    document.addEventListener('keydown',escape,true); return () => document.removeEventListener('keydown',escape,true);
+  }, [open]);
+  if (!scope || scope.phase !== 'active' || scope.boardId !== board.summary.id) return null;
+  const show = () => {
+    const root = document.querySelector<HTMLElement & { gfx: GfxController }>('affine-edgeless-root');
+    setCards(root?.gfx.selection.selectedElements.filter(model => isPrimitiveModel(model) && model.type === 'shape' && canvasModelVisible(model)).flatMap(model => {
+      const text = (model as unknown as { text?: { toString(): string } }).text?.toString().trim();
+      return text ? [{ id: model.id, label: text }] : [];
+    }) ?? []);
+    setOpen(value => !value); void controller.current?.read();
+  };
+  const participants = Object.entries(invites).map(([accountId,value]) => ({ accountId, allowance: Number(value) }));
+  const valid = cards.length > 0 && participants.length > 0 && participants.every(p => invites[p.accountId]!.trim() !== '' && Number.isSafeInteger(p.allowance) && p.allowance >= 1 && p.allowance <= 99);
+  const bounds = trigger.current?.getBoundingClientRect();
+  return <div className="shared-timer" onPointerDown={event => event.stopPropagation()}>
+    <button ref={trigger} className="shared-timer__trigger" aria-label="Voting" title="Voting" aria-expanded={open} onClick={show}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m8 7 3 3 5-5M7 13H4v7h16v-7h-3M8 2h10v12H8z" /></svg>
+    </button>
+    {open && <section aria-label="Voting controls" className="shared-timer__popover" style={{ width: 'min(360px, calc(100vw - 32px))', left: Math.max(16,Math.min((bounds?.right ?? 376)-360,window.innerWidth-376)), top: (bounds?.bottom ?? 56)+8, maxHeight: 'calc(100dvh - 96px)' }}>
+      <div className="shared-timer__heading"><strong>Voting</strong><button aria-label="Close voting controls" onClick={() => { setOpen(false); trigger.current?.focus(); }}>×</button></div>
+      {view.message && <p role="status">{view.message}</p>}
+      {!view.connected && !view.busy && <button onClick={() => void controller.current?.read()}>Retry loading</button>}
+      {!view.snapshot ? <p>Loading voting…</p> : view.snapshot.session ? <>
+        <ul>{view.snapshot.session.cards.map(card => <li key={card.id}>{card.label}</li>)}</ul>
+        {view.snapshot.invitation && scope.canWrite ? <p>Join to use your {view.snapshot.invitation.allowance} votes. You can change your votes until voting ends.</p> : <><h3>You are observing this vote</h3><p>{scope.canWrite ? 'Invitations are fixed for this session. You can see the results when voting ends.' : 'You can view the selected cards and final results. Voting requires an invited Owner or Editor.'}</p></>}
+      </> : !scope.canWrite ? <p>An Owner or Editor can start a voting session.</p> : <>
+        {cards.length ? <><p>{cards.length} {cards.length === 1 ? 'card' : 'cards'} selected</p><ul>{cards.map(card => <li key={card.id}>{card.label}</li>)}</ul></> : <><h3>Select cards to vote on</h3><p>Select sticky notes, shapes with text, or mind-map topics on the canvas, then add them here.</p></>}
+        {view.participants?.map(person => <div key={person.accountId} style={{ marginBlock: 16 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44 }}><input type="checkbox" checked={person.accountId in invites} disabled={view.busy || view.uncertain} aria-label={`Invite ${person.name}`} onChange={event => setInvites(prior => { const next = { ...prior }; if (event.target.checked) next[person.accountId] = '5'; else delete next[person.accountId]; return next; })} />{person.name}</label>
+          {person.accountId in invites && <label className="shared-timer__minutes">Votes for {person.name}<input type="number" min="1" max="99" step="1" value={invites[person.accountId]} disabled={view.busy || view.uncertain} onChange={event => setInvites(prior => ({ ...prior, [person.accountId]: event.target.value }))} /></label>}
+        </div>)}
+        {participants.some(p => !Number.isSafeInteger(p.allowance) || p.allowance < 1 || p.allowance > 99) && <p>Enter a whole number from 1 to 99.</p>}
+        <p>Each participant sees only their own votes. Everyone sees totals after voting ends.</p>
+        <button className="djai-primary" disabled={!valid || !view.connected || view.busy || view.uncertain} onClick={() => void controller.current?.start(cards.map(card => card.id),participants)}>{view.busy ? 'Starting voting…' : 'Start voting'}</button>
+      </>}
+    </section>}
+  </div>;
+}

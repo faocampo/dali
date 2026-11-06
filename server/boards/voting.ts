@@ -1,0 +1,155 @@
+import { createHash, randomUUID } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import * as Y from 'yjs';
+import type { AuthConfig } from '../app.js';
+import { currentSession, requireMutation } from '../auth/session-store.js';
+import { runMigrations, type AccountDatabase } from '../storage/database.js';
+import { readRecoveryEpoch, requireRecoveryEpoch } from '../storage/recovery-state.js';
+import { requireBoardCapability } from './routes.js';
+import type { BeforeCommit } from './documents.js';
+
+export const votingSchemaV14 = `
+CREATE TABLE voting_sessions (
+ id TEXT PRIMARY KEY, board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+ doc_id TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('active','ended','canceled')),
+ public_revision INTEGER NOT NULL CHECK(typeof(public_revision)='integer' AND public_revision>0),
+ created_at INTEGER NOT NULL, ended_at INTEGER,
+ UNIQUE(board_id,id), FOREIGN KEY(board_id,doc_id) REFERENCES board_documents(board_id,doc_id),
+ CHECK((state='active' AND ended_at IS NULL) OR (state<>'active' AND ended_at IS NOT NULL))
+);
+CREATE UNIQUE INDEX voting_one_active ON voting_sessions(board_id) WHERE state='active';
+CREATE TABLE voting_board_state (
+ board_id TEXT PRIMARY KEY REFERENCES boards(id) ON DELETE CASCADE, session_id TEXT NOT NULL,
+ public_revision INTEGER NOT NULL CHECK(typeof(public_revision)='integer' AND public_revision>0),
+ FOREIGN KEY(board_id,session_id) REFERENCES voting_sessions(board_id,id) ON DELETE CASCADE
+);
+CREATE TABLE voting_cards (
+ board_id TEXT NOT NULL, session_id TEXT NOT NULL, card_id TEXT NOT NULL, label TEXT NOT NULL,
+ position INTEGER NOT NULL CHECK(typeof(position)='integer' AND position>=0),
+ available INTEGER NOT NULL CHECK(available IN(0,1)),
+ generation INTEGER NOT NULL CHECK(typeof(generation)='integer' AND generation>0),
+ PRIMARY KEY(session_id,card_id), UNIQUE(session_id,position), UNIQUE(board_id,session_id,card_id),
+ FOREIGN KEY(board_id,session_id) REFERENCES voting_sessions(board_id,id) ON DELETE CASCADE
+);
+CREATE TABLE voting_participants (
+ board_id TEXT NOT NULL, session_id TEXT NOT NULL, account_id TEXT NOT NULL REFERENCES members(id),
+ allowance INTEGER NOT NULL CHECK(typeof(allowance)='integer' AND allowance BETWEEN 1 AND 99),
+ joined INTEGER NOT NULL DEFAULT 0 CHECK(joined IN(0,1)),
+ private_revision INTEGER NOT NULL DEFAULT 0 CHECK(typeof(private_revision)='integer' AND private_revision>=0),
+ PRIMARY KEY(session_id,account_id), UNIQUE(board_id,session_id,account_id),
+ FOREIGN KEY(board_id,session_id) REFERENCES voting_sessions(board_id,id) ON DELETE CASCADE
+);
+CREATE TABLE voting_ballots (
+ board_id TEXT NOT NULL, session_id TEXT NOT NULL, card_id TEXT NOT NULL, account_id TEXT NOT NULL,
+ count INTEGER NOT NULL CHECK(typeof(count)='integer' AND count BETWEEN 1 AND 99),
+ generation INTEGER NOT NULL CHECK(typeof(generation)='integer' AND generation>0),
+ PRIMARY KEY(session_id,card_id,account_id),
+ FOREIGN KEY(board_id,session_id,card_id) REFERENCES voting_cards(board_id,session_id,card_id) ON DELETE CASCADE,
+ FOREIGN KEY(board_id,session_id,account_id) REFERENCES voting_participants(board_id,session_id,account_id) ON DELETE CASCADE
+);
+CREATE TABLE voting_results (
+ board_id TEXT NOT NULL, session_id TEXT NOT NULL, card_id TEXT NOT NULL,
+ total INTEGER NOT NULL CHECK(typeof(total)='integer' AND total>=0),
+ PRIMARY KEY(session_id,card_id),
+ FOREIGN KEY(board_id,session_id,card_id) REFERENCES voting_cards(board_id,session_id,card_id) ON DELETE CASCADE
+);
+CREATE TABLE voting_receipts (
+ board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE, account_id TEXT NOT NULL REFERENCES members(id),
+ tab_id TEXT NOT NULL, operation_id TEXT NOT NULL, epoch TEXT NOT NULL, doc_id TEXT NOT NULL,
+ digest TEXT NOT NULL, result_json TEXT NOT NULL,
+ PRIMARY KEY(board_id,account_id,tab_id,operation_id,epoch),
+ FOREIGN KEY(board_id,doc_id) REFERENCES board_documents(board_id,doc_id)
+);
+`;
+export function migrateVoting(database: AccountDatabase) { runMigrations(database, [{ version: 14, sql: votingSchemaV14 }]); }
+type Start = { action: 'start'; boardId: string; docId: string; epoch: string; tabId: string; operationId: string; expectedRevision: number;
+  cardIds: string[]; participants: { accountId: string; allowance: number }[] };
+const id = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 256 && !v.startsWith('$dali:');
+function validStart(value: unknown): value is Start {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const v = value as Start;
+  return Object.keys(v).sort().join(',') === ['action','boardId','docId','epoch','tabId','operationId','expectedRevision','cardIds','participants'].sort().join(',') &&
+    v.action === 'start' && [v.boardId,v.docId,v.epoch,v.tabId,v.operationId].every(id) && Number.isSafeInteger(v.expectedRevision) && v.expectedRevision >= 0 &&
+    Array.isArray(v.cardIds) && v.cardIds.length > 0 && v.cardIds.length <= 1000 && v.cardIds.every(id) && new Set(v.cardIds).size === v.cardIds.length &&
+    Array.isArray(v.participants) && v.participants.length > 0 && v.participants.length <= 1000 && v.participants.every(p => p && Object.keys(p).sort().join(',') === 'accountId,allowance' && id(p.accountId) && Number.isSafeInteger(p.allowance) && p.allowance >= 1 && p.allowance <= 99) && new Set(v.participants.map(p => p.accountId)).size === v.participants.length;
+}
+function writers(database: AccountDatabase, boardId: string) {
+  return database.prepare(`SELECT m.id AS accountId,m.display_name AS name FROM boards b JOIN members m ON
+    m.id=b.owner_id OR (m.system_role='member' AND EXISTS(SELECT 1 FROM board_grants g WHERE g.board_id=b.id AND g.member_id=m.id AND g.role='editor'))
+    WHERE b.id=? ORDER BY m.display_name,m.id`).all(boardId) as { accountId: string; name: string }[];
+}
+function selectedCards(database: AccountDatabase, boardId: string, docId: string, ids: string[]) {
+  const row = database.prepare('SELECT update_bytes FROM board_documents WHERE board_id=? AND doc_id=?').get(boardId,docId) as { update_bytes: Buffer } | undefined;
+  if (!row) return null;
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc,row.update_bytes);
+    const candidates = new Map<string,string>();
+    for (const block of doc.getMap<Y.Map<unknown>>('blocks').values()) {
+      if (!(block instanceof Y.Map) || block.get('sys:flavour') !== 'affine:surface') continue;
+      const box = block.get('prop:elements');
+      const elements = box instanceof Y.Map ? box.get('value') : undefined;
+      if (!(elements instanceof Y.Map)) continue;
+      for (const [key, value] of elements.entries()) {
+        if (!(value instanceof Y.Map) || value.get('type') !== 'shape') continue;
+        const text = value.get('text');
+        const label = text instanceof Y.Text ? text.toString().trim() : '';
+        if (label) candidates.set(key,label.slice(0,4000));
+      }
+    }
+    return ids.every(key => candidates.has(key)) ? ids.map(key => ({ id: key, label: candidates.get(key)! })) : null;
+  } finally { doc.destroy(); }
+}
+export function votingSnapshot(database: AccountDatabase, boardId: string, accountId: string) {
+  const current = database.prepare(`SELECT s.id,s.doc_id,s.state,b.public_revision FROM voting_board_state b JOIN voting_sessions s ON s.id=b.session_id AND s.board_id=b.board_id WHERE b.board_id=?`).get(boardId) as { id: string; doc_id: string; state: string; public_revision: number } | undefined;
+  const own = current?.state === 'active' ? database.prepare('SELECT allowance,joined FROM voting_participants WHERE session_id=? AND account_id=?').get(current.id,accountId) as { allowance: number; joined: number } | undefined : undefined;
+  return { epoch: readRecoveryEpoch(database), revision: current?.public_revision ?? 0,
+    session: current ? { id: current.id, docId: current.doc_id, state: current.state,
+      cards: database.prepare('SELECT card_id AS id,label,generation,available FROM voting_cards WHERE session_id=? ORDER BY position').all(current.id) } : null,
+    invitation: own ? { allowance: own.allowance, joined: own.joined === 1 } : null };
+}
+export function registerVotingRoutes(app: FastifyInstance, config: AuthConfig, database: AccountDatabase, now: () => number, beforeCommit?: BeforeCommit) {
+  migrateVoting(database);
+  app.get<{ Params: { boardId: string } }>('/api/boards/:boardId/voting', async (request,reply) => {
+    reply.header('Cache-Control','no-store');
+    if (!requireBoardCapability(database,request,reply,request.params.boardId,'read',now)) return;
+    return votingSnapshot(database,request.params.boardId,currentSession(database,request,now)!.accountId);
+  });
+  app.get<{ Params: { boardId: string } }>('/api/boards/:boardId/voting/participants', async (request,reply) => {
+    reply.header('Cache-Control','no-store');
+    if (!requireBoardCapability(database,request,reply,request.params.boardId,'write',now)) return;
+    return { participants: writers(database,request.params.boardId) };
+  });
+  app.post<{ Params: { boardId: string } }>('/api/boards/:boardId/voting/actions', async (request,reply) => {
+    reply.header('Cache-Control','no-store');
+    if (!requireMutation(request,reply,config)) return;
+    const boardId = request.params.boardId;
+    if (!requireBoardCapability(database,request,reply,boardId,'write',now)) return;
+    if (!validStart(request.body)) return reply.code(400).send({ code: 'INVALID_VOTING_ACTION' });
+    if (!requireRecoveryEpoch(database,request,reply)) return;
+    const input = request.body, accountId = currentSession(database,request,now)!.accountId;
+    const participants = [...input.participants].sort((a,b) => a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0);
+    const digest = createHash('sha256').update(JSON.stringify([input.action,input.boardId,input.docId,input.epoch,input.tabId,input.operationId,input.expectedRevision,input.cardIds,participants.map(p => [p.accountId,p.allowance])])).digest('hex');
+    await beforeCommit?.();
+    return database.transaction(() => {
+      const board = requireBoardCapability(database,request,reply,boardId,'write',now); if (!board) return;
+      if (input.boardId !== boardId || input.docId !== board.content_doc_id || input.epoch !== readRecoveryEpoch(database) || currentSession(database,request,now)?.accountId !== accountId) return reply.code(409).send({ code: 'VOTING_SCOPE_CHANGED' });
+      const key = [boardId,accountId,input.tabId,input.operationId,input.epoch];
+      const receipt = database.prepare('SELECT digest,result_json FROM voting_receipts WHERE board_id=? AND account_id=? AND tab_id=? AND operation_id=? AND epoch=?').get(...key) as { digest: string; result_json: string } | undefined;
+      if (receipt) return receipt.digest === digest ? { ...JSON.parse(receipt.result_json), ...votingSnapshot(database,boardId,accountId) } : reply.code(409).send({ code: 'VOTING_INTENT_MISMATCH' });
+      const current = votingSnapshot(database,boardId,accountId);
+      if (current.revision !== input.expectedRevision || current.session?.state === 'active') return reply.code(409).send({ code: 'VOTING_VERSION_CONFLICT' });
+      const eligible = new Set(writers(database,boardId).map(p => p.accountId));
+      const cards = selectedCards(database,boardId,input.docId,input.cardIds);
+      if (!cards || participants.some(p => !eligible.has(p.accountId))) return reply.code(409).send({ code: 'VOTING_SETUP_CHANGED' });
+      const sessionId = randomUUID(), revision = current.revision + 1;
+      database.prepare("INSERT INTO voting_sessions(id,board_id,doc_id,state,public_revision,created_at) VALUES(?,?,?,'active',?,?)").run(sessionId,boardId,input.docId,revision,now());
+      database.prepare('INSERT INTO voting_board_state(board_id,session_id,public_revision) VALUES(?,?,?) ON CONFLICT(board_id) DO UPDATE SET session_id=excluded.session_id,public_revision=excluded.public_revision').run(boardId,sessionId,revision);
+      cards.forEach((card,position) => database.prepare('INSERT INTO voting_cards(board_id,session_id,card_id,label,position,available,generation) VALUES(?,?,?,?,?,1,1)').run(boardId,sessionId,card.id,card.label,position));
+      participants.forEach(p => database.prepare('INSERT INTO voting_participants(board_id,session_id,account_id,allowance) VALUES(?,?,?,?)').run(boardId,sessionId,p.accountId,p.allowance));
+      const result = { acknowledged: true, operationId: input.operationId, sessionId };
+      database.prepare('INSERT INTO voting_receipts(board_id,account_id,tab_id,operation_id,epoch,doc_id,digest,result_json) VALUES(?,?,?,?,?,?,?,?)').run(...key,input.docId,digest,JSON.stringify(result));
+      return { ...result, ...votingSnapshot(database,boardId,accountId) };
+    })();
+  });
+}
