@@ -233,6 +233,7 @@ test('@06-05-02 D-13 D-14 presenter permission loss releases followers and does 
     await editor.getByRole('button', { name: 'Start presenting', exact: true }).click(); await expect.poll(() => fullscreen(editor)).toBe(true);
     await viewer.getByRole('button', { name: 'Join', exact: true }).click(); await expect.poll(() => fullscreen(viewer)).toBe(true);
     await setNativeCamera(editor, 500); await expectCameraCenter(viewer, 500);
+    const stopObservingThumbnailRejection = await h.expectThumbnailRevocation(editor);
     h.service.database.prepare("UPDATE board_grants SET role='viewer' WHERE board_id=? AND member_id=?").run(h.boardId, h.accounts.editor);
     await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toHaveCount(0);
     await expect.poll(() => fullscreen(viewer)).toBe(false); await expectCameraCenter(viewer, 500);
@@ -241,6 +242,7 @@ test('@06-05-02 D-13 D-14 presenter permission loss releases followers and does 
     // reload. Observe the completed downgrade before restoring the grant.
     await expect(editor.getByRole('status').filter({ hasText: 'Your access is now read-only.' })).toBeVisible();
     await expect(editor.locator('affine-edgeless-root')).toBeVisible();
+    await stopObservingThumbnailRejection();
     h.service.database.prepare("UPDATE board_grants SET role='editor' WHERE board_id=? AND member_id=?").run(h.boardId, h.accounts.editor);
     await h.open(editor); await expect(viewer.getByRole('button', { name: 'Leave presentation', exact: true })).toHaveCount(0);
     expect(await fullscreen(viewer)).toBe(false);

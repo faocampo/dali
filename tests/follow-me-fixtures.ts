@@ -15,6 +15,7 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
   const accounts = {} as Record<FollowRole, string>;
   const errors: { page: Page; text: string; resourceUrl?: string }[] = [];
   const retiredStartErrors: { page: Page; url: string; after: number }[] = [];
+  const deniedThumbnails: { page: Page; url: string; after: number }[] = [];
   const barriers: { dispose(): Promise<void> }[] = [];
   const close = async () => {
     try {
@@ -24,7 +25,11 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
     const unexpected = errors.filter((error, index) => {
       const allowed = retiredStartErrors.findIndex(item => index >= item.after && error.page === item.page &&
         error.resourceUrl === item.url && error.text === 'Failed to load resource: the server responded with a status of 409 (Conflict)');
-      if (allowed < 0) return true;
+      if (allowed < 0) {
+        const denied = deniedThumbnails.findIndex(item => index >= item.after && error.page === item.page && error.resourceUrl === item.url && error.text === 'Failed to load resource: the server responded with a status of 403 (Forbidden)');
+        if (denied < 0) return true;
+        deniedThumbnails.splice(denied, 1); return false;
+      }
       retiredStartErrors.splice(allowed, 1); // At most one browser message per proved rejected request.
       return false;
     });
@@ -66,7 +71,24 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
       await response.finished();
       retiredStartErrors.push({ page, url, after });
     };
-    return { service, contexts, pages, accounts, boardId: board.summary.id, shapeIds, close, open,
+    const expectThumbnailRevocation = async (page: Page) => {
+      expect(page).toBe(pages.editor);
+      const url = `${service.origin}/api/boards/${board.summary.id}/thumbnail`, after = errors.length;
+      const observe = async (route: Route) => {
+        const response = await route.fetch();
+        if (route.request().method() === 'PUT' && response.status() === 403) {
+          const grant = service.database.prepare('SELECT role FROM board_grants WHERE board_id=? AND member_id=?').get(board.summary.id, accounts.editor) as { role: string } | undefined;
+          expect(grant?.role).toBe('viewer');
+          expect(route.request().headers()['x-dali-account']).toBe(accounts.editor);
+          expect(await response.json()).toEqual({ code: 'CAPABILITY_REQUIRED' });
+          deniedThumbnails.push({ page, url, after });
+        }
+        await route.fulfill({ response });
+      };
+      await page.route(url, observe);
+      return () => page.unroute(url, observe);
+    };
+    return { service, contexts, pages, accounts, boardId: board.summary.id, shapeIds, close, open, expectThumbnailRevocation,
       expectRetiredPresentationStart,
       revision: () => readBoardRevision(service.database, board.summary.id),
       barrier: async (page: Page, suffix: string) => { const value = await deferredLiveRequest(page, suffix); barriers.push(value); return value; } };
