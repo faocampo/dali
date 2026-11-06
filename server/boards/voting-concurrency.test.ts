@@ -108,6 +108,17 @@ it('@09-03 duplicate exact intent applies once and changed digest conflicts', as
   const receipts = database.prepare('SELECT result_json FROM voting_receipts').all() as { result_json: string }[];
   for (const receipt of receipts) expect(Object.keys(JSON.parse(receipt.result_json)).sort()).toEqual(['acknowledged','operationId','sessionId']);
 });
+it('@09-03 independent participant requests both commit against the same public revision', async () => {
+  await active(); await joinActor(); await joinActor('editor');
+  const owner = await personal('add'), editor = await personal('add','editor');
+  let release!: () => void, arrived = 0;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  barrier = async () => { if (++arrived === 2) release(); await gate; };
+  const results = await Promise.all([act(owner),act(editor,'editor')]);
+  expect(results.map(r => r.statusCode)).toEqual([200,200]);
+  for (const result of results) expect(result.json()).toMatchObject({ revision: 1, invitation: { revision: 2, remaining: 1, counts: [{ cardId: 'synthetic-card', count: 1 }] } });
+  expect(database.prepare('SELECT count FROM voting_ballots').all()).toEqual([{ count: 1 },{ count: 1 }]);
+});
 it('@09-03 join is explicit and zero removal, exhausted allowance and stale generation are rejected', async () => {
   await active(1);
   expect((await act(await personal('add'))).statusCode).toBe(409);
@@ -148,4 +159,13 @@ it('@09-03 transaction failure rolls back ballot and private revision with its r
   expect((await act(await personal('add'))).statusCode).toBe(500);
   expect(database.prepare('SELECT count FROM voting_ballots').all()).toEqual([]);
   expect((await read()).json().invitation).toMatchObject({ revision: 1, remaining: 2 });
+});
+it('@09-03 permission loss and session expiry at the barrier prevent joining', async () => {
+  await active();
+  const editorJoin = await personal('join','editor');
+  barrier = async () => { database.prepare("UPDATE board_grants SET role='viewer' WHERE board_id=? AND member_id=?").run(board.summary.id,actors.editor!.accountId); };
+  expect((await act(editorJoin,'editor')).statusCode).toBe(403);
+  barrier = async () => { now += 86400001; };
+  expect((await act(await personal('join'))).statusCode).toBe(401);
+  expect(database.prepare('SELECT joined FROM voting_participants').all()).toEqual([{ joined: 0 },{ joined: 0 }]);
 });

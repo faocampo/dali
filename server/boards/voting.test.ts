@@ -75,6 +75,10 @@ it('@09-01 session starts without joining and survives cold reopen', async () =>
   const snapshot = (await read()).json();
   expect(snapshot).toMatchObject({ revision: 1, session: { state: 'active', cards: [{ id: 'synthetic-card', generation: 1 }] }, invitation: { allowance: 5, joined: false } });
   expect((await read('viewer')).json()).toMatchObject({ invitation: null });
+  const observer = (await read('viewer')).json();
+  expect(Object.keys(observer).sort()).toEqual(['epoch','invitation','revision','session']);
+  expect(Object.keys(observer.session).sort()).toEqual(['cards','docId','id','state']);
+  expect(Object.keys(observer.session.cards[0]).sort()).toEqual(['available','generation','id','label']);
   await app.close(); database.close(); database = openDatabase(join(directory, 'live.sqlite')); app = await startApp();
   expect((await read()).json()).toEqual(snapshot);
 });

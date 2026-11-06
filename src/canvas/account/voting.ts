@@ -40,6 +40,7 @@ export function installVoting(options: Options) {
     const turn = ++serial;
     try {
       const response = await fetch(path, { headers, cache: 'no-store', signal: signal() });
+      if (!current() || turn !== serial) return;
       if ([401,403,404,409].includes(response.status)) { emit({ snapshot: undefined, participants: undefined, connected: false }); return; }
       if (!response.ok) throw new Error('Voting unavailable');
       const snapshot = decodeVoting(await response.json(),options);
@@ -84,7 +85,7 @@ export function installVoting(options: Options) {
           } else {
             emit({ snapshot: undefined, participants: undefined, connected: false, message: 'Your access changed. Voting controls are unavailable.' });
           }
-          refresh = true; return;
+          emit({ connected: false }); refresh = true; return;
         }
         throw new Error('Unconfirmed');
       }

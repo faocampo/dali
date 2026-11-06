@@ -59,3 +59,22 @@ it('@09-03 stale access response cannot clear a newer authorized projection', as
   expect(controller.get().connected).toBe(true);
   expect(controller.get().snapshot).toEqual(snapshot);
 });
+
+it('@09-03 conflict reload preserves confirmed values and requires new deliberate intent', async () => {
+  vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true });
+  const joined = { ...snapshot, invitation: { ...snapshot.invitation, joined: true, revision: 1 } };
+  let resolve!: (response: Response) => void;
+  const fetcher = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(joined)))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'VOTING_VERSION_CONFLICT' }),{ status: 409 }))
+    .mockImplementationOnce(() => new Promise<Response>(r => { resolve = r; }));
+  vi.stubGlobal('fetch',fetcher);
+  const controller = installVoting({ boardId: 'board', docId: 'doc', accountId: 'actor', epoch: 'epoch', isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  await flush(); const action = controller.add('card'); await flush();
+  expect(controller.get().snapshot?.invitation?.remaining).toBe(5);
+  expect(controller.get().connected).toBe(false);
+  await controller.add('card');
+  resolve(new Response(JSON.stringify({ ...joined, invitation: { ...joined.invitation, revision: 2, remaining: 4, counts: [{ cardId: 'card', count: 1 }] } })));
+  await action;
+  expect(controller.get().snapshot?.invitation?.remaining).toBe(4);
+  expect(fetcher.mock.calls.filter(call => call[1]?.method === 'POST')).toHaveLength(1);
+});
