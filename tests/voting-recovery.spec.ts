@@ -3,8 +3,9 @@ import { test, expect } from './fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
 import * as Y from 'yjs';
 
-for (const committed of [false, true]) test(`@09-05 refresh resolves ${committed ? "committed" : "unapplied"} immutable intent without recasting`, async ({ browser, baseURL }) => {
-  const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+import type { Browser } from '@playwright/test';
+async function setupVoting(browser: Browser, baseURL: string) {
+  const h = await setupFollowBoard(browser,baseURL,['owner']);
   try {
     const page = h.pages.owner;
     for (const actor of Object.values(h.pages)) await actor.goto('/');
@@ -39,6 +40,14 @@ for (const committed of [false, true]) test(`@09-05 refresh resolves ${committed
     await page.getByRole('button', { name: 'Join voting', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true })).toBeEnabled();
 
+    return h;
+  } catch (error) { await h.close(); throw error; }
+}
+
+for (const committed of [false, true]) test(`@09-05 refresh resolves ${committed ? "committed" : "unapplied"} immutable intent without recasting`, async ({ browser, baseURL }) => {
+  const h = await setupVoting(browser, baseURL!);
+  try {
+    const page = h.pages.owner;
     let posts = 0;
     page.on('request', request => { if (request.url().endsWith('/voting/actions')) posts++; });
     await page.route('**/voting/actions', async route => {
@@ -56,4 +65,48 @@ for (const committed of [false, true]) test(`@09-05 refresh resolves ${committed
     expect(posts).toBe(1);
     expect(h.service.database.prepare('SELECT count FROM voting_ballots').all()).toEqual(committed ? [{ count: 1 }] : []);
   } finally { await h.close(); }
+});
+
+test('@09-05 storage quota prevents transport and preserves confirmed readable votes', async ({ browser, baseURL }) => {
+  const h = await setupVoting(browser,baseURL!);
+  try {
+    const page = h.pages.owner; let posts = 0;
+    page.on('request',request => { if (request.url().endsWith('/voting/actions')) posts++; });
+    await page.evaluate(() => {
+      const original = IDBObjectStore.prototype.add;
+      IDBObjectStore.prototype.add = function(...args) {
+        if (this.transaction.db.name === 'dali-voting') throw new DOMException('Synthetic quota','QuotaExceededError');
+        return original.apply(this,args);
+      };
+    });
+    await page.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true }).click();
+    await expect(page.getByText('Your action could not be saved on this device. Try again before voting.',{ exact: true })).toBeVisible();
+    await expect(page.getByText('5 of 5 votes remaining',{ exact: true })).toBeVisible();
+    await expect(page.getByRole('button',{ name: 'Locate card: Synthetic voting card',exact: true })).toBeEnabled();
+    expect(posts).toBe(0); expect(h.service.database.prepare('SELECT count FROM voting_ballots').all()).toEqual([]);
+  } finally { await h.close(); }
+});
+
+test('@09-05 another tab fences a held original and refresh retains ownership without recasting', async ({ browser, baseURL }) => {
+  const h = await setupVoting(browser,baseURL!); let release = () => {};
+  try {
+    const page = h.pages.owner, second = await page.context().newPage(); await h.open(second);
+    await second.getByRole('button',{ name: 'Voting',exact: true }).click();
+    await expect(second.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true })).toBeEnabled();
+    let arrived!: () => void; const entered = new Promise<void>(resolve => { arrived = resolve; });
+    const held = new Promise<void>(resolve => { release = resolve; });
+    let posts = 0; page.context().on('request',request => { if (request.url().endsWith('/voting/actions')) posts++; });
+    await page.route('**/voting/actions',async route => { arrived(); await held; const response = await route.fetch(); expect((await response.json()).acknowledged).toBe(false); await route.fulfill({ response }); },{ times: 1 });
+    await page.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true }).click(); await entered;
+    await expect(second.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true })).toBeDisabled();
+    await second.reload(); await second.getByRole('button',{ name: 'Voting',exact: true }).click();
+    await expect(second.getByRole('button',{ name: 'Check status',exact: true })).toBeVisible();
+    await second.getByRole('button',{ name: 'Check status',exact: true }).click();
+    await expect(second.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true })).toBeEnabled();
+    release();
+    await expect(page.getByRole('button',{ name: 'Check status',exact: true })).toBeVisible();
+    await page.getByRole('button',{ name: 'Check status',exact: true }).click();
+    await expect(page.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true })).toBeEnabled();
+    expect(posts).toBe(1); expect(h.service.database.prepare('SELECT count FROM voting_ballots').all()).toEqual([]);
+  } finally { release(); await h.close(); }
 });

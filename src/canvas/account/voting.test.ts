@@ -15,6 +15,33 @@ beforeEach(() => {
   vi.spyOn(VotingStorage.prototype,'resolve').mockImplementation(async value => { if (stored?.digest === value.digest) stored = undefined; });
 });
 afterEach(() => { dispose?.(); dispose = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+it('@09-05 journal failure preserves readable confirmed state while preventing mutation transport', async () => {
+  vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true });
+  vi.mocked(VotingStorage.prototype.read).mockRejectedValue(new Error('storage blocked'));
+  const fetcher = vi.fn(async () => new Response(JSON.stringify(snapshot))); vi.stubGlobal('fetch',fetcher);
+  const controller = installVoting({ boardId: 'board', docId: 'doc', accountId: 'actor', epoch: 'epoch', isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  await flush();
+  expect(controller.get().snapshot !== undefined).toBe(true);
+  expect(controller.get().snapshot).toEqual(snapshot);
+  expect(controller.get().connected).toBe(false);
+  await controller.join(); expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it('@09-05 aborted durable claim never sends and stale scope cannot send after delayed persistence', async () => {
+  vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true });
+  const fetcher = vi.fn(async () => new Response(JSON.stringify(snapshot))); vi.stubGlobal('fetch',fetcher);
+  vi.mocked(VotingStorage.prototype.claim).mockRejectedValueOnce(new DOMException('quota','QuotaExceededError'));
+  let current = true;
+  const controller = installVoting({ boardId: 'board', docId: 'doc', accountId: 'actor', epoch: 'epoch', isCurrent: () => current, canWrite: () => true }); dispose = controller.dispose;
+  await flush(); await controller.join();
+  expect(fetcher.mock.calls).toHaveLength(1); expect(controller.get().uncertain).toBe(false);
+  await controller.read();
+  let release!: (value: boolean) => void;
+  vi.mocked(VotingStorage.prototype.claim).mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+  const joining = controller.join(); await vi.waitFor(() => expect(release).toBeDefined()); current = false; release(true); await joining;
+  expect(fetcher.mock.calls).toHaveLength(2);
+});
 it('@09-03 refuses another participant metadata in an otherwise valid projection', async () => {
   vi.stubGlobal('window', new EventTarget()); vi.stubGlobal('navigator', { onLine: true });
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ...snapshot, participants: [{ accountId: 'another', joined: true }] }))));
