@@ -110,3 +110,52 @@ test('@09-05 another tab fences a held original and refresh retains ownership wi
     expect(posts).toBe(1); expect(h.service.database.prepare('SELECT count FROM voting_ballots').all()).toEqual([]);
   } finally { release(); await h.close(); }
 });
+
+test('@09-05 simultaneous tabs without notifications share one durable pending owner', async ({ browser, baseURL }) => {
+  const h = await setupVoting(browser,baseURL!); let release = () => {};
+  try {
+    const page = h.pages.owner;
+    await page.evaluate(() => { Object.defineProperty(window,'BroadcastChannel',{ value: undefined,configurable: true }); });
+    const second = await page.context().newPage();
+    await second.addInitScript(() => { Object.defineProperty(window,'BroadcastChannel',{ value: undefined,configurable: true }); });
+    await h.open(second); await second.getByRole('button',{ name: 'Voting',exact: true }).click();
+    const add = (target: typeof page) => target.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true });
+    await expect(add(second)).toBeEnabled();
+    const held = new Promise<void>(resolve => { release = resolve; }); let posts = 0;
+    await page.context().route('**/voting/actions',async route => { posts++; await held; await route.fulfill({ status: 200,contentType: 'application/json',body: '{' }); });
+    await Promise.all([add(page).click(),add(second).click()]);
+    await expect.poll(() => posts).toBe(1);
+    await expect(add(page)).toBeDisabled(); await expect(add(second)).toBeDisabled();
+    const rows = await second.evaluate(() => new Promise<unknown[]>((resolve,reject) => {
+      const opened = indexedDB.open('dali-voting',1); opened.onerror = () => reject(opened.error);
+      opened.onsuccess = () => { const db = opened.result, tx = db.transaction('pending'); const request = tx.objectStore('pending').getAll(); request.onsuccess = () => resolve(request.result); tx.oncomplete = () => db.close(); };
+    }));
+    expect(rows).toHaveLength(1); release();
+    await expect(page.getByRole('button',{ name: 'Check status',exact: true })).toBeVisible();
+    await expect(second.getByRole('button',{ name: 'Check status',exact: true })).toBeVisible();
+    expect(posts).toBe(1);
+  } finally { release(); await h.close(); }
+});
+
+test('@09-05 reconnect honors a canceled session and never recasts the original vote', async ({ browser, baseURL }) => {
+  const h = await setupVoting(browser,baseURL!);
+  try {
+    const page = h.pages.owner; let posts = 0;
+    page.on('request',request => { if (request.url().endsWith('/voting/actions')) posts++; });
+    await page.route('**/voting/actions',async route => { expect((await route.fetch()).status()).toBe(200); await route.fulfill({ status: 200,contentType: 'application/json',body: '{' }); },{ times: 1 });
+    await page.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true }).click();
+    await expect(page.getByRole('button',{ name: 'Check status',exact: true })).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    h.service.database.transaction(() => {
+      h.service.database.prepare('DELETE FROM voting_ballots WHERE board_id=?').run(h.boardId);
+      h.service.database.prepare("UPDATE voting_sessions SET state='canceled',ended_at=?,public_revision=public_revision+1 WHERE board_id=?").run(Date.now(),h.boardId);
+      h.service.database.prepare('UPDATE voting_board_state SET public_revision=public_revision+1 WHERE board_id=?').run(h.boardId);
+    })();
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(page.getByText('Your action was confirmed.',{ exact: true })).toBeVisible();
+    await expect(page.getByRole('heading',{ name: 'Voting canceled',exact: true })).toBeVisible();
+    await expect(page.getByText('Your votes:',{ exact: false })).toHaveCount(0);
+    await expect(page.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true })).toHaveCount(0);
+    expect(posts).toBe(1); expect(h.service.database.prepare('SELECT count FROM voting_ballots').all()).toEqual([]);
+  } finally { await h.close(); }
+});

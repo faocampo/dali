@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { installVoting, decodeVoting, deliverVoting } from './voting';
-import { VotingStorage, type PendingVote } from '../voting/storage';
+import { VotingStorage, votingDigest, type PendingVote } from '../voting/storage';
 
 vi.mock("../runtime", () => ({ getActiveAccessScope: vi.fn(), subscribeAccessScope: vi.fn() }));
 vi.mock("../voting/anchors", () => ({}));
@@ -10,7 +10,7 @@ let dispose: (() => void) | undefined;
 let stored: PendingVote | undefined;
 beforeEach(() => {
   stored = undefined;
-  vi.spyOn(VotingStorage.prototype,'read').mockImplementation(async () => structuredClone(stored));
+  vi.spyOn(VotingStorage.prototype,'read').mockImplementation(async scope => stored && Object.keys(scope).every(key => scope[key as keyof typeof scope] === stored!.scope[key as keyof typeof scope]) ? structuredClone(stored) : undefined);
   vi.spyOn(VotingStorage.prototype,'claim').mockImplementation(async value => { if (stored) return false; stored = structuredClone(value); return true; });
   vi.spyOn(VotingStorage.prototype,'resolve').mockImplementation(async value => { if (stored?.digest === value.digest) stored = undefined; });
 });
@@ -41,6 +41,57 @@ it('@09-05 aborted durable claim never sends and stale scope cannot send after d
   vi.mocked(VotingStorage.prototype.claim).mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
   const joining = controller.join(); await vi.waitFor(() => expect(release).toBeDefined()); current = false; release(true); await joining;
   expect(fetcher.mock.calls).toHaveLength(2);
+});
+
+async function retainJoin() {
+  const input = { action: 'join' as const, boardId: 'board', docId: 'doc', epoch: 'epoch', tabId: 'original-tab', operationId: 'original-operation', expectedRevision: 1, sessionId: 'session', privateRevision: 0 };
+  stored = { version: 1, scope: { accountId: 'actor', boardId: 'board', docId: 'doc', epoch: 'epoch' }, input, digest: await votingDigest(input) };
+  return structuredClone(stored);
+}
+it('@09-05 unknown lookup and unreadable fence retain exact ownership and cannot enable a new action', async () => {
+  vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true });
+  const original = await retainJoin();
+  const fetcher = vi.fn(async (url: string) => new Response(url.endsWith('/reconcile') ? '{' : JSON.stringify(url.includes('/receipts/') ? { status: 'unknown' } : snapshot)));
+  vi.stubGlobal('fetch',fetcher);
+  const controller = installVoting({ ...original.scope,isCurrent: () => true,canWrite: () => true }); dispose = controller.dispose;
+  await flush(); await controller.check(); await controller.join();
+  expect(controller.get().uncertain).toBe(true); expect(stored).toEqual(original);
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith('/actions'))).toBe(false);
+  expect(fetcher.mock.calls.find(([url]) => url.includes('/receipts/'))?.[0]).toContain('original-operation');
+});
+
+for (const field of ['accountId','boardId','docId','epoch'] as const) it(`@09-05 ${field} replacement isolates the previous pending scope`, async () => {
+  vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true });
+  const original = await retainJoin(), scope = { ...original.scope,[field]: 'replacement' };
+  vi.stubGlobal('fetch',vi.fn(async () => new Response(JSON.stringify({ ...snapshot,epoch: scope.epoch,session: { ...snapshot.session,docId: scope.docId } }))));
+  const controller = installVoting({ ...scope,isCurrent: () => true,canWrite: () => true }); dispose = controller.dispose;
+  await flush(); expect(controller.get().uncertain).toBe(false); expect(stored).toEqual(original);
+});
+
+it('@09-05 reconnect reconciles only the original and fresh terminal projection wins over historical acknowledgment', async () => {
+  const window = new EventTarget(); vi.stubGlobal('window',window); vi.stubGlobal('navigator',{ onLine: true });
+  const original = await retainJoin();
+  const ended = { ...snapshot,revision: 2,session: { ...snapshot.session,state: 'canceled' },invitation: null };
+  const fetcher = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/receipts/') ? { status: 'acknowledged',result: { acknowledged: true,operationId: original.input.operationId,sessionId: 'session' } } : ended)));
+  vi.stubGlobal('fetch',fetcher);
+  const controller = installVoting({ ...original.scope,isCurrent: () => true,canWrite: () => true }); dispose = controller.dispose;
+  await flush(); window.dispatchEvent(new Event('online'));
+  await vi.waitFor(() => expect(controller.get().uncertain).toBe(false));
+  expect(controller.get().snapshot).toEqual(ended); expect(stored).toBeUndefined();
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith('/actions') || url.endsWith('/reconcile'))).toBe(false);
+});
+
+it('@09-05 pending start restores after its session appears and keeps joining deliberate', async () => {
+  vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true });
+  const input = { action: 'start' as const,boardId: 'board',docId: 'doc',epoch: 'epoch',tabId: 'original-tab',operationId: 'original-start',expectedRevision: 0,cardIds: ['card'],participants: [{ accountId: 'actor',allowance: 5 }] };
+  stored = { version: 1,scope: { accountId: 'actor',boardId: 'board',docId: 'doc',epoch: 'epoch' },input,digest: await votingDigest(input) };
+  const fetcher = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/receipts/') ? { status: 'acknowledged',result: { acknowledged: true,operationId: input.operationId,sessionId: 'session' } } : snapshot)));
+  vi.stubGlobal('fetch',fetcher);
+  const controller = installVoting({ ...stored.scope,isCurrent: () => true,canWrite: () => true }); dispose = controller.dispose;
+  await flush(); expect(controller.get().uncertain).toBe(true);
+  await controller.check();
+  expect(stored).toBeUndefined(); expect(controller.get().uncertain).toBe(false); expect(controller.get().snapshot?.invitation?.joined).toBe(false);
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith('/actions'))).toBe(false);
 });
 it('@09-03 refuses another participant metadata in an otherwise valid projection', async () => {
   vi.stubGlobal('window', new EventTarget()); vi.stubGlobal('navigator', { onLine: true });

@@ -82,7 +82,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
       {view.checking && <p role="status">Checking vote…</p>}
       {!view.connected && !view.busy && !view.uncertain && <button onClick={() => void controller.current?.read()}>Retry loading</button>}
       {!view.snapshot ? <p>Loading voting…</p> : view.snapshot.session ? <>
-        {view.snapshot.invitation && scope.canWrite ? view.snapshot.invitation.joined ? <>
+        {view.snapshot.session.state !== 'active' ? <><h3>{view.snapshot.session.state === 'canceled' ? 'Voting canceled' : 'Voting ended'}</h3><p>Voting is closed for this session.</p></> : view.snapshot.invitation && scope.canWrite ? view.snapshot.invitation.joined ? <>
           <p aria-live="polite">{view.snapshot.invitation.remaining} of {view.snapshot.invitation.allowance} votes remaining</p>
           <p>Only you can see your votes until voting ends.</p>
           <p>{view.snapshot.invitation.remaining ? 'You can leave votes unused.' : 'All your votes are placed. Remove a vote to move it to another card.'}</p>

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { installVoting, deliverVoting } from '../../src/canvas/account/voting.js';
+import { VotingStorage } from '../../src/canvas/voting/storage.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -242,6 +243,7 @@ it('@09-04 local absence and offline delivery retain confirmed counts until auth
   const before = (await read()).json(); expect((await push(deletion())).statusCode).toBe(200); const after = (await read()).json();
   const window = new EventTarget(), navigator = { onLine: true }; let response = before, present = false;
   vi.stubGlobal('window',window); vi.stubGlobal('navigator',navigator);
+  const journal = vi.spyOn(VotingStorage.prototype,'read').mockResolvedValue(undefined);
   const fetcher = vi.fn(async (_url: unknown, _init?: RequestInit) => new Response(JSON.stringify(response))); vi.stubGlobal('fetch',fetcher);
   const controller = installVoting({ boardId: board.summary.id, docId: board.contentDocId, accountId: actors.owner!.accountId, epoch: board.recoveryEpoch, isCurrent: () => true, canWrite: () => true, canUseCard: () => present });
   try {
@@ -255,7 +257,7 @@ it('@09-04 local absence and offline delivery retain confirmed counts until auth
     navigator.onLine = true; response = after; await controller.read();
     expect(controller.get().snapshot?.invitation?.remaining).toBe(2);
     expect(fetcher.mock.calls.every(call => call[1]?.method !== 'POST')).toBe(true);
-  } finally { controller.dispose(); vi.unstubAllGlobals(); }
+  } finally { controller.dispose(); journal.mockRestore(); vi.unstubAllGlobals(); }
 });
 
 it('@09-04 root-document metadata writes cannot alter content-card voting', async () => {

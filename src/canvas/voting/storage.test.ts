@@ -47,3 +47,30 @@ it('@09-05 cross-tab notifications contain no private scope or payload', () => {
   channel.onmessage({ data: { type: 'changed' } }); expect(listener).toHaveBeenCalledTimes(1);
   unsubscribe(); expect(close).toHaveBeenCalledTimes(1);
 });
+
+it('@09-05 quota inside the request callback aborts cleanly without an uncaught page error', async () => {
+  let request: any, tx: any;
+  const db = { close() {}, transaction: () => {
+    tx = { abort: () => queueMicrotask(() => tx.onabort()), objectStore: () => ({ getAll: () => { request = { result: [] }; return request; }, add: () => { throw new DOMException('quota','QuotaExceededError'); } }) }; return tx;
+  } };
+  vi.stubGlobal('indexedDB',{ open: () => { const opened: any = { result: db }; queueMicrotask(() => opened.onsuccess()); return opened; } });
+  const operation = new VotingStorage().claim(await pending()); const assertion = expect(operation).rejects.toThrow('could not be saved');
+  await vi.waitFor(() => expect(request).toBeDefined());
+  try { expect(() => request.onsuccess()).not.toThrow(); } finally { tx.abort(); await assertion; }
+});
+
+it('@09-05 resolution deletes only exact matching ownership and is idempotent after deletion', async () => {
+  const value = await pending(); let row: { pending: PendingVote } | undefined = { pending: value };
+  const remove = vi.fn(() => { row = undefined; });
+  const db = { close() {}, transaction: () => {
+    let aborted = false;
+    const tx: any = { abort: () => { aborted = true; queueMicrotask(() => tx.onabort()); },objectStore: () => ({
+      get: () => { const request: any = { result: structuredClone(row) }; queueMicrotask(() => { request.onsuccess(); if (!aborted) tx.oncomplete(); }); return request; },delete: remove,
+    }) }; return tx;
+  } };
+  vi.stubGlobal('BroadcastChannel',undefined);
+  vi.stubGlobal('indexedDB',{ open: () => { const request: any = { result: db }; queueMicrotask(() => request.onsuccess()); return request; } });
+  const store = new VotingStorage();
+  await expect(store.resolve({ ...value,input: { ...value.input,operationId: 'other-operation' } })).rejects.toThrow(); expect(remove).not.toHaveBeenCalled();
+  await store.resolve(value); await store.resolve(value); expect(remove).toHaveBeenCalledTimes(1);
+});

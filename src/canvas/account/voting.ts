@@ -59,7 +59,9 @@ export function installVoting(options: Options) {
       if (!response.ok) throw new Error('Voting unavailable');
       const snapshot = decodeVoting(await response.json(),options);
       if (turn !== serial) return;
-      const restored = await storage.read(scope);
+      let restored: PendingVote | undefined;
+      try { restored = await storage.read(scope); }
+      catch { if (current() && turn === serial) accept(snapshot,{ connected: false, participants: undefined, message: VOTING_STORAGE_ERROR }); return; }
       if (!current() || turn !== serial) return;
       pending = restored;
       let participants: Participant[] | undefined;

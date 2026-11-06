@@ -49,21 +49,25 @@ export class VotingStorage {
   }
   async claim(pending: PendingVote): Promise<boolean> {
     const immutable = structuredClone(pending);
-    if (immutable.version !== 1 || immutable.digest !== await votingDigest(immutable.input)) throw new Error(VOTING_STORAGE_ERROR);
-    return transaction<boolean>('readwrite',(store,done) => {
+    if (immutable.version !== 1 || ![immutable.scope.accountId,immutable.scope.boardId,immutable.scope.docId,immutable.scope.epoch].every(value => typeof value === 'string' && value.length > 0) || immutable.scope.boardId !== immutable.input.boardId || immutable.scope.docId !== immutable.input.docId || immutable.scope.epoch !== immutable.input.epoch || immutable.digest !== await votingDigest(immutable.input)) throw new Error(VOTING_STORAGE_ERROR);
+    return transaction<boolean>('readwrite',(store,done,tx) => {
       const request = store.getAll(); request.onsuccess = () => {
-        // Also blocks a pending start or an older session in this document lifetime.
-        if (request.result.some(row => scopeKey(row.pending.scope) === scopeKey(immutable.scope))) { done(false); return; }
-        store.add({ id: ownerKey(immutable), pending: immutable }); done(true);
+        try {
+          // Also blocks a pending start or an older session in this document lifetime.
+          if (request.result.some(row => scopeKey(row.pending.scope) === scopeKey(immutable.scope))) { done(false); return; }
+          store.add({ id: ownerKey(immutable), pending: immutable }); done(true);
+        } catch { tx.abort(); }
       };
     });
   }
   async resolve(pending: PendingVote): Promise<void> {
     return transaction<void>('readwrite',(store,done,tx) => {
       const request = store.get(ownerKey(pending)); request.onsuccess = () => {
-        const stored = request.result?.pending as PendingVote | undefined;
-        if (stored && (stored.digest !== pending.digest || stored.input.operationId !== pending.input.operationId || stored.input.tabId !== pending.input.tabId)) { tx.abort(); return; }
-        if (stored) store.delete(ownerKey(pending)); done(undefined);
+        try {
+          const stored = request.result?.pending as PendingVote | undefined;
+          if (stored && (stored.digest !== pending.digest || stored.input.operationId !== pending.input.operationId || stored.input.tabId !== pending.input.tabId)) { tx.abort(); return; }
+          if (stored) store.delete(ownerKey(pending)); done(undefined);
+        } catch { tx.abort(); }
       };
     });
   }
