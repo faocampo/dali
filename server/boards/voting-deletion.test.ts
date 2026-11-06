@@ -48,7 +48,7 @@ beforeEach(async () => {
 });
 afterEach(async () => { await app?.close(); if (database?.open) database.close(); await provider?.close(); if (directory) await rm(directory, { recursive: true, force: true }); });
 
-function seedVotingCard(db: AccountDatabase, docId: string, id = 'synthetic-card') {
+function seedVotingCard(db: AccountDatabase, docId: string, kind = 'shape', id = 'synthetic-card') {
   const row = db.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(docId) as { update_bytes: Buffer };
   const doc = new Y.Doc();
   try {
@@ -58,6 +58,15 @@ function seedVotingCard(db: AccountDatabase, docId: string, id = 'synthetic-card
     const shape = new Y.Map<unknown>();
     shape.set('id', id); shape.set('type', 'shape'); shape.set('shapeType', 'rect'); shape.set('xywh', '[0,0,160,120]'); shape.set('text', new Y.Text('Synthetic voting card'));
     elements.set(id, shape);
+    if (kind === 'topic') {
+      const map = new Y.Map<unknown>(), children = new Y.Map<unknown>();
+      map.set('id','synthetic-map'); map.set('type','mindmap'); children.set(id,{ index: 'a0' }); map.set('children',children); elements.set('synthetic-map',map);
+    }
+    if (kind === 'note') {
+      elements.delete(id);
+      const note = new Y.Map<unknown>(); note.set('sys:id',id); note.set('sys:flavour','affine:note'); note.set('sys:children',new Y.Array()); note.set('prop:xywh','[0,0,160,120]');
+      doc.getMap('blocks').set(id,note);
+    }
     db.prepare('UPDATE board_documents SET update_bytes=? WHERE doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(doc)), docId);
     return id;
   } finally { doc.destroy(); }
@@ -69,8 +78,8 @@ const intent = () => ({ action: 'start', boardId: board.summary.id, docId: board
 const act = (payload: object, actor = 'owner') => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/voting/actions`, headers: headers(actor), payload });
 
 
-async function active(allowance = 2) {
-  seedVotingCard(database,board.contentDocId);
+async function active(allowance = 2, kind = 'shape') {
+  seedVotingCard(database,board.contentDocId,kind);
   const started = await act({ ...intent(), participants: ['owner','editor'].map(actor => ({ accountId: actors[actor]!.accountId, allowance })) });
   expect(started.statusCode).toBe(200);
   return started.json().session.id as string;
@@ -89,19 +98,19 @@ function deletion() {
   const doc = new Y.Doc(); Y.applyUpdate(doc,bytes());
   const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
   const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>;
-  const vector = Y.encodeStateVector(doc); elements.delete('synthetic-card');
+  const vector = Y.encodeStateVector(doc); elements.delete('synthetic-card'); elements.delete('synthetic-map'); doc.getMap('blocks').delete('synthetic-card');
   const update = Y.encodeStateAsUpdate(doc,vector); doc.destroy(); return update;
 }
 const push = (update: Uint8Array, extra = {}, actor = 'owner') => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/docs/${board.contentDocId}/push`, headers: { ...headers(actor), 'content-type': 'application/octet-stream', ...extra }, payload: Buffer.from(update) });
 const live = (action: string, payload: object) => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/${action}`, headers: headers(), payload });
-async function reserveDeletion() {
+async function reserveDeletion(kind = 'shape') {
   const connected = await live('connect',{ tabId: 'native-tab', activate: true }); expect(connected.statusCode).toBe(200);
   const connectionId = connected.json().connectionId as string;
-  const reserved = await live('reserve',{ connectionId, objectIds: ['synthetic-card'] }); expect(reserved.statusCode).toBe(200);
+  const reserved = await live('reserve',{ connectionId, objectIds: kind === 'topic' ? ['synthetic-card','synthetic-map'] : ['synthetic-card'] }); expect(reserved.statusCode).toBe(200);
   return { 'x-dali-connection': connectionId, 'x-dali-reservation': reserved.json().token as string, 'x-dali-operation': randomUUID() };
 }
-it('@09-04 committed non-live deletion returns personal votes atomically', async () => {
-  await active(); await joinActor(); await joinActor('editor');
+it.each(['shape','note','topic'])('@09-04 committed non-live deletion returns personal votes atomically: %s', async kind => {
+  await active(2,kind); await joinActor(); await joinActor('editor');
   for (const actor of ['owner','editor']) expect((await act(await personal('add',actor),actor)).statusCode).toBe(200);
   expect((await push(deletion())).statusCode).toBe(200);
   expect((await read()).json().invitation.remaining).toBe(2);
@@ -110,9 +119,9 @@ it('@09-04 committed non-live deletion returns personal votes atomically', async
   expect((await read('editor')).json().invitation).toMatchObject({ remaining: 2, revision: 3 });
   expect((await read('viewer')).json().invitation).toBeNull();
 });
-it('@09-04 live deletion receipt replay returns no second refund', async () => {
-  await active(); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
-  const extra = await reserveDeletion(), update = deletion();
+it.each(['shape','note','topic'])('@09-04 live deletion receipt replay returns no second refund: %s', async kind => {
+  await active(2,kind); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
+  const extra = await reserveDeletion(kind), update = deletion();
   const result = await push(update,extra); expect(result.statusCode).toBe(200);
   expect((await read()).json().invitation.remaining).toBe(2);
   const snapshot = (await read()).json();
@@ -133,4 +142,13 @@ it('@09-04 zero-vote deletion preserves private revisions and leaves the session
   await active(); await joinActor();
   expect((await push(deletion())).statusCode).toBe(200);
   expect((await read()).json()).toMatchObject({ session: { state: 'active', cards: [{ available: 0 }] }, invitation: { revision: 1, remaining: 2 } });
+});
+it('@09-04 non-live write rejection and document-storage failure cannot refund votes', async () => {
+  await active(); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
+  const before = bytes(), snapshot = (await read()).json(), update = deletion();
+  expect((await push(update,{},'viewer')).statusCode).toBe(403);
+  expect(bytes()).toEqual(before); expect((await read()).json()).toEqual(snapshot);
+  database.exec("CREATE TRIGGER synthetic_storage_fault BEFORE UPDATE ON board_documents BEGIN SELECT RAISE(ABORT, 'synthetic rollback'); END;");
+  expect((await push(update)).statusCode).toBe(500);
+  expect(bytes()).toEqual(before); expect((await read()).json()).toEqual(snapshot);
 });

@@ -5,6 +5,20 @@ import { classicalShapes } from '../../src/canvas/classical-shape-geometry.js';
 export type VotingCard = { id: string; label: string; kind: 'Sticky note' | 'Shape' | 'Mind-map topic' };
 const shapeTypes = new Set(['rect', 'ellipse', 'diamond', 'triangle', ...classicalShapes.map(shape => shape.id)]);
 export const votingIdentity = (id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 256 && !id.startsWith('$dali:');
+/** Frozen cards survive text/geometry edits and local visibility changes. */
+export function existingVotingCards(doc: Y.Doc): Set<string> {
+  const ids = new Set<string>();
+  for (const [id, block] of doc.getMap<Y.Map<unknown>>('blocks')) {
+    if (!(block instanceof Y.Map)) continue;
+    if (block.get('sys:flavour') === 'affine:note' && block.get('sys:id') === id) ids.add(id);
+    if (block.get('sys:flavour') !== 'affine:surface') continue;
+    const box = block.get('prop:elements');
+    const elements = box instanceof Y.Map ? box.get('value') : undefined;
+    if (!(elements instanceof Y.Map)) continue;
+    for (const [key, model] of elements) if (model instanceof Y.Map && model.get('id') === key && model.get('type') === 'shape') ids.add(key);
+  }
+  return ids;
+}
 function bounds(value: unknown): number[] | null {
   try {
     const v: unknown = typeof value === 'string' ? JSON.parse(value) : null;

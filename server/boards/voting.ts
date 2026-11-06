@@ -63,6 +63,26 @@ CREATE TABLE voting_receipts (
 );
 `;
 export function migrateVoting(database: AccountDatabase) { runMigrations(database, [{ version: 14, sql: votingSchemaV14 }]); }
+/** Called only inside the native document SQL transaction, after admission succeeds. */
+export function commitVotingAvailability(database: AccountDatabase, boardId: string, docId: string, before: ReadonlySet<string>, after: ReadonlySet<string>) {
+  const session = database.prepare('SELECT s.id,s.state FROM voting_board_state b JOIN voting_sessions s ON s.id=b.session_id WHERE b.board_id=? AND s.doc_id=?').get(boardId,docId) as { id: string; state: string } | undefined;
+  if (!session) return;
+  const cards = database.prepare('SELECT card_id,available FROM voting_cards WHERE session_id=?').all(session.id) as { card_id: string; available: number }[];
+  const changed = cards.filter(card => before.has(card.card_id) !== after.has(card.card_id) && card.available !== Number(after.has(card.card_id)));
+  if (!changed.length) return;
+  const affected = new Set<string>();
+  for (const card of changed) {
+    database.prepare('UPDATE voting_cards SET available=?,generation=generation+1 WHERE session_id=? AND card_id=?').run(Number(after.has(card.card_id)),session.id,card.card_id);
+    if (session.state === 'active' && !after.has(card.card_id)) {
+      const voters = database.prepare('SELECT account_id FROM voting_ballots WHERE session_id=? AND card_id=?').all(session.id,card.card_id) as { account_id: string }[];
+      voters.forEach(voter => affected.add(voter.account_id));
+      database.prepare('DELETE FROM voting_ballots WHERE session_id=? AND card_id=?').run(session.id,card.card_id);
+    }
+  }
+  for (const accountId of affected) database.prepare('UPDATE voting_participants SET private_revision=private_revision+1 WHERE session_id=? AND account_id=?').run(session.id,accountId);
+  database.prepare('UPDATE voting_sessions SET public_revision=public_revision+1 WHERE id=?').run(session.id);
+  database.prepare('UPDATE voting_board_state SET public_revision=public_revision+1 WHERE board_id=?').run(boardId);
+}
 type Start = { action: 'start'; boardId: string; docId: string; epoch: string; tabId: string; operationId: string; expectedRevision: number;
   cardIds: string[]; participants: { accountId: string; allowance: number }[] };
 const id = votingIdentity;

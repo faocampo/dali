@@ -24,8 +24,9 @@ test('@09-04 native deletion refunds confirmed votes', async ({ browser, baseURL
       const model = gfx.getElementById(id)!;
       if (!('elementBound' in model)) throw new Error('Missing native card bounds');
       const b = model.elementBound, rect = element.getBoundingClientRect();
-      const [x, y] = gfx.viewport.toViewCoord(b.x + b.w / 2, b.y + b.h / 2);
-      return { x: rect.left + x, y: rect.top + y };
+      const [x, y] = gfx.viewport.toViewCoord(b.x + 12, b.y + 12);
+      const [clearX, clearY] = gfx.viewport.toViewCoord(b.x - 40, b.y + b.h + 40);
+      return { x: rect.left + x, y: rect.top + y, clearX: rect.left + clearX, clearY: rect.top + clearY };
     }, h.shapeIds[0]!);
     await page.mouse.click(point.x, point.y);
     await expect(page.getByRole('button', { name: 'Voting', exact: true })).toBeVisible();
@@ -37,8 +38,13 @@ test('@09-04 native deletion refunds confirmed votes', async ({ browser, baseURL
     await page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true }).click();
     await expect(page.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close voting controls' }).click();
-    await page.mouse.click(point.x,point.y);
-    await page.keyboard.press('Backspace');
+    await page.mouse.click(point.clearX, point.clearY);
+    await page.mouse.click(point.x, point.y);
+    await expect.poll(() => page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.selection.editing)).toBe(false);
+    await expect.poll(() => page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedElements.map(model => model.id))).toContain(h.shapeIds[0]);
+    await page.locator('editor-host').focus();
+    const deleted = page.waitForResponse(response => response.url().endsWith('/live/release') && response.ok());
+    await page.keyboard.press('Delete'); await deleted;
     await expect.poll(() => h.service.database.prepare('SELECT available FROM voting_cards').get()).toEqual({ available: 0 });
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     await expect(page.getByText('5 of 5 votes remaining', { exact: true })).toBeVisible();

@@ -10,6 +10,8 @@ import { requireMutation } from '../auth/session-store.js';
 import type { AccountDatabase } from '../storage/database.js';
 import { requireBoardCapability, type BoardRow } from './routes.js';
 import { currentRecoveryFingerprint } from './recovery-baseline.js';
+import { existingVotingCards } from './voting-eligibility.js';
+import { commitVotingAvailability } from './voting.js';
 
 export const DOCUMENT_LIMITS = { update: 8 * 1024 * 1024, vector: 64 * 1024, objects: 10000 };
 export type BeforeCommit = () => Promise<void>;
@@ -110,6 +112,7 @@ export function registerDocumentRoutes(app: FastifyInstance, config: AuthConfig,
       }
       const doc = new Y.Doc({ guid: docId }); const before = new Y.Doc({ guid: docId }); let merged: Buffer; let created: string[] = [];
       let effects: NativeChanges | null = null;
+      let votingBefore = new Set<string>(), votingAfter = new Set<string>();
       try {
         Y.applyUpdate(before, stored); Y.applyUpdate(doc, stored);
         if (live && docId === latest.content_doc_id) effects = applyNativeUpdate(before, doc, request.body);
@@ -130,6 +133,9 @@ export function registerDocumentRoutes(app: FastifyInstance, config: AuthConfig,
         if (docId === latest.content_doc_id) for (const key of referencedImageKeys(doc)) if (!database.prepare('SELECT 1 FROM board_blobs WHERE board_id=? AND blob_key=?').get(boardId, key)) throw new Error('Unbound image');
         merged = Buffer.from(Y.encodeStateAsUpdate(doc));
         if (merged.length > DOCUMENT_LIMITS.update) return reply.code(413).send({ code: 'PAYLOAD_REJECTED' });
+        if (docId === latest.content_doc_id) {
+          votingBefore = existingVotingCards(before); votingAfter = existingVotingCards(doc);
+        }
       } catch { return reply.code(400).send({ code: 'INVALID_DOCUMENT' }); }
       finally { doc.destroy(); before.destroy(); }
       if (created.length && connection && typeof reservation === 'string') {
@@ -139,6 +145,7 @@ export function registerDocumentRoutes(app: FastifyInstance, config: AuthConfig,
       const previousRevision = latest.revision;
       let revision = previousRevision;
       if (!merged.equals(stored)) {
+        if (docId === latest.content_doc_id) commitVotingAvailability(database,boardId,docId,votingBefore,votingAfter);
         database.prepare('UPDATE board_documents SET update_bytes=? WHERE board_id=? AND doc_id=?').run(merged, boardId, docId);
         database.prepare('UPDATE boards SET updated_at=?,revision=revision+1 WHERE id=?').run(now(), boardId);
         revision = previousRevision + 1;
