@@ -160,3 +160,31 @@ it('@09-02 writer roster is minimal and excludes missing metadata and system Vie
   expect((await app.inject({ url: `/api/boards/${board.summary.id}/grants`, headers: headers('editor') })).statusCode).toBe(403);
   expect((await app.inject({ url: `/api/members?boardId=${board.summary.id}&q=Synthetic`, headers: headers('editor') })).statusCode).toBe(403);
 });
+
+it('@09-02 uses the transport body bound without a participant admission cap', async () => {
+  seedVotingCard(database, board.contentDocId);
+  const participants = Array.from({ length: 40 }, (_, index) => ({ accountId: `synthetic-offline-${index}`, allowance: 5 }));
+  for (const person of participants) {
+    database.prepare('INSERT INTO members(id,issuer,subject,email,canonical_email,display_name) VALUES(?,?,?,?,?,?)').run(person.accountId,'https://issuer.example.org',person.accountId,`${person.accountId}@example.org`,`${person.accountId}@example.org`,'Synthetic Offline');
+    database.prepare("INSERT INTO board_grants(board_id,member_id,role) VALUES(?,?,'editor')").run(board.summary.id,person.accountId);
+  }
+  expect((await act({ ...intent(), cardIds: ['a'.repeat(2 * 1024 * 1024)] })).statusCode).toBe(413);
+  expect((await act({ ...intent(), participants })).statusCode).toBe(200);
+  expect(database.prepare('SELECT count(*) AS n FROM voting_participants').get()).toEqual({ n: 40 });
+});
+
+it('@09-02 current labels change while frozen card IDs survive text erasure and fresh clones', async () => {
+  seedVotingCard(database,board.contentDocId);
+  expect((await act(intent())).statusCode).toBe(200);
+  seedVotingCard(database,board.contentDocId,'fresh-clone');
+  const row = database.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(board.contentDocId) as { update_bytes: Buffer };
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc,row.update_bytes);
+    const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+    const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<Y.Map<unknown>>;
+    elements.get('synthetic-card')!.set('text',new Y.Text(''));
+    database.prepare('UPDATE board_documents SET update_bytes=? WHERE doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(doc)),board.contentDocId);
+    expect((await read()).json().session.cards).toEqual([{ id: 'synthetic-card', label: 'Untitled shape', generation: 1, available: 1 }]);
+  } finally { doc.destroy(); }
+});

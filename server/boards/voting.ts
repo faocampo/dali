@@ -110,7 +110,12 @@ export function registerVotingRoutes(app: FastifyInstance, config: AuthConfig, d
     if (!requireBoardCapability(database,request,reply,request.params.boardId,'write',now)) return;
     return { participants: writers(database,request.params.boardId) };
   });
-  app.post<{ Params: { boardId: string } }>('/api/boards/:boardId/voting/actions', async (request,reply) => {
+  app.post<{ Params: { boardId: string } }>('/api/boards/:boardId/voting/actions', {
+    errorHandler(error, _request, reply) {
+      if (error instanceof Error && 'code' in error && error.code === 'FST_ERR_CTP_BODY_TOO_LARGE') return reply.code(413).send({ code: 'VOTING_SETUP_TOO_LARGE' });
+      throw error;
+    },
+  }, async (request,reply) => {
     reply.header('Cache-Control','no-store');
     if (!requireMutation(request,reply,config)) return;
     const boardId = request.params.boardId;
@@ -129,7 +134,7 @@ export function registerVotingRoutes(app: FastifyInstance, config: AuthConfig, d
       if (receipt) return receipt.digest === digest ? { ...JSON.parse(receipt.result_json), ...votingSnapshot(database,boardId,accountId) } : reply.code(409).send({ code: 'VOTING_INTENT_MISMATCH' });
       const current = votingSnapshot(database,boardId,accountId);
       if (current.revision !== input.expectedRevision || current.session?.state === 'active') return reply.code(409).send({ code: 'VOTING_VERSION_CONFLICT' });
-      const eligible = new Set(writers(database,boardId).map(p => p.accountId));
+      const eligible = new Set(writers(database,boardId).filter(p => p.name.trim()).map(p => p.accountId));
       const candidates = nativeCards(database,boardId,input.docId);
       const invalidCardIds = input.cardIds.filter(id => !candidates?.has(id));
       const invalidParticipantIds = participants.filter(p => !eligible.has(p.accountId)).map(p => p.accountId);
