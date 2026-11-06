@@ -40,7 +40,7 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
     }
   };
   useEffect(() => {
-    if (!view.completionId) return;
+    if (!view.completionId) { setHighlight(false); return; }
     setHighlight(true); const timeout = setTimeout(() => setHighlight(false), 650);
     if (sound) {
       const context = audio.current;

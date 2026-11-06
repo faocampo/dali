@@ -91,7 +91,7 @@ export function installTimer(options: Options) {
       if (typeof payload?.epoch === 'string' && payload.epoch !== options.epoch) { revoke(); return; }
       const snapshot = decodeTimer(payload, options.epoch);
       accept(snapshot); pendingOperation = undefined;
-    } catch (error) { emit({ connected: false, message: error instanceof Error ? error.message : 'Timer update unconfirmed.' }); }
+    } catch (error) { emit({ connected: false, message: error instanceof Error && error.message === 'The timer changed. Review the latest time and try again.' ? error.message : 'Timer update unconfirmed. Reconnecting to check its status.' }); }
     finally { emit({ busy: false }); void read(); }
   };
   const receive = (boardId: string, accountId: string, snapshot: TimerSnapshot) => {
