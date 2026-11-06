@@ -5,6 +5,7 @@ import * as Y from 'yjs';
 
 test('@09-04 native deletion refunds confirmed votes', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+  let releaseDelete = () => {};
   try {
     const page = h.pages.owner;
     for (const actor of Object.values(h.pages)) await actor.goto('/');
@@ -43,11 +44,36 @@ test('@09-04 native deletion refunds confirmed votes', async ({ browser, baseURL
     await expect.poll(() => page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.selection.editing)).toBe(false);
     await expect.poll(() => page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedElements.map(model => model.id))).toContain(h.shapeIds[0]);
     await page.locator('editor-host').focus();
+    let entered!: () => void;
+    const arrived = new Promise<void>(resolve => { entered = resolve; });
+    const gate = new Promise<void>(resolve => { releaseDelete = resolve; });
+    await page.route(`**/docs/${binding.content_doc_id}/push`, async route => { entered(); await gate; await route.continue(); }, { times: 1 });
     const deleted = page.waitForResponse(response => response.url().endsWith('/live/release') && response.ok());
-    await page.keyboard.press('Delete'); await deleted;
+    await page.keyboard.press('Delete'); await arrived;
+    await page.getByRole('button', { name: 'Voting', exact: true }).click();
+    await expect(page.getByText('Checking card availability…', { exact: true })).toBeVisible();
+    await expect(page.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true })).toBeDisabled();
+    releaseDelete(); await deleted;
     await expect.poll(() => h.service.database.prepare('SELECT available FROM voting_cards').get()).toEqual({ available: 0 });
+    await expect(page.getByText('5 of 5 votes remaining', { exact: true })).toBeVisible();
+    await expect(page.getByText('A card was deleted. 1 of your votes was returned.', { exact: true })).toBeVisible();
+    await expect(page.getByText('All eligible cards were deleted. An Owner or Editor can end or cancel voting.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true })).toHaveCount(0);
+    expect(h.service.database.prepare('SELECT count FROM voting_ballots').all()).toEqual([]);
+    await page.getByRole('button', { name: 'Close voting controls' }).click();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(() => h.service.database.prepare('SELECT available,generation FROM voting_cards').get()).toEqual({ available: 1, generation: 3 });
+    await page.getByRole('button', { name: 'Voting', exact: true }).click();
+    await expect(page.getByText('This card is eligible again. Previous votes were removed; cast your votes again if you choose.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Your votes: 0', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true }).click();
+    await expect(page.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Close voting controls' }).click();
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
+    await expect.poll(() => h.service.database.prepare('SELECT available,generation FROM voting_cards').get()).toEqual({ available: 0, generation: 4 });
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     await expect(page.getByText('5 of 5 votes remaining', { exact: true })).toBeVisible();
-    expect(h.service.database.prepare('SELECT count FROM voting_ballots').all()).toEqual([]);
-  } finally { await h.close(); }
+    expect(h.service.database.prepare('SELECT state FROM voting_sessions').get()).toEqual({ state: 'active' });
+  } finally { releaseDelete(); await h.close(); }
 });

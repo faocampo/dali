@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { installVoting, deliverVoting } from '../../src/canvas/account/voting.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -151,4 +152,81 @@ it('@09-04 non-live write rejection and document-storage failure cannot refund v
   database.exec("CREATE TRIGGER synthetic_storage_fault BEFORE UPDATE ON board_documents BEGIN SELECT RAISE(ABORT, 'synthetic rollback'); END;");
   expect((await push(update)).statusCode).toBe(500);
   expect(bytes()).toEqual(before); expect((await read()).json()).toEqual(snapshot);
+});
+
+it.each(['shape','note','topic'])('@09-04 real Undo and Redo preserve identity with fresh generations: %s', async kind => {
+  await active(2,kind); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
+  const oldIntent = await personal('add');
+  const doc = new Y.Doc(); Y.applyUpdate(doc,bytes());
+  const blocks = doc.getMap<Y.Map<unknown>>('blocks');
+  const surface = [...blocks.values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+  const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>;
+  const undo = new Y.UndoManager(blocks,{ captureTimeout: 0 });
+  const mutate = async (change: () => void) => { const vector = Y.encodeStateVector(doc); doc.transact(change); expect((await push(Y.encodeStateAsUpdate(doc,vector))).statusCode).toBe(200); };
+  try {
+    await mutate(() => { elements.delete('synthetic-card'); elements.delete('synthetic-map'); blocks.delete('synthetic-card'); });
+    await mutate(() => { undo.undo(); });
+    const restored = (await read()).json();
+    expect(restored.session.cards).toMatchObject([{ id: 'synthetic-card', available: 1, generation: 3 }]);
+    expect(restored.invitation).toMatchObject({ remaining: 2, counts: [] });
+    expect((await act(oldIntent)).statusCode).toBe(409);
+    expect((await act(await personal('add','owner',{ generation: 1 }))).json().code).toBe('VOTING_CARD_CHANGED');
+    expect((await act(await personal('add','owner',{ generation: 3 }))).statusCode).toBe(200);
+    await mutate(() => { undo.redo(); });
+    expect((await read()).json()).toMatchObject({ session: { state: 'active', cards: [{ available: 0, generation: 4 }] }, invitation: { remaining: 2, counts: [] } });
+  } finally { undo.destroy(); doc.destroy(); }
+});
+
+it('@09-04 native live history admission restores exact identity and rejects pre-delete intent', async () => {
+  await active(); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
+  const delayed = await personal('add'), extra = await reserveDeletion();
+  const doc = new Y.Doc(); Y.applyUpdate(doc,bytes()); const blocks = doc.getMap<Y.Map<unknown>>('blocks');
+  const surface = [...blocks.values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+  const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>;
+  const undo = new Y.UndoManager(blocks);
+  try {
+    let vector = Y.encodeStateVector(doc); elements.delete('synthetic-card');
+    expect((await push(Y.encodeStateAsUpdate(doc,vector),extra)).statusCode).toBe(200);
+    const connectionId = extra['x-dali-connection'];
+    expect((await live('release',{ connectionId, token: extra['x-dali-reservation'] })).statusCode).toBe(200);
+    const reservation = await live('reserve',{ connectionId, objectIds: [`$dali:create:${connectionId}`] });
+    expect(reservation.statusCode).toBe(200); const token = reservation.json().token as string;
+    expect((await live('history',{ connectionId, token, actionId: extra['x-dali-reservation'] })).json()).toEqual({ eligible: true });
+    vector = Y.encodeStateVector(doc); undo.undo();
+    expect((await push(Y.encodeStateAsUpdate(doc,vector),{ ...extra, 'x-dali-reservation': token, 'x-dali-operation': randomUUID() })).statusCode).toBe(200);
+    expect((await act(delayed)).statusCode).toBe(409);
+    expect((await read()).json()).toMatchObject({ session: { cards: [{ available: 1, generation: 3 }] }, invitation: { remaining: 2, counts: [] } });
+  } finally { undo.destroy(); doc.destroy(); }
+});
+
+it('@09-04 movement, erased text, collapsed descendants and new duplicate IDs never refund', async () => {
+  await active(2,'topic'); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
+  const before = (await read()).json(), doc = new Y.Doc(); Y.applyUpdate(doc,bytes());
+  try {
+    const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+    const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<Y.Map<unknown>>;
+    const vector = Y.encodeStateVector(doc), shape = elements.get('synthetic-card')!;
+    shape.set('xywh','[10000,10000,160,120]'); const text = shape.get('text') as Y.Text; text.delete(0,text.length);
+    const children = elements.get('synthetic-map')!.get('children') as Y.Map<unknown>;
+    children.set('synthetic-card',{ index: 'a0', collapsed: true });
+    const duplicate = new Y.Map<unknown>(); duplicate.set('id','new-id'); duplicate.set('type','shape'); duplicate.set('shapeType','rect'); duplicate.set('xywh','[0,0,160,120]'); duplicate.set('text',new Y.Text('Copied card')); elements.set('new-id',duplicate);
+    expect((await push(Y.encodeStateAsUpdate(doc,vector))).statusCode).toBe(200);
+    const after = (await read()).json(); expect(after.invitation).toEqual(before.invitation); expect(after.revision).toBe(before.revision);
+    expect(after.session.cards.map((card: { id: string }) => card.id)).toEqual(['synthetic-card']);
+    expect((await act(await personal('add','owner',{ cardId: 'new-id' }))).statusCode).toBe(409);
+  } finally { doc.destroy(); }
+});
+
+it('@09-04 controller announces only an authoritative own refund once', async () => {
+  await active(); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
+  const before = (await read()).json(); expect((await push(deletion())).statusCode).toBe(200); const after = (await read()).json();
+  vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true });
+  vi.stubGlobal('fetch',vi.fn(async () => new Response(JSON.stringify(before))));
+  const controller = installVoting({ boardId: board.summary.id, docId: board.contentDocId, accountId: actors.owner!.accountId, epoch: board.recoveryEpoch, isCurrent: () => true, canWrite: () => true });
+  try {
+    await controller.read(); deliverVoting(board.summary.id,actors.owner!.accountId,after);
+    expect(controller.get().message).toBe('A card was deleted. 1 of your votes was returned.');
+    deliverVoting(board.summary.id,actors.owner!.accountId,after);
+    expect(controller.get().snapshot?.invitation?.remaining).toBe(2);
+  } finally { controller.dispose(); vi.unstubAllGlobals(); }
 });
