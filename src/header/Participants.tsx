@@ -96,7 +96,6 @@ export function Participants({ boardId, loading = false }: { boardId: string; lo
   const navigationAnnouncement = [following?.message || announcement, presentation?.message,
     presentation?.invitation && `${presentation.invitation.name} is presenting.`].filter(Boolean).join(' ');
   return <div className="board-participants">
-    <PresentationControls />
     <div className="participants-avatars" role="group" aria-label={label}>
     {following?.targetConnectionId && !peers.some(isFollowing) && <button ref={stop} className="participant-follow" aria-label="Stop following" aria-pressed="true"
       onClick={event => { stoppedAvatar.current = event.currentTarget; stopFollowing(); }}>

@@ -1,7 +1,7 @@
 export type TimerSnapshot = { epoch: string; serverNow: number; revision: number; timer: null | {
   id: string; state: 'running' | 'paused' | 'stopped' | 'expired'; originalDurationMs: number; remainingMs: number; endsAt: number | null; updatedAt: number;
 } };
-export type TimerView = { snapshot?: TimerSnapshot; sampledAt: number; connected: boolean; busy: boolean; completionId?: string; message?: string };
+export type TimerView = { snapshot?: TimerSnapshot; sampledAt: number; connected: boolean; busy: boolean; completionId?: string; startedId?: string; message?: string };
 type Options = { boardId: string; accountId: string; epoch: string; isCurrent(): boolean; canWrite(): boolean; monotonic?(): number };
 export function decodeTimer(value: unknown, epoch: string): TimerSnapshot {
   const v = value as TimerSnapshot;
@@ -34,12 +34,13 @@ export function installTimer(options: Options) {
     emit({ snapshot: undefined, connected: false, busy: false, message: undefined });
     revoked = true; ++serial; pendingOperation = undefined; lifetime.abort();
   };
-  const accept = (snapshot: TimerSnapshot) => {
+  const accept = (snapshot: TimerSnapshot, ownAction = false) => {
     const previous = state.snapshot;
     if (previous && (snapshot.revision < previous.revision || (snapshot.revision === previous.revision && snapshot.serverNow < previous.serverNow))) return;
     const expires = state.connected && previous?.timer?.state === 'running' && snapshot.timer?.state === 'expired' && previous.timer.id === snapshot.timer.id && !completed.has(snapshot.timer.id);
+    const started = !ownAction && state.connected && !!previous && snapshot.timer?.state === 'running' && snapshot.timer.id !== previous.timer?.id;
     if (expires) completed.add(snapshot.timer!.id);
-    emit({ snapshot, sampledAt: now(), connected: true, ...(expires ? { completionId: snapshot.timer!.id } : {}) });
+    emit({ snapshot, sampledAt: now(), connected: true, ...(expires ? { completionId: snapshot.timer!.id } : {}), ...(started ? { startedId: snapshot.timer!.id } : {}) });
   };
   const signal = () => AbortSignal.any([lifetime.signal, AbortSignal.timeout(10000)]);
   const reconcile = async () => {
@@ -90,7 +91,7 @@ export function installTimer(options: Options) {
       const payload = await response.json();
       if (typeof payload?.epoch === 'string' && payload.epoch !== options.epoch) { revoke(); return; }
       const snapshot = decodeTimer(payload, options.epoch);
-      accept(snapshot); pendingOperation = undefined;
+      accept(snapshot, true); pendingOperation = undefined;
     } catch (error) { emit({ connected: false, message: error instanceof Error && error.message === 'The timer changed. Review the latest time and try again.' ? error.message : 'Timer update unconfirmed. Reconnecting to check its status.' }); }
     finally { emit({ busy: false }); void read(); }
   };

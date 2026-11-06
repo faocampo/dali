@@ -2,7 +2,8 @@
 .shared-timer__trigger { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .shared-timer__trigger:hover, .shared-timer__trigger[aria-expanded=true] { background: var(--dali-primary-soft, #eee8ff); color: #6840e8; }
 .shared-timer__trigger:focus-visible { outline: 2px solid #6840e8; outline-offset: 2px; }
-.shared-timer__trigger > span:first-of-type { min-width: 5ch; }
+.shared-timer__countdown { min-width: 5ch; }
+.shared-timer__connection:empty { display: none; }
 .shared-timer__popover { position: absolute; z-index: 50; right: 0; top: calc(100% + 8px); width: min(320px, calc(100vw - 32px)); box-sizing: border-box; padding: 16px; border: 1px solid #e3ddef; border-radius: 12px; background: white; box-shadow: 0 8px 24px #17112620; font-size: 14px; }
 .shared-timer__popover p { margin: 16px 0; }
 .shared-timer__time { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -22,12 +23,6 @@
 .shared-timer__popover button:disabled { cursor: default; opacity: .5; }
 .shared-timer__popover button:focus-visible, .shared-timer__popover input:focus-visible { outline: 2px solid var(--dali-accent); outline-offset: 2px; }
 .shared-timer__heading button { display: grid; place-items: center; width: 32px; padding: 4px; background: transparent; border: 0; color: var(--dali-muted); }
-.shared-timer__presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.shared-timer__presets button { border: 1px solid var(--dali-line); background: var(--dali-surface); color: var(--dali-ink); padding: 4px; white-space: nowrap; }
-.shared-timer__presets button[aria-pressed=true] { border-color: var(--dali-accent); background: var(--dali-accent-soft); color: var(--dali-accent-ink); }
-.shared-timer__duration { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
-.shared-timer__duration label { display: grid; gap: 4px; font-size: 12px; color: var(--dali-muted); min-width: 0; }
-.shared-timer__duration input { min-width: 0; width: 100%; min-height: 32px; padding: 4px 8px; box-sizing: border-box; border: 1px solid var(--dali-field-line); border-radius: 8px; color: var(--dali-ink); font: inherit; font-size: 14px; }
 .shared-timer__warning { padding: 8px; background: var(--dali-warning-soft); color: var(--dali-warning); border-radius: 8px; font-size: 12px; }
 .shared-timer__state { color: var(--dali-muted); font-size: 12px; }
 .shared-timer--fullscreen { position: absolute; top: 16px; left: 16px; z-index: 1100; padding: 4px; background: var(--dali-surface); border-radius: 12px; box-shadow: var(--dali-shadow-popover); }
@@ -50,3 +45,27 @@
 .shared-timer__adjust input { padding: 4px 8px; border: 1px solid var(--dali-field-line); border-radius: 8px; background: var(--dali-surface); color: var(--dali-ink); font: inherit; }
 .shared-timer__sound label { justify-content: flex-start; }
 .shared-timer__sound input[type=checkbox] { flex: 0 0 16px; width: 16px; min-width: 16px; margin: 0; padding: 0; }
+.board-tools { display: flex; align-items: center; gap: 4px; padding: 3px; border: 1px solid var(--dali-line); border-radius: 10px; background: var(--dali-surface); }
+.board-tools .shared-timer__trigger, .board-tools .presentation-start { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; padding: 8px; border: 0; background: transparent; color: var(--dali-ink); }
+.board-tools .shared-timer__trigger:hover, .board-tools .presentation-start:hover, .board-tools .shared-timer__trigger[aria-expanded=true] { background: var(--dali-accent-soft); color: var(--dali-accent-ink); }
+.shared-timer__minutes { display: grid; gap: 8px; margin: 16px 0; color: var(--dali-muted); }
+.shared-timer__minutes input { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--dali-field-line); border-radius: 8px; background: var(--dali-surface); color: var(--dali-ink); font: inherit; font-size: 20px; font-variant-numeric: tabular-nums; }
+.shared-timer__restart { margin-top: 8px; padding: 8px 0; border: 0; color: var(--dali-accent-ink); background: transparent; }
+.shared-timer__started { position: absolute; right: 0; top: calc(100% + 12px); z-index: 1100; display: flex; align-items: center; gap: 8px; width: max-content; max-width: min(280px, calc(100vw - 32px)); padding: 12px; border-radius: 12px; background: var(--dali-surface); color: var(--dali-ink); box-shadow: var(--dali-shadow-popover); font-size: 13px; }
+.shared-timer__started > svg { flex: 0 0 20px; color: var(--dali-accent-ink); }
+.shared-timer__started button, .timer-completion__close { display: grid; place-items: center; min-width: 32px; min-height: 32px; padding: 4px; border: 0; border-radius: 8px; color: var(--dali-muted); background: transparent; cursor: pointer; }
+.shared-timer__started button:hover, .timer-completion__close:hover { background: var(--dali-hover); color: var(--dali-ink); }
+.shared-timer--fullscreen .shared-timer__started { right: auto; left: 0; }
+.djai-canvas-area { position: relative; }
+.timer-completion { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1150; box-sizing: border-box; width: min(320px, calc(100% - 32px)); padding: 32px 24px 24px; text-align: center; border-radius: 16px; background: var(--dali-surface); color: var(--dali-ink); box-shadow: var(--dali-shadow-popover); font-family: var(--dali-font); animation: timer-arrive 240ms cubic-bezier(.16,1,.3,1); }
+.timer-completion__close { position: absolute; top: 8px; right: 8px; }
+.timer-completion__icon { display: inline-flex; padding: 12px; border-radius: 50%; background: var(--dali-accent-soft); color: var(--dali-accent-ink); }
+.timer-completion__icon svg { width: 28px; height: 28px; }
+.timer-completion h2 { margin: 16px 0 8px; font-size: 24px; line-height: 1.2; }
+.timer-completion p { margin: 0 0 24px; color: var(--dali-muted); font-size: 14px; }
+.timer-completion .djai-primary { min-height: 40px; padding: 8px 24px; }
+.timer-completion button:focus-visible { outline: 2px solid var(--dali-accent); outline-offset: 2px; }
+@keyframes timer-arrive { from { transform: translate(-50%, calc(-50% + 12px)) scale(.98); } to { transform: translate(-50%, -50%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .timer-completion { animation: none; } }
+@media (pointer: coarse) { .board-tools button, .timer-completion button, .shared-timer__started button { min-height: 44px; min-width: 44px; } }
+.board-tools:empty { display: none; }

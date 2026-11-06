@@ -164,3 +164,25 @@ it('@08-05 reconciling an old start receipt cannot replay a completion that happ
   await flush(); await controller.start(); await flush();
   expect(controller.get().snapshot?.timer?.state).toBe('expired'); expect(controller.get().completionId).toBeUndefined();
 });
+it('announces a newly observed shared start once, without replay on initial load or reconnection', async () => {
+  let payload: typeof idle | typeof running = idle;
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(payload))));
+  const controller = installTimer({ boardId: 'board', accountId: 'account', epoch: idle.epoch, isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  await flush();
+  expect(controller.get().startedId).toBeUndefined();
+  deliverTimer('board', 'account', running);
+  expect(controller.get().startedId).toBe(running.timer.id);
+  window.dispatchEvent(new Event('offline'));
+  deliverTimer('board', 'account', { ...running, revision: 2, timer: { ...running.timer, id: 'offline-start' } });
+  expect(controller.get().startedId).toBe(running.timer.id);
+  payload = { ...running, revision: 2, timer: { ...running.timer, id: 'offline-start' } };
+  window.dispatchEvent(new Event('online')); await flush();
+  expect(controller.get().snapshot?.timer?.id).toBe('offline-start');
+  expect(controller.get().startedId).toBe(running.timer.id);
+});
+it('does not announce an existing timer on late join', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(running))));
+  const controller = installTimer({ boardId: 'board', accountId: 'account', epoch: idle.epoch, isCurrent: () => true, canWrite: () => false }); dispose = controller.dispose;
+  await flush();
+  expect(controller.get().startedId).toBeUndefined();
+});

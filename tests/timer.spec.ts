@@ -74,11 +74,12 @@ test('@08-02 two writers share timer controls and Restart keeps the original dur
     await owner.getByRole('button', { name: 'Timer', exact: true }).click();
     await owner.getByRole('button', { name: 'Start timer', exact: true }).click();
     await expect(editor.getByRole('button', { name: /Timer: 0[45]:/ })).toBeVisible();
+    await expect(editor.getByText('A shared timer has started', { exact: true })).toBeVisible();
     await editor.getByRole('button', { name: /Timer: 0[45]:/ }).click();
     await expect(editor.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
     await editor.getByRole('button', { name: 'Pause', exact: true }).click();
     await expect(owner.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
-    await owner.getByRole('spinbutton', { name: 'Remaining seconds', exact: true }).fill('90');
+    await owner.getByRole('spinbutton', { name: 'Remaining minutes', exact: true }).fill('1.5');
     await owner.getByRole('button', { name: 'Apply', exact: true }).click();
     await expect(editor.getByRole('button', { name: 'Timer: 01:30', exact: true })).toBeVisible();
     await editor.getByRole('button', { name: '+1 min', exact: true }).click();
@@ -86,8 +87,8 @@ test('@08-02 two writers share timer controls and Restart keeps the original dur
     await owner.getByRole('button', { name: 'Resume', exact: true }).click();
     await expect(editor.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
     await editor.getByRole('button', { name: 'Stop timer', exact: true }).click();
-    await expect(owner.getByRole('button', { name: 'Timer: Timer stopped', exact: true })).toBeVisible();
-    await owner.getByRole('button', { name: 'Restart', exact: true }).click();
+    await expect(owner.getByRole('button', { name: 'Timer', exact: true })).toBeVisible();
+    await owner.getByRole('button', { name: 'Restart previous timer', exact: true }).click();
     await expect(editor.getByRole('button', { name: /Timer: 0[45]:/ })).toBeVisible();
   } finally { await h.close(); }
 });

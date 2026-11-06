@@ -31,7 +31,7 @@ export function PresentationControls({ fullscreen = false, status = false }: { f
   if (fullscreen !== engaged) return null;
   const conflict = view.invitation ? `${view.invitation.name} is already presenting. Join their presentation or wait until it ends.` : undefined;
   if (!fullscreen && !status) return view.canStart ? <div className="presentation-controls">
-    <button ref={start} className="presentation-start" aria-label="Start presenting" title="Start presenting" disabled={!!view.invitation} aria-describedby={conflict ? 'presentation-conflict' : undefined} onClick={() => { void startPresenting(); }}><MenuIcon name="present" /><span>Present</span></button>
+    <button ref={start} className="presentation-start" aria-label="Start presenting" title="Start presenting" disabled={!!view.invitation} aria-describedby={conflict ? 'presentation-conflict' : undefined} onClick={() => { void startPresenting(); }}><MenuIcon name="present" /></button>
   </div> : null;
   if (status) return <>
     {view.invitation && <div className="presentation-controls presentation-invitation" role="group" aria-label="Presentation invitation">

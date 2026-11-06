@@ -1,17 +1,16 @@
 import { test, expect } from './fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
 
-test('@08-04 duration presets, custom bounds, narrow layout and fullscreen retain one timer', async ({ browser, baseURL }) => {
+test('@08-04 custom minutes, bounds, narrow layout and fullscreen retain one timer', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
   try {
     const page = h.pages.owner;
     await page.getByRole('button', { name: 'Timer', exact: true }).click();
-    await expect(page.getByRole('button', { name: '5 min', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: '1 min', exact: true }).click();
-    await expect(page.getByRole('spinbutton', { name: 'Minutes', exact: true })).toHaveValue('1');
-    await page.getByRole('spinbutton', { name: 'Hours', exact: true }).fill('24');
+    await expect(page.getByRole('spinbutton', { name: 'Minutes', exact: true })).toHaveValue('5');
+    await expect(page.getByRole('spinbutton')).toHaveCount(1);
+    await page.getByRole('spinbutton', { name: 'Minutes', exact: true }).fill('1441');
     await expect(page.getByRole('button', { name: 'Start timer', exact: true })).toBeDisabled();
-    await page.getByRole('spinbutton', { name: 'Hours', exact: true }).fill('0');
+    await page.getByRole('spinbutton', { name: 'Minutes', exact: true }).fill('1');
     for (const width of [320, 390, 707, 1440]) {
       await page.setViewportSize({ width, height: 800 });
       await page.keyboard.press('Escape');
@@ -57,23 +56,28 @@ test('@08-05 completion is confirmed once, sound is personal and late joins do n
     await page.getByRole('button', { name: 'Timer', exact: true }).click();
     const sound = page.getByRole('checkbox', { name: 'Completion sound', exact: true });
     await expect(sound).not.toBeChecked(); await sound.check();
-    await page.getByRole('spinbutton', { name: 'Minutes', exact: true }).fill('0');
-    await page.getByRole('spinbutton', { name: 'Seconds', exact: true }).fill('2');
+    await page.getByRole('spinbutton', { name: 'Minutes', exact: true }).fill('0.05');
     await page.getByRole('button', { name: 'Start timer', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Timer: Time’s up', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Timer finished', exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(() => (window as unknown as { timerBeeps: number }).timerBeeps)).toBe(1);
-    await h.pages.viewer.getByRole('button', { name: 'Timer: Time’s up', exact: true }).click();
+    await expect(h.pages.viewer.getByRole('region', { name: 'Timer finished', exact: true })).toBeVisible();
+    await h.pages.viewer.getByRole('button', { name: 'Dismiss timer completion', exact: true }).click();
+    await h.pages.viewer.getByRole('button', { name: 'Timer', exact: true }).click();
     await expect(h.pages.viewer.getByRole('checkbox', { name: 'Completion sound', exact: true })).not.toBeChecked();
-    await expect(h.pages.viewer.getByRole('button', { name: 'Restart', exact: true })).toHaveCount(0);
+    await expect(h.pages.viewer.getByRole('button', { name: 'Restart previous timer', exact: true })).toHaveCount(0);
     await h.pages.viewer.reload();
-    await expect(h.pages.viewer.getByRole('button', { name: 'Timer: Time’s up', exact: true })).toBeVisible();
+    await expect(h.pages.viewer.getByRole('button', { name: 'Timer', exact: true })).toBeVisible();
+    await expect(h.pages.viewer.getByRole('region', { name: 'Timer finished', exact: true })).toHaveCount(0);
     await expect(h.pages.viewer.locator('.shared-timer--completed')).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { timerBeeps: number }).timerBeeps)).toBe(1);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.getByRole('button', { name: 'Restart', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Timer: Time’s up', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Got it', exact: true }).click();
+    await page.getByRole('button', { name: 'Timer', exact: true }).click();
+    await page.getByRole('button', { name: 'Restart previous timer', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Timer finished', exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(() => (window as unknown as { timerBeeps: number }).timerBeeps)).toBe(2);
     expect(await page.locator('.shared-timer__trigger').evaluate(element => getComputedStyle(element).animationName)).toBe('none');
+    expect(await page.getByRole('region', { name: 'Timer finished' }).evaluate(element => getComputedStyle(element).animationName)).toBe('none');
   } finally { await h.close(); }
 });
 
