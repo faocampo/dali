@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
-import { isPrimitiveModel } from '@blocksuite/affine/std/gfx';
 import { getActiveAccessScope, subscribeAccessScope } from '../canvas/runtime';
-import { canvasModelVisible } from '../canvas/selection-summary';
+import { selectedVotingCards, currentVotingCards, locateVotingCard, type VotingCard } from '../canvas/voting/anchors';
 import type { BoardDescriptor } from '../boards/BoardLibrary';
 import './timer.css';
 
@@ -73,10 +72,14 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
   const scope = useSyncExternalStore(subscribeAccessScope,getActiveAccessScope);
   const controller = useRef<ReturnType<typeof installVoting>>();
   const [view,setView] = useState<VotingView>({ connected: false, busy: false, uncertain: false });
-  const [open,setOpen] = useState(false), [cards,setCards] = useState<{ id: string; label: string }[]>([]);
+  const [open,setOpen] = useState(false), [cards,setCards] = useState<(VotingCard & { unavailable?: boolean })[]>([]);
+  const initialized = useRef(false);
+  const [excluded,setExcluded] = useState(0), [selectedCount,setSelectedCount] = useState(0);
+  const [locateMessage,setLocateMessage] = useState('');
   const [invites,setInvites] = useState<Record<string,string>>({});
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
+    initialized.current = false; setExcluded(0); setLocateMessage('');
     setOpen(false); setInvites({}); setCards([]); setView({ connected: false, busy: false, uncertain: false });
     if (!scope || scope.phase !== 'active' || scope.boardId !== board.summary.id) return;
     const matches = () => { const active = getActiveAccessScope(); return active?.phase === 'active' && active.generation === scope.generation && active.accountId === scope.accountId && active.boardId === scope.boardId; };
@@ -90,17 +93,30 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } };
     document.addEventListener('keydown',escape,true); return () => document.removeEventListener('keydown',escape,true);
   }, [open]);
+  const canvas = () => document.querySelector<HTMLElement & { gfx: GfxController }>('affine-edgeless-root')?.gfx;
+  useEffect(() => {
+    if (!open) return;
+    const gfx = canvas();
+    if (!gfx) return;
+    const update = () => {
+      setSelectedCount(selectedVotingCards(gfx).cards.length);
+      setCards(prior => currentVotingCards(gfx,prior));
+    };
+    update();
+    const selection = gfx.selection.slots.updated.subscribe(update);
+    gfx.doc.spaceDoc.on('update',update);
+    return () => { selection.unsubscribe(); gfx.doc.spaceDoc.off('update',update); };
+  }, [open,scope?.generation]);
   if (!scope || scope.phase !== 'active' || scope.boardId !== board.summary.id) return null;
   const show = () => {
-    const root = document.querySelector<HTMLElement & { gfx: GfxController }>('affine-edgeless-root');
-    setCards(root?.gfx.selection.selectedElements.filter(model => isPrimitiveModel(model) && model.type === 'shape' && canvasModelVisible(model)).flatMap(model => {
-      const text = (model as unknown as { text?: { toString(): string } }).text?.toString().trim();
-      return text ? [{ id: model.id, label: text }] : [];
-    }) ?? []);
+    if (!initialized.current) {
+      const gfx = canvas(), selected = gfx ? selectedVotingCards(gfx) : { cards: [], excluded: 0 };
+      setCards(selected.cards); setExcluded(selected.excluded); initialized.current = true;
+    }
     setOpen(value => !value); void controller.current?.read();
   };
   const participants = Object.entries(invites).map(([accountId,value]) => ({ accountId, allowance: Number(value) }));
-  const valid = cards.length > 0 && participants.length > 0 && participants.every(p => invites[p.accountId]!.trim() !== '' && Number.isSafeInteger(p.allowance) && p.allowance >= 1 && p.allowance <= 99);
+  const valid = cards.length > 0 && !cards.some(card => card.unavailable) && participants.length > 0 && participants.every(p => invites[p.accountId]!.trim() !== '' && Number.isSafeInteger(p.allowance) && p.allowance >= 1 && p.allowance <= 99);
   const bounds = trigger.current?.getBoundingClientRect();
   return <div className="shared-timer" onPointerDown={event => event.stopPropagation()}>
     <button ref={trigger} className="shared-timer__trigger" aria-label="Voting" title="Voting" aria-expanded={open} onClick={show}>
@@ -114,7 +130,18 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
         <ul>{view.snapshot.session.cards.map(card => <li key={card.id}>{card.label}</li>)}</ul>
         {view.snapshot.invitation && scope.canWrite ? <p>Join to use your {view.snapshot.invitation.allowance} votes. You can change your votes until voting ends.</p> : <><h3>You are observing this vote</h3><p>{scope.canWrite ? 'Invitations are fixed for this session. You can see the results when voting ends.' : 'You can view the selected cards and final results. Voting requires an invited Owner or Editor.'}</p></>}
       </> : !scope.canWrite ? <p>An Owner or Editor can start a voting session.</p> : <>
-        {cards.length ? <><p>{cards.length} {cards.length === 1 ? 'card' : 'cards'} selected</p><ul>{cards.map(card => <li key={card.id}>{card.label}</li>)}</ul></> : <><h3>Select cards to vote on</h3><p>Select sticky notes, shapes with text, or mind-map topics on the canvas, then add them here.</p></>}
+        <h3>Cards</h3>
+        {cards.length ? <><p>{cards.length} {cards.length === 1 ? 'card' : 'cards'} selected</p><ul>{cards.map(card => <li key={card.id} style={{ overflowWrap: 'anywhere' }}>
+          <span>{card.kind}</span><details><summary style={{ overflowWrap: 'anywhere' }}>{card.label}</summary><p>{card.label}</p></details>
+          {card.unavailable && <p>Card unavailable. Remove this card before starting.</p>}
+          <button aria-label={`Locate card: ${card.label}`} onClick={() => { const gfx = canvas(); setLocateMessage(gfx && locateVotingCard(gfx,card.id) ? '' : 'This card cannot be located yet. Check again after the canvas updates.'); }}>Locate card</button>
+          <button disabled={view.busy || view.uncertain} aria-label={`Remove card from session: ${card.label}`} onClick={() => setCards(prior => prior.filter(item => item.id !== card.id))}>Remove card from session</button>
+        </li>)}</ul></> : <><h3>Select cards to vote on</h3><p>Select sticky notes, shapes with text, or mind-map topics on the canvas, then add them here.</p></>}
+        {excluded > 0 && <p>{excluded} unsupported objects were excluded. Choose sticky notes, shapes with text, or mind-map topics.</p>}
+        {locateMessage && <p role="status">{locateMessage}</p>}
+        <button disabled={!selectedCount || view.busy || view.uncertain} onClick={() => { const gfx = canvas(); if (!gfx) return; const selected = selectedVotingCards(gfx); setExcluded(selected.excluded); setCards(prior => [...prior,...selected.cards.filter(card => !prior.some(existing => existing.id === card.id))]); }}>Add selected cards</button>
+        <button onClick={() => { setOpen(false); document.querySelector<HTMLElement>('editor-host')?.focus(); }}>Select cards on canvas</button>
+        <h3>Participants</h3>
         {view.participants?.map(person => <div key={person.accountId} style={{ marginBlock: 16 }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44 }}><input type="checkbox" checked={person.accountId in invites} disabled={view.busy || view.uncertain} aria-label={`Invite ${person.name}`} onChange={event => setInvites(prior => { const next = { ...prior }; if (event.target.checked) next[person.accountId] = '5'; else delete next[person.accountId]; return next; })} />{person.name}</label>
           {person.accountId in invites && <label className="shared-timer__minutes">Votes for {person.name}<input type="number" min="1" max="99" step="1" value={invites[person.accountId]} disabled={view.busy || view.uncertain} onChange={event => setInvites(prior => ({ ...prior, [person.accountId]: event.target.value }))} /></label>}

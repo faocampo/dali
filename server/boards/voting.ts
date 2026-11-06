@@ -6,6 +6,7 @@ import { currentSession, requireMutation } from '../auth/session-store.js';
 import { runMigrations, type AccountDatabase } from '../storage/database.js';
 import { readRecoveryEpoch, requireRecoveryEpoch } from '../storage/recovery-state.js';
 import { requireBoardCapability } from './routes.js';
+import { votingCards, votingIdentity } from './voting-eligibility.js';
 import type { BeforeCommit } from './documents.js';
 
 export const votingSchemaV14 = `
@@ -64,48 +65,37 @@ CREATE TABLE voting_receipts (
 export function migrateVoting(database: AccountDatabase) { runMigrations(database, [{ version: 14, sql: votingSchemaV14 }]); }
 type Start = { action: 'start'; boardId: string; docId: string; epoch: string; tabId: string; operationId: string; expectedRevision: number;
   cardIds: string[]; participants: { accountId: string; allowance: number }[] };
-const id = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 256 && !v.startsWith('$dali:');
+const id = votingIdentity;
 function validStart(value: unknown): value is Start {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const v = value as Start;
   return Object.keys(v).sort().join(',') === ['action','boardId','docId','epoch','tabId','operationId','expectedRevision','cardIds','participants'].sort().join(',') &&
     v.action === 'start' && [v.boardId,v.docId,v.epoch,v.tabId,v.operationId].every(id) && Number.isSafeInteger(v.expectedRevision) && v.expectedRevision >= 0 &&
-    Array.isArray(v.cardIds) && v.cardIds.length > 0 && v.cardIds.length <= 1000 && v.cardIds.every(id) && new Set(v.cardIds).size === v.cardIds.length &&
-    Array.isArray(v.participants) && v.participants.length > 0 && v.participants.length <= 1000 && v.participants.every(p => p && Object.keys(p).sort().join(',') === 'accountId,allowance' && id(p.accountId) && Number.isSafeInteger(p.allowance) && p.allowance >= 1 && p.allowance <= 99) && new Set(v.participants.map(p => p.accountId)).size === v.participants.length;
+    Array.isArray(v.cardIds) && v.cardIds.length > 0 && v.cardIds.every(id) && new Set(v.cardIds).size === v.cardIds.length &&
+    Array.isArray(v.participants) && v.participants.length > 0 && v.participants.every(p => p && Object.keys(p).sort().join(',') === 'accountId,allowance' && id(p.accountId) && Number.isSafeInteger(p.allowance) && p.allowance >= 1 && p.allowance <= 99) && new Set(v.participants.map(p => p.accountId)).size === v.participants.length;
 }
 function writers(database: AccountDatabase, boardId: string) {
   return database.prepare(`SELECT m.id AS accountId,m.display_name AS name FROM boards b JOIN members m ON
     m.id=b.owner_id OR (m.system_role='member' AND EXISTS(SELECT 1 FROM board_grants g WHERE g.board_id=b.id AND g.member_id=m.id AND g.role='editor'))
     WHERE b.id=? ORDER BY m.display_name,m.id`).all(boardId) as { accountId: string; name: string }[];
 }
-function selectedCards(database: AccountDatabase, boardId: string, docId: string, ids: string[]) {
+function nativeCards(database: AccountDatabase, boardId: string, docId: string, frozen: ReadonlySet<string> = new Set()) {
   const row = database.prepare('SELECT update_bytes FROM board_documents WHERE board_id=? AND doc_id=?').get(boardId,docId) as { update_bytes: Buffer } | undefined;
   if (!row) return null;
   const doc = new Y.Doc();
   try {
     Y.applyUpdate(doc,row.update_bytes);
-    const candidates = new Map<string,string>();
-    for (const block of doc.getMap<Y.Map<unknown>>('blocks').values()) {
-      if (!(block instanceof Y.Map) || block.get('sys:flavour') !== 'affine:surface') continue;
-      const box = block.get('prop:elements');
-      const elements = box instanceof Y.Map ? box.get('value') : undefined;
-      if (!(elements instanceof Y.Map)) continue;
-      for (const [key, value] of elements.entries()) {
-        if (!(value instanceof Y.Map) || value.get('type') !== 'shape') continue;
-        const text = value.get('text');
-        const label = text instanceof Y.Text ? text.toString().trim() : '';
-        if (label) candidates.set(key,label.slice(0,4000));
-      }
-    }
-    return ids.every(key => candidates.has(key)) ? ids.map(key => ({ id: key, label: candidates.get(key)! })) : null;
+    return votingCards(doc,frozen);
   } finally { doc.destroy(); }
 }
 export function votingSnapshot(database: AccountDatabase, boardId: string, accountId: string) {
   const current = database.prepare(`SELECT s.id,s.doc_id,s.state,b.public_revision FROM voting_board_state b JOIN voting_sessions s ON s.id=b.session_id AND s.board_id=b.board_id WHERE b.board_id=?`).get(boardId) as { id: string; doc_id: string; state: string; public_revision: number } | undefined;
   const own = current?.state === 'active' ? database.prepare('SELECT allowance,joined FROM voting_participants WHERE session_id=? AND account_id=?').get(current.id,accountId) as { allowance: number; joined: number } | undefined : undefined;
+  const storedCards = current ? database.prepare('SELECT card_id AS id,label,generation,available FROM voting_cards WHERE session_id=? ORDER BY position').all(current.id) as { id: string; label: string; generation: number; available: number }[] : [];
+  const native = current ? nativeCards(database,boardId,current.doc_id,new Set(storedCards.map(card => card.id))) : null;
   return { epoch: readRecoveryEpoch(database), revision: current?.public_revision ?? 0,
     session: current ? { id: current.id, docId: current.doc_id, state: current.state,
-      cards: database.prepare('SELECT card_id AS id,label,generation,available FROM voting_cards WHERE session_id=? ORDER BY position').all(current.id) } : null,
+      cards: storedCards.map(card => ({ ...card, label: native?.get(card.id)?.label ?? card.label })) } : null,
     invitation: own ? { allowance: own.allowance, joined: own.joined === 1 } : null };
 }
 export function registerVotingRoutes(app: FastifyInstance, config: AuthConfig, database: AccountDatabase, now: () => number, beforeCommit?: BeforeCommit) {
@@ -140,8 +130,11 @@ export function registerVotingRoutes(app: FastifyInstance, config: AuthConfig, d
       const current = votingSnapshot(database,boardId,accountId);
       if (current.revision !== input.expectedRevision || current.session?.state === 'active') return reply.code(409).send({ code: 'VOTING_VERSION_CONFLICT' });
       const eligible = new Set(writers(database,boardId).map(p => p.accountId));
-      const cards = selectedCards(database,boardId,input.docId,input.cardIds);
-      if (!cards || participants.some(p => !eligible.has(p.accountId))) return reply.code(409).send({ code: 'VOTING_SETUP_CHANGED' });
+      const candidates = nativeCards(database,boardId,input.docId);
+      const invalidCardIds = input.cardIds.filter(id => !candidates?.has(id));
+      const invalidParticipantIds = participants.filter(p => !eligible.has(p.accountId)).map(p => p.accountId);
+      if (invalidCardIds.length || invalidParticipantIds.length) return reply.code(409).send({ code: 'VOTING_SETUP_CHANGED', invalidCardIds, invalidParticipantIds });
+      const cards = input.cardIds.map(id => candidates!.get(id)!);
       const sessionId = randomUUID(), revision = current.revision + 1;
       database.prepare("INSERT INTO voting_sessions(id,board_id,doc_id,state,public_revision,created_at) VALUES(?,?,?,'active',?,?)").run(sessionId,boardId,input.docId,revision,now());
       database.prepare('INSERT INTO voting_board_state(board_id,session_id,public_revision) VALUES(?,?,?) ON CONFLICT(board_id) DO UPDATE SET session_id=excluded.session_id,public_revision=excluded.public_revision').run(boardId,sessionId,revision);

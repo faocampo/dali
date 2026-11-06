@@ -39,9 +39,12 @@ test('@09-02 mixed native selection preserves an explicit draft across close and
       (element as HTMLElement & { gfx: GfxController }).gfx.selection.set({ elements: ids, editing: false });
     }, ids);
     await select([h.shapeIds[0]!, native.note, native.topic, native.map]);
+    const nativeOrder = await page.locator('affine-edgeless-root').evaluate((element, ids) =>
+      (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedElements.map(model => model.id).filter(id => ids.includes(id)),
+    [h.shapeIds[0]!, native.note, native.topic]);
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     await expect(page.getByText('3 cards selected', { exact: true })).toBeVisible();
-    await expect(page.getByText('Synthetic sticky', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Voting controls' }).locator('summary').filter({ hasText: 'Synthetic sticky' })).toBeVisible();
     await expect(page.getByText('1 unsupported objects were excluded. Choose sticky notes, shapes with text, or mind-map topics.', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close voting controls' }).click();
     await select([]);
@@ -50,7 +53,7 @@ test('@09-02 mixed native selection preserves an explicit draft across close and
     await page.getByRole('checkbox', { name: 'Invite Synthetic Owner', exact: true }).check();
     await page.getByRole('button', { name: 'Start voting', exact: true }).click();
     await expect(page.getByText('Join to use your 5 votes. You can change your votes until voting ends.', { exact: true })).toBeVisible();
-    expect(h.service.database.prepare('SELECT card_id FROM voting_cards ORDER BY position').all()).toEqual([h.shapeIds[0], native.note, native.topic].map(card_id => ({ card_id })));
+    expect(h.service.database.prepare('SELECT card_id FROM voting_cards ORDER BY position').all()).toEqual(nativeOrder.map(card_id => ({ card_id })));
   } finally { await h.close(); }
 });
 
@@ -81,7 +84,7 @@ test('@09-01 selected native card starts a durable invitation without joining', 
     await page.mouse.click(point.x, point.y);
     await expect(page.getByRole('button', { name: 'Voting', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
-    await expect(page.getByText('Synthetic voting card', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Voting controls' }).locator('summary').filter({ hasText: 'Synthetic voting card' })).toBeVisible();
     const invite = page.getByRole('checkbox', { name: 'Invite Synthetic Owner', exact: true });
     await expect(invite).not.toBeChecked();
     await invite.check();
