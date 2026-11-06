@@ -65,19 +65,23 @@ async function selected(now?: () => number) {
   return { backup, destination: target, sourceDatabase, expectedManifestDigest: await backupDigest(join(backup, 'manifest.json')),
     maintenanceConfirmed: true, fencing: { method: 'writer-stopped' as const, evidence: 'Synthetic writer closed and awaited' } };
 }
-it('@08-01 selected restore preserves the timer deadline and fences old actions', async () => {
+it.each(['running', 'paused', 'expired'] as const)('@08-06 selected restore preserves %s timer state and fences old actions', async state => {
   const action = { operationId: randomUUID(), tabId: 'synthetic-timer', epoch: board.recoveryEpoch, expectedRevision: 0, action: 'start', durationMs: 300000 };
   const started = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/timer/actions`, headers: headers(), payload: action });
   expect(started.statusCode).toBe(200);
-  const snapshot = started.json();
+  let snapshot = started.json();
+  if (state === 'paused') {
+    const paused = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/timer/actions`, headers: headers(), payload: { ...action, operationId: randomUUID(), action: 'pause', expectedRevision: 1, durationMs: undefined } });
+    expect(paused.statusCode).toBe(200); snapshot = paused.json();
+  }
   const input = await selected();
   const report = await restoreBackup(input);
-  expect(report.counts).toMatchObject({ board_timers: 1, board_timer_receipts: 1 });
+  expect(report.counts).toMatchObject({ board_timers: 1, board_timer_receipts: state === 'paused' ? 2 : 1 });
   database = openDatabase(join(input.destination, 'database.sqlite'));
-  app = await buildApp({ database, config, storagePolicy: { kind: 'fixture' }, now: () => snapshot.serverNow + 60000 });
+  app = await buildApp({ database, config, storagePolicy: { kind: 'fixture' }, now: () => snapshot.serverNow + (state === 'expired' ? 600000 : 60000) });
   actors.owner = await signIn(app, 'owner');
   const current = await app.inject({ url: `/api/boards/${board.summary.id}/timer`, headers: headers() });
-  expect(current.json()).toMatchObject({ revision: 1, epoch: report.epoch, timer: { id: snapshot.timer.id, remainingMs: 240000, endsAt: snapshot.timer.endsAt } });
+  expect(current.json()).toMatchObject({ revision: snapshot.revision, epoch: report.epoch, timer: { id: snapshot.timer.id, state, remainingMs: state === 'paused' ? snapshot.timer.remainingMs : state === 'expired' ? 0 : 240000, endsAt: snapshot.timer.endsAt } });
   const stale = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/timer/actions`, headers: headers(), payload: action });
   expect(stale.statusCode).toBe(409);
 });

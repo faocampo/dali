@@ -148,6 +148,7 @@ it.each(['import', 'duplicate'])('@04-02-03 %s stages bind their original epoch 
 });
 
 it.each(['document', 'image', 'commit'])('@04-02-03 import %s checks epoch again after its scheduling barrier', async step => {
+  expect((await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/timer/actions`, headers: headers(), payload: { operationId: randomUUID(), tabId: 'synthetic-import-timer', epoch: board.recoveryEpoch, expectedRevision: 0, action: 'start', durationMs: 300000 } })).statusCode).toBe(200);
   const operationId = randomUUID(); const png = syntheticCanaries().imageBytes; const key = imageHash(png);
   const reserved = await app.inject({ method: 'POST', url: '/api/imports', headers: headers(), payload: { operationId, title: 'Synthetic import', manifest: [key] } });
   const d = reserved.json().result as Descriptor;
@@ -168,6 +169,8 @@ it.each(['document', 'image', 'commit'])('@04-02-03 import %s checks epoch again
   barrier = async () => {}; database.prepare('UPDATE recovery_state SET epoch=?').run(board.recoveryEpoch);
   expect((await document()).statusCode).toBe(200); expect((await blob()).statusCode).toBe(200);
   const completed = await commit(); expect(completed.statusCode).toBe(200); expect((await commit()).json()).toEqual(completed.json());
+  expect(database.prepare('SELECT * FROM board_timers WHERE board_id=?').all(completed.json().summary.id)).toEqual([]);
+  expect(database.prepare('SELECT * FROM board_timer_receipts WHERE board_id=?').all(completed.json().summary.id)).toEqual([]);
 });
 
 it('@04-02-03 grant and revoke epochs retain access and revision distinctions', async () => {

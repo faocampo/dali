@@ -72,6 +72,7 @@ describe('@05-06 recovery fork transactions', () => {
 
   it.each(['editor', 'legacy-owner'] as const)('publishes immutable local image copy for %s without inherited grants or source mutations', async mode => {
     const board = await create(); grant(board.summary.id);
+    expect((await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/timer/actions`, headers: headers('owner'), payload: { operationId: randomUUID(), tabId: 'synthetic-fork-timer', epoch: readRecoveryEpoch(database), expectedRevision: 0, action: 'start', durationMs: 300000 } })).statusCode).toBe(200);
     if (mode === 'legacy-owner') {
       database.prepare('UPDATE boards SET owner_id=? WHERE id=?').run(actors.editor!.accountId, board.summary.id);
       database.prepare("UPDATE members SET system_role='viewer' WHERE id=?").run(actors.editor!.accountId);
@@ -89,6 +90,8 @@ describe('@05-06 recovery fork transactions', () => {
     const completed = await commit(body.operationId); expect(completed.statusCode).toBe(200);
     expect(completed.json().summary).toMatchObject({ title: body.title, role: 'owner', access: 'private', accountId: actors.editor!.accountId, pendingCount: 0 });
     expect(completed.json().liveEnabled).toBe(false);
+    expect(database.prepare('SELECT * FROM board_timers WHERE board_id=?').all(d.summary.id)).toEqual([]);
+    expect(database.prepare('SELECT * FROM board_timer_receipts WHERE board_id=?').all(d.summary.id)).toEqual([]);
     expect((await commit(body.operationId)).json()).toEqual(completed.json());
     expect((await app.inject({ url: '/api/operations/' + body.operationId, headers: headers('editor') })).json()).toEqual({ status: 'completed', result: completed.json() });
     expect((await app.inject({ url: '/api/operations/' + body.operationId, headers: headers('owner') })).json()).toEqual({ status: 'unknown' });

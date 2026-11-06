@@ -38,3 +38,27 @@ for (const committed of [false, true]) {
     } finally { await h.close(); }
   });
 }
+
+test('@08-03 browser offline state keeps an estimated countdown and requires deliberate controls after reconnect', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+  try {
+    const page = h.pages.owner; let writes = 0;
+    page.on('request', request => { if (request.url().endsWith('/timer/actions')) writes++; });
+    await page.getByRole('button', { name: 'Timer', exact: true }).click();
+    await page.getByRole('button', { name: 'Start timer', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeEnabled();
+    const countdown = () => page.getByRole('button', { name: /^Timer: / }).getAttribute('aria-label');
+    const before = await countdown();
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await expect(page.getByText('Connection lost. Countdown is estimated until reconnected.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeDisabled();
+    await expect.poll(countdown).not.toBe(before);
+    expect(writes).toBe(1);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeEnabled();
+    expect(writes).toBe(1);
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeEnabled();
+    expect(writes).toBe(2);
+  } finally { await h.close(); }
+});
