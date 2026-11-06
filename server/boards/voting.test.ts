@@ -107,3 +107,29 @@ it('@09-01 transaction rechecks writer access and roster exposes only current el
   expect((await act(intent(), 'editor')).statusCode).toBe(404);
   expect((await read()).json()).toMatchObject({ session: null });
 });
+
+it('@09-02 rejects malformed native geometry and unsupported shapes', async () => {
+  seedVotingCard(database, board.contentDocId);
+  const row = database.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(board.contentDocId) as { update_bytes: Buffer };
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc, row.update_bytes);
+    const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(b => b.get('sys:flavour') === 'affine:surface')!;
+    const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<Y.Map<unknown>>;
+    const shape = elements.get('synthetic-card')!;
+    for (const [property, value] of [['xywh', '[0,0,-1,120]'], ['xywh', '[0,0,null,120]'], ['shapeType', 'unsupported']]) {
+      shape.set('xywh', '[0,0,160,120]'); shape.set('shapeType', 'rect'); shape.set(property!, value);
+      database.prepare('UPDATE board_documents SET update_bytes=? WHERE doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(doc)), board.contentDocId);
+      expect((await act(intent())).statusCode).toBe(409);
+    }
+  } finally { doc.destroy(); }
+});
+
+it('@09-02 retains stale draft identities and rechecks invitees after the commit barrier', async () => {
+  seedVotingCard(database, board.contentDocId);
+  barrier = async () => { database.prepare("UPDATE board_grants SET role='viewer' WHERE board_id=? AND member_id=?").run(board.summary.id, actors.editor!.accountId); };
+  const reply = await act({ ...intent(), participants: [{ accountId: actors.editor!.accountId, allowance: 5 }] });
+  expect(reply.statusCode).toBe(409);
+  expect(reply.json()).toMatchObject({ code: 'VOTING_SETUP_CHANGED', invalidCardIds: [], invalidParticipantIds: [actors.editor!.accountId] });
+  expect((await read()).json().session).toBeNull();
+});

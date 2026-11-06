@@ -3,6 +3,57 @@ import { test, expect } from './fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
 import * as Y from 'yjs';
 
+test('@09-02 mixed native selection preserves an explicit draft across close and reopen', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+  try {
+    const page = h.pages.owner;
+    await page.goto('/');
+    const binding = h.service.database.prepare('SELECT content_doc_id FROM boards WHERE id=?').get(h.boardId) as { content_doc_id: string };
+    const stored = h.service.database.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(binding.content_doc_id) as { update_bytes: Buffer };
+    const doc = new Y.Doc();
+    try {
+      Y.applyUpdate(doc, stored.update_bytes);
+      const blocks = doc.getMap<Y.Map<unknown>>('blocks');
+      const surface = [...blocks.values()].find(b => b.get('sys:flavour') === 'affine:surface')!;
+      const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<Y.Map<unknown>>;
+      elements.get(h.shapeIds[0]!)!.set('text', new Y.Text('Synthetic shape'));
+      elements.get(h.shapeIds[1]!)!.set('text', new Y.Text('Synthetic topic'));
+      h.service.database.prepare('UPDATE board_documents SET update_bytes=? WHERE doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(doc)), binding.content_doc_id);
+    } finally { doc.destroy(); }
+    h.service.database.prepare("UPDATE boards SET live_enabled=0 WHERE id=?").run(h.boardId);
+    await h.open(page);
+    await page.getByRole("button", { name: "Add sticky note", exact: true }).click();
+    await page.getByRole("dialog", { name: "Note colors", exact: true }).getByRole("button", { name: "Yellow note", exact: true }).click();
+    await page.locator("affine-edgeless-note").dblclick();
+    await page.keyboard.type("Synthetic sticky"); await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Add mind map", exact: true }).click();
+    await page.keyboard.type("Synthetic topic"); await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Saved, Open save details", exact: true })).toBeVisible();
+    const native = await page.locator("affine-edgeless-root").evaluate(element => {
+      const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+      const map = gfx.surface!.elementModels.find(m => m.type === "mindmap") as unknown as { id: string; children: Map<string, unknown> };
+      const note = gfx.gfxElements.find(m => "flavour" in m && m.flavour === "affine:note")!;
+      return { note: note.id, map: map.id, topic: [...map.children.keys()][0]! };
+    });
+    const select = (ids: string[]) => page.locator('affine-edgeless-root').evaluate((element, ids) => {
+      (element as HTMLElement & { gfx: GfxController }).gfx.selection.set({ elements: ids, editing: false });
+    }, ids);
+    await select([h.shapeIds[0]!, native.note, native.topic, native.map]);
+    await page.getByRole('button', { name: 'Voting', exact: true }).click();
+    await expect(page.getByText('3 cards selected', { exact: true })).toBeVisible();
+    await expect(page.getByText('Synthetic sticky', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 unsupported objects were excluded. Choose sticky notes, shapes with text, or mind-map topics.', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Close voting controls' }).click();
+    await select([]);
+    await page.getByRole('button', { name: 'Voting', exact: true }).click();
+    await expect(page.getByText('3 cards selected', { exact: true })).toBeVisible();
+    await page.getByRole('checkbox', { name: 'Invite Synthetic Owner', exact: true }).check();
+    await page.getByRole('button', { name: 'Start voting', exact: true }).click();
+    await expect(page.getByText('Join to use your 5 votes. You can change your votes until voting ends.', { exact: true })).toBeVisible();
+    expect(h.service.database.prepare('SELECT card_id FROM voting_cards ORDER BY position').all()).toEqual([h.shapeIds[0], native.note, native.topic].map(card_id => ({ card_id })));
+  } finally { await h.close(); }
+});
+
 test('@09-01 selected native card starts a durable invitation without joining', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
   try {
