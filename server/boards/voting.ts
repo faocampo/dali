@@ -74,6 +74,17 @@ function validStart(value: unknown): value is Start {
     Array.isArray(v.cardIds) && v.cardIds.length > 0 && v.cardIds.every(id) && new Set(v.cardIds).size === v.cardIds.length &&
     Array.isArray(v.participants) && v.participants.length > 0 && v.participants.every(p => p && Object.keys(p).sort().join(',') === 'accountId,allowance' && id(p.accountId) && Number.isSafeInteger(p.allowance) && p.allowance >= 1 && p.allowance <= 99) && new Set(v.participants.map(p => p.accountId)).size === v.participants.length;
 }
+type BallotAction = { action: 'join' | 'add' | 'remove'; boardId: string; docId: string; epoch: string; tabId: string; operationId: string; sessionId: string; expectedRevision: number; privateRevision: number; cardId?: string; generation?: number };
+function validBallot(value: unknown): value is BallotAction {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const v = value as BallotAction;
+  const keys = ['action','boardId','docId','epoch','tabId','operationId','sessionId','expectedRevision','privateRevision'];
+  if (v.action !== 'join') keys.push('cardId','generation');
+  return ['join','add','remove'].includes(v.action) && Object.keys(v).sort().join(',') === keys.sort().join(',') &&
+    [v.boardId,v.docId,v.epoch,v.tabId,v.operationId,v.sessionId].every(id) &&
+    Number.isSafeInteger(v.expectedRevision) && v.expectedRevision >= 0 && Number.isSafeInteger(v.privateRevision) && v.privateRevision >= 0 &&
+    (v.action === 'join' || (id(v.cardId) && Number.isSafeInteger(v.generation) && v.generation! > 0));
+}
 function writers(database: AccountDatabase, boardId: string) {
   return database.prepare(`SELECT m.id AS accountId,m.display_name AS name FROM boards b JOIN members m ON
     m.id=b.owner_id OR (m.system_role='member' AND EXISTS(SELECT 1 FROM board_grants g WHERE g.board_id=b.id AND g.member_id=m.id AND g.role='editor'))
@@ -90,13 +101,14 @@ function nativeCards(database: AccountDatabase, boardId: string, docId: string, 
 }
 export function votingSnapshot(database: AccountDatabase, boardId: string, accountId: string) {
   const current = database.prepare(`SELECT s.id,s.doc_id,s.state,b.public_revision FROM voting_board_state b JOIN voting_sessions s ON s.id=b.session_id AND s.board_id=b.board_id WHERE b.board_id=?`).get(boardId) as { id: string; doc_id: string; state: string; public_revision: number } | undefined;
-  const own = current?.state === 'active' ? database.prepare('SELECT allowance,joined FROM voting_participants WHERE session_id=? AND account_id=?').get(current.id,accountId) as { allowance: number; joined: number } | undefined : undefined;
+  const own = current?.state === 'active' ? database.prepare('SELECT allowance,joined,private_revision FROM voting_participants WHERE session_id=? AND account_id=?').get(current.id,accountId) as { allowance: number; joined: number; private_revision: number } | undefined : undefined;
   const storedCards = current ? database.prepare('SELECT card_id AS id,label,generation,available FROM voting_cards WHERE session_id=? ORDER BY position').all(current.id) as { id: string; label: string; generation: number; available: number }[] : [];
   const native = current ? nativeCards(database,boardId,current.doc_id,new Set(storedCards.map(card => card.id))) : null;
+  const counts = own?.joined ? database.prepare('SELECT card_id AS cardId,count FROM voting_ballots WHERE session_id=? AND account_id=? ORDER BY card_id').all(current!.id,accountId) as { cardId: string; count: number }[] : [];
   return { epoch: readRecoveryEpoch(database), revision: current?.public_revision ?? 0,
     session: current ? { id: current.id, docId: current.doc_id, state: current.state,
       cards: storedCards.map(card => ({ ...card, label: native?.get(card.id)?.label ?? card.label })) } : null,
-    invitation: own ? { allowance: own.allowance, joined: own.joined === 1 } : null };
+    invitation: own ? { allowance: own.allowance, joined: own.joined === 1, revision: own.private_revision, counts, remaining: own.allowance - counts.reduce((sum,row) => sum + row.count,0) } : null };
 }
 export function registerVotingRoutes(app: FastifyInstance, config: AuthConfig, database: AccountDatabase, now: () => number, beforeCommit?: BeforeCommit) {
   migrateVoting(database);
@@ -120,11 +132,11 @@ export function registerVotingRoutes(app: FastifyInstance, config: AuthConfig, d
     if (!requireMutation(request,reply,config)) return;
     const boardId = request.params.boardId;
     if (!requireBoardCapability(database,request,reply,boardId,'write',now)) return;
-    if (!validStart(request.body)) return reply.code(400).send({ code: 'INVALID_VOTING_ACTION' });
+    if (!validStart(request.body) && !validBallot(request.body)) return reply.code(400).send({ code: 'INVALID_VOTING_ACTION' });
     if (!requireRecoveryEpoch(database,request,reply)) return;
     const input = request.body, accountId = currentSession(database,request,now)!.accountId;
-    const participants = [...input.participants].sort((a,b) => a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0);
-    const digest = createHash('sha256').update(JSON.stringify([input.action,input.boardId,input.docId,input.epoch,input.tabId,input.operationId,input.expectedRevision,input.cardIds,participants.map(p => [p.accountId,p.allowance])])).digest('hex');
+    const participants = input.action === 'start' ? [...input.participants].sort((a,b) => a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0) : [];
+    const digest = createHash('sha256').update(JSON.stringify([input.action,input.boardId,input.docId,input.epoch,input.tabId,input.operationId,input.expectedRevision,input.action === 'start' ? [input.cardIds,participants.map(p => [p.accountId,p.allowance])] : [input.sessionId,input.privateRevision,input.cardId,input.generation]])).digest('hex');
     await beforeCommit?.();
     return database.transaction(() => {
       const board = requireBoardCapability(database,request,reply,boardId,'write',now); if (!board) return;
@@ -133,6 +145,33 @@ export function registerVotingRoutes(app: FastifyInstance, config: AuthConfig, d
       const receipt = database.prepare('SELECT digest,result_json FROM voting_receipts WHERE board_id=? AND account_id=? AND tab_id=? AND operation_id=? AND epoch=?').get(...key) as { digest: string; result_json: string } | undefined;
       if (receipt) return receipt.digest === digest ? { ...JSON.parse(receipt.result_json), ...votingSnapshot(database,boardId,accountId) } : reply.code(409).send({ code: 'VOTING_INTENT_MISMATCH' });
       const current = votingSnapshot(database,boardId,accountId);
+      if (input.action !== 'start') {
+        if (current.session?.id !== input.sessionId || current.session.state !== 'active' || current.revision !== input.expectedRevision)
+          return reply.code(409).send({ code: 'VOTING_VERSION_CONFLICT' });
+        const own = current.invitation;
+        if (!own) return reply.code(403).send({ code: 'VOTING_NOT_INVITED' });
+        if (own.revision !== input.privateRevision) return reply.code(409).send({ code: 'VOTING_VERSION_CONFLICT' });
+        if (input.action === 'join') {
+          if (own.joined) return reply.code(409).send({ code: 'VOTING_VERSION_CONFLICT' });
+          database.prepare('UPDATE voting_participants SET joined=1,private_revision=private_revision+1 WHERE session_id=? AND account_id=?').run(input.sessionId,accountId);
+        } else {
+          if (!own.joined) return reply.code(409).send({ code: 'VOTING_JOIN_REQUIRED' });
+          const card = current.session.cards.find(card => card.id === input.cardId);
+          const native = nativeCards(database,boardId,input.docId,new Set(current.session.cards.map(card => card.id)));
+          if (!card || !card.available || card.generation !== input.generation || !native?.has(card.id))
+            return reply.code(409).send({ code: 'VOTING_CARD_CHANGED' });
+          const previous = own.counts.find(row => row.cardId === card.id)?.count ?? 0;
+          if (input.action === 'add' && own.remaining <= 0 || input.action === 'remove' && previous <= 0)
+            return reply.code(409).send({ code: 'VOTING_ALLOWANCE_CONFLICT' });
+          const count = previous + (input.action === 'add' ? 1 : -1);
+          if (count === 0) database.prepare('DELETE FROM voting_ballots WHERE session_id=? AND account_id=? AND card_id=?').run(input.sessionId,accountId,card.id);
+          else database.prepare('INSERT INTO voting_ballots(board_id,session_id,card_id,account_id,count,generation) VALUES(?,?,?,?,?,?) ON CONFLICT(session_id,card_id,account_id) DO UPDATE SET count=excluded.count,generation=excluded.generation').run(boardId,input.sessionId,card.id,accountId,count,card.generation);
+          database.prepare('UPDATE voting_participants SET private_revision=private_revision+1 WHERE session_id=? AND account_id=?').run(input.sessionId,accountId);
+        }
+        const result = { acknowledged: true, operationId: input.operationId, sessionId: input.sessionId };
+        database.prepare('INSERT INTO voting_receipts(board_id,account_id,tab_id,operation_id,epoch,doc_id,digest,result_json) VALUES(?,?,?,?,?,?,?,?)').run(...key,input.docId,digest,JSON.stringify(result));
+        return { ...result, ...votingSnapshot(database,boardId,accountId) };
+      }
       if (current.revision !== input.expectedRevision || current.session?.state === 'active') return reply.code(409).send({ code: 'VOTING_VERSION_CONFLICT' });
       const eligible = new Set(writers(database,boardId).filter(p => p.name.trim()).map(p => p.accountId));
       const candidates = nativeCards(database,boardId,input.docId);

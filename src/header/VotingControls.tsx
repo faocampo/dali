@@ -5,92 +5,13 @@ import { selectedVotingCards, currentVotingCards, locateVotingCard, type VotingC
 import type { BoardDescriptor } from '../boards/BoardLibrary';
 import './timer.css';
 
-type Card = { id: string; label: string; generation: number; available: number };
-export type VotingSnapshot = { epoch: string; revision: number; session: null | { id: string; docId: string; state: string; cards: Card[] }; invitation: null | { allowance: number; joined: boolean } };
-type Participant = { accountId: string; name: string };
-export type VotingView = { snapshot?: VotingSnapshot; participants?: Participant[]; connected: boolean; busy: boolean; uncertain: boolean; message?: string; invalidCardIds?: string[]; invalidParticipantIds?: string[] };
-type Options = { boardId: string; docId: string; accountId: string; epoch: string; isCurrent(): boolean; canWrite(): boolean };
-function decode(value: unknown, options: Options): VotingSnapshot {
-  const v = value as VotingSnapshot;
-  if (!v || v.epoch !== options.epoch || !Number.isSafeInteger(v.revision) || v.revision < 0 ||
-    (v.session !== null && (!v.session || typeof v.session.id !== 'string' || v.session.docId !== options.docId || !['active','ended','canceled'].includes(v.session.state) || !Array.isArray(v.session.cards) || v.session.cards.some(c => typeof c.id !== 'string' || typeof c.label !== 'string' || !Number.isSafeInteger(c.generation) || c.generation < 1 || ![0,1].includes(c.available)))) ||
-    (v.invitation !== null && (!v.invitation || !Number.isSafeInteger(v.invitation.allowance) || v.invitation.allowance < 1 || v.invitation.allowance > 99 || typeof v.invitation.joined !== 'boolean'))) throw new Error('Invalid voting response');
-  return v;
-}
-/** Owns exactly one authenticated board/document lifetime; mutations require explicit intent. */
-export function installVoting(options: Options) {
-  let view: VotingView = { connected: false, busy: false, uncertain: false }, disposed = false, serial = 0;
-  const listeners = new Set<() => void>(), lifetime = new AbortController(), tabId = crypto.randomUUID();
-  const current = () => !disposed && options.isCurrent();
-  const emit = (next: Partial<VotingView>) => { if (current()) { view = { ...view, ...next }; listeners.forEach(fn => fn()); } };
-  const path = `/api/boards/${encodeURIComponent(options.boardId)}/voting`;
-  const headers = { 'X-Dali-Account': options.accountId, 'X-Dali-Request': '1', 'X-Dali-Recovery-Epoch': options.epoch, 'Content-Type': 'application/json' };
-  const signal = () => AbortSignal.any([lifetime.signal, AbortSignal.timeout(10000)]);
-  const read = async () => {
-    if (!current() || view.busy) return;
-    const turn = ++serial;
-    try {
-      const response = await fetch(path, { headers, cache: 'no-store', signal: signal() });
-      if ([401,403,404,409].includes(response.status)) { emit({ snapshot: undefined, participants: undefined, connected: false }); return; }
-      if (!response.ok) throw new Error('Voting unavailable');
-      const snapshot = decode(await response.json(),options);
-      if (turn !== serial) return;
-      let participants: Participant[] | undefined;
-      if (options.canWrite() && !snapshot.session) {
-        emit({ snapshot, participants: undefined, connected: false });
-        const roster = await fetch(path + '/participants', { headers, cache: 'no-store', signal: signal() });
-        if (!roster.ok) throw new Error('Roster unavailable');
-        const value = await roster.json();
-        if (!Array.isArray(value.participants) || value.participants.some((p: Participant) => !p || typeof p.accountId !== 'string' || typeof p.name !== 'string')) throw new Error('Invalid roster');
-        participants = value.participants;
-      }
-      if (turn === serial) emit({ snapshot, participants, connected: navigator.onLine });
-    } catch { if (turn === serial) emit({ connected: false, message: 'Voting could not be loaded. Retry loading to get the latest session.' }); }
-  };
-  const start = async (cardIds: string[], participants: { accountId: string; allowance: number }[]) => {
-    if (!current() || !options.canWrite() || !view.connected || view.busy || view.uncertain || !view.snapshot) return;
-    ++serial; emit({ busy: true, message: undefined, invalidCardIds: undefined, invalidParticipantIds: undefined });
-    let refresh = false;
-    const input = { action: 'start', boardId: options.boardId, docId: options.docId, epoch: options.epoch, tabId, operationId: crypto.randomUUID(), expectedRevision: view.snapshot.revision, cardIds, participants };
-    try {
-      const response = await fetch(path + '/actions', { method: 'POST', headers, body: JSON.stringify(input), signal: signal() });
-      if (!response.ok) {
-        if (response.status >= 400 && response.status < 500) {
-          const failure = await response.json().catch(() => ({})) as { code?: string; invalidCardIds?: unknown; invalidParticipantIds?: unknown };
-          if (response.status === 409 && failure.code === 'VOTING_SETUP_CHANGED') {
-            const invalid = (value: unknown): string[] => Array.isArray(value) && value.every(id => typeof id === 'string') ? value : [];
-            emit({ invalidCardIds: invalid(failure.invalidCardIds), invalidParticipantIds: invalid(failure.invalidParticipantIds), message: 'Some cards or participants changed. Review the marked rows before starting.' });
-          } else if (response.status === 409 && failure.code === 'VOTING_VERSION_CONFLICT') {
-            emit({ message: 'Another voting session has started. Open the current session to continue.' });
-          } else if (response.status === 413) {
-            emit({ message: 'This setup exceeds the request size limit. Remove cards or invitations before starting.' });
-          } else if (response.status === 400) {
-            emit({ message: 'Check the selected cards and invitations. Enter a whole number from 1 to 99.' });
-          } else {
-            emit({ snapshot: undefined, participants: undefined, connected: false, message: 'Your access changed. Voting controls are unavailable.' });
-          }
-          refresh = true; return;
-        }
-        throw new Error('Unconfirmed');
-      }
-      const payload = await response.json();
-      if (payload.acknowledged !== true || payload.operationId !== input.operationId) throw new Error('Unconfirmed');
-      emit({ snapshot: decode(payload,options), connected: true, participants: undefined });
-    } catch { emit({ uncertain: true, connected: false, message: 'This action is unconfirmed. Check its status before trying again.' }); }
-    finally { emit({ busy: false }); if (refresh) await read(); }
-  };
-  const offline = () => { ++serial; emit({ connected: false, message: 'Connection lost. Voting is paused on this device until connection and access are restored.' }); };
-  window.addEventListener('offline',offline);
-  void read();
-  return { get: () => view, subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; }, read, start,
-    reviewRemoved(kind: 'card' | 'participant', id: string) { emit(kind === 'card' ? { invalidCardIds: view.invalidCardIds?.filter(value => value !== id) } : { invalidParticipantIds: view.invalidParticipantIds?.filter(value => value !== id) }); },
-    dispose() { disposed = true; ++serial; lifetime.abort(); listeners.clear(); window.removeEventListener('offline',offline); } };
-}
+import { installVoting, initialVotingView, type VotingView, type Participant } from '../canvas/account/voting';
+export { installVoting } from '../canvas/account/voting';
 
 export function VotingControls({ board }: { board: BoardDescriptor }) {
   const scope = useSyncExternalStore(subscribeAccessScope,getActiveAccessScope);
   const controller = useRef<ReturnType<typeof installVoting>>();
-  const [view,setView] = useState<VotingView>({ connected: false, busy: false, uncertain: false });
+  const [view,setView] = useState<VotingView>(initialVotingView);
   const [open,setOpen] = useState(false), [cards,setCards] = useState<(VotingCard & { unavailable?: boolean })[]>([]);
   const initialized = useRef(false);
   const [excluded,setExcluded] = useState(0), [selectedCount,setSelectedCount] = useState(0);
@@ -100,7 +21,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     initialized.current = false; setExcluded(0); setLocateMessage(''); setFilter(''); setKnownPeople([]);
-    setOpen(false); setInvites({}); setCards([]); setView({ connected: false, busy: false, uncertain: false });
+    setOpen(false); setInvites({}); setCards([]); setView(initialVotingView);
     if (!scope || scope.phase !== 'active' || scope.boardId !== board.summary.id) return;
     const matches = () => { const active = getActiveAccessScope(); return active?.phase === 'active' && active.generation === scope.generation && active.accountId === scope.accountId && active.boardId === scope.boardId; };
     const installed = installVoting({ boardId: board.summary.id, docId: board.contentDocId, epoch: board.recoveryEpoch, accountId: scope.accountId, isCurrent: matches, canWrite: () => matches() && getActiveAccessScope()?.canWrite === true });
@@ -154,8 +75,26 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
       {view.message && <p role="status">{view.message}</p>}
       {!view.connected && !view.busy && <button onClick={() => void controller.current?.read()}>Retry loading</button>}
       {!view.snapshot ? <p>Loading voting…</p> : view.snapshot.session ? <>
-        <ul>{view.snapshot.session.cards.map(card => <li key={card.id}>{card.label}</li>)}</ul>
-        {view.snapshot.invitation && scope.canWrite ? <p>Join to use your {view.snapshot.invitation.allowance} votes. You can change your votes until voting ends.</p> : <><h3>You are observing this vote</h3><p>{scope.canWrite ? 'Invitations are fixed for this session. You can see the results when voting ends.' : 'You can view the selected cards and final results. Voting requires an invited Owner or Editor.'}</p></>}
+        {view.snapshot.invitation && scope.canWrite ? view.snapshot.invitation.joined ? <>
+          <p aria-live="polite">{view.snapshot.invitation.remaining} of {view.snapshot.invitation.allowance} votes remaining</p>
+          <p>Only you can see your votes until voting ends.</p>
+          <p>{view.snapshot.invitation.remaining ? 'You can leave votes unused.' : 'All your votes are placed. Remove a vote to move it to another card.'}</p>
+        </> : <><h3>Voting is open</h3><p>Join to use your {view.snapshot.invitation.allowance} votes. You can change your votes until voting ends.</p>
+          <button disabled={!view.connected || view.busy || view.uncertain} onClick={() => void controller.current?.join()}>Join voting</button>
+        </> : <><h3>You are observing this vote</h3><p>{scope.canWrite ? 'Invitations are fixed for this session. You can see the results when voting ends.' : 'You can view the selected cards and final results. Voting requires an invited Owner or Editor.'}</p></>}
+        {view.busy && <p role="status">Saving vote…</p>}
+        <ul>{view.snapshot.session.cards.map(card => {
+          const own = view.snapshot!.invitation, count = own?.counts.find(c => c.cardId === card.id)?.count ?? 0;
+          return <li key={card.id} style={{ overflowWrap: 'anywhere' }}>
+            <details><summary>{card.label}</summary><p>{card.label}</p></details>
+            <button aria-label={`Locate card: ${card.label}`} onClick={() => { const gfx = canvas(); setLocateMessage(gfx && locateVotingCard(gfx,card.id) ? '' : 'This card cannot be located yet. Check again after the canvas updates.'); }}>Locate card</button>
+            {own?.joined && scope.canWrite && <><p>Your votes: {count}</p>
+              <button style={{ minHeight: 44 }} aria-label={`Remove vote: ${card.label}`} disabled={!view.connected || view.busy || view.uncertain || !card.available || count === 0} onClick={() => void controller.current?.remove(card.id)}>Remove vote</button>
+              <button style={{ minHeight: 44 }} aria-label={`Add vote: ${card.label}`} disabled={!view.connected || view.busy || view.uncertain || !card.available || own.remaining === 0} onClick={() => void controller.current?.add(card.id)}>Add vote</button>
+            </>}
+          </li>;
+        })}</ul>
+        {locateMessage && <p role="status">{locateMessage}</p>}
       </> : !scope.canWrite ? <p>An Owner or Editor can start a voting session.</p> : <>
         <h3>Cards</h3>
         {cards.length ? <><p>{cards.length} {cards.length === 1 ? 'card' : 'cards'} selected</p><ul>{cards.map(card => <li key={card.id} style={{ overflowWrap: 'anywhere' }}>

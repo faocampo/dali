@@ -1,12 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { installVoting } from '../../header/VotingControls';
+import { installVoting, decodeVoting, deliverVoting } from './voting';
 
 vi.mock("../runtime", () => ({ getActiveAccessScope: vi.fn(), subscribeAccessScope: vi.fn() }));
 vi.mock("../voting/anchors", () => ({}));
-const snapshot = { epoch: 'epoch', revision: 1, session: { id: 'session', docId: 'doc', state: 'active', cards: [{ id: 'card', label: 'Synthetic card', generation: 1, available: 1 }] }, invitation: { allowance: 5, joined: false } };
+const snapshot = { epoch: 'epoch', revision: 1, session: { id: 'session', docId: 'doc', state: 'active', cards: [{ id: 'card', label: 'Synthetic card', generation: 1, available: 1 }] }, invitation: { allowance: 5, joined: false, revision: 0, remaining: 5, counts: [] } };
 const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 let dispose: (() => void) | undefined;
-afterEach(() => { dispose?.(); vi.unstubAllGlobals(); });
+afterEach(() => { dispose?.(); dispose = undefined; vi.unstubAllGlobals(); });
 it('@09-03 refuses another participant metadata in an otherwise valid projection', async () => {
   vi.stubGlobal('window', new EventTarget()); vi.stubGlobal('navigator', { onLine: true });
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ...snapshot, participants: [{ accountId: 'another', joined: true }] }))));
@@ -14,4 +14,37 @@ it('@09-03 refuses another participant metadata in an otherwise valid projection
   await flush();
   expect(controller.get().connected).toBe(false);
   expect(controller.get().snapshot).toBeUndefined();
+});
+
+it('@09-03 rejects nested private metadata and inconsistent allowance sums', () => {
+  const options = { epoch: 'epoch', docId: 'doc' };
+  expect(decodeVoting(snapshot,options)).toEqual(snapshot);
+  for (const value of [
+    { ...snapshot, invitation: { ...snapshot.invitation, participants: [] } },
+    { ...snapshot, invitation: { ...snapshot.invitation, remaining: 4 } },
+    { ...snapshot, session: { ...snapshot.session, spending: 1 } },
+    { ...snapshot, session: { ...snapshot.session, cards: [{ ...snapshot.session.cards[0], voters: [] }] } },
+  ]) expect(() => decodeVoting(value,options)).toThrow();
+});
+
+it('@09-03 keeps confirmed numbers pending and ignores stale scope responses', async () => {
+  vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true });
+  const joined = { ...snapshot, invitation: { ...snapshot.invitation, joined: true, revision: 1 } };
+  let resolve!: (response: Response) => void;
+  const fetcher = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(joined))).mockImplementationOnce(() => new Promise<Response>(r => { resolve = r; }));
+  vi.stubGlobal('fetch',fetcher);
+  let current = true;
+  const controller = installVoting({ boardId: 'board', docId: 'doc', accountId: 'actor', epoch: 'epoch', isCurrent: () => current, canWrite: () => true }); dispose = controller.dispose;
+  await flush();
+  const action = controller.add('card');
+  expect(controller.get().busy).toBe(true);
+  expect(controller.get().snapshot?.invitation?.remaining).toBe(5);
+  await controller.add('card'); expect(fetcher).toHaveBeenCalledTimes(2);
+  deliverVoting('board','another',snapshot);
+  expect(controller.get().snapshot?.invitation?.joined).toBe(true);
+  const body = JSON.parse(fetcher.mock.calls[1]![1].body);
+  current = false;
+  resolve(new Response(JSON.stringify({ ...joined, acknowledged: true, operationId: body.operationId, sessionId: 'session', invitation: { ...joined.invitation, remaining: 4, revision: 2, counts: [{ cardId: 'card', count: 1 }] } })));
+  await action;
+  expect(controller.get().snapshot?.invitation?.remaining).toBe(5);
 });
