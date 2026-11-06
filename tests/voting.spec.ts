@@ -207,3 +207,60 @@ test('@09-03 invited Editor joins, repeats, refunds and resumes while Owner and 
     expect(h.service.database.prepare('SELECT count FROM voting_ballots').all()).toEqual([{ count: 1 }]);
   } finally { await h.close(); }
 });
+
+test('@09-06 private live state converges across tabs and observer DOM stays identical', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
+  try {
+    const page = h.pages.owner;
+    for (const actor of Object.values(h.pages)) await actor.goto('/');
+    const binding = h.service.database.prepare('SELECT content_doc_id FROM boards WHERE id=?').get(h.boardId) as { content_doc_id: string };
+    const stored = h.service.database.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(binding.content_doc_id) as { update_bytes: Buffer };
+    const doc = new Y.Doc();
+    try {
+      Y.applyUpdate(doc,stored.update_bytes);
+      const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+      const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<Y.Map<unknown>>;
+      elements.get(h.shapeIds[0]!)!.set('text',new Y.Text('Synthetic voting card'));
+      h.service.database.prepare('UPDATE board_documents SET update_bytes=? WHERE doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(doc)),binding.content_doc_id);
+    } finally { doc.destroy(); }
+    for (const actor of Object.values(h.pages)) await h.open(actor);
+    const point = await page.locator('affine-edgeless-root').evaluate((element, id) => {
+      const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+      const model = gfx.getElementById(id)!;
+      if (!('elementBound' in model)) throw new Error('Missing native card bounds');
+      const b = model.elementBound, rect = element.getBoundingClientRect();
+      const [x, y] = gfx.viewport.toViewCoord(b.x + b.w / 2, b.y + b.h / 2);
+      return { x: rect.left + x, y: rect.top + y };
+    }, h.shapeIds[0]!);
+    await page.mouse.click(point.x, point.y);
+    await expect(page.getByRole('button', { name: 'Voting', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Voting', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Voting controls' }).locator('summary').filter({ hasText: 'Synthetic voting card' })).toBeVisible();
+    await page.getByRole('checkbox', { name: 'Invite Synthetic Editor', exact: true }).check();
+    await page.getByRole('button', { name: 'Start voting', exact: true }).click();
+    await expect(page.getByText('You are observing this vote', { exact: true })).toBeVisible();
+    const editor = h.pages.editor;
+    await editor.getByRole('button', { name: 'Voting', exact: true }).click();
+    const viewer = h.pages.viewer;
+    await viewer.getByRole('button', { name: 'Voting', exact: true }).click();
+    await expect(viewer.getByText('You are observing this vote', { exact: true })).toBeVisible();
+    const before = await Promise.all([page,viewer].map(p => p.getByRole('region',{ name: 'Voting controls' }).innerHTML()));
+    const other = await browser.newContext({ baseURL: h.service.origin, storageState: await h.contexts.editor.storageState() });
+    try {
+      const tab = await other.newPage(); await h.open(tab);
+      await tab.getByRole('button',{ name: 'Voting', exact: true }).click();
+      await expect(tab.getByRole('button',{ name: 'Join voting', exact: true })).toBeEnabled();
+      await tab.route('**/voting',route => route.abort());
+      await editor.getByRole('button',{ name: 'Join voting', exact: true }).click();
+      await expect(tab.getByText('5 of 5 votes remaining',{ exact: true })).toBeVisible();
+      await editor.getByRole('button',{ name: 'Add vote: Synthetic voting card', exact: true }).click();
+      await expect(tab.getByText('4 of 5 votes remaining',{ exact: true })).toBeVisible();
+      await editor.getByRole('button',{ name: 'Remove vote: Synthetic voting card', exact: true }).click();
+      await expect(tab.getByText('5 of 5 votes remaining',{ exact: true })).toBeVisible();
+      for (const [index,observer] of [page,viewer].entries()) {
+        expect(await observer.getByRole('region',{ name: 'Voting controls' }).innerHTML()).toBe(before[index]);
+        await expect(observer.getByText(/votes remaining|Your votes:/)).toHaveCount(0);
+      }
+    } finally { await other.close(); }
+  } finally { await h.close(); }
+});

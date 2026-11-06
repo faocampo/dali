@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { CollaborationBroker } from './reservations.js';
+import { decodeVoting } from '../../src/canvas/account/voting.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -110,3 +112,40 @@ it('@09-06 another join add and remove leave complete observer responses unchang
   }
 });
 
+for (const observer of ['owner','viewer']) it(`@09-06 ${observer} held poll ignores private activity through timeout`, async () => {
+  await active();
+  const live = (action: string, payload: object, actor = observer) => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/${action}`, headers: headers(actor), payload });
+  const connection = (await live('connect',{ tabId: observer })).json();
+  const initial = (await live('poll',{ connectionId: connection.connectionId, epoch: connection.epoch, revision: connection.revision, waitMs: 0 })).json();
+  let subscribed!: () => void;
+  const original = CollaborationBroker.prototype.subscribeComments;
+  const spy = vi.spyOn(CollaborationBroker.prototype,'subscribeComments').mockImplementation(function(this: CollaborationBroker, boardId, listener) {
+    const release = original.call(this,boardId,listener); subscribed?.(); return release;
+  });
+  const waiting = () => new Promise<void>(resolve => { subscribed = resolve; });
+  const entered = waiting(); let settled = false;
+  const response = live('poll',{ connectionId: connection.connectionId, epoch: initial.epoch, revision: initial.revision, presenceVersion: initial.presenceVersion, commentRevision: initial.commentRevision, timerRevision: initial.timer.revision, votingRevision: initial.voting.revision, votingPrivateRevision: initial.voting.invitation?.revision ?? 0, waitMs: 1500 }).then(r => { settled = true; return r; });
+  try {
+    await entered;
+    for (const action of ['join','add','remove'] as const) {
+      const nextWait = waiting();
+      expect((await act(await personal(action,'editor'),'editor')).statusCode).toBe(200);
+      await nextWait;
+      expect(settled).toBe(false);
+    }
+    const result = await response;
+    expect(result.json()).toEqual(initial);
+    expect(result.headers['cache-control']).toBe('no-store');
+  } finally { spy.mockRestore(); await response; }
+});
+
+it('@09-06 strict recipient decoder rejects extra private metadata at every level', async () => {
+  await active(); await joinActor();
+  const clean = (await read()).json();
+  for (const path of ['root','session','invitation','card']) {
+    const value = structuredClone(clean);
+    const target = path === 'root' ? value : path === 'card' ? value.session.cards[0] : value[path];
+    target.otherVoterCount = 1;
+    expect(() => decodeVoting(value,{ epoch: board.recoveryEpoch, docId: board.contentDocId })).toThrow('Invalid voting response');
+  }
+});

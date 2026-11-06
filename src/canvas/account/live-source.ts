@@ -1,10 +1,11 @@
+import { decodeVoting, deliverVoting, type VotingSnapshot } from './voting';
 import { decodeTimer, deliverTimer, type TimerSnapshot } from './timer';
 import type { PresenceParticipant, CameraSnapshot, FollowIntent } from '../../../server/boards/presence';
 import type { PresentationClaim, PresentationSnapshot } from '../../../server/boards/presentation';
 import * as Y from 'yjs';
 import { RecoveryEpochError, SourceAccessError, type SourceOptions } from './doc-source';
 export type CommentLiveSnapshot = { revision: number; threads: { id: string; docId: string; entityId: string; version: number; resolved: number }[]; resync: boolean; serial: number };
-export type LiveSnapshot = { timer?: TimerSnapshot; commentRevision?: number; commentThreads?: CommentLiveSnapshot['threads']; commentReset?: boolean; role?: 'owner' | 'editor' | 'viewer'; connectionId?: string; revision: number; epoch: string; root?: string; content?: string; title?: string; presence?: PresenceParticipant[]; presenceVersion?: string; presentation?: PresentationSnapshot };
+export type LiveSnapshot = { voting?: VotingSnapshot; timer?: TimerSnapshot; commentRevision?: number; commentThreads?: CommentLiveSnapshot['threads']; commentReset?: boolean; role?: 'owner' | 'editor' | 'viewer'; connectionId?: string; revision: number; epoch: string; root?: string; content?: string; title?: string; presence?: PresenceParticipant[]; presenceVersion?: string; presentation?: PresentationSnapshot };
 const decode = (value: string) => Uint8Array.from(atob(value), character => character.charCodeAt(0));
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;
@@ -27,6 +28,8 @@ function validParticipant(value: unknown): boolean {
 /** A connection belongs to exactly one runtime; recovery creates a fresh one. */
 export class BoardLiveSource {
   private timerRevision = 0;
+  private votingRevision = 0;
+  private votingPrivateRevision = 0;
   private comments: CommentLiveSnapshot | null = null;
   private commentSerial = 0;
   private commentListeners = new Set<() => void>();
@@ -248,6 +251,11 @@ export class BoardLiveSource {
         deliverTimer(this.options.boardId, this.options.accountId, timer); this.current();
       }
     }
+    if (snapshot.voting !== undefined) {
+      const voting = decodeVoting(snapshot.voting, { epoch: snapshot.epoch, docId: this.options.contentDocId });
+      this.votingRevision = voting.revision; this.votingPrivateRevision = voting.invitation?.revision ?? 0;
+      deliverVoting(this.options.boardId, this.options.accountId, voting); this.current();
+    }
     this.applyComments(snapshot); this.current();
     if (this.epoch && snapshot.revision <= this.revision) return;
     if (snapshot.title !== undefined && (typeof snapshot.title !== 'string' || snapshot.title.length > 4000)) throw new Error('Invalid live title');
@@ -330,7 +338,7 @@ export class BoardLiveSource {
     const controller = new AbortController(); this.pollController = controller;
     try {
       while (this.connected && connection === this.connectionId) {
-        const next = await this.request('poll', { connectionId: connection, revision: this.revision, epoch: this.epoch, presenceVersion: this.presenceVersion ?? '', commentRevision: this.comments?.revision, timerRevision: this.timerRevision }, controller.signal) as LiveSnapshot;
+        const next = await this.request('poll', { connectionId: connection, revision: this.revision, epoch: this.epoch, presenceVersion: this.presenceVersion ?? '', commentRevision: this.comments?.revision, timerRevision: this.timerRevision, votingRevision: this.votingRevision, votingPrivateRevision: this.votingPrivateRevision }, controller.signal) as LiveSnapshot;
         if (!this.connected || connection !== this.connectionId) return;
         this.apply(next, receive);
       }
