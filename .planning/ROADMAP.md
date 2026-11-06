@@ -42,7 +42,7 @@ All 42 v1 requirements and the phase order are approved. The plan is to deliver 
 - [ ] **Phase 5: Real-Time Collaborative Editing** - Coedit with presence, personal undo, safe reconnect, and active access revocation.
 - [x] **Phase 6: Follow Me** - Follow a presenter's viewport and return to independent navigation. (completed 2026-10-21)
 - [x] **Phase 7: Entity Comments** - Keep persistent discussion attached to specific canvas entities. (completed 2026-11-02)
-- [ ] **Phase 8: Shared Timer** - Run a timer that remains consistent across participants, refreshes, and late joins.
+- [x] **Phase 8: Shared Timer** - Run a timer that remains consistent across participants, refreshes, and late joins. (completed 2026-11-06)
 - [ ] **Phase 9: Voting** - Invite participants to vote on selected cards with individual allowances and reveal results.
 - [ ] **Phase 10: Reusable Product and Roadmap Templates** - Reuse product exercises and ordinary-object roadmap compositions.
 - [ ] **Phase 11: Editable Mockups** - Compose editable mockup screens alongside reference images and notes.
@@ -438,7 +438,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 
 ### Phase 8: Shared Timer
 
-**Goal**: A facilitator can time a shared exercise with a consistent remaining-time display for every participant.
+**Goal**: As a facilitator, I want to run a shared timer, so that every participant can time the exercise with a consistent remaining-time display.
 **Mode:** mvp
 **Depends on**: Phase 7
 **Requirements**: TIMER-01
@@ -447,7 +447,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
   1. A facilitator can run a shared timer and participants on the board see a consistent remaining time. (TIMER-01)
   2. A participant who refreshes or joins after the timer starts sees the remaining time for the same running timer, accounting for elapsed time. (TIMER-01)
 
-**Plans**: 6 plans across 6 sequential waves; planning checked on 2026-11-04.
+**Plans**: 6/6 plans complete across 6 sequential waves; planning checked on 2026-11-04.
 
 **Wave 1**
 - [x] 08-01 — Durable timer tracer and persistence checkpoint
@@ -465,7 +465,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 - [x] 08-05 — Completion feedback and individual sound
 
 **Wave 6** *(blocked on preceding wave)*
-- [ ] 08-06 — Final automated and native acceptance
+- [x] 08-06 — Final automated and native acceptance
 
 Browser/build execution is serialized; persisted-format approval precedes the first migration.
 **UI hint**: yes
@@ -590,7 +590,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 5. Real-Time Collaborative Editing | 7/9 | In progress | - |
 | 6. Follow Me | 7/7 | Complete    | 2026-10-21 |
 | 7. Entity Comments | 10/10 | Complete    | 2026-11-02 |
-| 8. Shared Timer | 5/6 | In progress | - |
+| 8. Shared Timer | 6/6 | Complete    | 2026-11-06 |
 | 9. Voting | 0/TBD | Not started | - |
 | 10. Reusable Product and Roadmap Templates | 0/TBD | Not started | - |
 | 11. Editable Mockups | 0/TBD | Not started | - |

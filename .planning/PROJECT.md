@@ -52,7 +52,7 @@ These are the agreed capabilities to scope into requirements and phases, rather 
 
 - [ ] Participants can edit a board together in real time with no product-enforced concurrent-user cap; validate with 20 simultaneous users on one canvas.
 - [x] Users can attach persistent comments to specific canvas entities, using Miro's entity-anchored comments as an interaction reference.
-- [ ] Facilitators can run a shared timer.
+- [x] Facilitators can run a shared timer. Phase 8 accepted on 2026-11-06; see [08-ACCEPTANCE.md](phases/08-shared-timer/08-ACCEPTANCE.md) (user approval and scoped verification).
 - [ ] Facilitators select eligible cards, invite participants into voting, assign configurable vote allowances per participant, and reveal results after voting.
 - [ ] Teams can continue editing and discussing prioritized ideas after a vote.
 

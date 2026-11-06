@@ -58,3 +58,7 @@ Visual companion: ignored local artifact `.gsd/08-timer-ux-audit.html`, containi
 ## Native-review refinement update — 2026-11-06
 
 The user requested revised timer tools, custom minutes, centered dismissible completion, start notifications and idle reset, plus a mind-map repair. [08-NATIVE-REFINEMENTS.md](08-NATIVE-REFINEMENTS.md) (revised behavior, current checks and retained failures) records the follow-up; [08-UI-SPEC.md](08-UI-SPEC.md) (amended UI contract) supersedes the earlier presentation of those controls. Earlier results above retain their original source scope. Revised native acceptance remains pending; Phase 8 and TIMER-01 remain open.
+
+## Final acceptance disposition — 2026-11-06
+
+The user subsequently reported: “Everything works OK. I approve the refinements. Close Phase 8 and continue to the next phase.” This closes the pending product review above within the overall reported scope. [08-ACCEPTANCE.md](08-ACCEPTANCE.md) (final user disposition and retained evidence boundaries) records acceptance; individual browser/platform, audible-output, physical-input and native-zoom outcomes were not separately enumerated. Historical findings, failed attempts and backlog 999.16 remain retained.

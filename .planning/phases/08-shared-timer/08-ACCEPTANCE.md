@@ -1,6 +1,6 @@
 # Phase 8 — Shared Timer acceptance
 
-Status: automated verification complete; native acceptance pending.
+Status: accepted by the user on 2026-11-06.
 
 ## Approved behavior and evidence mapping
 
@@ -48,4 +48,10 @@ Confirm the uncertainty/no-automatic-replay dispositions or identify changes. Ex
 
 ## Native-review refinement update — 2026-11-06
 
-The user requested revised timer tools, custom minutes, centered dismissible completion, start notifications and idle reset, plus a mind-map repair. [08-NATIVE-REFINEMENTS.md](08-NATIVE-REFINEMENTS.md) (revised behavior, current checks and retained failures) records the follow-up; [08-UI-SPEC.md](08-UI-SPEC.md) (amended UI contract) supersedes the earlier presentation of those controls. Earlier results above retain their original source scope. Revised native acceptance remains pending; Phase 8 and TIMER-01 remain open.
+The user requested revised timer tools, custom minutes, centered dismissible completion, start notifications and idle reset, plus a mind-map repair. [08-NATIVE-REFINEMENTS.md](08-NATIVE-REFINEMENTS.md) (revised behavior, current checks and retained failures) records the follow-up; [08-UI-SPEC.md](08-UI-SPEC.md) (amended UI contract) supersedes the earlier presentation of those controls. Earlier results above retain their original source scope. The revised experience is accepted under the final user disposition below.
+
+## Final user acceptance — 2026-11-06
+
+The user reported: “Everything works OK. I approve the refinements. Close Phase 8 and continue to the next phase.” This explicitly accepts the revised experience and authorizes phase closure on product commits `a7b190a` and `971eccd` with the preserved composed working tree.
+
+The report is overall acceptance; it does not separately identify browser/platform or enumerate audible output, physical input and native zoom observations. Preserve that scope rather than infer additional platform coverage. Existing automated and visual evidence remains recorded by source revision. Phase 8 and TIMER-01 are accepted; earlier backlog deferrals, including 999.16, remain unchanged.

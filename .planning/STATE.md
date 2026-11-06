@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
-current_plan: 6
-status: awaiting_human_review
-stopped_at: 08-06 native-review refinements implemented; verified follow-up complete; revised native review pending
-last_updated: "2026-11-06T17:30:29.804862+00:00"
+current_phase: 9 — Voting
+current_plan: 0
+status: discussing
+stopped_at: Phase 8 closed; Phase 9 Voting discussion awaiting user choices
+last_updated: "2026-11-06T18:06:02.998Z"
 last_activity: 2026-11-06
-last_activity_desc: Timer tools and notification refinements plus mind-map controls repaired; revised native review pending
-state_head: 971eccd
+last_activity_desc: Phase 8 accepted; Phase 9 Voting discussion started
+state_head: c251129706539bf7f419470ca182380f42ee9ac3
 progress:
   total_phases: 13
-  completed_phases: 6
+  completed_phases: 7
   total_plans: 75
-  completed_plans: 73
-  percent: 46
-current_phase_name: Shared Timer
-current_phase: 8
+  completed_plans: 74
+  percent: 54
+current_phase_name: Voting
 ---
 
 # Project State
@@ -24,7 +24,7 @@ current_phase: 8
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-21).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 7 and COMMENT-01 accepted on 2026-11-02 after final UI approval and both draft/recovery-rule confirmations. Chrome/macOS native review and composed browser evidence retain their recorded scopes; WebKit Undo remains deferred under 999.16. Phase 8 Shared Timer has twelve accepted decisions recorded in 08-CONTEXT.md; the UI contract was approved as written on 2026-11-04. Six sequential plans pass structure and coverage checks; The persistence contract is approved; 08-01 is complete with 75 scoped server checks and one real cold-restart browser case. 08-02 controls are complete with 73 server checks, three client checks and two browser cases. 08-03 lifecycle is complete with 11 client checks and two browser recovery cases. 08-04 responsive/fullscreen controls pass focused browser verification. 08-05 completion feedback passes 14 client and three UI checks. 08-06 automated verification and rendered audit are complete; native review is pending. The completion helper selected earlier incomplete Phase 5; that derived route is superseded by the existing Phase 5 deferral and the user's explicit instruction to continue to the next phase.
+**Current focus:** Phase 8 and TIMER-01 accepted on 2026-11-06 after final refinements and scoped user approval. Begin Phase 9 Voting discussion; preserve all earlier approved deferrals, including Phase 5 and 999.16.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -34,19 +34,19 @@ Plan 05-05 has **verified automated acceptance** at product `ab0b8a7`, documente
 
 Plan 05-04 has verified automated acceptance. Complete native text/operation capture, account/tab property provenance, transactional inverse protection, conflict skipping and clean reconnect are implemented. Final integrated Chromium at `8dc921c` passes **98/98**; all thirteen history cases pass in Firefox and WebKit (**26/26**). The expanded history/presence matrix passed 41/42 and exposed missing synthetic roster heartbeats; its corrected case passes **2/2**. The final full Firefox/WebKit matrix on `8dc921c` then passes **42/42**. Full client passes **265/265**, both static checks pass, and unchanged server source retains **375/375**. Original failures are preserved. Phase 5 and release acceptance remain open. See [05-04-SUMMARY.md](phases/05-real-time-collaborative-editing/05-04-SUMMARY.md).
 
-**Native-review follow-up (2026-11-06):** Timer tools, minutes-only setup, centered completion, start notices and idle reset are implemented in `a7b190a`. Mind-map perimeter creation and typography repairs are committed in `971eccd`, with final Chromium 43/43 and repeated Firefox/WebKit live flows passing. Both static checks pass. [08-NATIVE-REFINEMENTS.md](phases/08-shared-timer/08-NATIVE-REFINEMENTS.md) (current checks, visual review and retained failures) records the amendment. Phase 8 and TIMER-01 remain open for revised native acceptance; backlog 999.16 remains deferred.
+**Native-review follow-up (2026-11-06):** Timer tools, minutes-only setup, centered completion, start notices and idle reset are implemented in `a7b190a`. Mind-map perimeter creation and typography repairs are committed in `971eccd`, with final Chromium 43/43 and repeated Firefox/WebKit live flows passing. Both static checks pass. [08-NATIVE-REFINEMENTS.md](phases/08-shared-timer/08-NATIVE-REFINEMENTS.md) (current checks, visual review and retained failures) records the amendment. The user accepted these refinements on 2026-11-06; Phase 8 and TIMER-01 are closed. Backlog 999.16 remains deferred.
 
 ## Current Position
 
-Current Plan: 6
-Total Plans in Phase: 6
+Current Plan: 0
+Total Plans in Phase: 0
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
-Current phase: 08 — Shared Timer; execute the six approved plans.
-Status: Awaiting Plan 08-06 native review
-Progress: 6/13 phases accepted ([█████░░░░░] 46%); 73/75 plans have completion summaries. Eight of nine Phase 5 plans are complete; its remaining acceptance stays deferred.
+Current phase: 9 — Voting
+Status: discussing
+Progress: 7/13 phases accepted ([█████░░░░░] 54%); 74/75 existing plans have completion summaries. Phase 9 discussion started; Phase 5 acceptance remains deferred.
 
 ## Historical prerequisite verification
 
@@ -71,6 +71,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | 4 | 17 | - | - |
 | 6 | 7 | - | - |
 | 7 | 10 | - | - |
+| 8 | 6 | - | - |
 
 **Recent Trend:**
 
@@ -214,7 +215,7 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 **Resume file:** phases/07-entity-comments/07-10-EXECUTION.md
 
 Last session: 2026-10-25T20:51:15.519Z
-Stopped at: Phase 7 complete, ready to execute Phase 5
+Stopped at: Phase 8 closed; Phase 9 Voting discussion awaiting user choices
 Handoff file: [HANDOFF.md](../HANDOFF.md)
 Next action: Continue approved Plan 07-10 assertion matrix and phase verification. Preserve failed evidence, the two scope warnings, explicit private-proof limitations and prior-phase deferrals.
 
@@ -228,7 +229,7 @@ Complete: nine plans, four requirements (MIND-01 through MIND-04), five accepted
 
 ### Quick Tasks Completed
 
-Last activity: 2026-11-02 — Phase 7 complete, transitioned to Phase 5
+Last activity: 2026-11-06 — Phase 8 complete, transitioned to Phase 5
 
 | # | Description | Date | Commit | Status | Directory |
 | --- | ------------- | ------ | -------- | -------- | ----------- |

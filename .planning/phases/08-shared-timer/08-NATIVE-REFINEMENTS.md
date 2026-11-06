@@ -1,6 +1,6 @@
 # Native review refinements — 2026-11-06
 
-Status: implementation and targeted verification complete; revised native acceptance pending.
+Status: implementation and targeted verification complete; user accepted the refinements and authorized Phase 8 closure on 2026-11-06.
 
 ## Requested changes
 
@@ -18,7 +18,7 @@ Status: implementation and targeted verification complete; revised native accept
 - Impeccable detector returned no findings. Batched desktop/narrow/start/expiry/mind-map inspection completed; one correction removed leftover idle-trigger width, confirmed in the final rendered pass.
 - Presentation plus timer UI regression: 24/24 in Chromium (1.9 minutes). Final guarded-source mind-map Chromium regression: 43/43 (1.7 minutes), covering perimeter creation, typography, history, keyboard, read-only and detached-host cases. Two Firefox repetitions passed after capture correction. Final WebKit follow-up: 2/2 (43.2 seconds), including strict console checks.
 
-The existing phase acceptance results retain their earlier source scope. No server schema, timer authorization or persistence contract changes. No new phase acceptance claimed. Backlog 999.16 remains deferred.
+The existing phase acceptance results retain their earlier source scope. No server schema, timer authorization or persistence contract changes. Phase acceptance follows the explicit user disposition in 08-ACCEPTANCE.md. Backlog 999.16 remains deferred.
 
 ## Retained diagnosis and scope
 
