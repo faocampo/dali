@@ -16,6 +16,46 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
   const [fullscreenRoot, setFullscreenRoot] = useState<Element | null>(null);
   const [position, setPosition] = useState({ left: 16, top: 64 });
   const [, tick] = useState(0);
+  const [sound, setSound] = useState(false), [soundReady, setSoundReady] = useState(false), [soundMessage, setSoundMessage] = useState('');
+  const [highlight, setHighlight] = useState(false);
+  const audio = useRef<AudioContext>(), audioGeneration = useRef(0);
+  useEffect(() => {
+    const key = `dali.timer.sound:${scope?.accountId ?? ''}`;
+    try { setSound(localStorage.getItem(key) === 'true'); } catch { setSound(false); }
+    setSoundReady(false); setSoundMessage(''); setHighlight(false); ++audioGeneration.current;
+    return () => { ++audioGeneration.current; const context = audio.current; audio.current = undefined; if (context) void context.close().catch(() => {}); };
+  }, [scope?.accountId, scope?.generation, board.summary.id]);
+  const enableSound = async () => {
+    const generation = ++audioGeneration.current;
+    try {
+      const context = audio.current ?? new AudioContext(); audio.current = context;
+      await context.resume();
+      if (generation !== audioGeneration.current) return;
+      if (context.state !== 'running') throw new Error('Audio unavailable');
+      setSound(true); setSoundReady(true); setSoundMessage('');
+      try { localStorage.setItem(`dali.timer.sound:${scope?.accountId ?? ''}`, 'true'); } catch { /* Preference remains available for this tab. */ }
+    } catch {
+      if (generation !== audioGeneration.current) return;
+      setSound(false); setSoundReady(false); setSoundMessage('Sound is unavailable. Allow audio in your browser, then try again.');
+    }
+  };
+  useEffect(() => {
+    if (!view.completionId) return;
+    setHighlight(true); const timeout = setTimeout(() => setHighlight(false), 650);
+    if (sound) {
+      const context = audio.current;
+      try {
+        if (!context || context.state !== 'running') throw new Error('Audio unavailable');
+        const oscillator = context.createOscillator(), gain = context.createGain();
+        oscillator.frequency.value = 660;
+        gain.gain.setValueAtTime(.08, context.currentTime); gain.gain.exponentialRampToValueAtTime(.001, context.currentTime + .35);
+        oscillator.connect(gain); gain.connect(context.destination);
+        oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+        oscillator.start(); oscillator.stop(context.currentTime + .35);
+      } catch { setSoundReady(false); setSoundMessage('Sound is unavailable. Allow audio in your browser, then try again.'); }
+    }
+    return () => clearTimeout(timeout);
+  }, [view.completionId]);
   const root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     setOpen(false);
@@ -50,11 +90,12 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
   const validStart = durationParts.every(part => /^\d+$/.test(part)) && Number(durationParts[0]) <= 24 && Number(durationParts[1]) < 60 && Number(durationParts[2]) < 60 && startDuration >= 1000 && startDuration <= 86400000;
   const atLimit = timerRemaining(view) > 86340000;
   const label = timer?.state === 'expired' ? 'Time’s up' : timer?.state === 'stopped' ? 'Timer stopped' : timer ? formatTimer(timerRemaining(view)) : 'Timer';
-  const content = <div className={`shared-timer${fullscreenRoot ? ' shared-timer--fullscreen' : ''}`} ref={root} onPointerDown={event => event.stopPropagation()}>
+  const content = <div className={`shared-timer${fullscreenRoot ? ' shared-timer--fullscreen' : ''}${highlight ? ' shared-timer--completed' : ''}`} ref={root} onPointerDown={event => event.stopPropagation()}>
     <button className="shared-timer__trigger" ref={trigger} aria-label={timer ? `Timer: ${label}` : 'Timer'} title={label} aria-expanded={open} aria-controls="shared-timer-controls" onClick={() => setOpen(value => !value)}>
       <MenuIcon name="timer" />
       <span>{label}</span><span className="shared-timer__connection" title={!view.connected ? 'Connection lost. Countdown is estimated until reconnected.' : undefined} aria-label={!view.connected ? 'Connection unavailable' : undefined}>{!view.connected ? '!' : ''}</span>
     </button>
+    <span className="shared-timer__announcement" role="status">{timer?.state === 'expired' ? 'Time’s up' : timer?.state === 'stopped' ? 'Timer stopped' : timer?.state === 'paused' ? 'Timer paused' : ''}</span>
     {open && <section id="shared-timer-controls" className="shared-timer__popover" style={{ left: position.left, top: position.top, maxHeight: `calc(100dvh - ${position.top + 16}px)` }} aria-label="Timer controls">
       <div className="shared-timer__heading"><strong>Timer</strong><button aria-label="Close timer controls" onClick={() => { setOpen(false); trigger.current?.focus(); }}><MenuIcon name="close" /></button></div>
       {!view.snapshot ? <p role="status">Loading timer…</p> : timer ? <p className="shared-timer__time">{label}</p> : <p>Choose a duration</p>}
@@ -81,6 +122,15 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
           </form>
         </> : <button className="djai-primary" disabled={disabled} onClick={() => { void controller.current?.command('restart'); }}>Restart</button>}
       </>}
+      <div className="shared-timer__sound">
+        <label><input type="checkbox" checked={sound} onChange={event => {
+          if (event.target.checked) { void enableSound(); }
+          else { ++audioGeneration.current; setSound(false); setSoundMessage(''); try { localStorage.setItem(`dali.timer.sound:${scope?.accountId ?? ''}`, 'false'); } catch { /* Tab preference still applies. */ } }
+        }} />Completion sound</label>
+        <small>Only for you</small>
+        {sound && !soundReady && <button onClick={() => { void enableSound(); }}>Enable sound in this tab</button>}
+        {soundMessage && <p role="status">{soundMessage}</p>}
+      </div>
     </section>}
   </div>;
   return fullscreenRoot ? createPortal(content, fullscreenRoot) : content;

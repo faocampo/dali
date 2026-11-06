@@ -33,3 +33,51 @@ test('@08-04 duration presets, custom bounds, narrow layout and fullscreen retai
     await expect(trigger).toHaveCount(1); await expect(trigger).toBeVisible();
   } finally { await h.close(); }
 });
+
+test('@08-05 completion is confirmed once, sound is personal and late joins do not replay it', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner', 'viewer']);
+  try {
+    const page = h.pages.owner;
+    await page.evaluate(() => {
+      const global = window as unknown as { AudioContext: unknown; timerBeeps: number }; global.timerBeeps = 0;
+      global.AudioContext = class {
+        state = 'running'; currentTime = 0; destination = {};
+        async resume() {} async close() { this.state = 'closed'; }
+        createOscillator() { return { frequency: { value: 0 }, connect() {}, start() { global.timerBeeps++; }, stop() {}, disconnect() {} }; }
+        createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, disconnect() {} }; }
+      };
+    });
+    await page.getByRole('button', { name: 'Timer', exact: true }).click();
+    const sound = page.getByRole('checkbox', { name: 'Completion sound', exact: true });
+    await expect(sound).not.toBeChecked(); await sound.check();
+    await page.getByRole('spinbutton', { name: 'Minutes', exact: true }).fill('0');
+    await page.getByRole('spinbutton', { name: 'Seconds', exact: true }).fill('2');
+    await page.getByRole('button', { name: 'Start timer', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Timer: Time’s up', exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { timerBeeps: number }).timerBeeps)).toBe(1);
+    await h.pages.viewer.getByRole('button', { name: 'Timer: Time’s up', exact: true }).click();
+    await expect(h.pages.viewer.getByRole('checkbox', { name: 'Completion sound', exact: true })).not.toBeChecked();
+    await expect(h.pages.viewer.getByRole('button', { name: 'Restart', exact: true })).toHaveCount(0);
+    await h.pages.viewer.reload();
+    await expect(h.pages.viewer.getByRole('button', { name: 'Timer: Time’s up', exact: true })).toBeVisible();
+    await expect(h.pages.viewer.locator('.shared-timer--completed')).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { timerBeeps: number }).timerBeeps)).toBe(1);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.getByRole('button', { name: 'Restart', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Timer: Time’s up', exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { timerBeeps: number }).timerBeeps)).toBe(2);
+    expect(await page.locator('.shared-timer__trigger').evaluate(element => getComputedStyle(element).animationName)).toBe('none');
+  } finally { await h.close(); }
+});
+
+test('@08-05 refused completion sound remains off with an actionable explanation', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+  try {
+    const page = h.pages.owner;
+    await page.evaluate(() => { window.AudioContext = class { constructor() { throw new Error('Synthetic audio refusal'); } } as unknown as typeof AudioContext; });
+    await page.getByRole('button', { name: 'Timer', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Completion sound', exact: true }).click();
+    await expect(page.getByRole('checkbox', { name: 'Completion sound', exact: true })).not.toBeChecked();
+    await expect(page.getByText('Sound is unavailable. Allow audio in your browser, then try again.', { exact: true })).toBeVisible();
+  } finally { await h.close(); }
+});

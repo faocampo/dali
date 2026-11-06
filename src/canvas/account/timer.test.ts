@@ -130,3 +130,37 @@ it('@08-03 a new recovery epoch clears the previous board lifetime', async () =>
   await flush(); epoch = 'new-epoch'; await vi.advanceTimersByTimeAsync(1000);
   expect(controller.get().snapshot).toBeUndefined(); expect(controller.get().connected).toBe(false);
 });
+it('@08-05 completion cues occur once per observed identity and never replay after reconnect or late join', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(idle))));
+  const controller = installTimer({ boardId: 'board', accountId: 'account', epoch: idle.epoch, isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  await flush();
+  const expired = { ...running, serverNow: 301000, timer: { ...running.timer, state: 'expired' as const, remainingMs: 0 } };
+  deliverTimer('board', 'account', expired);
+  expect(controller.get().completionId).toBeUndefined();
+  const next = { ...running, revision: 2, serverNow: 302000, timer: { ...running.timer, id: 'next', endsAt: 602000 } };
+  deliverTimer('board', 'account', next);
+  deliverTimer('board', 'account', { ...next, serverNow: 602000, timer: { ...next.timer, state: 'expired', remainingMs: 0 } });
+  expect(controller.get().completionId).toBe('next');
+  const third = { ...next, revision: 3, serverNow: 603000, timer: { ...next.timer, id: 'third', endsAt: 903000 } };
+  deliverTimer('board', 'account', third); window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online')); await flush();
+  deliverTimer('board', 'account', { ...third, serverNow: 903000, timer: { ...third.timer, state: 'expired', remainingMs: 0 } });
+  expect(controller.get().completionId).toBe('next');
+});
+it('@08-05 local zero and stopped timers never produce completion cues', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(running))));
+  const controller = installTimer({ boardId: 'board', accountId: 'account', epoch: idle.epoch, isCurrent: () => true, canWrite: () => true, monotonic: () => 0 }); dispose = controller.dispose;
+  await flush(); expect(timerRemaining(controller.get(), 400000)).toBe(0); expect(controller.get().completionId).toBeUndefined();
+  deliverTimer('board', 'account', { ...running, revision: 2, timer: { ...running.timer, state: 'stopped', remainingMs: 0, endsAt: null } });
+  expect(controller.get().completionId).toBeUndefined();
+});
+it('@08-05 reconciling an old start receipt cannot replay a completion that happened while disconnected', async () => {
+  let operationId: string | undefined;
+  vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+    if (init?.method === 'POST') { operationId = JSON.parse(init.body).operationId; throw new Error('Synthetic response lost'); }
+    if (String(url).includes('/receipts/')) return new Response(JSON.stringify({ status: 'confirmed', result: { ...running, operationId, acknowledged: true } }));
+    return new Response(JSON.stringify(operationId ? { ...running, serverNow: 301000, timer: { ...running.timer, state: 'expired', remainingMs: 0 } } : idle));
+  }));
+  const controller = installTimer({ boardId: 'board', accountId: 'account', epoch: idle.epoch, isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  await flush(); await controller.start(); await flush();
+  expect(controller.get().snapshot?.timer?.state).toBe('expired'); expect(controller.get().completionId).toBeUndefined();
+});

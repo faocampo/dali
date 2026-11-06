@@ -33,3 +33,13 @@
 .shared-timer--fullscreen { position: absolute; top: 16px; left: 16px; z-index: 1100; padding: 4px; background: var(--dali-surface); border-radius: 12px; box-shadow: var(--dali-shadow-popover); }
 @media (max-width: 600px) { .shared-timer--fullscreen { top: auto; bottom: 16px; } }
 @media (pointer: coarse) { .shared-timer__popover button, .shared-timer__popover input { min-height: 44px; } .shared-timer__heading button { width: 44px; } }
+.shared-timer__sound { display: grid; gap: 4px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--dali-line); }
+.shared-timer__sound label { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.shared-timer__sound input { accent-color: var(--dali-accent); width: 16px; height: 16px; }
+.shared-timer__sound small { margin-left: 24px; color: var(--dali-muted); font-size: 12px; }
+.shared-timer__sound > button { background: var(--dali-accent-soft); color: var(--dali-accent-ink); border: 0; padding: 4px 8px; }
+.shared-timer__announcement { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes timer-completion { 0%, 100% { background-color: transparent; } 40% { background-color: var(--dali-accent-soft); box-shadow: 0 0 0 3px var(--dali-accent-soft); } }
+.shared-timer--completed .shared-timer__trigger { animation: timer-completion 650ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .shared-timer--completed .shared-timer__trigger { animation: none; } }
+@media (pointer: coarse) { .shared-timer__sound label { min-height: 44px; } .shared-timer__sound input { min-height: auto; } }
