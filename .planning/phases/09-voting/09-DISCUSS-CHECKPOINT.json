@@ -1,0 +1,123 @@
+{
+  "phase": "9",
+  "phase_name": "Voting",
+  "timestamp": "2026-11-06T21:06:04.819253+00:00",
+  "areas_completed": [
+    "Session setup",
+    "Ballot rules",
+    "Results and continuity"
+  ],
+  "areas_remaining": [],
+  "decisions": {
+    "Session setup": [
+      {
+        "question": "Session control",
+        "answer": "Any Owner or Editor can start and manage a session; one active voting session per board.",
+        "options_presented": [
+          "Any Owner or Editor can start and manage a session; one active voting session per board.",
+          "Only the session starter manages it."
+        ]
+      },
+      {
+        "question": "Eligible cards",
+        "answer": "The facilitator explicitly selects sticky notes, text-bearing shapes or mind-map topics before starting.",
+        "options_presented": [
+          "The facilitator explicitly selects sticky notes, text-bearing shapes or mind-map topics before starting.",
+          "Permit any individually selectable canvas object."
+        ]
+      },
+      {
+        "question": "Participants",
+        "answer": "Invite selected Owners/Editors; each explicitly joins. Viewers observe, preserving the system-wide read-only rule.",
+        "options_presented": [
+          "Invite selected Owners/Editors; each explicitly joins. Viewers observe, preserving the system-wide read-only rule.",
+          "Explicitly allow invited Viewers to cast votes without editing canvas content."
+        ]
+      },
+      {
+        "question": "Locking setup",
+        "answer": "Freeze the eligible-card list and invited participants once voting starts; cancel and create a new session to change them.",
+        "options_presented": [
+          "Freeze the eligible-card list and invited participants once voting starts; cancel and create a new session to change them.",
+          "Allow the facilitator to add cards and participants during voting."
+        ]
+      }
+    ],
+    "Ballot rules": [
+      {
+        "question": "Vote allowance",
+        "answer": "Default to 5 votes per invited participant; the facilitator can assign a different allowance to each person before starting. Allowances stay fixed during voting.",
+        "options_presented": [
+          "Default to 5 votes per invited participant; the facilitator can assign a different allowance to each person before starting. Allowances stay fixed during voting.",
+          "Require a separate allowance for every participant, with no default."
+        ]
+      },
+      {
+        "question": "Votes per card",
+        "answer": "Allow a participant to put multiple votes on the same card, up to their remaining allowance.",
+        "options_presented": [
+          "Allow a participant to put multiple votes on the same card, up to their remaining allowance.",
+          "At most one vote per participant per card."
+        ]
+      },
+      {
+        "question": "Changing votes",
+        "answer": "Participants can add or remove their own votes until voting ends; removing a vote restores that allowance. Spending every vote is optional.",
+        "options_presented": [
+          "Participants can add or remove their own votes until voting ends; removing a vote restores that allowance. Spending every vote is optional.",
+          "Votes become final immediately after casting."
+        ]
+      },
+      {
+        "question": "Ballot privacy",
+        "answer": "During voting, show each participant only their own votes and remaining allowance. After voting ends, reveal aggregate totals without identifying individual voters, including to facilitators.",
+        "options_presented": [
+          "During voting, show each participant only their own votes and remaining allowance. After voting ends, reveal aggregate totals without identifying individual voters, including to facilitators.",
+          "Show live aggregate totals to everyone during voting."
+        ]
+      }
+    ],
+    "Results and continuity": [
+      {
+        "question": "Ending a session",
+        "answer": "Any Owner/Editor can explicitly end voting and reveal results to everyone with board access. Confirm before ending; canceling a session discards its ballots without revealing results.",
+        "options_presented": [
+          "Any Owner/Editor can explicitly end voting and reveal results to everyone with board access. Confirm before ending; canceling a session discards its ballots without revealing results.",
+          "End automatically when everyone has spent their allowance."
+        ]
+      },
+      {
+        "question": "Results display",
+        "answer": "Show a compact ranked list with vote totals and matching badges on eligible cards; ties share rank. Clicking a result locates its card. Keep completed results available after refresh, with a deliberate action to start a fresh session.",
+        "options_presented": [
+          "Show a compact ranked list with vote totals and matching badges on eligible cards; ties share rank. Clicking a result locates its card. Keep completed results available after refresh, with a deliberate action to start a fresh session.",
+          "Show only temporary totals on the canvas."
+        ]
+      },
+      {
+        "question": "Card changes",
+        "answer": "Keep cards editable and movable. Deleting an eligible card during voting removes its votes and restores those allowances. Undo restores the card\u2019s eligibility, but voters must cast again. After voting ends, retain its result as \u201cDeleted card\u201d if it is removed.",
+        "options_presented": [
+          "Keep cards editable and movable. Deleting an eligible card during voting removes its votes and restores those allowances. Undo restores the card\u2019s eligibility, but voters must cast again. After voting ends, retain its result as \u201cDeleted card\u201d if it is removed.",
+          "Prevent editing and deleting eligible cards while voting is open."
+        ]
+      },
+      {
+        "question": "Refresh and connection loss",
+        "answer": "Preserve confirmed votes and the session on the server. Refresh resumes an already-joined session; newcomers must explicitly join. Disable voting while disconnected or without writing permission. Reconcile uncertain requests before allowing another vote, and never automatically cast an unconfirmed new vote after reconnecting.",
+        "options_presented": [
+          "Preserve confirmed votes and the session on the server. Refresh resumes an already-joined session; newcomers must explicitly join. Disable voting while disconnected or without writing permission. Reconcile uncertain requests before allowing another vote, and never automatically cast an unconfirmed new vote after reconnecting.",
+          "Require everyone to rejoin after every refresh or reconnection."
+        ]
+      }
+    ]
+  },
+  "deferred_ideas": [],
+  "canonical_refs": [
+    ".planning/PROJECT.md",
+    ".planning/REQUIREMENTS.md",
+    ".planning/ROADMAP.md",
+    ".planning/phases/08-shared-timer/08-CONTEXT.md",
+    ".planning/phases/06-follow-me/06-CONTEXT.md"
+  ]
+}
