@@ -472,7 +472,7 @@ Browser/build execution is serialized; persisted-format approval precedes the fi
 
 ### Phase 9: Voting
 
-**Goal**: Facilitators can run bounded voting on selected cards, reveal the results, and continue the discussion on editable board content.
+**Goal**: As a board Owner or Editor, I want to run a voting session on selected cards with invited writers and individual allowances, so that participants can prioritize ideas privately and review shared aggregate results before continuing collaboration.
 **Mode:** mvp
 **Depends on**: Phase 8
 **Requirements**: VOTE-01, VOTE-02, VOTE-03, VOTE-04
@@ -483,8 +483,22 @@ Browser/build execution is serialized; persisted-format approval precedes the fi
   3. A participant can vote only on eligible cards and cannot spend more than their allowance, including through concurrent attempts or retried requests. (VOTE-03)
   4. Participants can see the results after voting ends and continue editing and discussing the selected cards. (VOTE-04)
 
-**Plans**: TBD
+**Plans**: 12 plans
 **UI hint**: yes
+
+Plans:
+- [ ] 09-01-PLAN.md — Durable selected-card session tracer
+- [ ] 09-02-PLAN.md — Complete eligible-card and participant setup
+- [ ] 09-03-PLAN.md — Explicit join and private personal ballots
+- [ ] 09-04-PLAN.md — Atomic deletion refunds and undo eligibility
+- [ ] 09-05-PLAN.md — Durable uncertain intent and terminal fencing
+- [ ] 09-06-PLAN.md — Recipient-private live delivery and access transitions
+- [ ] 09-07-PLAN.md — Confirmed end, cancellation and durable ranked results
+- [ ] 09-08-PLAN.md — Canvas-only copies, archives and recovery forks
+- [ ] 09-09-PLAN.md — Responsive voting controls and tool coexistence
+- [ ] 09-10-PLAN.md — Canvas badges, locate and complete UI-state coverage
+- [ ] 09-11-PLAN.md — Current-candidate voting verification and visual audit
+- [ ] 09-12-PLAN.md — Prepared native review and scoped voting acceptance
 
 ### Phase 10: Reusable Product and Roadmap Templates
 

@@ -1,7 +1,7 @@
 # Phase 9: Voting - Context
 
 **Gathered:** 2026-11-06
-**Status:** Ready for UI design, research and planning
+**Status:** UI and storage rules approved; ready for implementation planning
 
 <domain>
 ## Phase Boundary
@@ -28,6 +28,11 @@ Facilitators run bounded voting on explicitly selected cards with invited partic
 - D-10: Show a compact ranked list with vote totals and matching badges on eligible cards; ties share rank. Clicking a result locates its card. Keep completed results available after refresh, with a deliberate action to start a fresh session.
 - D-11: Keep cards editable and movable. Deleting an eligible card during voting removes its votes and restores those allowances. Undo restores the card’s eligibility, but voters must cast again. After voting ends, retain its result as “Deleted card” if it is removed.
 - D-12: Preserve confirmed votes and the session on the server. Refresh resumes an already-joined session; newcomers must explicitly join. Disable voting while disconnected or without writing permission. Reconcile uncertain requests before allowing another vote, and never automatically cast an unconfirmed new vote after reconnecting.
+
+### Storage rules approved on 2026-11-06
+- D-13: Board copies, file exports/imports and recovery forks carry canvas content without voting sessions, ballots or results. Full operator backup/restore preserves voting state.
+- D-14: Ending voting preserves aggregate results and minimal action receipts while deleting personal ballots. Canceling deletes ballots without results. Completed aggregates and minimal receipts remain for the board lifetime, with only the latest session shown. Existing backups retain their point-in-time contents.
+- Approval: the user explicitly selected “Approve both storage rules.” These dispositions settle research A2 and A3; preserve their durable-data reversibility rating without requesting the same approval again.
 
 ### Carried-forward constraints and implementation discretion
 - Preserve effective Owner/Editor write authorization, Viewer read-only behavior, account isolation, current access checks and existing conflict rules. A new voting capability must not grant canvas-writing authority.

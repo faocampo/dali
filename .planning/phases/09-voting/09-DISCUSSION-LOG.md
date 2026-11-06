@@ -79,3 +79,7 @@ Alternative offered: Prevent editing and deleting eligible cards while voting is
 Accepted: Preserve confirmed votes and the session on the server. Refresh resumes an already-joined session; newcomers must explicitly join. Disable voting while disconnected or without writing permission. Reconcile uncertain requests before allowing another vote, and never automatically cast an unconfirmed new vote after reconnecting.
 
 Alternative offered: Require everyone to rejoin after every refresh or reconnection.
+
+## Storage dispositions — 2026-11-06
+
+After reviewing the concrete portability and retention proposal, the user answered “Approve both storage rules (Recommended).” D-13 and D-14 in the context record the accepted rules. UI approval remains recorded separately.

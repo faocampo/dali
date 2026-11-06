@@ -1,7 +1,8 @@
 ---
 phase: "09"
 slug: voting
-status: draft
+status: approved
+approved: "2026-11-06"
 shadcn_initialized: false
 preset: none
 created: "2026-11-06"
@@ -215,7 +216,7 @@ Apply correct singular/plural forms: 1 card / {n} cards, 1 vote / {n} votes, 1 p
 
 ## UI Considerations
 
-Researcher-authored explicit state requirements below are ready for the actual UI-consideration probe. The actual UI-consideration probe ran on 2026-11-06 across E1–E8: 50 applicable states, zero unclassified elements. All 50 have concrete proposed resolutions below; user classification/contract confirmation remains pending. The independent checker passed all seven dimensions after a bounded spacing correction. No rendered verification is claimed. The orchestrator must replace/normalize coverage rows from actual probe output. Covered means specified here, not implementation tested. No backstop or unresolved product behavior is introduced by these rows.
+Researcher-authored explicit state requirements below are ready for the actual UI-consideration probe. The actual UI-consideration probe ran on 2026-11-06 across E1–E8: 50 applicable states, zero unclassified elements. All 50 have concrete proposed resolutions below; the user approved the contract and state coverage on 2026-11-06. The independent checker passed all seven dimensions after a bounded spacing correction. No rendered verification is claimed. The orchestrator must replace/normalize coverage rows from actual probe output. Covered means specified here, not implementation tested. No backstop or unresolved product behavior is introduced by these rows.
 
 ### Element-kind mapping for probe input
 
@@ -273,4 +274,4 @@ Researcher-authored explicit state requirements below are ready for the actual U
 - [x] Dimension 6 Registry Safety: PASS
 - [x] Dimension 7 Inventory Provenance: PASS / not applicable with Tool: none
 
-**Approval:** seven-dimension checker passed; actual probe confirms all 50 proposed state resolutions. User review of the surface classification and concrete contract is pending. This is a design contract; implementation and rendered acceptance remain future work.
+**Approval:** seven-dimension checker passed; actual probe confirms all 50 proposed state resolutions. The user approved the contract and state coverage on 2026-11-06, including all eight surfaces, 50 state resolutions and the 1–99 vote allowance bound (default 5). This is a design contract; implementation and rendered acceptance remain future work.
