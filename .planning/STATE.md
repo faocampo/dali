@@ -2,11 +2,11 @@
 gsd_state_version: "1.0"
 current_plan: 6
 status: awaiting_human_review
-stopped_at: 08-06 automated verification complete; native timer review pending
-last_updated: "2026-11-06T01:37:39.390189+00:00"
-last_activity: 2026-11-05
-last_activity_desc: Timer automated verification and visual audit complete; native review pending
-state_head: e8ae219
+stopped_at: 08-06 native-review refinements implemented; verified follow-up complete; revised native review pending
+last_updated: "2026-11-06T17:30:29.804862+00:00"
+last_activity: 2026-11-06
+last_activity_desc: Timer tools and notification refinements plus mind-map controls repaired; revised native review pending
+state_head: 971eccd
 progress:
   total_phases: 13
   completed_phases: 6
@@ -33,6 +33,8 @@ Plan 05-06 is complete with Chromium 20/20, Firefox/WebKit 40/40, client 304/304
 Plan 05-05 has **verified automated acceptance** at product `ab0b8a7`, documented in `189ba04`. Final evidence: **48/48 integrated Chromium**, **60/60 Firefox/WebKit**, **286/286 client**, **388/388 serialized server** and both TypeScript checks. Browser gates have zero skips/retries or unexpected errors. Isolated versions, exact receipts, fresh transactional replay, restored-write consent, local outage images, concurrent tabs, stale callbacks, actual restore and storage races are covered in [05-05-SUMMARY.md](phases/05-real-time-collaborative-editing/05-05-SUMMARY.md). Plans 05-06 and 05-07 now have separate completion records. COL-03, Phase 5 and pilot acceptance remain open.
 
 Plan 05-04 has verified automated acceptance. Complete native text/operation capture, account/tab property provenance, transactional inverse protection, conflict skipping and clean reconnect are implemented. Final integrated Chromium at `8dc921c` passes **98/98**; all thirteen history cases pass in Firefox and WebKit (**26/26**). The expanded history/presence matrix passed 41/42 and exposed missing synthetic roster heartbeats; its corrected case passes **2/2**. The final full Firefox/WebKit matrix on `8dc921c` then passes **42/42**. Full client passes **265/265**, both static checks pass, and unchanged server source retains **375/375**. Original failures are preserved. Phase 5 and release acceptance remain open. See [05-04-SUMMARY.md](phases/05-real-time-collaborative-editing/05-04-SUMMARY.md).
+
+**Native-review follow-up (2026-11-06):** Timer tools, minutes-only setup, centered completion, start notices and idle reset are implemented in `a7b190a`. Mind-map perimeter creation and typography repairs are committed in `971eccd`, with final Chromium 43/43 and repeated Firefox/WebKit live flows passing. Both static checks pass. [08-NATIVE-REFINEMENTS.md](phases/08-shared-timer/08-NATIVE-REFINEMENTS.md) (current checks, visual review and retained failures) records the amendment. Phase 8 and TIMER-01 remain open for revised native acceptance; backlog 999.16 remains deferred.
 
 ## Current Position
 

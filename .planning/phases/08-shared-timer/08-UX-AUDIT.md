@@ -54,3 +54,7 @@ Implementation integrity: **Pass** for the scoped timer surfaces. Native review 
 No unresolved P0/P1/P2 finding in the inspected timer scope. Recommended optional follow-up: `$impeccable optimize` for polling/render measurement, `$impeccable colorize` for token consistency, then `$impeccable polish`. These may be run individually or together; rerun the audit after changes.
 
 Visual companion: ignored local artifact `.gsd/08-timer-ux-audit.html`, containing synthetic desktop, narrow, fullscreen, offline and completion captures. Final source `e8ae219`; composed working-tree scope matches the execution record.
+
+## Native-review refinement update — 2026-11-06
+
+The user requested revised timer tools, custom minutes, centered dismissible completion, start notifications and idle reset, plus a mind-map repair. [08-NATIVE-REFINEMENTS.md](08-NATIVE-REFINEMENTS.md) (revised behavior, current checks and retained failures) records the follow-up; [08-UI-SPEC.md](08-UI-SPEC.md) (amended UI contract) supersedes the earlier presentation of those controls. Earlier results above retain their original source scope. Revised native acceptance remains pending; Phase 8 and TIMER-01 remain open.

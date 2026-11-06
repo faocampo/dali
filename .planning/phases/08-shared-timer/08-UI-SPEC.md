@@ -80,3 +80,7 @@ User-confirmed classification: E1 status/action, E2 popover/form and E3 feedback
 ## Registry Safety
 
 No new UI packages or registries. Astryx migration remains separately deferred.
+
+## Native review amendment — 2026-11-06
+
+The user's latest visual directions take precedence over earlier E1/E2 completion/setup copy. E1 uses an icon tools group (Timer and Present) and one labeled custom Minutes input. Active E2 retains readable countdown numbers and current shared controls; adjustment uses minutes. Stopped/expired timers return to the idle icon and setup form, with a secondary Restart previous timer action. E3 completion is a nonmodal, dismissible canvas-centered notice with brief arrival motion and no focus capture; reduced motion removes the arrival animation. A transient start notice anchors to the timer for already-connected participants, without replay on initial load/reconnection. Existing personal sound and authority safeguards remain.

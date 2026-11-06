@@ -10,18 +10,18 @@ Status: automated verification complete; native acceptance pending.
 | D-02 | One timer per board | Revision-conflict server tests; one visible fullscreen trigger |
 | D-03 | Shared controls, first accepted revision wins | Two-writer browser flow; all-command server conflict matrix |
 | D-04 | Starter can leave | Recovery browser: starter closes, another writer pauses and reloads |
-| D-05 | Presets and custom 1 second–24 hour duration | Responsive UI browser case and server bound checks |
+| D-05 | One custom Minutes value; underlying 1 second–24 hour bounds retained | Responsive UI browser case and server bound checks |
 | D-06 | Pause preserves remaining time | Server injected clock; browser pause/resume |
 | D-07 | Adjustment preserves current state | Server transitions; two-writer remaining-time adjustment |
-| D-08 | Stop/expiry, explicit Restart with original duration | Server transitions; browser Stop/Restart and expiry |
+| D-08 | Stop/expiry returns to idle; explicit Restart previous timer retains original duration | Server transitions; browser Stop/Restart and expiry |
 | D-09 | Header and fullscreen, responsive controls | UI case at 320/390/707/1440, actual fullscreen containment and focus return |
-| D-10 | Confirmed highlight and personal opt-in sound | Completion unit tests; controlled browser audio acceptance/refusal and reduced motion |
+| D-10 | Centered dismissible completion, connected-participant start notice and personal opt-in sound | Completion unit tests; controlled browser audio acceptance/refusal and reduced motion |
 | D-11 | Refresh, late join, cold restart | Cold child-server restart; reload and late-join browser cases; selected backup restore |
 | D-12 | Estimated offline countdown and deliberate actions | Browser offline-event case, receipt interruption cases, lifecycle unit tests |
 
 ## Surface states
 
-E1/E2: setup appears after authoritative empty state; busy actions are disabled; running and paused timers have shared controls; stopped and expired state have Restart; Viewer sees state and personal preference. Popover bounds, keyboard dismissal, one visible fullscreen trigger and native presentation-root containment have focused browser evidence. E3: fixed-space warning, estimated countdown, persistent completion text, reduced motion and sound refusal have unit/browser evidence.
+E1/E2: setup appears after authoritative empty state; busy actions are disabled; running and paused timers have shared controls; stopped and expired states return to setup with secondary Restart previous timer; Viewer sees state and personal preference. Popover bounds, keyboard dismissal, one visible fullscreen trigger and native presentation-root containment have focused browser evidence. E3: fixed-space warning, estimated countdown, dismissible centered completion, reduced motion and sound refusal have unit/browser evidence.
 
 Automated audio uses controlled AudioContext implementations. Browser offline-event coverage is an explicit synthetic lifecycle event; it does not establish physical network interruption. Native sound, browser zoom, physical input and assistive technology retain their own review scope.
 
@@ -45,3 +45,7 @@ Use the synthetic Owner, Editor and Viewer review windows. Report browser/platfo
 5. Disconnect/reconnect: estimated countdown, disabled changes, fresh action required after an uncertain response, no replay of old completion.
 
 Confirm the uncertainty/no-automatic-replay dispositions or identify changes. Existing deferred WebKit comment-composer Undo remains backlog 999.16. No earlier deferred acceptance is reclassified by this phase.
+
+## Native-review refinement update — 2026-11-06
+
+The user requested revised timer tools, custom minutes, centered dismissible completion, start notifications and idle reset, plus a mind-map repair. [08-NATIVE-REFINEMENTS.md](08-NATIVE-REFINEMENTS.md) (revised behavior, current checks and retained failures) records the follow-up; [08-UI-SPEC.md](08-UI-SPEC.md) (amended UI contract) supersedes the earlier presentation of those controls. Earlier results above retain their original source scope. Revised native acceptance remains pending; Phase 8 and TIMER-01 remain open.

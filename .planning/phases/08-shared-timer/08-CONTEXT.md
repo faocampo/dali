@@ -54,3 +54,15 @@ Compact low-clutter UI is a previously established preference. Use tooltips and 
 ## Deferred Ideas
 Multiple simultaneous timers and additional facilitation capabilities are outside this phase. Existing backlog items remain unchanged.
 </deferred>
+
+## Native review refinements — 2026-11-06
+
+User feedback supersedes the earlier presentation details of D-05/D-08/D-09/D-10:
+- Group facilitation controls into a compact tools area, using icons and accessible tooltips; keep active countdown numbers visible.
+- Use one custom minutes field for duration and adjustment; remove presets and separate hours/seconds fields. Fractional minutes remain available within the existing server duration limits.
+- On confirmed completion, show a dismissible, subtly animated notice centered over the canvas. Respect reduced motion and preserve the no-replay rule for late joins/reconnection.
+- Notify connected participants when a new shared timer starts.
+- Return the timer trigger/setup to its idle appearance after stop/expiry. Retain explicit restart of the previous duration as a secondary action.
+- Native review also reported nonworking mind-map child/sibling perimeter buttons and missing node text formatting. Repair and verify these regressions before the next handoff.
+
+These refinements do not change timer persistence, authorization, conflict or receipt contracts. Phase 8 remains pending revised native acceptance.
