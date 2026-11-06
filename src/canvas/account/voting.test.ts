@@ -48,3 +48,14 @@ it('@09-03 keeps confirmed numbers pending and ignores stale scope responses', a
   await action;
   expect(controller.get().snapshot?.invitation?.remaining).toBe(5);
 });
+
+it('@09-03 stale access response cannot clear a newer authorized projection', async () => {
+  vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true });
+  let resolve!: (response: Response) => void;
+  vi.stubGlobal('fetch',vi.fn(() => new Promise<Response>(r => { resolve = r; })));
+  const controller = installVoting({ boardId: 'board', docId: 'doc', accountId: 'actor', epoch: 'epoch', isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  deliverVoting('board','actor',snapshot);
+  resolve(new Response('{}',{ status: 403 })); await flush();
+  expect(controller.get().connected).toBe(true);
+  expect(controller.get().snapshot).toEqual(snapshot);
+});
