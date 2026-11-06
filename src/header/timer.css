@@ -43,3 +43,10 @@
 .shared-timer--completed .shared-timer__trigger { animation: timer-completion 650ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .shared-timer--completed .shared-timer__trigger { animation: none; } }
 @media (pointer: coarse) { .shared-timer__sound label { min-height: 44px; } .shared-timer__sound input { min-height: auto; } }
+/* Keep shared controls reachable when the participant roster fills a narrow header. */
+@media (max-width: 600px) {
+  .djai-header nav.djai-header-actions { flex-wrap: wrap; min-width: 0; }
+}
+.shared-timer__adjust input { padding: 4px 8px; border: 1px solid var(--dali-field-line); border-radius: 8px; background: var(--dali-surface); color: var(--dali-ink); font: inherit; }
+.shared-timer__sound label { justify-content: flex-start; }
+.shared-timer__sound input[type=checkbox] { flex: 0 0 16px; width: 16px; min-width: 16px; margin: 0; padding: 0; }

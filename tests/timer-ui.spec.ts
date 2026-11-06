@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
 
 test('@08-04 duration presets, custom bounds, narrow layout and fullscreen retain one timer', async ({ browser, baseURL }) => {
-  const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+  const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
   try {
     const page = h.pages.owner;
     await page.getByRole('button', { name: 'Timer', exact: true }).click();
@@ -14,8 +14,15 @@ test('@08-04 duration presets, custom bounds, narrow layout and fullscreen retai
     await page.getByRole('spinbutton', { name: 'Hours', exact: true }).fill('0');
     for (const width of [320, 390, 707, 1440]) {
       await page.setViewportSize({ width, height: 800 });
-      const bounds = await page.getByRole('region', { name: 'Timer controls', exact: true }).boundingBox();
-      expect(bounds!.x).toBeGreaterThanOrEqual(0); expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      await page.keyboard.press('Escape');
+      const triggerBounds = await page.getByRole('button', { name: 'Timer', exact: true }).boundingBox();
+      expect(triggerBounds!.x).toBeGreaterThanOrEqual(0);
+      expect(triggerBounds!.x + triggerBounds!.width).toBeLessThanOrEqual(width);
+      await page.getByRole('button', { name: 'Timer', exact: true }).click();
+      await expect.poll(async () => {
+        const bounds = await page.getByRole('region', { name: 'Timer controls', exact: true }).boundingBox();
+        return Boolean(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+      }).toBe(true);
     }
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Timer', exact: true })).toBeFocused();
