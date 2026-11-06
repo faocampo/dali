@@ -22,7 +22,7 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
     controller.current = installed;
     const unsubscribe = installed.subscribe(() => setView(installed.get()));
     return () => { unsubscribe(); installed.dispose(); controller.current = undefined; };
-  }, [scope?.accountId, scope?.generation, scope?.phase, board.summary.id, board.recoveryEpoch]);
+  }, [scope?.accountId, scope?.generation, scope?.phase, scope?.canWrite, board.summary.id, board.recoveryEpoch]);
   useEffect(() => { const id = setInterval(() => tick(value => value + 1), 250); return () => clearInterval(id); }, []);
   useEffect(() => { if (open) setRemainingSeconds(String(Math.max(1, Math.ceil(timerRemaining(view) / 1000)))); }, [open, view.snapshot?.timer?.id]);
   useEffect(() => {
@@ -48,7 +48,7 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
     {open && <section id="shared-timer-controls" className="shared-timer__popover" aria-label="Timer controls">
       <strong>Timer</strong>
       {!view.snapshot ? <p role="status">Loading timer…</p> : timer ? <p className="shared-timer__time">{label}</p> : <p>5 minutes</p>}
-      {!view.connected && <p role="status">Reconnecting… Timer controls are unavailable.</p>}
+      {!view.connected && <p role="status">Reconnecting… The countdown is estimated. Timer controls are unavailable.</p>}
       {view.message && <p role="status">{view.message}</p>}
       {!timer && scope.canWrite && <button className="djai-primary" disabled={!view.connected || view.busy} onClick={() => { void controller.current?.start(); }}>Start timer</button>}
       {timer && scope.canWrite && <>

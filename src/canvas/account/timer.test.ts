@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { decodeTimer, deliverTimer, installTimer } from './timer';
+import { decodeTimer, deliverTimer, installTimer, timerRemaining } from './timer';
 
 const idle = { epoch: 'synthetic-epoch', serverNow: 1000, revision: 0, timer: null };
 const running = { ...idle, revision: 1, timer: { id: 'synthetic-timer', state: 'running' as const, originalDurationMs: 300000, remainingMs: 300000, endsAt: 301000, updatedAt: 1000 } };
@@ -41,4 +41,92 @@ it('@08-02 malformed live timer payloads cannot become authoritative', () => {
   expect(() => decodeTimer({ ...running, timer: { ...running.timer, remainingMs: -1 } }, idle.epoch)).toThrow();
   expect(() => decodeTimer(running, 'other')).toThrow();
   expect(() => decodeTimer({ ...running, revision: 1.5 }, idle.epoch)).toThrow();
+});
+
+it('@08-03 delayed reads cannot rewind a newer timer sample', async () => {
+  let resolve!: (response: Response) => void;
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(done => { resolve = done; })));
+  const controller = installTimer({ boardId: 'board', accountId: 'account', epoch: idle.epoch, isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  deliverTimer('board', 'account', { ...running, serverNow: 3000, timer: { ...running.timer, remainingMs: 298000 } });
+  resolve(new Response(JSON.stringify(running))); await flush();
+  expect(controller.get().snapshot?.serverNow).toBe(3000);
+  deliverTimer('board', 'account', running);
+  expect(controller.get().snapshot?.serverNow).toBe(3000);
+});
+it('@08-03 an uncertain response is reconciled by its exact receipt without repeating the command', async () => {
+  let sent: { operationId: string; tabId: string } | undefined;
+  let writes = 0; const receiptUrls: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+    if (init?.method === 'POST') { writes++; sent = JSON.parse(init.body); throw new Error('Synthetic response lost after commit'); }
+    if (String(url).includes('/receipts/')) { receiptUrls.push(String(url)); return new Response(JSON.stringify({ status: 'confirmed', result: { ...running, operationId: sent!.operationId, acknowledged: true } })); }
+    return new Response(JSON.stringify(sent ? running : idle));
+  }));
+  const controller = installTimer({ boardId: 'board', accountId: 'account', epoch: idle.epoch, isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  await flush(); await controller.start(); await flush();
+  expect(writes).toBe(1); expect(receiptUrls).toHaveLength(1);
+  expect(receiptUrls[0]).toContain(sent!.operationId); expect(receiptUrls[0]).toContain(sent!.tabId);
+  expect(controller.get().snapshot?.timer?.id).toBe(running.timer.id);
+});
+it('@08-03 revocation clears timer state and stops reads until a fresh authorized lifetime', async () => {
+  let denied = false;
+  const fetcher = vi.fn(async () => denied ? new Response('{}', { status: 404 }) : new Response(JSON.stringify(running)));
+  vi.stubGlobal('fetch', fetcher);
+  const controller = installTimer({ boardId: 'board', accountId: 'account', epoch: idle.epoch, isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  await flush(); denied = true; await vi.advanceTimersByTimeAsync(1000);
+  expect(controller.get().snapshot).toBeUndefined(); expect(controller.get().connected).toBe(false);
+  const calls = fetcher.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(5000); await controller.command('stop');
+  expect(fetcher).toHaveBeenCalledTimes(calls);
+});
+
+it('@08-03 offline time uses a monotonic sample despite wall-clock changes and never sends controls', async () => {
+  let clock = 100;
+  const fetcher = vi.fn(async () => new Response(JSON.stringify(running)));
+  vi.stubGlobal('fetch', fetcher);
+  const controller = installTimer({ boardId: 'board', accountId: 'account', epoch: idle.epoch, isCurrent: () => true, canWrite: () => true, monotonic: () => clock }); dispose = controller.dispose;
+  await flush(); window.dispatchEvent(new Event('offline'));
+  vi.setSystemTime(new Date('2040-01-01')); clock += 5000;
+  expect(timerRemaining(controller.get(), clock)).toBe(295000);
+  await controller.command('stop'); await vi.advanceTimersByTimeAsync(3000);
+  expect(fetcher).toHaveBeenCalledTimes(1); expect(controller.get().connected).toBe(false);
+  window.dispatchEvent(new Event('online')); await flush();
+  expect(controller.get().connected).toBe(true); expect(fetcher).toHaveBeenCalledTimes(2);
+});
+it('@08-03 missing receipts preserve uncertainty and require deliberate new intent', async () => {
+  let writes = 0;
+  vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+    if (init?.method === 'POST') { writes++; throw new Error('Synthetic request lost before commit'); }
+    return new Response(JSON.stringify(String(url).includes('/receipts/') ? { status: 'unknown' } : idle));
+  }));
+  const controller = installTimer({ boardId: 'board', accountId: 'account', epoch: idle.epoch, isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  await flush(); await controller.start(); await flush(); await vi.advanceTimersByTimeAsync(3000);
+  expect(writes).toBe(1); expect(controller.get().message).toContain('unconfirmed');
+  await controller.start(); expect(writes).toBe(2);
+});
+it('@08-03 disposing a lifetime clears protected state and ignores held responses', async () => {
+  let resolve!: (response: Response) => void;
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(done => { resolve = done; })));
+  const controller = installTimer({ boardId: 'board', accountId: 'account', epoch: idle.epoch, isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  deliverTimer('board', 'account', running); controller.dispose(); resolve(new Response(JSON.stringify(running))); await flush();
+  expect(controller.get().snapshot).toBeUndefined(); expect(controller.get().connected).toBe(false);
+});
+
+it('@08-03 returning to a visible tab resamples before enabling commands', async () => {
+  const document = Object.assign(new EventTarget(), { visibilityState: 'visible' }); vi.stubGlobal('document', document);
+  let resolve: ((response: Response) => void) | undefined;
+  vi.stubGlobal('fetch', vi.fn(async () => resolve === undefined ? new Response(JSON.stringify(running)) : new Promise<Response>(done => { resolve = done; })));
+  const controller = installTimer({ boardId: 'board', accountId: 'account', epoch: idle.epoch, isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  await flush(); resolve = () => {};
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(controller.get().connected).toBe(false);
+  await controller.command('stop'); expect(fetch).toHaveBeenCalledTimes(2);
+  resolve(new Response(JSON.stringify({ ...running, serverNow: 5000, timer: { ...running.timer, remainingMs: 296000 } }))); await flush();
+  expect(controller.get().connected).toBe(true); expect(controller.get().snapshot?.serverNow).toBe(5000);
+});
+it('@08-03 a new recovery epoch clears the previous board lifetime', async () => {
+  let epoch = idle.epoch;
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ...running, epoch }))));
+  const controller = installTimer({ boardId: 'board', accountId: 'account', epoch: idle.epoch, isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  await flush(); epoch = 'new-epoch'; await vi.advanceTimersByTimeAsync(1000);
+  expect(controller.get().snapshot).toBeUndefined(); expect(controller.get().connected).toBe(false);
 });
