@@ -3,6 +3,54 @@ import { test, expect } from './fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
 import * as Y from 'yjs';
 
+test('@09-02 offline roster filtering retains explicit invitations and invalid allowance strings', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+  try {
+    const page = h.pages.owner;
+    await page.goto('/');
+    h.service.database.prepare('UPDATE boards SET live_enabled=0 WHERE id=?').run(h.boardId);
+    for (let i = 0; i < 9; i++) {
+      const id = `synthetic-offline-${i}`;
+      h.service.database.prepare('INSERT INTO members(id,issuer,subject,email,canonical_email,display_name) VALUES(?,?,?,?,?,?)').run(id,'https://issuer.example.org',id,`${id}@example.org`,`${id}@example.org`,i === 8 ? '' : `Synthetic Offline ${i}`);
+      h.service.database.prepare("INSERT INTO board_grants(board_id,member_id,role) VALUES(?,?,'editor')").run(h.boardId,id);
+    }
+    await h.open(page);
+    await page.getByRole('button', { name: 'Add sticky note', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Note colors', exact: true }).getByRole('button', { name: 'Yellow note', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
+    await page.locator('affine-edgeless-root').evaluate(element => {
+      const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+      gfx.selection.set({ elements: gfx.gfxElements.filter(m => 'flavour' in m && m.flavour === 'affine:note').map(m => m.id), editing: false });
+    });
+    await page.getByRole('button', { name: 'Voting', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Voting controls' });
+    await expect(panel.getByRole('button', { name: 'Start voting', exact: true })).toBeDisabled();
+    await expect(panel.getByRole('checkbox', { name: 'Invite Participant unavailable', exact: true })).toBeDisabled();
+    const filter = panel.getByRole('searchbox', { name: 'Filter participants' });
+    await filter.fill('Offline 0');
+    await panel.getByRole('checkbox', { name: 'Invite Synthetic Offline 0', exact: true }).check();
+    const allowance = panel.getByRole('spinbutton', { name: 'Votes for Synthetic Offline 0', exact: true });
+    await expect(allowance).toHaveValue('5');
+    for (const value of ['', '0', '100', '1.5']) {
+      await allowance.fill(value);
+      await expect(allowance).toHaveValue(value);
+      await expect(allowance).toHaveAttribute('aria-invalid','true');
+      await expect(panel.getByText('Enter a whole number from 1 to 99.', { exact: true })).toBeVisible();
+      await expect(panel.getByRole('button', { name: 'Start voting', exact: true })).toBeDisabled();
+    }
+    await allowance.fill('99');
+    await filter.fill('no matching participant');
+    await expect(panel.getByText('No participants match this name. Clear the filter to see everyone.', { exact: true })).toBeVisible();
+    await expect(panel.getByText('Invited: 1', { exact: true })).toBeVisible();
+    await filter.fill('Offline 0');
+    await expect(allowance).toHaveValue('99');
+    await expect(panel.getByRole('checkbox', { name: 'Invite Synthetic Offline 0', exact: true })).toBeChecked();
+    await panel.getByRole('button', { name: 'Start voting', exact: true }).click();
+    await expect(panel.getByText('You are observing this vote', { exact: true })).toBeVisible();
+    expect(h.service.database.prepare('SELECT account_id,allowance,joined FROM voting_participants').all()).toEqual([{ account_id: 'synthetic-offline-0', allowance: 99, joined: 0 }]);
+  } finally { await h.close(); }
+});
+
 test('@09-02 mixed native selection preserves an explicit draft across close and reopen', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner']);
   try {

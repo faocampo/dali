@@ -133,3 +133,30 @@ it('@09-02 retains stale draft identities and rechecks invitees after the commit
   expect(reply.json()).toMatchObject({ code: 'VOTING_SETUP_CHANGED', invalidCardIds: [], invalidParticipantIds: [actors.editor!.accountId] });
   expect((await read()).json().session).toBeNull();
 });
+
+it('@09-02 validates allowance boundaries and duplicate or oversized identities', async () => {
+  seedVotingCard(database, board.contentDocId);
+  for (const allowance of [0, 100, '', 1.5, Number.MAX_SAFE_INTEGER + 1, '5', null]) {
+    expect((await act({ ...intent(), participants: [{ accountId: actors.owner!.accountId, allowance }] })).statusCode).toBe(400);
+  }
+  const input = intent();
+  expect((await act({ ...input, participants: [...input.participants,...input.participants] })).statusCode).toBe(400);
+  for (const cardIds of [['synthetic-card','synthetic-card'], ['$dali:reserved'], ['a'.repeat(257)]]) expect((await act({ ...intent(), cardIds })).statusCode).toBe(400);
+  expect((await act({ ...intent(), participants: [{ accountId: actors.owner!.accountId, allowance: 1 }, { accountId: actors.editor!.accountId, allowance: 99 }] })).statusCode).toBe(200);
+  expect(database.prepare('SELECT allowance FROM voting_participants ORDER BY allowance').all()).toEqual([{ allowance: 1 }, { allowance: 99 }]);
+});
+
+it('@09-02 writer roster is minimal and excludes missing metadata and system Viewer editors', async () => {
+  database.prepare("UPDATE members SET display_name='' WHERE id=?").run(actors.editor!.accountId);
+  const roster = await app.inject({ url: `/api/boards/${board.summary.id}/voting/participants`, headers: headers('editor') });
+  expect(roster.statusCode).toBe(200);
+  expect(roster.json().participants.every((person: object) => Object.keys(person).sort().join(',') === 'accountId,name')).toBe(true);
+  expect(roster.json().participants.find((person: { accountId: string }) => person.accountId === actors.editor!.accountId).name).toBe('');
+  seedVotingCard(database, board.contentDocId);
+  expect((await act({ ...intent(), participants: [{ accountId: actors.editor!.accountId, allowance: 5 }] })).statusCode).toBe(409);
+  database.prepare("UPDATE members SET display_name='Synthetic Editor',system_role='viewer' WHERE id=?").run(actors.editor!.accountId);
+  const changed = await app.inject({ url: `/api/boards/${board.summary.id}/voting/participants`, headers: headers() });
+  expect(changed.json().participants.map((p: { accountId: string }) => p.accountId)).toEqual([actors.owner!.accountId]);
+  expect((await app.inject({ url: `/api/boards/${board.summary.id}/grants`, headers: headers('editor') })).statusCode).toBe(403);
+  expect((await app.inject({ url: `/api/members?boardId=${board.summary.id}&q=Synthetic`, headers: headers('editor') })).statusCode).toBe(403);
+});
