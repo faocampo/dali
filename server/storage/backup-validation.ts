@@ -154,6 +154,11 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
       for (const row of database.prepare('SELECT * FROM voting_receipts').iterate() as Iterable<{ board_id: string; doc_id: string; operation_id: string; digest: string; result_json: string }>) {
         if (!bounded(row.result_json,1024) || !/^[a-f0-9]{64}$/.test(row.digest)) throw new Error('Invalid voting receipt');
         const result = json(row.result_json);
+        if (result?.acknowledged === false) {
+          if (Object.keys(result).sort().join(',') !== 'acknowledged,code,operationId' || result.operationId !== row.operation_id || result.code !== 'VOTING_NOT_APPLIED' ||
+            !database.prepare('SELECT 1 FROM boards WHERE id=? AND content_doc_id=?').get(row.board_id,row.doc_id)) throw new Error('Invalid rejected voting receipt');
+          continue;
+        }
         if (!result || Object.keys(result).sort().join(',') !== 'acknowledged,operationId,sessionId' || result.acknowledged !== true || result.operationId !== row.operation_id || !bounded(result.sessionId,256) ||
           !database.prepare('SELECT 1 FROM voting_sessions WHERE board_id=? AND doc_id=? AND id=?').get(row.board_id,row.doc_id,result.sessionId)) throw new Error('Invalid voting receipt result');
       }

@@ -1,12 +1,20 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { installVoting, decodeVoting, deliverVoting } from './voting';
+import { VotingStorage, type PendingVote } from '../voting/storage';
 
 vi.mock("../runtime", () => ({ getActiveAccessScope: vi.fn(), subscribeAccessScope: vi.fn() }));
 vi.mock("../voting/anchors", () => ({}));
 const snapshot = { epoch: 'epoch', revision: 1, session: { id: 'session', docId: 'doc', state: 'active', cards: [{ id: 'card', label: 'Synthetic card', generation: 1, available: 1 }] }, invitation: { allowance: 5, joined: false, revision: 0, remaining: 5, counts: [] } };
-const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
+const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); await new Promise(resolve => setTimeout(resolve,10)); };
 let dispose: (() => void) | undefined;
-afterEach(() => { dispose?.(); dispose = undefined; vi.unstubAllGlobals(); });
+let stored: PendingVote | undefined;
+beforeEach(() => {
+  stored = undefined;
+  vi.spyOn(VotingStorage.prototype,'read').mockImplementation(async () => structuredClone(stored));
+  vi.spyOn(VotingStorage.prototype,'claim').mockImplementation(async value => { if (stored) return false; stored = structuredClone(value); return true; });
+  vi.spyOn(VotingStorage.prototype,'resolve').mockImplementation(async value => { if (stored?.digest === value.digest) stored = undefined; });
+});
+afterEach(() => { dispose?.(); dispose = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 it('@09-03 refuses another participant metadata in an otherwise valid projection', async () => {
   vi.stubGlobal('window', new EventTarget()); vi.stubGlobal('navigator', { onLine: true });
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ...snapshot, participants: [{ accountId: 'another', joined: true }] }))));
@@ -39,7 +47,7 @@ it('@09-03 keeps confirmed numbers pending and ignores stale scope responses', a
   const action = controller.add('card');
   expect(controller.get().busy).toBe(true);
   expect(controller.get().snapshot?.invitation?.remaining).toBe(5);
-  await controller.add('card'); expect(fetcher).toHaveBeenCalledTimes(2);
+  await controller.add('card'); await flush(); expect(fetcher).toHaveBeenCalledTimes(2);
   deliverVoting('board','another',snapshot);
   expect(controller.get().snapshot?.invitation?.joined).toBe(true);
   const body = JSON.parse(fetcher.mock.calls[1]![1].body);
@@ -66,6 +74,8 @@ it('@09-03 conflict reload preserves confirmed values and requires new deliberat
   let resolve!: (response: Response) => void;
   const fetcher = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(joined)))
     .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'VOTING_VERSION_CONFLICT' }),{ status: 409 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'unknown' })))
+    .mockImplementationOnce(async () => new Response(JSON.stringify({ status: 'rejected', result: { acknowledged: false, operationId: stored!.input.operationId, code: 'VOTING_NOT_APPLIED' } })))
     .mockImplementationOnce(() => new Promise<Response>(r => { resolve = r; }));
   vi.stubGlobal('fetch',fetcher);
   const controller = installVoting({ boardId: 'board', docId: 'doc', accountId: 'actor', epoch: 'epoch', isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
@@ -76,5 +86,5 @@ it('@09-03 conflict reload preserves confirmed values and requires new deliberat
   resolve(new Response(JSON.stringify({ ...joined, invitation: { ...joined.invitation, revision: 2, remaining: 4, counts: [{ cardId: 'card', count: 1 }] } })));
   await action;
   expect(controller.get().snapshot?.invitation?.remaining).toBe(4);
-  expect(fetcher.mock.calls.filter(call => call[1]?.method === 'POST')).toHaveLength(1);
+  expect(fetcher.mock.calls.filter(call => call[0].endsWith('/actions'))).toHaveLength(1);
 });

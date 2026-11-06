@@ -34,7 +34,10 @@ for (const committed of [false, true]) test(`@09-05 refresh resolves ${committed
     await expect(page.getByRole('region', { name: 'Voting controls' }).locator('summary').filter({ hasText: 'Synthetic voting card' })).toBeVisible();
     await page.getByRole('checkbox', { name: 'Invite Synthetic Owner', exact: true }).check();
     await page.getByRole('button', { name: 'Start voting', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Voting controls' })).not.toContainText('unconfirmed');
+    await expect(page.getByRole('button', { name: 'Join voting', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Join voting', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true })).toBeEnabled();
 
     let posts = 0;
     page.on('request', request => { if (request.url().endsWith('/voting/actions')) posts++; });

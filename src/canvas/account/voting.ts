@@ -1,7 +1,8 @@
+import { VotingStorage, votingDigest, subscribeVotingInvalidation, VOTING_STORAGE_ERROR, type PendingVote, type VotingIntent } from '../voting/storage.js';
 type Card = { id: string; label: string; generation: number; available: number };
 export type VotingSnapshot = { epoch: string; revision: number; session: null | { id: string; docId: string; state: 'active' | 'ended' | 'canceled'; cards: Card[] }; invitation: null | { allowance: number; joined: boolean; revision: number; remaining: number; counts: { cardId: string; count: number }[] } };
 export type Participant = { accountId: string; name: string };
-type VotingState = { snapshot?: VotingSnapshot; participants?: Participant[]; connected: boolean; busy: boolean; uncertain: boolean; message?: string; invalidCardIds?: string[]; invalidParticipantIds?: string[] };
+type VotingState = { snapshot?: VotingSnapshot; participants?: Participant[]; connected: boolean; busy: boolean; uncertain: boolean; checking?: boolean; message?: string; invalidCardIds?: string[]; invalidParticipantIds?: string[] };
 export type VotingView = VotingState & (
   | { status: 'loading' | 'disconnected' | 'pending' | 'uncertain' }
   | { status: 'ready'; snapshot: VotingSnapshot }
@@ -29,6 +30,8 @@ export function deliverVoting(boardId: string, accountId: string, value: unknown
 /** Owns exactly one authenticated board/document lifetime; mutations require explicit intent. */
 export function installVoting(options: Options) {
   let view: VotingView = initialVotingView, disposed = false, serial = 0;
+  const storage = new VotingStorage(), scope = { accountId: options.accountId, boardId: options.boardId, docId: options.docId, epoch: options.epoch };
+  let pending: PendingVote | undefined;
   const listeners = new Set<() => void>(), lifetime = new AbortController(), tabId = crypto.randomUUID();
   const current = () => !disposed && options.isCurrent();
   const emit = (next: Partial<VotingState>) => { if (current()) { view = classify({ ...view, ...next }); listeners.forEach(fn => fn()); } };
@@ -56,6 +59,9 @@ export function installVoting(options: Options) {
       if (!response.ok) throw new Error('Voting unavailable');
       const snapshot = decodeVoting(await response.json(),options);
       if (turn !== serial) return;
+      const restored = await storage.read(scope);
+      if (!current() || turn !== serial) return;
+      pending = restored;
       let participants: Participant[] | undefined;
       if (options.canWrite() && !snapshot.session) {
         emit({ snapshot, participants: undefined, connected: false });
@@ -65,8 +71,40 @@ export function installVoting(options: Options) {
         if (!Array.isArray(value.participants) || value.participants.some((p: Participant) => !p || typeof p.accountId !== 'string' || typeof p.name !== 'string')) throw new Error('Invalid roster');
         participants = value.participants;
       }
-      if (turn === serial) accept(snapshot,{ participants, connected: navigator.onLine });
+      if (turn === serial) accept(snapshot,{ participants, connected: navigator.onLine, uncertain: !!pending, ...(pending ? { message: 'This action is unconfirmed. Check its status before trying again.' } : {}) });
     } catch { if (turn === serial) emit({ connected: false, message: 'Voting could not be loaded. Retry loading to get the latest session.' }); }
+  };
+  const terminal = async (value: PendingVote) => {
+    const input = value.input;
+    const query = new URLSearchParams({ tabId: input.tabId, docId: input.docId, epoch: input.epoch, digest: value.digest });
+    const checked = await fetch(path + '/receipts/' + encodeURIComponent(input.operationId) + '?' + query, { headers, cache: 'no-store', signal: signal() });
+    if (!checked.ok) throw new Error('Unconfirmed');
+    let result = await checked.json();
+    if (!current()) throw new Error('Scope changed');
+    if (exact(result,['status']) && result.status === 'unknown') {
+      const fenced = await fetch(path + '/reconcile',{ method: 'POST', headers, body: JSON.stringify(input), signal: signal() });
+      if (!fenced.ok) throw new Error('Unconfirmed');
+      result = await fenced.json();
+    }
+    if (!current() || !exact(result,['status','result']) || !['acknowledged','rejected'].includes(result.status) || result.result?.operationId !== input.operationId ||
+      (result.status === 'acknowledged' ? !exact(result.result,['acknowledged','operationId','sessionId']) || result.result.acknowledged !== true || typeof result.result.sessionId !== 'string' || (input.sessionId !== undefined && result.result.sessionId !== input.sessionId) : !exact(result.result,['acknowledged','operationId','code']) || result.result.acknowledged !== false || result.result.code !== 'VOTING_NOT_APPLIED')) throw new Error('Unconfirmed');
+    await storage.resolve(value);
+    if (!current()) throw new Error('Scope changed');
+    pending = undefined;
+    return result.status as 'acknowledged' | 'rejected';
+  };
+  const check = async () => {
+    if (!current() || view.busy) return;
+    await read();
+    if (!current() || !view.connected || !pending) return;
+    const original = pending;
+    ++serial; emit({ busy: true, checking: true });
+    try {
+      const status = await terminal(original);
+      emit({ uncertain: false, connected: false, message: status === 'rejected' ? 'Your vote was not saved. Review your votes and choose again.' : 'Your action was confirmed.' });
+    } catch { emit({ uncertain: true, connected: false, message: 'This action is unconfirmed. Check its status before trying again.' }); }
+    finally { emit({ busy: false, checking: false }); }
+    if (current() && !pending) await read();
   };
   const command = async (action: 'start' | 'join' | 'add' | 'remove', cardIds: string[] = [], participants: { accountId: string; allowance: number }[] = [], cardId?: string) => {
     if (!current() || !options.canWrite() || !view.connected || view.busy || view.uncertain || !view.snapshot) return;
@@ -76,12 +114,21 @@ export function installVoting(options: Options) {
     if ((action === 'add' || action === 'remove') && (!card?.available || options.canUseCard?.(card.id) === false || (action === 'add' ? own!.remaining <= 0 : !own!.counts.some(c => c.cardId === cardId)))) return;
     ++serial; emit({ busy: true, message: undefined, invalidCardIds: undefined, invalidParticipantIds: undefined });
     let refresh = false;
-    const input = { action, boardId: options.boardId, docId: options.docId, epoch: options.epoch, tabId, operationId: crypto.randomUUID(), expectedRevision: view.snapshot.revision, ...(action === 'start' ? { cardIds, participants } : { sessionId: session!.id, privateRevision: own!.revision, ...(action === 'join' ? {} : { cardId, generation: card!.generation }) }) };
+    const input: VotingIntent = structuredClone({ action, boardId: options.boardId, docId: options.docId, epoch: options.epoch, tabId, operationId: crypto.randomUUID(), expectedRevision: view.snapshot.revision, ...(action === 'start' ? { cardIds, participants } : { sessionId: session!.id, privateRevision: own!.revision, ...(action === 'join' ? {} : { cardId, generation: card!.generation }) }) });
+    let persisted = false;
     try {
+      const value: PendingVote = { version: 1, scope, input, digest: await votingDigest(input) };
+      if (!current()) return;
+      if (!await storage.claim(value)) { emit({ uncertain: true, message: 'Another action is unconfirmed. Check its status before voting again.' }); refresh = true; return; }
+      persisted = true; pending = value;
+      if (!current() || !options.canWrite()) return;
       const response = await fetch(path + '/actions', { method: 'POST', headers, body: JSON.stringify(input), signal: signal() });
+      if (!current()) return;
       if (!response.ok) {
         if (response.status >= 400 && response.status < 500) {
           const failure = await response.json().catch(() => ({})) as { code?: string; invalidCardIds?: unknown; invalidParticipantIds?: unknown };
+          await terminal(value);
+          emit({ uncertain: false });
           if (response.status === 409 && failure.code === 'VOTING_SETUP_CHANGED') {
             const invalid = (value: unknown): string[] => Array.isArray(value) && value.every(id => typeof id === 'string') ? value : [];
             emit({ invalidCardIds: invalid(failure.invalidCardIds), invalidParticipantIds: invalid(failure.invalidParticipantIds), message: 'Some cards or participants changed. Review the marked rows before starting.' });
@@ -104,8 +151,11 @@ export function installVoting(options: Options) {
       if (payload.acknowledged !== true || payload.operationId !== input.operationId) throw new Error('Unconfirmed');
       if (!exact(payload,['acknowledged','operationId','sessionId','epoch','revision','session','invitation']) || typeof payload.sessionId !== 'string' || (action !== 'start' && payload.sessionId !== session!.id)) throw new Error('Unconfirmed');
       const { acknowledged: _ack, operationId: _op, sessionId: _session, ...projection } = payload;
-      accept(decodeVoting(projection,options),{ connected: true, participants: undefined });
-    } catch { emit({ uncertain: true, connected: false, message: 'This action is unconfirmed. Check its status before trying again.' }); }
+      const snapshot = decodeVoting(projection,options);
+      if (!current()) return;
+      await storage.resolve(value); pending = undefined;
+      accept(snapshot,{ connected: false, participants: undefined, uncertain: false }); refresh = true;
+    } catch { emit({ uncertain: persisted, connected: false, message: persisted ? 'This action is unconfirmed. Check its status before trying again.' : VOTING_STORAGE_ERROR }); }
     finally { emit({ busy: false }); if (refresh) await read(); }
   };
   const offline = () => { ++serial; emit({ connected: false, message: 'Connection lost. Voting is paused on this device until connection and access are restored.' }); };
@@ -118,9 +168,13 @@ export function installVoting(options: Options) {
     } catch { emit({ connected: false }); }
   };
   deliveries.add(receive);
+  const invalidate = subscribeVotingInvalidation(() => { if (!view.busy) void read(); });
+  const online = () => { void check(); };
   window.addEventListener('offline',offline);
+  window.addEventListener('online',online);
   void read();
   return { get: () => view, subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; }, read, load: read, start: (cardIds: string[], participants: { accountId: string; allowance: number }[]) => command('start',cardIds,participants), join: () => command('join'), add: (cardId: string) => command('add',[],[],cardId), remove: (cardId: string) => command('remove',[],[],cardId),
     reviewRemoved(kind: 'card' | 'participant', id: string) { emit(kind === 'card' ? { invalidCardIds: view.invalidCardIds?.filter(value => value !== id) } : { invalidParticipantIds: view.invalidParticipantIds?.filter(value => value !== id) }); },
-    dispose() { deliveries.delete(receive); disposed = true; ++serial; lifetime.abort(); listeners.clear(); window.removeEventListener('offline',offline); } };
+    check,
+    dispose() { invalidate(); deliveries.delete(receive); disposed = true; ++serial; lifetime.abort(); listeners.clear(); window.removeEventListener('offline',offline); window.removeEventListener('online',online); } };
 }

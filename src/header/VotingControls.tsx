@@ -78,7 +78,9 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
     {open && <section aria-label="Voting controls" className="shared-timer__popover" style={{ width: 'min(360px, calc(100vw - 32px))', left: Math.max(16,Math.min((bounds?.right ?? 376)-360,window.innerWidth-376)), top: (bounds?.bottom ?? 56)+8, maxHeight: 'calc(100dvh - 96px)' }}>
       <div className="shared-timer__heading"><strong>Voting</strong><button aria-label="Close voting controls" onClick={() => { setOpen(false); trigger.current?.focus(); }}>×</button></div>
       {view.message && <p role="status">{view.message}</p>}
-      {!view.connected && !view.busy && <button onClick={() => void controller.current?.read()}>Retry loading</button>}
+      {view.uncertain && <button disabled={view.busy} onClick={() => void controller.current?.check()}>Check status</button>}
+      {view.checking && <p role="status">Checking vote…</p>}
+      {!view.connected && !view.busy && !view.uncertain && <button onClick={() => void controller.current?.read()}>Retry loading</button>}
       {!view.snapshot ? <p>Loading voting…</p> : view.snapshot.session ? <>
         {view.snapshot.invitation && scope.canWrite ? view.snapshot.invitation.joined ? <>
           <p aria-live="polite">{view.snapshot.invitation.remaining} of {view.snapshot.invitation.allowance} votes remaining</p>
@@ -87,7 +89,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
         </> : <><h3>Voting is open</h3><p>Join to use your {view.snapshot.invitation.allowance} votes. You can change your votes until voting ends.</p>
           <button disabled={!view.connected || view.busy || view.uncertain} onClick={() => void controller.current?.join()}>Join voting</button>
         </> : <><h3>You are observing this vote</h3><p>{scope.canWrite ? 'Invitations are fixed for this session. You can see the results when voting ends.' : 'You can view the selected cards and final results. Voting requires an invited Owner or Editor.'}</p></>}
-        {view.busy && <p role="status">Saving vote…</p>}
+        {view.busy && !view.checking && <p role="status">Saving vote…</p>}
         {view.snapshot.session.cards.every(card => !card.available) && <p>All eligible cards were deleted. An Owner or Editor can end or cancel voting.</p>}
         <ul>{view.snapshot.session.cards.map(card => {
           const own = view.snapshot!.invitation, count = own?.counts.find(c => c.cardId === card.id)?.count ?? 0;

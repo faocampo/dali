@@ -105,6 +105,10 @@ function validBallot(value: unknown): value is BallotAction {
     Number.isSafeInteger(v.expectedRevision) && v.expectedRevision >= 0 && Number.isSafeInteger(v.privateRevision) && v.privateRevision >= 0 &&
     (v.action === 'join' || (id(v.cardId) && Number.isSafeInteger(v.generation) && v.generation! > 0));
 }
+function votingDigest(input: Start | BallotAction) {
+  const participants = input.action === 'start' ? [...input.participants].sort((a,b) => a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0) : [];
+  return createHash('sha256').update(JSON.stringify([input.action,input.boardId,input.docId,input.epoch,input.tabId,input.operationId,input.expectedRevision,input.action === 'start' ? [input.cardIds,participants.map(p => [p.accountId,p.allowance])] : [input.sessionId,input.privateRevision,input.cardId,input.generation]])).digest('hex');
+}
 function writers(database: AccountDatabase, boardId: string) {
   return database.prepare(`SELECT m.id AS accountId,m.display_name AS name FROM boards b JOIN members m ON
     m.id=b.owner_id OR (m.system_role='member' AND EXISTS(SELECT 1 FROM board_grants g WHERE g.board_id=b.id AND g.member_id=m.id AND g.role='editor'))
@@ -132,6 +136,39 @@ export function votingSnapshot(database: AccountDatabase, boardId: string, accou
 }
 export function registerVotingRoutes(app: FastifyInstance, config: AuthConfig, database: AccountDatabase, now: () => number, beforeCommit?: BeforeCommit) {
   migrateVoting(database);
+  app.get<{ Params: { boardId: string; operationId: string }; Querystring: { tabId: string; docId: string; epoch: string; digest: string } }>('/api/boards/:boardId/voting/receipts/:operationId', async (request,reply) => {
+    reply.header('Cache-Control','no-store');
+    const board = requireBoardCapability(database,request,reply,request.params.boardId,'read',now); if (!board) return;
+    const { tabId,docId,epoch,digest } = request.query;
+    if (![tabId,docId,epoch,request.params.operationId].every(id) || typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest)) return reply.code(400).send({ code: 'INVALID_VOTING_QUERY' });
+    if (!requireRecoveryEpoch(database,request,reply)) return;
+    if (docId !== board.content_doc_id || epoch !== readRecoveryEpoch(database)) return reply.code(409).send({ code: 'VOTING_SCOPE_CHANGED' });
+    const row = database.prepare('SELECT digest,result_json FROM voting_receipts WHERE board_id=? AND account_id=? AND tab_id=? AND operation_id=? AND epoch=? AND doc_id=?').get(request.params.boardId,currentSession(database,request,now)!.accountId,tabId,request.params.operationId,epoch,docId) as { digest: string; result_json: string } | undefined;
+    if (!row) return { status: 'unknown' };
+    if (row.digest !== digest) return reply.code(409).send({ code: 'VOTING_INTENT_MISMATCH' });
+    const result = JSON.parse(row.result_json); return { status: result.acknowledged ? 'acknowledged' : 'rejected', result };
+  });
+  app.post<{ Params: { boardId: string } }>('/api/boards/:boardId/voting/reconcile', async (request,reply) => {
+    reply.header('Cache-Control','no-store');
+    if (!requireMutation(request,reply,config)) return;
+    if (!validStart(request.body) && !validBallot(request.body)) return reply.code(400).send({ code: 'INVALID_VOTING_ACTION' });
+    if (!requireRecoveryEpoch(database,request,reply)) return;
+    const input = request.body, digest = votingDigest(input);
+    return database.transaction(() => {
+      const boardId = request.params.boardId;
+      const board = requireBoardCapability(database,request,reply,boardId,'read',now); if (!board) return;
+      if (input.boardId !== boardId || input.docId !== board.content_doc_id || input.epoch !== readRecoveryEpoch(database)) return reply.code(409).send({ code: 'VOTING_SCOPE_CHANGED' });
+      const key = [boardId,currentSession(database,request,now)!.accountId,input.tabId,input.operationId,input.epoch];
+      const row = database.prepare('SELECT digest,result_json FROM voting_receipts WHERE board_id=? AND account_id=? AND tab_id=? AND operation_id=? AND epoch=?').get(...key) as { digest: string; result_json: string } | undefined;
+      if (row) {
+        if (row.digest !== digest) return reply.code(409).send({ code: 'VOTING_INTENT_MISMATCH' });
+        const result = JSON.parse(row.result_json); return { status: result.acknowledged ? 'acknowledged' : 'rejected', result };
+      }
+      const result = { acknowledged: false, operationId: input.operationId, code: 'VOTING_NOT_APPLIED' };
+      database.prepare('INSERT INTO voting_receipts(board_id,account_id,tab_id,operation_id,epoch,doc_id,digest,result_json) VALUES(?,?,?,?,?,?,?,?)').run(...key,input.docId,digest,JSON.stringify(result));
+      return { status: 'rejected', result };
+    })();
+  });
   app.get<{ Params: { boardId: string } }>('/api/boards/:boardId/voting', async (request,reply) => {
     reply.header('Cache-Control','no-store');
     if (!requireBoardCapability(database,request,reply,request.params.boardId,'read',now)) return;
@@ -156,7 +193,7 @@ export function registerVotingRoutes(app: FastifyInstance, config: AuthConfig, d
     if (!requireRecoveryEpoch(database,request,reply)) return;
     const input = request.body, accountId = currentSession(database,request,now)!.accountId;
     const participants = input.action === 'start' ? [...input.participants].sort((a,b) => a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0) : [];
-    const digest = createHash('sha256').update(JSON.stringify([input.action,input.boardId,input.docId,input.epoch,input.tabId,input.operationId,input.expectedRevision,input.action === 'start' ? [input.cardIds,participants.map(p => [p.accountId,p.allowance])] : [input.sessionId,input.privateRevision,input.cardId,input.generation]])).digest('hex');
+    const digest = votingDigest(input);
     await beforeCommit?.();
     return database.transaction(() => {
       const board = requireBoardCapability(database,request,reply,boardId,'write',now); if (!board) return;

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildApp } from '../app.js';
@@ -9,6 +9,7 @@ import { readRecoveryEpoch } from '../storage/recovery-state.js';
 import { createOidcProvider, IDENTITY_COOKIE } from '../../tests/oidc-provider.js';
 import type { FastifyInstance } from 'fastify';
 import * as Y from 'yjs';
+import { publishBackup } from '../storage/backup.js';
 
 let directory: string, database: AccountDatabase, app: FastifyInstance;
 let provider: Awaited<ReturnType<typeof createOidcProvider>>;
@@ -128,4 +129,40 @@ it('@09-05 current read access can fence after downgrade but revoked access cann
   expect(database.prepare('SELECT count FROM voting_ballots').all()).toEqual([]);
   database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(board.summary.id,actors.editor!.accountId);
   expect((await check(input,'editor')).statusCode).toBe(404);
+});
+
+it('@09-05 backup validates minimal rejected receipts and rejects private or malformed payloads', async () => {
+  await active(); await joinActor(); const input = await personal('add');
+  expect((await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/voting/reconcile`, headers: headers(), payload: input })).statusCode).toBe(200);
+  const destination = join(directory,'backup'); await mkdir(destination,{ mode: 0o700 });
+  const backup = () => publishBackup({ database, destination: { directory: destination, independentStorage: true }, applicationVersion: '0.1.0' });
+  expect((await backup()).manifest.counts.voting_receipts).toBe(3);
+  for (const result of [
+    { acknowledged: false, operationId: input.operationId, code: 'VOTING_NOT_APPLIED', counts: [] },
+    { acknowledged: false, operationId: input.operationId, code: 'anything' },
+    { acknowledged: false, operationId: 'wrong', code: 'VOTING_NOT_APPLIED' },
+  ]) {
+    database.prepare('UPDATE voting_receipts SET result_json=? WHERE operation_id=?').run(JSON.stringify(result),input.operationId);
+    await expect(backup()).rejects.toThrow();
+  }
+});
+
+it('@09-05 historical acknowledgments cannot restore ballots or reopen a terminal session', async () => {
+  await active(); await joinActor(); const input = await personal('add'); expect((await act(input)).statusCode).toBe(200);
+  database.prepare('DELETE FROM voting_ballots WHERE session_id=?').run(input.sessionId);
+  database.prepare("UPDATE voting_sessions SET state='canceled',ended_at=? WHERE id=?").run(now,input.sessionId);
+  const result = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/voting/reconcile`, headers: headers(), payload: input });
+  expect(result.json()).toEqual({ status: 'acknowledged', result: { acknowledged: true, operationId: input.operationId, sessionId: input.sessionId } });
+  expect((await act(input)).json()).toMatchObject({ session: { state: 'canceled' }, invitation: null });
+  expect(database.prepare('SELECT count FROM voting_ballots').all()).toEqual([]);
+});
+
+it('@09-05 start rejection needs no session and epoch/document changes cannot fence another scope', async () => {
+  seedVotingCard(database,board.contentDocId); const input = intent();
+  const reconcile = (payload: object) => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/voting/reconcile`, headers: headers(), payload });
+  expect((await reconcile({ ...input, epoch: 'old-epoch' })).statusCode).toBe(409);
+  expect((await reconcile({ ...input, docId: 'other-document' })).statusCode).toBe(409);
+  expect((await reconcile(input)).json()).toEqual({ status: 'rejected', result: { acknowledged: false, operationId: input.operationId, code: 'VOTING_NOT_APPLIED' } });
+  expect((await act(input)).json().acknowledged).toBe(false);
+  expect(database.prepare('SELECT id FROM voting_sessions').all()).toEqual([]);
 });
