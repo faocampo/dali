@@ -14,7 +14,7 @@ function classify(state: VotingState): VotingView {
   if (!state.snapshot) return { ...state, connected: false, status: 'loading' };
   return { ...state, status: 'ready', snapshot: state.snapshot };
 }
-type Options = { boardId: string; docId: string; accountId: string; epoch: string; isCurrent(): boolean; canWrite(): boolean };
+type Options = { boardId: string; docId: string; accountId: string; epoch: string; isCurrent(): boolean; canWrite(): boolean; canUseCard?(id: string): boolean };
 const exact = (v: unknown, keys: string[]) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).sort().join(',') === keys.sort().join(',');
 const integer = (v: number, min = 0) => Number.isSafeInteger(v) && v >= min;
 export function decodeVoting(value: unknown, options: Pick<Options, 'epoch' | 'docId'>): VotingSnapshot {
@@ -35,6 +35,17 @@ export function installVoting(options: Options) {
   const path = `/api/boards/${encodeURIComponent(options.boardId)}/voting`;
   const headers = { 'X-Dali-Account': options.accountId, 'X-Dali-Request': '1', 'X-Dali-Recovery-Epoch': options.epoch, 'Content-Type': 'application/json' };
   const signal = () => AbortSignal.any([lifetime.signal, AbortSignal.timeout(10000)]);
+  const accept = (snapshot: VotingSnapshot, next: Partial<VotingState> = {}) => {
+    const prior = view.snapshot;
+    let message: string | undefined;
+    if (prior?.session?.id === snapshot.session?.id && prior?.session?.state === 'active' && snapshot.session?.state === 'active') {
+      const changed = snapshot.session.cards.filter(card => card.generation > (prior.session!.cards.find(old => old.id === card.id)?.generation ?? card.generation));
+      const refunded = changed.reduce((sum,card) => sum + Math.max(0,(prior.invitation?.counts.find(row => row.cardId === card.id)?.count ?? 0) - (snapshot.invitation?.counts.find(row => row.cardId === card.id)?.count ?? 0)),0);
+      if (refunded) message = `A card was deleted. ${refunded} of your votes ${refunded === 1 ? 'was' : 'were'} returned.`;
+      else if (changed.some(card => !card.available) && snapshot.invitation?.joined) message = 'A card was deleted. You had no votes on it.';
+    }
+    emit({ snapshot, ...next, ...(message ? { message } : {}) });
+  };
   const read = async () => {
     if (!current() || view.busy) return;
     const turn = ++serial;
@@ -54,7 +65,7 @@ export function installVoting(options: Options) {
         if (!Array.isArray(value.participants) || value.participants.some((p: Participant) => !p || typeof p.accountId !== 'string' || typeof p.name !== 'string')) throw new Error('Invalid roster');
         participants = value.participants;
       }
-      if (turn === serial) emit({ snapshot, participants, connected: navigator.onLine });
+      if (turn === serial) accept(snapshot,{ participants, connected: navigator.onLine });
     } catch { if (turn === serial) emit({ connected: false, message: 'Voting could not be loaded. Retry loading to get the latest session.' }); }
   };
   const command = async (action: 'start' | 'join' | 'add' | 'remove', cardIds: string[] = [], participants: { accountId: string; allowance: number }[] = [], cardId?: string) => {
@@ -62,7 +73,7 @@ export function installVoting(options: Options) {
     const session = view.snapshot.session, own = view.snapshot.invitation;
     if (action !== 'start' && (!session || session.state !== 'active' || !own || (action === 'join' ? own.joined : !own.joined))) return;
     const card = session?.cards.find(card => card.id === cardId);
-    if ((action === 'add' || action === 'remove') && (!card?.available || (action === 'add' ? own!.remaining <= 0 : !own!.counts.some(c => c.cardId === cardId)))) return;
+    if ((action === 'add' || action === 'remove') && (!card?.available || options.canUseCard?.(card.id) === false || (action === 'add' ? own!.remaining <= 0 : !own!.counts.some(c => c.cardId === cardId)))) return;
     ++serial; emit({ busy: true, message: undefined, invalidCardIds: undefined, invalidParticipantIds: undefined });
     let refresh = false;
     const input = { action, boardId: options.boardId, docId: options.docId, epoch: options.epoch, tabId, operationId: crypto.randomUUID(), expectedRevision: view.snapshot.revision, ...(action === 'start' ? { cardIds, participants } : { sessionId: session!.id, privateRevision: own!.revision, ...(action === 'join' ? {} : { cardId, generation: card!.generation }) }) };
@@ -93,7 +104,7 @@ export function installVoting(options: Options) {
       if (payload.acknowledged !== true || payload.operationId !== input.operationId) throw new Error('Unconfirmed');
       if (!exact(payload,['acknowledged','operationId','sessionId','epoch','revision','session','invitation']) || typeof payload.sessionId !== 'string' || (action !== 'start' && payload.sessionId !== session!.id)) throw new Error('Unconfirmed');
       const { acknowledged: _ack, operationId: _op, sessionId: _session, ...projection } = payload;
-      emit({ snapshot: decodeVoting(projection,options), connected: true, participants: undefined });
+      accept(decodeVoting(projection,options),{ connected: true, participants: undefined });
     } catch { emit({ uncertain: true, connected: false, message: 'This action is unconfirmed. Check its status before trying again.' }); }
     finally { emit({ busy: false }); if (refresh) await read(); }
   };
@@ -103,7 +114,7 @@ export function installVoting(options: Options) {
     try {
       const snapshot = decodeVoting(value,options), prior = view.snapshot;
       if (prior && (snapshot.revision < prior.revision || snapshot.revision === prior.revision && (snapshot.session?.id !== prior.session?.id || (snapshot.invitation?.revision ?? 0) < (prior.invitation?.revision ?? 0)))) return;
-      ++serial; emit({ snapshot, connected: true });
+      ++serial; accept(snapshot,{ connected: true });
     } catch { emit({ connected: false }); }
   };
   deliveries.add(receive);

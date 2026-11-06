@@ -2,6 +2,11 @@ import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
 import * as Y from 'yjs';
+import { acceptanceService, accessIdentityLabels } from './access-fixtures';
+import { seedCollaborationShapes } from './collaboration-fixtures';
+import { readRecoveryEpoch } from '../server/storage/recovery-state';
+import { randomUUID } from 'node:crypto';
+import type { BrowserContext, Page } from '@playwright/test';
 
 test('@09-04 native deletion refunds confirmed votes', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner']);
@@ -76,4 +81,77 @@ test('@09-04 native deletion refunds confirmed votes', async ({ browser, baseURL
     await expect(page.getByText('5 of 5 votes remaining', { exact: true })).toBeVisible();
     expect(h.service.database.prepare('SELECT state FROM voting_sessions').get()).toEqual({ state: 'active' });
   } finally { releaseDelete(); await h.close(); }
+});
+
+test('@09-04 rejected native deletion retains acknowledged votes on authoritative readback', async ({ browser, baseURL }) => {
+  const service = await acceptanceService(baseURL!);
+  const contexts: BrowserContext[] = [], errors: { text: string; url?: string }[] = [];
+  let rejectedPath = '', rejectedResponses = 0;
+  const signIn = async () => {
+    const context = await browser.newContext({ baseURL: service.origin }); contexts.push(context);
+    const page = await context.newPage();
+    page.on('pageerror',error => errors.push({ text: error.message }));
+    page.on('console',message => { if (message.type() === 'error') errors.push({ text: message.text(), url: message.location().url }); });
+    page.on('response',response => { if (response.url() === rejectedPath && response.status() === 500) rejectedResponses++; });
+    await page.goto('/auth/start'); await page.getByRole('link',{ name: accessIdentityLabels.owner, exact: true }).click();
+    await page.waitForURL(url => url.origin === service.origin && !url.pathname.startsWith('/auth/'));
+    return { context, page };
+  };
+  try {
+    const { context, page } = await signIn();
+    const accountId = (await (await context.request.get('/api/session')).json()).accountId as string;
+    const created = await context.request.post('/api/boards',{ headers: { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': accountId, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(service.database) }, data: { operationId: randomUUID(), title: 'Synthetic rollback vote' } });
+    expect(created.status()).toBe(201); const boardId = (await created.json()).summary.id as string;
+    const [cardId] = await seedCollaborationShapes(page,service.database,boardId);
+    const binding = service.database.prepare('SELECT content_doc_id FROM boards WHERE id=?').get(boardId) as { content_doc_id: string };
+    const bytes = () => (service.database.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(binding.content_doc_id) as { update_bytes: Buffer }).update_bytes;
+    const doc = new Y.Doc(); Y.applyUpdate(doc,bytes());
+    const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+    const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<Y.Map<unknown>>;
+    elements.get(cardId!)!.set('text',new Y.Text('Synthetic rollback card'));
+    service.database.prepare('UPDATE board_documents SET update_bytes=? WHERE doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(doc)),binding.content_doc_id); doc.destroy();
+    await page.goto(`/?board=${boardId}`); await expect(page.locator('affine-edgeless-root')).toBeVisible();
+    const select = async (target: Page) => {
+      const point = await target.locator('affine-edgeless-root').evaluate((element,id) => {
+        const gfx = (element as HTMLElement & { gfx: GfxController }).gfx, model = gfx.getElementById(id)!;
+        if (!('elementBound' in model)) throw new Error('Missing card');
+        const b = model.elementBound, rect = element.getBoundingClientRect();
+        const [x,y] = gfx.viewport.toViewCoord(b.x+12,b.y+12), [cx,cy] = gfx.viewport.toViewCoord(b.x-40,b.y+b.h+40);
+        return { x: x+rect.left,y: y+rect.top,cx: cx+rect.left,cy: cy+rect.top };
+      },cardId!);
+      await target.mouse.click(point.cx,point.cy); await target.mouse.click(point.x,point.y);
+      await expect.poll(() => target.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedElements.map(model => model.id))).toEqual([cardId]);
+      await expect.poll(() => target.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.selection.editing)).toBe(false);
+    };
+    await select(page); await page.getByRole('button',{ name: 'Voting',exact: true }).click();
+    await page.getByRole('checkbox',{ name: 'Invite Synthetic Owner',exact: true }).check();
+    await page.getByRole('button',{ name: 'Start voting',exact: true }).click();
+    await page.getByRole('button',{ name: 'Join voting',exact: true }).click();
+    await page.getByRole('button',{ name: 'Add vote: Synthetic rollback card',exact: true }).click();
+    await expect(page.getByText('4 of 5 votes remaining',{ exact: true })).toBeVisible();
+    await page.getByRole('button',{ name: 'Close voting controls' }).click(); await select(page);
+    const before = bytes();
+    service.database.exec("CREATE TRIGGER synthetic_rollback BEFORE UPDATE ON board_documents BEGIN SELECT RAISE(ABORT, 'synthetic rollback'); END;");
+    rejectedPath = `${service.origin}/api/boards/${boardId}/docs/${binding.content_doc_id}/push`;
+    const rejected = page.waitForResponse(response => response.url() === rejectedPath && response.status() === 500);
+    await page.locator('editor-host').focus(); await page.keyboard.press('Delete');
+    expect(await (await rejected).json()).toEqual({ code: 'REQUEST_FAILED' });
+    expect(bytes()).toEqual(before);
+    expect(service.database.prepare('SELECT available,generation FROM voting_cards').get()).toEqual({ available: 1,generation: 1 });
+    expect(service.database.prepare('SELECT count FROM voting_ballots').all()).toEqual([{ count: 1 }]);
+    await page.getByRole('button',{ name: 'Voting',exact: true }).click();
+    await expect(page.getByText('4 of 5 votes remaining',{ exact: true })).toBeVisible();
+    await expect(page.getByText(/of your votes .* returned/)).toHaveCount(0);
+    const fresh = await signIn(); await fresh.page.goto(`/?board=${boardId}`);
+    await fresh.page.getByRole('button',{ name: 'Voting',exact: true }).click();
+    await expect(fresh.page.getByText('4 of 5 votes remaining',{ exact: true })).toBeVisible();
+    await expect(fresh.page.getByRole('button',{ name: 'Add vote: Synthetic rollback card',exact: true })).toBeEnabled();
+    await expect(fresh.page.getByText('Checking card availability…',{ exact: true })).toHaveCount(0);
+    expect(bytes()).toEqual(before);
+  } finally {
+    await Promise.all(contexts.map(context => context.close())); await service.close();
+    const expected = errors.filter(error => error.url === rejectedPath && /Failed to load resource.*500/.test(error.text));
+    expect(errors.filter(error => !expected.includes(error)),'unexpected console or page errors').toEqual([]);
+    expect(expected.length).toBeLessThanOrEqual(rejectedResponses);
+  }
 });

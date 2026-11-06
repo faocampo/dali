@@ -162,9 +162,9 @@ it.each(['shape','note','topic'])('@09-04 real Undo and Redo preserve identity w
   const surface = [...blocks.values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
   const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>;
   const undo = new Y.UndoManager(blocks,{ captureTimeout: 0 });
-  const mutate = async (change: () => void) => { const vector = Y.encodeStateVector(doc); doc.transact(change); expect((await push(Y.encodeStateAsUpdate(doc,vector))).statusCode).toBe(200); };
+  const mutate = async (change: () => void) => { const vector = Y.encodeStateVector(doc); change(); expect((await push(Y.encodeStateAsUpdate(doc,vector))).statusCode).toBe(200); };
   try {
-    await mutate(() => { elements.delete('synthetic-card'); elements.delete('synthetic-map'); blocks.delete('synthetic-card'); });
+    await mutate(() => doc.transact(() => { elements.delete('synthetic-card'); elements.delete('synthetic-map'); blocks.delete('synthetic-card'); }));
     await mutate(() => { undo.undo(); });
     const restored = (await read()).json();
     expect(restored.session.cards).toMatchObject([{ id: 'synthetic-card', available: 1, generation: 3 }]);
@@ -196,6 +196,11 @@ it('@09-04 native live history admission restores exact identity and rejects pre
     expect((await push(Y.encodeStateAsUpdate(doc,vector),{ ...extra, 'x-dali-reservation': token, 'x-dali-operation': randomUUID() })).statusCode).toBe(200);
     expect((await act(delayed)).statusCode).toBe(409);
     expect((await read()).json()).toMatchObject({ session: { cards: [{ available: 1, generation: 3 }] }, invitation: { remaining: 2, counts: [] } });
+    expect((await act(await personal('add','owner',{ generation: 3, epoch: randomUUID() }))).json().code).toBe('VOTING_SCOPE_CHANGED');
+    await joinActor('editor'); const revoked = await personal('add','editor',{ generation: 3 });
+    database.prepare("UPDATE board_grants SET role='viewer' WHERE board_id=? AND member_id=?").run(board.summary.id,actors.editor!.accountId);
+    expect((await act(revoked,'editor')).statusCode).toBe(403);
+    expect(database.prepare('SELECT count FROM voting_ballots').all()).toEqual([]);
   } finally { undo.destroy(); doc.destroy(); }
 });
 
@@ -217,16 +222,53 @@ it('@09-04 movement, erased text, collapsed descendants and new duplicate IDs ne
   } finally { doc.destroy(); }
 });
 
-it('@09-04 controller announces only an authoritative own refund once', async () => {
-  await active(); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
+it.each([1,2,0])('@09-04 controller announces only an authoritative own refund once: %s', async votes => {
+  await active(); await joinActor();
+  for (let i=0;i<votes;i++) expect((await act(await personal('add'))).statusCode).toBe(200);
   const before = (await read()).json(); expect((await push(deletion())).statusCode).toBe(200); const after = (await read()).json();
   vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true });
   vi.stubGlobal('fetch',vi.fn(async () => new Response(JSON.stringify(before))));
   const controller = installVoting({ boardId: board.summary.id, docId: board.contentDocId, accountId: actors.owner!.accountId, epoch: board.recoveryEpoch, isCurrent: () => true, canWrite: () => true });
   try {
     await controller.read(); deliverVoting(board.summary.id,actors.owner!.accountId,after);
-    expect(controller.get().message).toBe('A card was deleted. 1 of your votes was returned.');
+    expect(controller.get().message).toBe(votes ? `A card was deleted. ${votes} of your votes ${votes === 1 ? 'was' : 'were'} returned.` : 'A card was deleted. You had no votes on it.');
     deliverVoting(board.summary.id,actors.owner!.accountId,after);
     expect(controller.get().snapshot?.invitation?.remaining).toBe(2);
   } finally { controller.dispose(); vi.unstubAllGlobals(); }
+});
+
+it('@09-04 local absence and offline delivery retain confirmed counts until authorized readback', async () => {
+  await active(); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
+  const before = (await read()).json(); expect((await push(deletion())).statusCode).toBe(200); const after = (await read()).json();
+  const window = new EventTarget(), navigator = { onLine: true }; let response = before, present = false;
+  vi.stubGlobal('window',window); vi.stubGlobal('navigator',navigator);
+  const fetcher = vi.fn(async (_url: unknown, _init?: RequestInit) => new Response(JSON.stringify(response))); vi.stubGlobal('fetch',fetcher);
+  const controller = installVoting({ boardId: board.summary.id, docId: board.contentDocId, accountId: actors.owner!.accountId, epoch: board.recoveryEpoch, isCurrent: () => true, canWrite: () => true, canUseCard: () => present });
+  try {
+    await controller.read(); const requests = fetcher.mock.calls.length;
+    await controller.add('synthetic-card'); expect(fetcher.mock.calls.length).toBe(requests);
+    expect(controller.get().snapshot?.invitation?.remaining).toBe(1); expect(controller.get().message).toBeUndefined();
+    present = true; await controller.read(); expect(controller.get().snapshot?.invitation?.remaining).toBe(1);
+    navigator.onLine = false; window.dispatchEvent(new Event('offline'));
+    deliverVoting(board.summary.id,actors.owner!.accountId,after);
+    expect(controller.get().snapshot?.invitation?.remaining).toBe(1); expect(controller.get().connected).toBe(false);
+    navigator.onLine = true; response = after; await controller.read();
+    expect(controller.get().snapshot?.invitation?.remaining).toBe(2);
+    expect(fetcher.mock.calls.every(call => call[1]?.method !== 'POST')).toBe(true);
+  } finally { controller.dispose(); vi.unstubAllGlobals(); }
+});
+
+it('@09-04 root-document metadata writes cannot alter content-card voting', async () => {
+  await active(); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
+  const snapshot = (await read()).json();
+  const root = database.prepare('SELECT root_doc_id FROM boards WHERE id=?').get(board.summary.id) as { root_doc_id: string };
+  const row = database.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(root.root_doc_id) as { update_bytes: Buffer };
+  const doc = new Y.Doc(); Y.applyUpdate(doc,row.update_bytes);
+  try {
+    const vector = Y.encodeStateVector(doc), pages = doc.getMap('meta').get('pages') as Y.Array<unknown>;
+    const entry = pages.get(0); const detail = entry instanceof Y.Map ? entry.toJSON() : entry as object;
+    pages.delete(0,1); pages.insert(0,[{ ...detail, title: 'Renamed synthetic board' }]);
+    const result = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/docs/${root.root_doc_id}/push`, headers: { ...headers(), 'content-type': 'application/octet-stream' }, payload: Buffer.from(Y.encodeStateAsUpdate(doc,vector)) });
+    expect(result.statusCode).toBe(200); expect((await read()).json()).toEqual(snapshot);
+  } finally { doc.destroy(); }
 });

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { getActiveAccessScope, subscribeAccessScope } from '../canvas/runtime';
-import { selectedVotingCards, currentVotingCards, locateVotingCard, type VotingCard } from '../canvas/voting/anchors';
+import { selectedVotingCards, currentVotingCards, locateVotingCard, locallyAvailableVotingCards, type VotingCard } from '../canvas/voting/anchors';
+import { getSaveStatus, subscribeSaveStatus } from '../canvas/save-status';
 import type { BoardDescriptor } from '../boards/BoardLibrary';
 import './timer.css';
 
@@ -16,6 +17,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
   const initialized = useRef(false);
   const [excluded,setExcluded] = useState(0), [selectedCount,setSelectedCount] = useState(0);
   const [locateMessage,setLocateMessage] = useState('');
+  const [localCards,setLocalCards] = useState<ReadonlySet<string>>(new Set());
   const [invites,setInvites] = useState<Record<string,string>>({});
   const [filter,setFilter] = useState(''), [knownPeople,setKnownPeople] = useState<Participant[]>([]);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -24,7 +26,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
     setOpen(false); setInvites({}); setCards([]); setView(initialVotingView);
     if (!scope || scope.phase !== 'active' || scope.boardId !== board.summary.id) return;
     const matches = () => { const active = getActiveAccessScope(); return active?.phase === 'active' && active.generation === scope.generation && active.accountId === scope.accountId && active.boardId === scope.boardId; };
-    const installed = installVoting({ boardId: board.summary.id, docId: board.contentDocId, epoch: board.recoveryEpoch, accountId: scope.accountId, isCurrent: matches, canWrite: () => matches() && getActiveAccessScope()?.canWrite === true });
+    const installed = installVoting({ boardId: board.summary.id, docId: board.contentDocId, epoch: board.recoveryEpoch, accountId: scope.accountId, isCurrent: matches, canWrite: () => matches() && getActiveAccessScope()?.canWrite === true, canUseCard: id => { const gfx = canvas(); return !!gfx && locallyAvailableVotingCards(gfx).has(id); } });
     controller.current = installed;
     const unsubscribe = installed.subscribe(() => setView(installed.get()));
     return () => { unsubscribe(); installed.dispose(); controller.current = undefined; };
@@ -46,11 +48,14 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
     const update = () => {
       setSelectedCount(selectedVotingCards(gfx).cards.length);
       setCards(prior => currentVotingCards(gfx,prior));
+      setLocalCards(locallyAvailableVotingCards(gfx));
     };
+    const changed = () => { update(); if (controller.current?.get().snapshot?.session) void controller.current.read(); };
     update();
     const selection = gfx.selection.slots.updated.subscribe(update);
-    gfx.doc.spaceDoc.on('update',update);
-    return () => { selection.unsubscribe(); gfx.doc.spaceDoc.off('update',update); };
+    gfx.doc.spaceDoc.on('update',changed);
+    const saved = subscribeSaveStatus(() => { if (getSaveStatus().state === 'saved' && controller.current?.get().snapshot?.session) void controller.current.read(); });
+    return () => { selection.unsubscribe(); saved(); gfx.doc.spaceDoc.off('update',changed); };
   }, [open,scope?.generation]);
   if (!scope || scope.phase !== 'active' || scope.boardId !== board.summary.id) return null;
   const show = () => {
@@ -83,14 +88,19 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
           <button disabled={!view.connected || view.busy || view.uncertain} onClick={() => void controller.current?.join()}>Join voting</button>
         </> : <><h3>You are observing this vote</h3><p>{scope.canWrite ? 'Invitations are fixed for this session. You can see the results when voting ends.' : 'You can view the selected cards and final results. Voting requires an invited Owner or Editor.'}</p></>}
         {view.busy && <p role="status">Saving vote…</p>}
+        {view.snapshot.session.cards.every(card => !card.available) && <p>All eligible cards were deleted. An Owner or Editor can end or cancel voting.</p>}
         <ul>{view.snapshot.session.cards.map(card => {
           const own = view.snapshot!.invitation, count = own?.counts.find(c => c.cardId === card.id)?.count ?? 0;
+          const checking = card.available === 1 && !localCards.has(card.id);
           return <li key={card.id} style={{ overflowWrap: 'anywhere' }}>
             <details><summary>{card.label}</summary><p>{card.label}</p></details>
-            <button aria-label={`Locate card: ${card.label}`} onClick={() => { const gfx = canvas(); setLocateMessage(gfx && locateVotingCard(gfx,card.id) ? '' : 'This card cannot be located yet. Check again after the canvas updates.'); }}>Locate card</button>
-            {own?.joined && scope.canWrite && <><p>Your votes: {count}</p>
-              <button style={{ minHeight: 44 }} aria-label={`Remove vote: ${card.label}`} disabled={!view.connected || view.busy || view.uncertain || !card.available || count === 0} onClick={() => void controller.current?.remove(card.id)}>Remove vote</button>
-              <button style={{ minHeight: 44 }} aria-label={`Add vote: ${card.label}`} disabled={!view.connected || view.busy || view.uncertain || !card.available || own.remaining === 0} onClick={() => void controller.current?.add(card.id)}>Add vote</button>
+            {checking && <p role="status">Checking card availability…</p>}
+            {!card.available && <p>Deleted card</p>}
+            {card.available === 1 && card.generation > 1 && <p>This card is eligible again. Previous votes were removed; cast your votes again if you choose.</p>}
+            {card.available === 1 && <button disabled={checking} aria-label={`Locate card: ${card.label}`} onClick={() => { const gfx = canvas(); setLocateMessage(gfx && locateVotingCard(gfx,card.id) ? '' : 'This card cannot be located yet. Check again after the canvas updates.'); }}>Locate card</button>}
+            {own?.joined && scope.canWrite && card.available === 1 && <><p>Your votes: {count}</p>
+              <button style={{ minHeight: 44 }} aria-label={`Remove vote: ${card.label}`} disabled={!view.connected || view.busy || view.uncertain || checking || count === 0} onClick={() => void controller.current?.remove(card.id)}>Remove vote</button>
+              <button style={{ minHeight: 44 }} aria-label={`Add vote: ${card.label}`} disabled={!view.connected || view.busy || view.uncertain || checking || own.remaining === 0} onClick={() => void controller.current?.add(card.id)}>Add vote</button>
             </>}
           </li>;
         })}</ul>

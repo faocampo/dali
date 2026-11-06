@@ -1,7 +1,10 @@
 import type { GfxController } from '@blocksuite/affine/std/gfx';
-import { votingCards, type VotingCard } from '../../../server/boards/voting-eligibility';
+import { existingVotingCards, votingCards, type VotingCard } from '../../../server/boards/voting-eligibility';
 
 export type { VotingCard };
+export function locallyAvailableVotingCards(gfx: GfxController): Set<string> {
+  return existingVotingCards(gfx.doc.spaceDoc);
+}
 export function selectedVotingCards(gfx: GfxController) {
   const eligible = votingCards(gfx.doc.spaceDoc);
   const ids = [...new Set(gfx.selection.selectedElements.map(model => model.id))];
