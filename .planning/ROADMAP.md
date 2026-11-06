@@ -453,7 +453,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 - [x] 08-01 — Durable timer tracer and persistence checkpoint
 
 **Wave 2** *(blocked on preceding wave)*
-- [ ] 08-02 — Shared controls and conflicts
+- [x] 08-02 — Shared controls and conflicts
 
 **Wave 3** *(blocked on preceding wave)*
 - [ ] 08-03 — Clock, reconnect and access lifecycle
@@ -590,7 +590,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 5. Real-Time Collaborative Editing | 7/9 | In progress | - |
 | 6. Follow Me | 7/7 | Complete    | 2026-10-21 |
 | 7. Entity Comments | 10/10 | Complete    | 2026-11-02 |
-| 8. Shared Timer | 1/6 | In progress | - |
+| 8. Shared Timer | 2/6 | In progress | - |
 | 9. Voting | 0/TBD | Not started | - |
 | 10. Reusable Product and Roadmap Templates | 0/TBD | Not started | - |
 | 11. Editable Mockups | 0/TBD | Not started | - |
