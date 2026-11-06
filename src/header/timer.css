@@ -6,4 +6,10 @@
 .shared-timer__popover { position: absolute; z-index: 50; right: 0; top: calc(100% + 8px); width: min(320px, calc(100vw - 32px)); box-sizing: border-box; padding: 16px; border: 1px solid #e3ddef; border-radius: 12px; background: white; box-shadow: 0 8px 24px #17112620; font-size: 14px; }
 .shared-timer__popover p { margin: 16px 0; }
 .shared-timer__time { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.shared-timer__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.shared-timer__actions button, .shared-timer__adjust button { min-height: 32px; padding: 4px 8px; border: 1px solid #e3ddef; border-radius: 6px; background: white; color: inherit; font-size: 14px; }
+.shared-timer__actions button:hover:not(:disabled), .shared-timer__adjust button:hover:not(:disabled) { color: #6840e8; background: #eee8ff; }
+.shared-timer__adjust { display: flex; gap: 8px; align-items: end; margin-top: 16px; }
+.shared-timer__adjust label { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.shared-timer__adjust input { width: 100%; box-sizing: border-box; min-height: 32px; }
 @media (pointer: coarse) { .shared-timer__trigger { min-height: 44px; min-width: 44px; } }

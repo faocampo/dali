@@ -9,6 +9,7 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
   const controller = useRef<ReturnType<typeof installTimer>>();
   const [view, setView] = useState<TimerView>({ sampledAt: 0, connected: false, busy: false });
   const [open, setOpen] = useState(false);
+  const [remainingSeconds, setRemainingSeconds] = useState('300');
   const [, tick] = useState(0);
   const root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -23,6 +24,7 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
     return () => { unsubscribe(); installed.dispose(); controller.current = undefined; };
   }, [scope?.accountId, scope?.generation, scope?.phase, board.summary.id, board.recoveryEpoch]);
   useEffect(() => { const id = setInterval(() => tick(value => value + 1), 250); return () => clearInterval(id); }, []);
+  useEffect(() => { if (open) setRemainingSeconds(String(Math.max(1, Math.ceil(timerRemaining(view) / 1000)))); }, [open, view.snapshot?.timer?.id]);
   useEffect(() => {
     if (!open) return;
     const close = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
@@ -32,6 +34,11 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
   }, [open]);
   if (!scope || scope.phase !== 'active' || scope.boardId !== board.summary.id || (!scope.canWrite && !view.snapshot?.timer)) return null;
   const timer = view.snapshot?.timer;
+  const disabled = !view.connected || view.busy || !scope.canWrite;
+  const active = timer?.state === 'running' || timer?.state === 'paused';
+  const duration = Number(remainingSeconds) * 1000;
+  const validDuration = remainingSeconds.trim() !== '' && Number.isSafeInteger(duration) && duration >= 1000 && duration <= 86400000;
+  const atLimit = timerRemaining(view) > 86340000;
   const label = timer?.state === 'expired' ? 'Time’s up' : timer?.state === 'stopped' ? 'Timer stopped' : timer ? formatTimer(timerRemaining(view)) : 'Timer';
   return <div className="shared-timer" ref={root}>
     <button className="shared-timer__trigger" ref={trigger} aria-label={timer ? `Timer: ${label}` : 'Timer'} title={label} aria-expanded={open} aria-controls="shared-timer-controls" onClick={() => setOpen(value => !value)}>
@@ -44,6 +51,20 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
       {!view.connected && <p role="status">Reconnecting… Timer controls are unavailable.</p>}
       {view.message && <p role="status">{view.message}</p>}
       {!timer && scope.canWrite && <button className="djai-primary" disabled={!view.connected || view.busy} onClick={() => { void controller.current?.start(); }}>Start timer</button>}
+      {timer && scope.canWrite && <>
+        {active ? <>
+          <div className="shared-timer__actions">
+            <button disabled={disabled} onClick={() => { void controller.current?.command(timer.state === 'paused' ? 'resume' : 'pause'); }}>{timer.state === 'paused' ? 'Resume' : 'Pause'}</button>
+            <button disabled={disabled || atLimit} title={atLimit ? 'Maximum timer duration is 24 hours' : 'Add one minute'} aria-describedby={atLimit ? 'timer-duration-limit' : undefined} onClick={() => { void controller.current?.command('add-minute'); }}>+1 min</button>
+            <button disabled={disabled} onClick={() => { void controller.current?.command('stop'); }}>Stop timer</button>
+          </div>
+          {atLimit && <p id="timer-duration-limit">Maximum timer duration is 24 hours.</p>}
+          <form className="shared-timer__adjust" onSubmit={event => { event.preventDefault(); if (validDuration && !disabled) void controller.current?.command('adjust', duration); }}>
+            <label>Remaining seconds<input type="number" min="1" max="86400" step="1" value={remainingSeconds} disabled={disabled} onChange={event => setRemainingSeconds(event.target.value)} /></label>
+            <button disabled={disabled || !validDuration} type="submit">Apply</button>
+          </form>
+        </> : <button className="djai-primary" disabled={disabled} onClick={() => { void controller.current?.command('restart'); }}>Restart</button>}
+      </>}
     </section>}
   </div>;
 }

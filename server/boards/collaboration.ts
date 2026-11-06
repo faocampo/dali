@@ -1,3 +1,4 @@
+import { timerSnapshot } from './timer.js';
 import { createHash } from 'node:crypto';
 import { registerCommentRoutes } from './comments.js';
 import { PresenceRegistry, type PresenceIdentity } from './presence.js';
@@ -231,11 +232,12 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
       } finally { doc.destroy(); }
     })();
   });
-  app.post<{ Params: Params; Body: { connectionId?: unknown; epoch?: unknown; revision?: unknown; presenceVersion?: unknown; commentRevision?: unknown; waitMs?: unknown } }>('/api/boards/:boardId/live/poll', {
+  app.post<{ Params: Params; Body: { connectionId?: unknown; epoch?: unknown; revision?: unknown; presenceVersion?: unknown; commentRevision?: unknown; timerRevision?: unknown; waitMs?: unknown } }>('/api/boards/:boardId/live/poll', {
     bodyLimit: 4096, onRequest: async (request, reply) => { requireMutation(request, reply, config, ['application/json']); },
   }, async (request, reply) => {
     if (!bounded(request.body?.connectionId) || !Number.isSafeInteger(request.body.revision) || (request.body.revision as number) < 0) return reply.code(400).send({ code: 'INVALID_CURSOR' });
     if (request.body.commentRevision !== undefined && (!Number.isSafeInteger(request.body.commentRevision) || (request.body.commentRevision as number) < 0)) return reply.code(400).send({ code: 'INVALID_COMMENT_CURSOR' });
+    if (request.body.timerRevision !== undefined && (!Number.isSafeInteger(request.body.timerRevision) || (request.body.timerRevision as number) < 0)) return reply.code(400).send({ code: 'INVALID_TIMER_CURSOR' });
     const connection = broker.find(request.body.connectionId, request.params.boardId, request.headers['x-dali-account'] as string);
     if (!connection) return reply.code(409).send({ code: 'CONNECTION_EXPIRED' });
     const waitMs = request.body.waitMs ?? 20000;
@@ -260,11 +262,11 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
         return { role: board.role, revision: board.revision, epoch };
       }
       try { broker.touch(connection); } catch { return reply.code(409).send({ code: 'CONNECTION_EXPIRED' }); }
-      const delivery = { ...presenceSnapshot(board.id), ...commentSnapshot(board.id) };
+      const delivery = { ...presenceSnapshot(board.id), ...commentSnapshot(board.id), timer: timerSnapshot(database, board.id, now()) };
       if (broker.find(connection.id, board.id, connection.accountId) !== connection) return reply.code(409).send({ code: 'CONNECTION_EXPIRED' });
       if (board.revision !== request.body.revision) return { role: board.role, revision: board.revision, epoch, ...delivery, title: board.title,
         root: documentBytes(database, board, board.root_doc_id)!.toString('base64'), content: documentBytes(database, board, board.content_doc_id)!.toString('base64') };
-      if (request.body.commentRevision !== delivery.commentRevision || Date.now() >= deadline || (typeof request.body.presenceVersion === 'string' && request.body.presenceVersion !== delivery.presenceVersion)) return { role: board.role, revision: board.revision, epoch, ...delivery };
+      if ((request.body.timerRevision !== undefined && request.body.timerRevision !== delivery.timer.revision) || request.body.commentRevision !== delivery.commentRevision || Date.now() >= deadline || (typeof request.body.presenceVersion === 'string' && request.body.presenceVersion !== delivery.presenceVersion)) return { role: board.role, revision: board.revision, epoch, ...delivery };
       await new Promise<void>(resolve => {
         const finish = () => { clearTimeout(timer); unsubscribe(); reply.raw.off('close', finish); resolve(); };
         const unsubscribe = broker.subscribeComments(board.id, finish);

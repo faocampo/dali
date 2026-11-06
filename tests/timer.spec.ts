@@ -65,3 +65,29 @@ test('@08-01 Owner starts a timer and Viewer sees it after a cold service restar
     expect(identities.runtimeErrors).toEqual([]);
   } finally { await identities.close(); database.close(); await service.close(); }
 });
+
+test('@08-02 two writers share timer controls and Restart keeps the original duration', async ({ browser, baseURL }) => {
+  const { setupFollowBoard } = await import('./follow-me-fixtures');
+  const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor']);
+  try {
+    const { owner, editor } = h.pages;
+    await owner.getByRole('button', { name: 'Timer', exact: true }).click();
+    await owner.getByRole('button', { name: 'Start timer', exact: true }).click();
+    await expect(editor.getByRole('button', { name: /Timer: 0[45]:/ })).toBeVisible();
+    await editor.getByRole('button', { name: /Timer: 0[45]:/ }).click();
+    await expect(editor.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+    await editor.getByRole('button', { name: 'Pause', exact: true }).click();
+    await expect(owner.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+    await owner.getByRole('spinbutton', { name: 'Remaining seconds', exact: true }).fill('90');
+    await owner.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(editor.getByRole('button', { name: 'Timer: 01:30', exact: true })).toBeVisible();
+    await editor.getByRole('button', { name: '+1 min', exact: true }).click();
+    await expect(owner.getByRole('button', { name: 'Timer: 02:30', exact: true })).toBeVisible();
+    await owner.getByRole('button', { name: 'Resume', exact: true }).click();
+    await expect(editor.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+    await editor.getByRole('button', { name: 'Stop timer', exact: true }).click();
+    await expect(owner.getByRole('button', { name: 'Timer: Timer stopped', exact: true })).toBeVisible();
+    await owner.getByRole('button', { name: 'Restart', exact: true }).click();
+    await expect(editor.getByRole('button', { name: /Timer: 0[45]:/ })).toBeVisible();
+  } finally { await h.close(); }
+});

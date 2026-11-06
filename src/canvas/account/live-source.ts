@@ -1,9 +1,10 @@
+import { decodeTimer, deliverTimer, type TimerSnapshot } from './timer';
 import type { PresenceParticipant, CameraSnapshot, FollowIntent } from '../../../server/boards/presence';
 import type { PresentationClaim, PresentationSnapshot } from '../../../server/boards/presentation';
 import * as Y from 'yjs';
 import { RecoveryEpochError, SourceAccessError, type SourceOptions } from './doc-source';
 export type CommentLiveSnapshot = { revision: number; threads: { id: string; docId: string; entityId: string; version: number; resolved: number }[]; resync: boolean; serial: number };
-export type LiveSnapshot = { commentRevision?: number; commentThreads?: CommentLiveSnapshot['threads']; commentReset?: boolean; role?: 'owner' | 'editor' | 'viewer'; connectionId?: string; revision: number; epoch: string; root?: string; content?: string; title?: string; presence?: PresenceParticipant[]; presenceVersion?: string; presentation?: PresentationSnapshot };
+export type LiveSnapshot = { timer?: TimerSnapshot; commentRevision?: number; commentThreads?: CommentLiveSnapshot['threads']; commentReset?: boolean; role?: 'owner' | 'editor' | 'viewer'; connectionId?: string; revision: number; epoch: string; root?: string; content?: string; title?: string; presence?: PresenceParticipant[]; presenceVersion?: string; presentation?: PresentationSnapshot };
 const decode = (value: string) => Uint8Array.from(atob(value), character => character.charCodeAt(0));
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 256;
@@ -25,6 +26,7 @@ function validParticipant(value: unknown): boolean {
 }
 /** A connection belongs to exactly one runtime; recovery creates a fresh one. */
 export class BoardLiveSource {
+  private timerRevision = 0;
   private comments: CommentLiveSnapshot | null = null;
   private commentSerial = 0;
   private commentListeners = new Set<() => void>();
@@ -239,6 +241,13 @@ export class BoardLiveSource {
           (p.active !== null && (!object(p.active) || p.active.state !== 'active' || !id(p.active.presentationId) || !id(p.active.ownerConnectionId) || !id(p.active.attemptId) || p.active.boardId !== this.options.boardId))) throw new Error('Invalid presentation snapshot');
       this.presentationState = p; this.presentationListeners.forEach(listener => listener()); this.current();
     }
+    if (snapshot.timer !== undefined) {
+      const timer = decodeTimer(snapshot.timer, snapshot.epoch);
+      if (timer.revision >= this.timerRevision) {
+        this.timerRevision = timer.revision;
+        deliverTimer(this.options.boardId, this.options.accountId, timer); this.current();
+      }
+    }
     this.applyComments(snapshot); this.current();
     if (this.epoch && snapshot.revision <= this.revision) return;
     if (snapshot.title !== undefined && (typeof snapshot.title !== 'string' || snapshot.title.length > 4000)) throw new Error('Invalid live title');
@@ -321,7 +330,7 @@ export class BoardLiveSource {
     const controller = new AbortController(); this.pollController = controller;
     try {
       while (this.connected && connection === this.connectionId) {
-        const next = await this.request('poll', { connectionId: connection, revision: this.revision, epoch: this.epoch, presenceVersion: this.presenceVersion ?? '', commentRevision: this.comments?.revision }, controller.signal) as LiveSnapshot;
+        const next = await this.request('poll', { connectionId: connection, revision: this.revision, epoch: this.epoch, presenceVersion: this.presenceVersion ?? '', commentRevision: this.comments?.revision, timerRevision: this.timerRevision }, controller.signal) as LiveSnapshot;
         if (!this.connected || connection !== this.connectionId) return;
         this.apply(next, receive);
       }
