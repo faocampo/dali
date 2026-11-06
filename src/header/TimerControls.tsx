@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { MenuIcon } from './MenuIcon';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getActiveAccessScope, subscribeAccessScope } from '../canvas/runtime';
 import { formatTimer, installTimer, timerRemaining, type TimerView } from '../canvas/account/timer';
@@ -10,6 +12,9 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
   const [view, setView] = useState<TimerView>({ sampledAt: 0, connected: false, busy: false });
   const [open, setOpen] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState('300');
+  const [durationParts, setDurationParts] = useState(['0', '5', '0']);
+  const [fullscreenRoot, setFullscreenRoot] = useState<Element | null>(null);
+  const [position, setPosition] = useState({ left: 16, top: 64 });
   const [, tick] = useState(0);
   const root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -23,14 +28,17 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
     const unsubscribe = installed.subscribe(() => setView(installed.get()));
     return () => { unsubscribe(); installed.dispose(); controller.current = undefined; };
   }, [scope?.accountId, scope?.generation, scope?.phase, scope?.canWrite, board.summary.id, board.recoveryEpoch]);
+  useEffect(() => { const changed = () => { setFullscreenRoot(document.fullscreenElement); setOpen(false); }; document.addEventListener('fullscreenchange', changed); return () => document.removeEventListener('fullscreenchange', changed); }, []);
   useEffect(() => { const id = setInterval(() => tick(value => value + 1), 250); return () => clearInterval(id); }, []);
   useEffect(() => { if (open) setRemainingSeconds(String(Math.max(1, Math.ceil(timerRemaining(view) / 1000)))); }, [open, view.snapshot?.timer?.id]);
   useEffect(() => {
     if (!open) return;
-    const close = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    const place = () => { const bounds = trigger.current?.getBoundingClientRect(); if (bounds) setPosition({ left: Math.max(16, Math.min(bounds.right - 320, window.innerWidth - Math.min(320, window.innerWidth - 32) - 16)), top: Math.min(bounds.bottom + 8, Math.max(16, window.innerHeight - 160)) }); };
+    place(); window.addEventListener('resize', place);
+    const close = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) { setOpen(false); trigger.current?.focus(); } };
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } };
     document.addEventListener('pointerdown', close); document.addEventListener('keydown', escape, true);
-    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape, true); };
+    return () => { window.removeEventListener('resize', place); document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape, true); };
   }, [open]);
   if (!scope || scope.phase !== 'active' || scope.boardId !== board.summary.id || (!scope.canWrite && !view.snapshot?.timer)) return null;
   const timer = view.snapshot?.timer;
@@ -38,19 +46,27 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
   const active = timer?.state === 'running' || timer?.state === 'paused';
   const duration = Number(remainingSeconds) * 1000;
   const validDuration = remainingSeconds.trim() !== '' && Number.isSafeInteger(duration) && duration >= 1000 && duration <= 86400000;
+  const startDuration = (Number(durationParts[0]) * 3600 + Number(durationParts[1]) * 60 + Number(durationParts[2])) * 1000;
+  const validStart = durationParts.every(part => /^\d+$/.test(part)) && Number(durationParts[0]) <= 24 && Number(durationParts[1]) < 60 && Number(durationParts[2]) < 60 && startDuration >= 1000 && startDuration <= 86400000;
   const atLimit = timerRemaining(view) > 86340000;
   const label = timer?.state === 'expired' ? 'Time’s up' : timer?.state === 'stopped' ? 'Timer stopped' : timer ? formatTimer(timerRemaining(view)) : 'Timer';
-  return <div className="shared-timer" ref={root}>
+  const content = <div className={`shared-timer${fullscreenRoot ? ' shared-timer--fullscreen' : ''}`} ref={root} onPointerDown={event => event.stopPropagation()}>
     <button className="shared-timer__trigger" ref={trigger} aria-label={timer ? `Timer: ${label}` : 'Timer'} title={label} aria-expanded={open} aria-controls="shared-timer-controls" onClick={() => setOpen(value => !value)}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M9 2h6M12 2v3M18 6l2-2M12 9v5l3 2"/><circle cx="12" cy="14" r="8"/></svg>
-      <span>{label}</span>{!view.connected && <span title="Connection unavailable" aria-label="Connection unavailable">!</span>}
+      <MenuIcon name="timer" />
+      <span>{label}</span><span className="shared-timer__connection" title={!view.connected ? 'Connection lost. Countdown is estimated until reconnected.' : undefined} aria-label={!view.connected ? 'Connection unavailable' : undefined}>{!view.connected ? '!' : ''}</span>
     </button>
-    {open && <section id="shared-timer-controls" className="shared-timer__popover" aria-label="Timer controls">
-      <strong>Timer</strong>
-      {!view.snapshot ? <p role="status">Loading timer…</p> : timer ? <p className="shared-timer__time">{label}</p> : <p>5 minutes</p>}
-      {!view.connected && <p role="status">Reconnecting… The countdown is estimated. Timer controls are unavailable.</p>}
+    {open && <section id="shared-timer-controls" className="shared-timer__popover" style={{ left: position.left, top: position.top, maxHeight: `calc(100dvh - ${position.top + 16}px)` }} aria-label="Timer controls">
+      <div className="shared-timer__heading"><strong>Timer</strong><button aria-label="Close timer controls" onClick={() => { setOpen(false); trigger.current?.focus(); }}><MenuIcon name="close" /></button></div>
+      {!view.snapshot ? <p role="status">Loading timer…</p> : timer ? <p className="shared-timer__time">{label}</p> : <p>Choose a duration</p>}
+      {!view.connected && <p className="shared-timer__warning" role="status">{timer ? 'Connection lost. Countdown is estimated until reconnected.' : 'Timer unavailable. Reconnecting…'}</p>}
+      {timer?.state === 'paused' && <p className="shared-timer__state">Paused</p>}
       {view.message && <p role="status">{view.message}</p>}
-      {!timer && scope.canWrite && <button className="djai-primary" disabled={!view.connected || view.busy} onClick={() => { void controller.current?.start(); }}>Start timer</button>}
+      {view.snapshot && !timer && scope.canWrite && <form onSubmit={event => { event.preventDefault(); if (validStart && !disabled) void controller.current?.start(startDuration); }}>
+        <div className="shared-timer__presets" aria-label="Duration presets">{[1, 5, 10, 15].map(minutes => <button key={minutes} type="button" disabled={disabled} aria-pressed={startDuration === minutes * 60000} onClick={() => setDurationParts(['0', String(minutes), '0'])}>{minutes} min</button>)}</div>
+        <div className="shared-timer__duration">{['Hours', 'Minutes', 'Seconds'].map((label, index) => <label key={label}>{label}<input type="number" min="0" max={index === 0 ? 24 : 59} step="1" value={durationParts[index]} disabled={disabled} onChange={event => setDurationParts(parts => parts.map((part, i) => i === index ? event.target.value : part))} /></label>)}</div>
+        {!validStart && <p role="status">Enter a duration between 1 second and 24 hours.</p>}
+        <button className="djai-primary" type="submit" disabled={disabled || !validStart}>Start timer</button>
+      </form>}
       {timer && scope.canWrite && <>
         {active ? <>
           <div className="shared-timer__actions">
@@ -67,4 +83,5 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
       </>}
     </section>}
   </div>;
+  return fullscreenRoot ? createPortal(content, fullscreenRoot) : content;
 }
