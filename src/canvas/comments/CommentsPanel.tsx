@@ -11,6 +11,7 @@ import { CommentStorage, commentTabId } from './storage';
 import { semanticPayload, type CommentOperation, type CommentReceipt, type CommentScope } from './types';
 import { CommentController, CommentAccessError, emptyCommentState } from './controller';
 import { MenuIcon } from '../../header/MenuIcon';
+import { announceBoardTool, useBoardToolSlot } from '../../header/TimerControls';
 import './comments.css';
 
 function LinkedText({ text }: { text: string }) {
@@ -88,6 +89,8 @@ function CommentsPanelView({ host, runtime, onOpenChange, openRequest, controlle
   const connection = online ? transportConnection : 'disconnected';
   const [selection, setSelection] = useState<CanvasSelectionSummary | null>(null);
   const [open, setOpen] = useState(false);
+  useBoardToolSlot('comments', runtime.scope.boardId, runtime.scope.generation, () => { setOpen(false); onOpenChange(false); });
+  useEffect(() => { if (open && accessScopeCurrent(runtime.scope)) announceBoardTool('comments', runtime.scope); }, [open, runtime.scope.generation]);
   const [activating, setActivating] = useState(false); const [activationError, setActivationError] = useState('');
   const activationBusy = useRef(false);
   const [actions, setActions] = useState<string>(); const [editing, setEditing] = useState<{ id: string; body: string; version: number }>(); const [deleting, setDeleting] = useState<{ id: string; version: number }>();

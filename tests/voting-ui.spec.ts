@@ -111,6 +111,11 @@ test('@09-09 local tools yield their visible slot and preserve voting timer and 
     const page = h.pages.owner;
     await selectCards(h, ['Synthetic tool coexistence']);
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => {
+      const events: unknown[] = [];
+      (window as unknown as { toolEvents: unknown[] }).toolEvents = events;
+      window.addEventListener('dali:board-tool-open', event => events.push((event as CustomEvent).detail));
+    });
     await page.getByRole('button', { name: 'Timer', exact: true }).click();
     await page.getByRole('spinbutton', { name: 'Minutes', exact: true }).fill('12');
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
@@ -122,15 +127,22 @@ test('@09-09 local tools yield their visible slot and preserve voting timer and 
     await expect(page.getByRole('spinbutton', { name: 'Minutes', exact: true })).toHaveValue('12');
     await page.keyboard.press('Escape');
     const comment = page.locator('editor-toolbar').getByRole('button', { name: 'Add comment', exact: true });
-    await comment.click();
+    await comment.click({ timeout: 10_000 });
     const composer = page.getByRole('textbox', { name: 'Write a comment', exact: true });
     await composer.fill('Synthetic preserved discussion draft');
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Comments', exact: true })).toHaveCount(0);
     await expect(page.getByRole('spinbutton', { name: 'Votes for Synthetic Owner' })).toHaveValue('7');
-    await comment.click();
+    await page.evaluate(() => {
+      const last = (window as unknown as { toolEvents: { boardId: string; generation: number }[] }).toolEvents.at(-1)!;
+      window.dispatchEvent(new CustomEvent('dali:board-tool-open', { detail: { ...last, generation: last.generation - 1, tool: 'timer' } }));
+      window.dispatchEvent(new CustomEvent('dali:board-tool-open', { detail: { ...last, boardId: 'synthetic-other-board', tool: 'timer' } }));
+    });
+    await expect(page.getByRole('region', { name: 'Voting controls' })).toBeVisible();
+    await page.locator('.comment-entry').focus(); await page.keyboard.press('Enter');
     await expect(page.getByRole('region', { name: 'Voting controls' })).toHaveCount(0);
     await expect(composer).toHaveValue('Synthetic preserved discussion draft');
+    expect(await page.evaluate(() => (window as unknown as { toolEvents: object[] }).toolEvents.every(event => Object.keys(event).sort().join(',') === 'boardId,generation,tool'))).toBe(true);
   } finally { await h.close(); }
 });
 
@@ -145,6 +157,13 @@ for (const width of [1440, 320]) test(`@09-09 actual fullscreen preserves one vo
     await trigger.click();
     await page.getByRole('checkbox', { name: 'Invite Synthetic Owner' }).check();
     await page.getByRole('spinbutton', { name: 'Votes for Synthetic Owner' }).fill('7');
+    if (width === 320) {
+      await page.setViewportSize({ width, height: 480 });
+      const sheet = page.getByRole('dialog', { name: 'Voting controls', exact: true });
+      await expect.poll(async () => (await sheet.boundingBox())!.height).toBeLessThanOrEqual(448);
+      await sheet.getByRole('spinbutton', { name: 'Votes for Synthetic Owner' }).scrollIntoViewIfNeeded();
+      expect(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Start presenting', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Stop presenting', exact: true })).toBeVisible();
@@ -161,6 +180,11 @@ for (const width of [1440, 320]) test(`@09-09 actual fullscreen preserves one vo
     expect(await panel.evaluate(el => document.fullscreenElement?.contains(el))).toBe(true);
     await expect(panel.getByRole('spinbutton', { name: 'Votes for Synthetic Owner' })).toHaveValue('7');
     expect(await panel.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+    if (width === 320) {
+      await expect.poll(async () => (await panel.boundingBox())!.height).toBeLessThanOrEqual(384);
+      await panel.getByRole('spinbutton', { name: 'Votes for Synthetic Owner' }).scrollIntoViewIfNeeded();
+      expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
     await panel.getByRole('button', { name: 'Start voting', exact: true }).click();
     await panel.getByRole('button', { name: 'Join voting', exact: true }).click();
     await expect(panel.getByText('7 of 7 votes remaining', { exact: true })).toBeVisible();

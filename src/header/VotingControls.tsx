@@ -6,6 +6,7 @@ import { selectedVotingCards, currentVotingCards, locateVotingCard, locallyAvail
 import { getSaveStatus, subscribeSaveStatus } from '../canvas/save-status';
 import type { BoardDescriptor } from '../boards/BoardLibrary';
 import { MenuIcon } from './MenuIcon';
+import { announceBoardTool, useBoardToolSlot, useBoardToolsPortal } from './TimerControls';
 import './voting.css';
 
 import { installVoting, initialVotingView, type VotingView, type Participant } from '../canvas/account/voting';
@@ -59,7 +60,7 @@ function VotingPanel({ anchor, close, children, confirmation }: { anchor: RefObj
   const left = narrow ? viewport.left + 16 : Math.max(viewport.left + 16, Math.min((bounds?.right ?? 376) - width, viewport.left + viewport.width - width - 16));
   const top = narrow ? viewport.top + 16 : Math.max(viewport.top + 16, Math.min((bounds?.bottom ?? 56) + 8, viewport.top + viewport.height - 160));
   return <dialog ref={panel} role={narrow ? 'dialog' : 'region'} aria-modal={narrow || undefined} aria-label="Voting controls" className="voting-panel"
-    style={{ left, top, width, maxHeight: viewport.height - (top - viewport.top) - 16, ...(narrow ? { height: viewport.height - 32 } : {}) }}
+    style={{ left, top, width, maxHeight: viewport.height - (top - viewport.top) - (narrow && document.fullscreenElement ? 80 : 16), ...(narrow ? { height: viewport.height - (document.fullscreenElement ? 96 : 32) } : {}) }}
     onCancel={event => { event.preventDefault(); if (!confirmation) close(); }}
     onKeyDown={event => { event.stopPropagation(); if (narrow) containTab(event); if (event.key === 'Escape' && !confirmation && !event.nativeEvent.isComposing) { event.preventDefault(); close(); } }}
     onKeyUp={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}>
@@ -90,6 +91,9 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
   const controller = useRef<ReturnType<typeof installVoting>>();
   const [view,setView] = useState<VotingView>(initialVotingView);
   const [open,setOpen] = useState(false), [cards,setCards] = useState<(VotingCard & { unavailable?: boolean })[]>([]);
+  const fullscreenRoot = useBoardToolsPortal();
+  useBoardToolSlot('voting', board.summary.id, scope?.generation, () => { setOpen(false); setConfirmation(undefined); });
+  useEffect(() => { if (open && scope?.phase === 'active') announceBoardTool('voting', scope); }, [open, scope?.generation]);
   const initialized = useRef(false);
   const [draft,setDraft] = useState(false);
   const [confirmation,setConfirmation] = useState<{ action: 'end' | 'cancel'; sessionId: string }>();
@@ -154,7 +158,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
   const visiblePeople = knownPeople.filter(person => (person.name || 'Participant unavailable').toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
   const close = () => { setOpen(false); (trigger.current?.isConnected ? trigger.current : document.querySelector<HTMLElement>('editor-host'))?.focus({ preventScroll: true }); };
   const tooltip = !view.snapshot ? 'Loading voting…' : view.snapshot.session?.state === 'ended' ? 'Voting results' : view.snapshot.invitation && !view.snapshot.invitation.joined ? 'Voting invitation' : 'Voting';
-  return <div className="voting-tool" onPointerDown={event => event.stopPropagation()}>
+  const content = <div className="voting-tool" onPointerDown={event => event.stopPropagation()}>
     <button ref={trigger} className="voting-tool__trigger" aria-label="Voting" title={tooltip} aria-expanded={open} onClick={show}>
       <MenuIcon name="ballot" /><span className="voting-tool__tooltip" role="tooltip">{tooltip}</span>
     </button>
@@ -250,4 +254,5 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
       });
     }} />}
   </div>;
+  return fullscreenRoot ? createPortal(content, fullscreenRoot) : content;
 }

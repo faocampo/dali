@@ -93,7 +93,7 @@ test('@09-02 mixed native selection preserves an explicit draft across close and
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     await expect(page.getByText('3 cards selected', { exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Voting controls' }).locator('summary').filter({ hasText: 'Synthetic sticky' })).toBeVisible();
-    await expect(page.getByText('1 unsupported objects were excluded. Choose sticky notes, shapes with text, or mind-map topics.', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 unsupported object was excluded. Choose sticky notes, shapes with text, or mind-map topics.', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close voting controls' }).click();
     await select([]);
     await page.getByRole('button', { name: 'Voting', exact: true }).click();

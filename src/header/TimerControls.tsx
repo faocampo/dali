@@ -6,6 +6,46 @@ import { formatTimer, installTimer, timerRemaining, type TimerView } from '../ca
 import type { BoardDescriptor } from '../boards/BoardLibrary';
 import './timer.css';
 
+let fullscreenTools: HTMLDivElement | null = null;
+const fullscreenListeners = new Set<() => void>();
+function updateFullscreenTools() {
+  const root = document.fullscreenElement;
+  if (fullscreenTools?.parentElement !== root) {
+    fullscreenTools?.remove();
+    fullscreenTools = root ? document.createElement('div') : null;
+    if (fullscreenTools && root) { fullscreenTools.className = 'board-tools board-tools--fullscreen'; root.append(fullscreenTools); }
+  }
+  fullscreenListeners.forEach(listener => listener());
+}
+function subscribeFullscreenTools(listener: () => void) {
+  if (!fullscreenListeners.size) document.addEventListener('fullscreenchange', updateFullscreenTools);
+  fullscreenListeners.add(listener); updateFullscreenTools();
+  return () => {
+    fullscreenListeners.delete(listener);
+    if (!fullscreenListeners.size) { document.removeEventListener('fullscreenchange', updateFullscreenTools); fullscreenTools?.remove(); fullscreenTools = null; }
+  };
+}
+/** Both tools retain their controllers while sharing one fullscreen portal root/listener. */
+export function useBoardToolsPortal() { return useSyncExternalStore(subscribeFullscreenTools, () => fullscreenTools); }
+
+type BoardTool = 'timer' | 'voting' | 'comments';
+type ToolScope = { boardId: string; generation: number };
+export function announceBoardTool(tool: BoardTool, scope: ToolScope) {
+  window.dispatchEvent(new CustomEvent('dali:board-tool-open', { detail: { tool, boardId: scope.boardId, generation: scope.generation } }));
+}
+export function useBoardToolSlot(tool: BoardTool, boardId: string, generation: number | undefined, onYield: () => void) {
+  const yieldAction = useRef(onYield); yieldAction.current = onYield;
+  useEffect(() => {
+    const opened = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const detail = event.detail as Partial<ToolScope & { tool: BoardTool }> | undefined, active = getActiveAccessScope();
+      if (active?.phase === 'active' && active.boardId === boardId && active.generation === generation && detail?.boardId === boardId && detail.generation === generation && detail.tool !== tool && ['timer','voting','comments'].includes(detail.tool ?? '')) yieldAction.current();
+    };
+    window.addEventListener('dali:board-tool-open', opened);
+    return () => window.removeEventListener('dali:board-tool-open', opened);
+  }, [tool, boardId, generation]);
+}
+
 export function TimerControls({ board }: { board: BoardDescriptor }) {
   const scope = useSyncExternalStore(subscribeAccessScope, getActiveAccessScope);
   const controller = useRef<ReturnType<typeof installTimer>>();
@@ -14,7 +54,9 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
   const [remainingMinutes, setRemainingMinutes] = useState('5');
   const [minutes, setMinutes] = useState('5');
   const [completionOpen, setCompletionOpen] = useState(false), [startNotice, setStartNotice] = useState(false);
-  const [fullscreenRoot, setFullscreenRoot] = useState<Element | null>(null);
+  const fullscreenRoot = useBoardToolsPortal();
+  useBoardToolSlot('timer', board.summary.id, scope?.generation, () => setOpen(false));
+  useEffect(() => { if (open && scope?.phase === 'active') announceBoardTool('timer', scope); }, [open, scope?.generation]);
   const [position, setPosition] = useState({ left: 16, top: 64 });
   const [, tick] = useState(0);
   const [sound, setSound] = useState(false), [soundReady, setSoundReady] = useState(false), [soundMessage, setSoundMessage] = useState('');
@@ -85,7 +127,6 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
     const unsubscribe = installed.subscribe(() => setView(installed.get()));
     return () => { unsubscribe(); installed.dispose(); controller.current = undefined; };
   }, [scope?.accountId, scope?.generation, scope?.phase, scope?.canWrite, board.summary.id, board.recoveryEpoch]);
-  useEffect(() => { const changed = () => { setFullscreenRoot(document.fullscreenElement); setOpen(false); }; document.addEventListener('fullscreenchange', changed); return () => document.removeEventListener('fullscreenchange', changed); }, []);
   useEffect(() => { const id = setInterval(() => tick(value => value + 1), 250); return () => clearInterval(id); }, []);
   useEffect(() => { if (open) setRemainingMinutes(String(Math.round(timerRemaining(view) / 600) / 100)); }, [open, view.snapshot?.timer?.id]);
   useEffect(() => {
@@ -118,7 +159,7 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
       <button className="timer-completion__close" aria-label="Dismiss timer completion" onClick={() => setCompletionOpen(false)}><MenuIcon name="close" /></button>
       <span className="timer-completion__icon"><MenuIcon name="timer" /></span><h2>Time’s up</h2><p>The shared timer has finished.</p>
       <button className="djai-primary" onClick={() => setCompletionOpen(false)}>Got it</button>
-    </section>, fullscreenRoot ?? document.querySelector('.djai-canvas-area') ?? document.body)}
+    </section>, document.fullscreenElement ?? document.querySelector('.djai-canvas-area') ?? document.body)}
     <span className="shared-timer__announcement" role="status">{timer?.state === 'expired' ? 'Time’s up' : timer?.state === 'stopped' ? 'Timer stopped' : timer?.state === 'paused' ? 'Timer paused' : ''}</span>
     {open && <section id="shared-timer-controls" className="shared-timer__popover" style={{ left: position.left, top: position.top, maxHeight: `calc(100dvh - ${position.top + 16}px)` }} aria-label="Timer controls">
       <div className="shared-timer__heading"><strong>Timer</strong><button aria-label="Close timer controls" onClick={() => { setOpen(false); trigger.current?.focus(); }}><MenuIcon name="close" /></button></div>

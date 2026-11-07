@@ -69,3 +69,6 @@
 @media (prefers-reduced-motion: reduce) { .timer-completion { animation: none; } }
 @media (pointer: coarse) { .board-tools button, .timer-completion button, .shared-timer__started button { min-height: 44px; min-width: 44px; } }
 .board-tools:empty { display: none; }
+.board-tools--fullscreen { position: absolute; z-index: 1100; top: 16px; left: 16px; box-shadow: var(--dali-shadow-popover); }
+.board-tools--fullscreen .shared-timer--fullscreen { position: relative; inset: auto; padding: 0; box-shadow: none; }
+@media (max-width: 599px) { .board-tools--fullscreen { top: auto; bottom: max(16px, env(safe-area-inset-bottom)); } }
