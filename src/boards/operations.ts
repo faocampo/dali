@@ -233,6 +233,7 @@ export class AccountBoardAction {
     // Hydrate an immutable snapshot reader from captured bytes. No source pushes,
     // catalog updates or source workspace membership changes are possible.
     const sourceDescriptor = structuredClone(exported.descriptor); sourceDescriptor.summary.role = 'viewer';
+    sourceDescriptor.liveSupported = false; sourceDescriptor.liveEnabled = false;
     const source = await createAccountWorkspace({ descriptor: sourceDescriptor, accountId: this.accountId, generation: 0,
       fetch: async (input, init) => {
         const url = String(input);
