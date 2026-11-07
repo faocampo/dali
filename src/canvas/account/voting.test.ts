@@ -16,6 +16,20 @@ beforeEach(() => {
 });
 afterEach(() => { dispose?.(); dispose = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+it('@09-09 distinguishes a failed read from a held retry and clears failure after confirmed recovery', async () => {
+  vi.stubGlobal('window', new EventTarget()); vi.stubGlobal('navigator', { onLine: true });
+  let release!: (response: Response) => void;
+  const fetcher = vi.fn().mockRejectedValueOnce(new Error('unavailable')).mockImplementationOnce(() => new Promise<Response>(resolve => { release = resolve; }));
+  vi.stubGlobal('fetch', fetcher);
+  const controller = installVoting({ boardId: 'board', docId: 'doc', accountId: 'actor', epoch: 'epoch', isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  await flush();
+  expect.soft(controller.get()).toMatchObject({ loading: false, connected: false, message: 'Voting could not be loaded. Retry loading to get the latest session.' });
+  const retry = controller.read();
+  expect.soft(controller.get()).toMatchObject({ loading: true, message: undefined });
+  release(new Response(JSON.stringify(snapshot))); await retry;
+  expect.soft(controller.get()).toMatchObject({ loading: false, connected: true, snapshot, message: undefined });
+});
+
 it('@09-05 journal failure preserves readable confirmed state while preventing mutation transport', async () => {
   vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true });
   vi.mocked(VotingStorage.prototype.read).mockRejectedValue(new Error('storage blocked'));

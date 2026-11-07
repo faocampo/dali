@@ -52,6 +52,8 @@ test('@09-10 matrix unknown authority delegates each unavailable surface to load
     await observe('UI-E8-loading', 'The recovery surface explicitly identifies unresolved voting data', async () => { await expect(panel.getByText('Loading voting…', { exact: true })).toBeVisible(); });
     release();
     await expect(panel.getByText('Voting could not be loaded. Retry loading to get the latest session.', { exact: true })).toBeVisible();
+    await expect.soft(panel.getByText('Loading voting…', { exact: true })).toHaveCount(0);
+    await expect.soft(page.getByRole('button', { name: 'Voting', exact: true })).toHaveAttribute('title', 'Voting unavailable');
     await observe('UI-E1-error', 'The failed-load entry remains a single reachable voting trigger', async () => { await expect(page.getByRole('button', { name: 'Voting', exact: true })).toBeEnabled(); });
     await observe('UI-E2-error', 'Failed session data cannot enable a new setup submission', async () => { await expect(panel.getByRole('button', { name: 'Start voting', exact: true })).toHaveCount(0); });
     await observe('UI-E3-error', 'Failed invitation data cannot offer an unauthorized join', async () => { await expect(panel.getByRole('button', { name: 'Join voting', exact: true })).toHaveCount(0); });
@@ -141,11 +143,15 @@ test('@09-10 matrix setup invitation ballot confirmation and ranked results rend
     await observe('UI-E2-zero-one-many', 'Multiple explicitly selected cards retain individual remove actions', async () => { await expect(panel.getByRole('button', { name: /^Remove card from session:/ })).toHaveCount(2); });
     await panel.getByRole('button', { name: 'Start voting', exact: true }).click();
     await observe('UI-E3-populated', 'An invitation requires explicit join with the frozen allowance', async () => { await expect(panel.getByRole('button', { name: 'Join voting', exact: true })).toBeEnabled(); await expect(panel.getByText('Join to use your 5 votes. You can change your votes until voting ends.', { exact: true })).toBeVisible(); });
+    await expect.soft(panel.getByText('2 eligible cards', { exact: true })).toBeVisible();
+    await expect.soft(panel.getByText('Only you can see your votes until voting ends.', { exact: true })).toBeVisible();
     await observe('UI-E3-zero-one-many', 'The invited two-card list contains only readable card actions', async () => { await expect(panel.getByRole('button', { name: /^Locate card:/ })).toHaveCount(2); await expect(panel.getByRole('button', { name: /^Add vote:/ })).toHaveCount(0); });
     await observe('UI-E3-overflow', 'Invitation content preserves narrow panel bounds', fits);
     await observe('UI-E3-long-text', 'Invitation locate names retain the complete unbroken card label', async () => { await expect(panel.getByRole('button', { name: `Locate card: ${label}`, exact: true })).toBeEnabled(); await fits(); });
     await panel.getByRole('button', { name: 'Join voting', exact: true }).click();
     await observe('UI-E4-populated', 'The joined ballot exposes only confirmed own counts and remaining allowance', async () => { await expect(panel.getByText('5 of 5 votes remaining', { exact: true })).toBeVisible(); await expect(panel.getByText('Your votes: 0', { exact: true })).toHaveCount(2); });
+    await expect.soft(panel.getByRole('button', { name: /^Add vote:/ }).first()).toHaveAccessibleName(`Add vote: ${label}, Your votes: 0`);
+    await expect.soft(panel.getByRole('button', { name: /^Remove vote:/ }).first()).toHaveAccessibleName(`Remove vote: ${label}, Your votes: 0`);
     await observe('UI-E4-zero-one-many', 'Zero own counts keep removal disabled across multiple ballot rows', async () => { const remove = panel.getByRole('button', { name: /^Remove vote:/ }); await expect(remove).toHaveCount(2); await expect(remove.nth(0)).toBeDisabled(); await expect(remove.nth(1)).toBeDisabled(); });
     await observe('UI-E4-overflow', 'Ballot actions remain contained in the narrow panel', fits);
     await observe('UI-E4-long-text', 'Voting controls retain the full unbroken label in their accessible name', async () => { await expect(panel.getByRole('button', { name: `Add vote: ${label}`, exact: true })).toBeEnabled(); await fits(); });
@@ -154,6 +160,8 @@ test('@09-10 matrix setup invitation ballot confirmation and ranked results rend
     await observe('UI-E5-overflow', 'Badge target geometry remains bounded at the narrow viewport', async () => { const b = (await page.locator('[data-voting-badge]').first().boundingBox())!; expect(b.width).toBeGreaterThanOrEqual(40); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(320); });
     await panel.getByRole('button', { name: `Add vote: ${label}`, exact: true }).click();
     await expect(panel.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
+    await expect.soft(panel.getByRole('button', { name: /^Add vote:/ }).first()).toHaveAccessibleName(`Add vote: ${label}, Your votes: 1`);
+    await expect.soft(panel.getByRole('button', { name: /^Remove vote:/ }).first()).toHaveAccessibleName(`Remove vote: ${label}, Your votes: 1`);
     await panel.getByText('Manage voting', { exact: true }).click();
     await panel.getByRole('button', { name: 'End voting', exact: true }).click();
     const confirmation = page.getByRole('dialog', { name: 'End voting and reveal results?', exact: true });
