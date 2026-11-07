@@ -44,6 +44,7 @@ export function Header({
   const [compactHeader, setCompactHeader] = useState(() => window.matchMedia('(max-width: 1099px)').matches);
   const actionsTrigger = useRef<HTMLButtonElement>(null);
   const actionsRoot = useRef<HTMLDivElement>(null);
+  const focusLastAction = useRef(false);
   const actionButtons = () => Array.from(actionsRoot.current?.querySelectorAll<HTMLButtonElement>('.shared-timer__trigger, .voting-tool__trigger, .presentation-start, .header-share') ?? []).filter(button => !button.disabled && button.getClientRects().length > 0);
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1099px)');
@@ -51,7 +52,12 @@ export function Header({
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, []);
-  useEffect(() => { if (actionsOpen && compactHeader) actionButtons()[0]?.focus(); }, [actionsOpen, compactHeader]);
+  useEffect(() => {
+    if (!actionsOpen || !compactHeader) return;
+    const buttons = actionButtons();
+    (focusLastAction.current ? buttons.at(-1) : buttons[0])?.focus();
+    focusLastAction.current = false;
+  }, [actionsOpen, compactHeader]);
   useEffect(() => {
     if (!actionsOpen) return;
     const outside = (event: PointerEvent) => {
@@ -175,15 +181,21 @@ export function Header({
       <nav className="djai-header-actions">
         {board && <button ref={actionsTrigger} className="header-actions-trigger" aria-label="More board actions" aria-haspopup="dialog" aria-expanded={actionsOpen} aria-controls="header-board-actions"
           onClick={() => setActionsOpen(open => !open)} onKeyDown={event => {
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setActionsOpen(true); requestAnimationFrame(() => { const buttons = actionButtons(); (event.key === 'ArrowUp' ? buttons.at(-1) : buttons[0])?.focus(); }); }
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              event.preventDefault();
+              if (actionsOpen) { const buttons = actionButtons(); (event.key === 'ArrowUp' ? buttons.at(-1) : buttons[0])?.focus(); }
+              else { focusLastAction.current = event.key === 'ArrowUp'; setActionsOpen(true); }
+            }
           }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg></button>}
         <div ref={actionsRoot} id="header-board-actions" className="header-board-actions" data-open={actionsOpen} role={compactHeader && actionsOpen ? 'dialog' : undefined} aria-label={compactHeader && actionsOpen ? 'Board actions' : undefined} onBlur={event => {
           if (event.relatedTarget && event.relatedTarget !== actionsTrigger.current && !event.currentTarget.contains(event.relatedTarget as Node)) setActionsOpen(false);
         }} onKeyDown={event => {
-          if ((event.target as HTMLElement).closest('.shared-timer__popover, .voting-panel')) return;
+          if ((event.target as HTMLElement).closest('.shared-timer__popover, .voting-panel, .participants-panel')) return;
           if (event.key === 'Escape' && actionsOpen) { event.preventDefault(); event.stopPropagation(); setActionsOpen(false); actionsTrigger.current?.focus(); }
           if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) && actionsOpen) {
-            event.preventDefault(); const buttons = actionButtons(); const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+            const buttons = actionButtons(); const index = buttons.indexOf(event.target as HTMLButtonElement);
+            if (index < 0) return;
+            event.preventDefault();
             const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
             buttons[next]?.focus();
           }
