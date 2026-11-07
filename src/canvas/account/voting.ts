@@ -1,6 +1,6 @@
 import { VotingStorage, votingDigest, subscribeVotingInvalidation, VOTING_STORAGE_ERROR, type PendingVote, type VotingIntent } from '../voting/storage.js';
 type Card = { id: string; label: string; generation: number; available: number };
-export type VotingSnapshot = { epoch: string; revision: number; session: null | { id: string; docId: string; state: 'active' | 'ended' | 'canceled'; cards: Card[] }; invitation: null | { allowance: number; joined: boolean; revision: number; remaining: number; counts: { cardId: string; count: number }[] } };
+export type VotingSnapshot = { epoch: string; revision: number; session: null | { id: string; docId: string; state: 'active' | 'ended' | 'canceled'; cards: Card[]; results?: { id: string; label: string; available: number; total: number; rank: number }[] }; invitation: null | { allowance: number; joined: boolean; revision: number; remaining: number; counts: { cardId: string; count: number }[] } };
 export type Participant = { accountId: string; name: string };
 type VotingState = { snapshot?: VotingSnapshot; participants?: Participant[]; connected: boolean; busy: boolean; uncertain: boolean; checking?: boolean; message?: string; invalidCardIds?: string[]; invalidParticipantIds?: string[] };
 export type VotingView = VotingState & (
@@ -21,8 +21,14 @@ const integer = (v: number, min = 0) => Number.isSafeInteger(v) && v >= min;
 export function decodeVoting(value: unknown, options: Pick<Options, 'epoch' | 'docId'>): VotingSnapshot {
   const v = value as VotingSnapshot;
   if (!exact(v,['epoch','revision','session','invitation']) || v.epoch !== options.epoch || !integer(v.revision) ||
-    (v.session !== null && (!exact(v.session,['id','docId','state','cards']) || typeof v.session.id !== 'string' || !v.session.id || v.session.docId !== options.docId || !['active','ended','canceled'].includes(v.session.state) || !Array.isArray(v.session.cards) || v.session.cards.some(c => !exact(c,['id','label','generation','available']) || typeof c.id !== 'string' || !c.id || typeof c.label !== 'string' || !integer(c.generation,1) || ![0,1].includes(c.available)) || new Set(v.session.cards.map(c => c.id)).size !== v.session.cards.length)) ||
+    (v.session !== null && (!exact(v.session,v.session.state === 'active' ? ['id','docId','state','cards'] : ['id','docId','state','cards','results']) || typeof v.session.id !== 'string' || !v.session.id || v.session.docId !== options.docId || !['active','ended','canceled'].includes(v.session.state) || !Array.isArray(v.session.cards) || v.session.cards.some(c => !exact(c,['id','label','generation','available']) || typeof c.id !== 'string' || !c.id || typeof c.label !== 'string' || !integer(c.generation,1) || ![0,1].includes(c.available)) || new Set(v.session.cards.map(c => c.id)).size !== v.session.cards.length)) ||
     (v.invitation !== null && (!exact(v.invitation,['allowance','joined','revision','counts','remaining']) || v.session?.state !== 'active' || !integer(v.invitation.allowance,1) || v.invitation.allowance > 99 || typeof v.invitation.joined !== 'boolean' || !integer(v.invitation.revision) || !integer(v.invitation.remaining) || !Array.isArray(v.invitation.counts) || v.invitation.counts.some(c => !exact(c,['cardId','count']) || typeof c.cardId !== 'string' || !integer(c.count,1) || !v.session?.cards.some(card => card.id === c.cardId)) || new Set(v.invitation.counts.map(c => c.cardId)).size !== v.invitation.counts.length || (!v.invitation.joined && v.invitation.counts.length > 0) || v.invitation.remaining !== v.invitation.allowance - v.invitation.counts.reduce((sum,c) => sum+c.count,0)))) throw new Error('Invalid voting response');
+  if (v.session && v.session.state !== 'active') {
+    const rows = v.session.results;
+    if (v.session.cards.length || !Array.isArray(rows) || (v.session.state === 'canceled' && rows.length) || rows.some((r,index) =>
+      !exact(r,['id','label','available','total','rank']) || typeof r.id !== 'string' || !r.id || typeof r.label !== 'string' || ![0,1].includes(r.available) || !integer(r.total) || !integer(r.rank,1) ||
+      r.rank !== (index > 0 && r.total === rows[index-1]!.total ? rows[index-1]!.rank : index+1) || (index > 0 && r.total > rows[index-1]!.total)) || new Set(rows.map(r => r.id)).size !== rows.length) throw new Error('Invalid voting results');
+  }
   return v;
 }
 const deliveries = new Set<(boardId: string, accountId: string, value: unknown) => void>();
@@ -47,6 +53,8 @@ export function installVoting(options: Options) {
       if (refunded) message = `A card was deleted. ${refunded} of your votes ${refunded === 1 ? 'was' : 'were'} returned.`;
       else if (changed.some(card => !card.available) && snapshot.invitation?.joined) message = 'A card was deleted. You had no votes on it.';
     }
+    if (prior?.session?.state === 'active' && snapshot.session?.state === 'ended') message = 'Voting ended. Results are available.';
+    if (prior?.session?.state === 'active' && snapshot.session?.state === 'canceled') message = 'Voting canceled.';
     emit({ snapshot, ...next, ...(message ? { message } : {}) });
   };
   const read = async () => {
@@ -65,7 +73,7 @@ export function installVoting(options: Options) {
       if (!current() || turn !== serial) return;
       pending = restored;
       let participants: Participant[] | undefined;
-      if (options.canWrite() && !snapshot.session) {
+      if (options.canWrite() && snapshot.session?.state !== 'active') {
         emit({ snapshot, participants: undefined, connected: false });
         const roster = await fetch(path + '/participants', { headers, cache: 'no-store', signal: signal() });
         if (!roster.ok) throw new Error('Roster unavailable');
@@ -108,15 +116,16 @@ export function installVoting(options: Options) {
     finally { emit({ busy: false, checking: false }); }
     if (current() && !pending) await read();
   };
-  const command = async (action: 'start' | 'join' | 'add' | 'remove', cardIds: string[] = [], participants: { accountId: string; allowance: number }[] = [], cardId?: string) => {
+  const command = async (action: 'start' | 'join' | 'add' | 'remove' | 'end' | 'cancel', cardIds: string[] = [], participants: { accountId: string; allowance: number }[] = [], cardId?: string) => {
     if (!current() || !options.canWrite() || !view.connected || view.busy || view.uncertain || !view.snapshot) return;
     const session = view.snapshot.session, own = view.snapshot.invitation;
-    if (action !== 'start' && (!session || session.state !== 'active' || !own || (action === 'join' ? own.joined : !own.joined))) return;
+    if ((action === 'end' || action === 'cancel') && session?.state !== 'active') return;
+    if (['join','add','remove'].includes(action) && (!session || session.state !== 'active' || !own || (action === 'join' ? own.joined : !own.joined))) return;
     const card = session?.cards.find(card => card.id === cardId);
     if ((action === 'add' || action === 'remove') && (!card?.available || options.canUseCard?.(card.id) === false || (action === 'add' ? own!.remaining <= 0 : !own!.counts.some(c => c.cardId === cardId)))) return;
     ++serial; emit({ busy: true, message: undefined, invalidCardIds: undefined, invalidParticipantIds: undefined });
     let refresh = false;
-    const input: VotingIntent = structuredClone({ action, boardId: options.boardId, docId: options.docId, epoch: options.epoch, tabId, operationId: crypto.randomUUID(), expectedRevision: view.snapshot.revision, ...(action === 'start' ? { cardIds, participants } : { sessionId: session!.id, privateRevision: own!.revision, ...(action === 'join' ? {} : { cardId, generation: card!.generation }) }) });
+    const input: VotingIntent = structuredClone({ action, boardId: options.boardId, docId: options.docId, epoch: options.epoch, tabId, operationId: crypto.randomUUID(), expectedRevision: view.snapshot.revision, ...(action === 'start' ? { cardIds, participants } : { sessionId: session!.id, ...(action === 'end' || action === 'cancel' ? {} : { privateRevision: own!.revision, ...(action === 'join' ? {} : { cardId, generation: card!.generation }) }) }) });
     let persisted = false;
     try {
       const value: PendingVote = { version: 1, scope, input, digest: await votingDigest(input) };
@@ -178,7 +187,7 @@ export function installVoting(options: Options) {
   window.addEventListener('offline',offline);
   window.addEventListener('online',online);
   void read();
-  return { get: () => view, subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; }, read, load: read, start: (cardIds: string[], participants: { accountId: string; allowance: number }[]) => command('start',cardIds,participants), join: () => command('join'), add: (cardId: string) => command('add',[],[],cardId), remove: (cardId: string) => command('remove',[],[],cardId),
+  return { get: () => view, subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; }, read, load: read, start: (cardIds: string[], participants: { accountId: string; allowance: number }[]) => command('start',cardIds,participants), join: () => command('join'), end: () => command('end'), cancel: () => command('cancel'), add: (cardId: string) => command('add',[],[],cardId), remove: (cardId: string) => command('remove',[],[],cardId),
     reviewRemoved(kind: 'card' | 'participant', id: string) { emit(kind === 'card' ? { invalidCardIds: view.invalidCardIds?.filter(value => value !== id) } : { invalidParticipantIds: view.invalidParticipantIds?.filter(value => value !== id) }); },
     check,
     dispose() { invalidate(); deliveries.delete(receive); disposed = true; ++serial; lifetime.abort(); listeners.clear(); window.removeEventListener('offline',offline); window.removeEventListener('online',online); } };

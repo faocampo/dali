@@ -265,7 +265,7 @@ test('@09-06 private live state converges across tabs and observer DOM stays ide
   } finally { await h.close(); }
 });
 
- test('@09-07 confirmed end retains results through refresh and deliberate fresh cancellation', async ({ browser, baseURL }) => {
+test('@09-07 confirmed end retains results through refresh and deliberate fresh cancellation', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
   try {
     const page = h.pages.owner;
@@ -323,7 +323,21 @@ test('@09-06 private live state converges across tabs and observer DOM stays ide
     await page.getByRole('button',{ name: 'Back to results' }).click();
     await expect(page.getByRole('heading',{ name: 'Voting results', exact: true })).toBeVisible();
     await page.getByRole('button',{ name: 'Close voting controls' }).click();
-    await page.locator('affine-edgeless-root').evaluate((element,id) => (element as HTMLElement & { gfx: GfxController }).gfx.selection.set({ elements: [id], editing: false }),h.shapeIds[0]!);
+    await page.mouse.click(point.x,point.y);
+    await expect(page.locator('.comment-entry')).toBeVisible();
+    const position = () => page.locator('affine-edgeless-root').evaluate((element,id) => {
+      const model = (element as HTMLElement & { gfx: GfxController }).gfx.getElementById(id)!;
+      return 'xywh' in model ? model.xywh : '';
+    },h.shapeIds[0]!);
+    const beforeMove = await position();
+    await page.locator('editor-host').focus(); await page.keyboard.press('ArrowRight');
+    await expect.poll(position).not.toBe(beforeMove);
+    await expect(page.getByRole('button',{ name: 'Saved, Open save details', exact: true })).toBeVisible();
+    await page.locator('.comment-entry').click();
+    await page.getByRole('textbox',{ name: 'Write a comment', exact: true }).fill('Synthetic discussion after voting');
+    await page.getByRole('button',{ name: 'Send comment', exact: true }).click();
+    await expect(page.getByTestId('comment-message')).toHaveText('Synthetic discussion after voting');
+    await page.getByRole('button',{ name: 'Close comments', exact: true }).click();
     await page.getByRole('button',{ name: 'Voting', exact: true }).click();
     await page.getByRole('button',{ name: 'New voting session' }).click();
     await page.getByRole('checkbox',{ name: 'Invite Synthetic Owner', exact: true }).check();

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { getActiveAccessScope, subscribeAccessScope } from '../canvas/runtime';
 import { selectedVotingCards, currentVotingCards, locateVotingCard, locallyAvailableVotingCards, type VotingCard } from '../canvas/voting/anchors';
@@ -9,12 +10,31 @@ import './timer.css';
 import { installVoting, initialVotingView, type VotingView, type Participant } from '../canvas/account/voting';
 export { installVoting } from '../canvas/account/voting';
 
+function VotingConfirmation({ action, busy, dismiss, confirm }: { action: 'end' | 'cancel'; busy: boolean; dismiss(): void; confirm(): void }) {
+  const dialog = useRef<HTMLDialogElement>(null), keep = useRef<HTMLButtonElement>(null);
+  useEffect(() => { const element = dialog.current!, previous = document.activeElement; element.showModal(); keep.current?.focus(); return () => { element.close(); if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); }; }, []);
+  const title = action === 'end' ? 'End voting and reveal results?' : 'Cancel this voting session?';
+  return createPortal(<dialog ref={dialog} className="board-action-dialog" aria-label={title} aria-busy={busy}
+    onKeyDown={event => event.stopPropagation()} onKeyUp={event => event.stopPropagation()}
+    onCancel={event => { event.preventDefault(); dismiss(); }} onPointerDown={event => {
+      event.stopPropagation(); const b = event.currentTarget.getBoundingClientRect();
+      if (event.target === event.currentTarget && (event.clientX < b.left || event.clientX > b.right || event.clientY < b.top || event.clientY > b.bottom)) dismiss();
+    }}>
+    <h2>{title}</h2><p>{action === 'end' ? 'Voting will close. Everyone with board access will see the final totals. Individual votes will be removed.' : 'All votes in this session will be discarded. No results will be shown.'}</p>
+    {busy && <p role="status">{action === 'end' ? 'Ending voting…' : 'Canceling voting…'}</p>}
+    <button ref={keep} onClick={dismiss}>Keep voting</button>
+    <button className={action === 'cancel' ? 'access-destructive' : 'djai-primary'} disabled={busy} onClick={confirm}>{action === 'end' ? 'End and show results' : 'Cancel voting'}</button>
+  </dialog>, document.fullscreenElement ?? document.body);
+}
+
 export function VotingControls({ board }: { board: BoardDescriptor }) {
   const scope = useSyncExternalStore(subscribeAccessScope,getActiveAccessScope);
   const controller = useRef<ReturnType<typeof installVoting>>();
   const [view,setView] = useState<VotingView>(initialVotingView);
   const [open,setOpen] = useState(false), [cards,setCards] = useState<(VotingCard & { unavailable?: boolean })[]>([]);
   const initialized = useRef(false);
+  const [draft,setDraft] = useState(false);
+  const [confirmation,setConfirmation] = useState<{ action: 'end' | 'cancel'; sessionId: string }>();
   const [excluded,setExcluded] = useState(0), [selectedCount,setSelectedCount] = useState(0);
   const [locateMessage,setLocateMessage] = useState('');
   const [localCards,setLocalCards] = useState<ReadonlySet<string>>(new Set());
@@ -22,7 +42,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
   const [filter,setFilter] = useState(''), [knownPeople,setKnownPeople] = useState<Participant[]>([]);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    initialized.current = false; setExcluded(0); setLocateMessage(''); setFilter(''); setKnownPeople([]);
+    setDraft(false); setConfirmation(undefined); initialized.current = false; setExcluded(0); setLocateMessage(''); setFilter(''); setKnownPeople([]);
     setOpen(false); setInvites({}); setCards([]); setView(initialVotingView);
     if (!scope || scope.phase !== 'active' || scope.boardId !== board.summary.id) return;
     const matches = () => { const active = getActiveAccessScope(); return active?.phase === 'active' && active.generation === scope.generation && active.accountId === scope.accountId && active.boardId === scope.boardId; };
@@ -37,9 +57,13 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
   }, [view.participants,invites]);
   useEffect(() => {
     if (!open) return;
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } };
+    const escape = (event: KeyboardEvent) => { if (event.target instanceof Element && event.target.closest('dialog')) return; if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } };
     document.addEventListener('keydown',escape,true); return () => document.removeEventListener('keydown',escape,true);
   }, [open]);
+  useEffect(() => {
+    if (view.snapshot?.session?.state === 'active') setDraft(false);
+    if (confirmation && (!scope?.canWrite || view.snapshot?.session?.id !== confirmation.sessionId || view.snapshot.session.state !== 'active')) setConfirmation(undefined);
+  }, [view.snapshot?.session?.id,view.snapshot?.session?.state,scope?.canWrite,confirmation]);
   const canvas = () => document.querySelector<HTMLElement & { gfx: GfxController }>('affine-edgeless-root')?.gfx;
   useEffect(() => {
     if (!open) return;
@@ -75,14 +99,30 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
     <button ref={trigger} className="shared-timer__trigger" aria-label="Voting" title="Voting" aria-expanded={open} onClick={show}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m8 7 3 3 5-5M7 13H4v7h16v-7h-3M8 2h10v12H8z" /></svg>
     </button>
+    {!open && view.message && view.snapshot?.session?.state !== 'active' && <span role="status" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>{view.message}</span>}
     {open && <section aria-label="Voting controls" className="shared-timer__popover" style={{ width: 'min(360px, calc(100vw - 32px))', left: Math.max(16,Math.min((bounds?.right ?? 376)-360,window.innerWidth-376)), top: (bounds?.bottom ?? 56)+8, maxHeight: 'calc(100dvh - 96px)' }}>
       <div className="shared-timer__heading"><strong>Voting</strong><button aria-label="Close voting controls" onClick={() => { setOpen(false); trigger.current?.focus(); }}>×</button></div>
       {view.message && <p role="status">{view.message}</p>}
       {view.uncertain && <button disabled={view.busy} onClick={() => void controller.current?.check()}>Check status</button>}
       {view.checking && <p role="status">Checking vote…</p>}
       {!view.connected && !view.busy && !view.uncertain && <button onClick={() => void controller.current?.read()}>Retry loading</button>}
-      {!view.snapshot ? <p>Loading voting…</p> : view.snapshot.session ? <>
-        {view.snapshot.session.state !== 'active' ? <><h3>{view.snapshot.session.state === 'canceled' ? 'Voting canceled' : 'Voting ended'}</h3><p>Voting is closed for this session.</p></> : view.snapshot.invitation && scope.canWrite ? view.snapshot.invitation.joined ? <>
+      {!view.snapshot ? <p>Loading voting…</p> : view.snapshot.session && !draft ? <>
+        {view.snapshot.session.state !== 'active' ? <>
+          <h3>{view.snapshot.session.state === 'canceled' ? 'Voting canceled' : 'Voting results'}</h3>
+          {view.snapshot.session.state === 'ended' && <>
+            {view.snapshot.session.results?.length === 0 ? <p>No cards remain in these results.{scope.canWrite ? ' Start a new voting session to choose cards.' : ''}</p> : <>
+              {view.snapshot.session.results?.every(row => row.total === 0) && <p>No votes were cast.</p>}
+              <ol>{view.snapshot.session.results?.map(row => <li key={row.id} aria-label={`Rank ${row.rank}, ${row.label}, ${row.total} ${row.total === 1 ? 'vote' : 'votes'}`} style={{ overflowWrap: 'anywhere' }}>
+                <p>Rank {row.rank} · {row.total} {row.total === 1 ? 'vote' : 'votes'}</p><details><summary>{row.label}</summary><p>{row.label}</p></details>
+                {row.available ? <button disabled={!localCards.has(row.id)} aria-label={`Locate card: ${row.label}`} onClick={() => { const gfx = canvas(); setLocateMessage(gfx && locateVotingCard(gfx,row.id) ? '' : 'This card cannot be located yet. Check again after the canvas updates.'); }}>Locate card</button> : <p>This card was deleted. Its final vote total is retained.</p>}
+              </li>)}</ol>
+            </>}
+          </>}
+          {scope.canWrite && <button disabled={view.busy || view.uncertain || !view.connected} onClick={() => {
+            const gfx = canvas(), selected = gfx ? selectedVotingCards(gfx) : { cards: [], excluded: 0 };
+            setCards(selected.cards); setExcluded(selected.excluded); setInvites({}); setFilter(''); setKnownPeople(view.participants ?? []); setLocateMessage(''); setDraft(true); void controller.current?.read();
+          }}>New voting session</button>}
+        </> : view.snapshot.invitation && scope.canWrite ? view.snapshot.invitation.joined ? <>
           <p aria-live="polite">{view.snapshot.invitation.remaining} of {view.snapshot.invitation.allowance} votes remaining</p>
           <p>Only you can see your votes until voting ends.</p>
           <p>{view.snapshot.invitation.remaining ? 'You can leave votes unused.' : 'All your votes are placed. Remove a vote to move it to another card.'}</p>
@@ -90,7 +130,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
           <button disabled={!view.connected || view.busy || view.uncertain} onClick={() => void controller.current?.join()}>Join voting</button>
         </> : <><h3>You are observing this vote</h3><p>{scope.canWrite ? 'Invitations are fixed for this session. You can see the results when voting ends.' : 'You can view the selected cards and final results. Voting requires an invited Owner or Editor.'}</p></>}
         {view.busy && !view.checking && <p role="status">Saving vote…</p>}
-        {view.snapshot.session.cards.every(card => !card.available) && <p>All eligible cards were deleted. An Owner or Editor can end or cancel voting.</p>}
+        {view.snapshot.session.state === 'active' && view.snapshot.session.cards.every(card => !card.available) && <p>All eligible cards were deleted. An Owner or Editor can end or cancel voting.</p>}
         <ul>{view.snapshot.session.cards.map(card => {
           const own = view.snapshot!.invitation, count = own?.counts.find(c => c.cardId === card.id)?.count ?? 0;
           const checking = card.available === 1 && !localCards.has(card.id);
@@ -106,8 +146,13 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
             </>}
           </li>;
         })}</ul>
+        {view.snapshot.session.state === 'active' && scope.canWrite && <details><summary>Manage voting</summary>
+          <button disabled={!view.connected || view.busy || view.uncertain} onClick={() => setConfirmation({ action: 'end', sessionId: view.snapshot!.session!.id })}>End voting</button>
+          <button disabled={!view.connected || view.busy || view.uncertain} onClick={() => setConfirmation({ action: 'cancel', sessionId: view.snapshot!.session!.id })}>Cancel voting</button>
+        </details>}
         {locateMessage && <p role="status">{locateMessage}</p>}
       </> : !scope.canWrite ? <p>An Owner or Editor can start a voting session.</p> : <>
+        {draft && <button onClick={() => setDraft(false)}>{view.snapshot.session?.state === 'ended' ? 'Back to results' : 'Back to canceled session'}</button>}
         <h3>Cards</h3>
         {cards.length ? <><p>{cards.length} {cards.length === 1 ? 'card' : 'cards'} selected</p><ul>{cards.map(card => <li key={card.id} style={{ overflowWrap: 'anywhere' }}>
           <span>{card.kind}</span><details><summary style={{ overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} aria-label={card.label}>{card.label}</summary><p>{card.label}</p></details>
@@ -137,5 +182,14 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
         <button className="djai-primary" disabled={!valid || !view.connected || view.busy || view.uncertain} onClick={() => void controller.current?.start(cards.map(card => card.id),participants)}>{view.busy ? 'Starting voting…' : 'Start voting'}</button>
       </>}
     </section>}
+    {confirmation && scope.canWrite && <VotingConfirmation action={confirmation.action} busy={view.busy || view.uncertain || !view.connected} dismiss={() => setConfirmation(undefined)} confirm={() => {
+      const installed = controller.current, intended = confirmation;
+      if (!installed || installed.get().busy || installed.get().uncertain || !installed.get().connected) return;
+      void installed[intended.action]().then(() => {
+        if (controller.current !== installed) return;
+        setConfirmation(undefined);
+        if (intended.action === 'end' && installed.get().snapshot?.session?.id === intended.sessionId && installed.get().snapshot?.session?.state === 'ended') { setDraft(false); setOpen(true); }
+      });
+    }} />}
   </div>;
 }

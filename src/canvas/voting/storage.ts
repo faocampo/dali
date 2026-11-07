@@ -1,5 +1,5 @@
 export type VotingScope = { accountId: string; boardId: string; docId: string; epoch: string };
-export type VotingIntent = { action: 'start' | 'join' | 'add' | 'remove'; boardId: string; docId: string; epoch: string; tabId: string; operationId: string; expectedRevision: number; sessionId?: string; privateRevision?: number; cardId?: string; generation?: number; cardIds?: string[]; participants?: { accountId: string; allowance: number }[] };
+export type VotingIntent = { action: 'start' | 'join' | 'add' | 'remove' | 'end' | 'cancel'; boardId: string; docId: string; epoch: string; tabId: string; operationId: string; expectedRevision: number; sessionId?: string; privateRevision?: number; cardId?: string; generation?: number; cardIds?: string[]; participants?: { accountId: string; allowance: number }[] };
 export type PendingVote = { version: 1; scope: VotingScope; input: VotingIntent; digest: string };
 export const VOTING_STORAGE_ERROR = 'Your action could not be saved on this device. Try again before voting.';
 const scopeKey = (scope: VotingScope) => JSON.stringify([scope.accountId,scope.boardId,scope.docId,scope.epoch]);
