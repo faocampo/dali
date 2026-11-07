@@ -35,7 +35,8 @@
   .djai-header.djai-header--responsive .header-share { margin-top: 8px; width: 100%; }
   .djai-header.djai-header--responsive .header-board-actions[data-open=false] :is(.shared-timer__trigger, .voting-tool__trigger, .presentation-start, .header-share, .participants-avatars) { visibility: hidden; pointer-events: none; }
   .djai-header.djai-header--responsive .header-board-actions .board-participants { margin-top: 8px; }
-  .djai-header.djai-header--responsive .header-board-actions[data-open=false] { height: 0; }
+  .djai-header.djai-header--responsive .header-board-actions[data-open=false] { height: 0; pointer-events: none; }
+  .djai-header.djai-header--responsive .header-board-actions[data-open=false] :is(.shared-timer__popover, .shared-timer__started, .voting-panel, .participants-panel) { pointer-events: auto; }
   .djai-header.djai-header--responsive .header-board-actions[data-open=false] .board-tools { border-color: transparent; background: transparent; }
   .djai-header.djai-header--responsive .header-actions-trigger:focus-visible { outline: 2px solid var(--dali-accent); outline-offset: 2px; }
   .djai-header.djai-header--responsive:has(.shared-timer__countdown) .djai-header-actions { padding-left: 80px; }

@@ -16,6 +16,7 @@ test('header keeps one row across resize and board actions stay reachable', asyn
       await expect(page.getByRole('button', { name: /Open save details/ })).toBeVisible();
       if (width === 889 || width === 320) await page.screenshot({ path: testInfo.outputPath(`header-${width}.png`) });
       if (width < 1100) {
+        expect(await page.evaluate(() => document.elementFromPoint(innerWidth - 24, 80)?.closest('.header-board-actions') === null), 'closed overflow leaves the canvas and invitations clickable').toBe(true);
         const more = page.getByRole('button', { name: 'More board actions', exact: true });
         await more.click();
         await expect(page.getByRole('button', { name: 'Timer', exact: true })).toBeVisible();
