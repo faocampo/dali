@@ -104,3 +104,73 @@ test('@09-09 long labels, singular allowance, private ballot and nested confirma
     await page.screenshot({ path: info.outputPath('voting-results-narrow.png') });
   } finally { await h.close(); }
 });
+
+test('@09-09 local tools yield their visible slot and preserve voting timer and comment drafts', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+  try {
+    const page = h.pages.owner;
+    await selectCards(h, ['Synthetic tool coexistence']);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole('button', { name: 'Timer', exact: true }).click();
+    await page.getByRole('spinbutton', { name: 'Minutes', exact: true }).fill('12');
+    await page.getByRole('button', { name: 'Voting', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Timer controls' })).toHaveCount(0);
+    await page.getByRole('checkbox', { name: 'Invite Synthetic Owner' }).check();
+    await page.getByRole('spinbutton', { name: 'Votes for Synthetic Owner' }).fill('7');
+    await page.getByRole('button', { name: 'Timer', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Voting controls' })).toHaveCount(0);
+    await expect(page.getByRole('spinbutton', { name: 'Minutes', exact: true })).toHaveValue('12');
+    await page.keyboard.press('Escape');
+    const comment = page.locator('editor-toolbar').getByRole('button', { name: 'Add comment', exact: true });
+    await comment.click();
+    const composer = page.getByRole('textbox', { name: 'Write a comment', exact: true });
+    await composer.fill('Synthetic preserved discussion draft');
+    await page.getByRole('button', { name: 'Voting', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Comments', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('spinbutton', { name: 'Votes for Synthetic Owner' })).toHaveValue('7');
+    await comment.click();
+    await expect(page.getByRole('region', { name: 'Voting controls' })).toHaveCount(0);
+    await expect(composer).toHaveValue('Synthetic preserved discussion draft');
+  } finally { await h.close(); }
+});
+
+for (const width of [1440, 320]) test(`@09-09 actual fullscreen preserves one voting controller and draft at ${width}px`, async ({ browser, baseURL }, info) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+  try {
+    const page = h.pages.owner;
+    await selectCards(h, ['Synthetic fullscreen card']);
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const trigger = page.getByRole('button', { name: 'Voting', exact: true });
+    await trigger.click();
+    await page.getByRole('checkbox', { name: 'Invite Synthetic Owner' }).check();
+    await page.getByRole('spinbutton', { name: 'Votes for Synthetic Owner' }).fill('7');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Start presenting', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Stop presenting', exact: true })).toBeVisible();
+    await expect(trigger).toHaveCount(1); await expect(trigger).toBeVisible();
+    expect(await trigger.evaluate(el => document.fullscreenElement?.contains(el))).toBe(true);
+    const timer = page.getByRole('button', { name: 'Timer', exact: true });
+    const controls = await Promise.all([trigger, timer, page.getByRole('button', { name: 'Stop presenting', exact: true })].map(el => el.boundingBox()));
+    for (let a = 0; a < controls.length; a++) for (let b = a + 1; b < controls.length; b++) {
+      const x = controls[a]!, y = controls[b]!;
+      expect(x.x + x.width <= y.x || y.x + y.width <= x.x || x.y + x.height <= y.y || y.y + y.height <= x.y).toBe(true);
+    }
+    await trigger.click();
+    const panel = page.getByRole(width < 600 ? 'dialog' : 'region', { name: 'Voting controls', exact: true });
+    expect(await panel.evaluate(el => document.fullscreenElement?.contains(el))).toBe(true);
+    await expect(panel.getByRole('spinbutton', { name: 'Votes for Synthetic Owner' })).toHaveValue('7');
+    expect(await panel.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+    await panel.getByRole('button', { name: 'Start voting', exact: true }).click();
+    await panel.getByRole('button', { name: 'Join voting', exact: true }).click();
+    await expect(panel.getByText('7 of 7 votes remaining', { exact: true })).toBeVisible();
+    const sessions = h.service.database.prepare('SELECT id FROM voting_sessions').all();
+    await page.screenshot({ path: info.outputPath(`voting-fullscreen-${width}.png`) });
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Stop presenting', exact: true }).click();
+    await expect(trigger).toHaveCount(1); await trigger.click();
+    await expect(page.getByText('7 of 7 votes remaining', { exact: true })).toBeVisible();
+    expect(h.service.database.prepare('SELECT id FROM voting_sessions').all()).toEqual(sessions);
+    expect(h.service.database.prepare('SELECT COUNT(*) AS count FROM voting_participants').get()).toEqual({ count: 1 });
+  } finally { await h.close(); }
+});
