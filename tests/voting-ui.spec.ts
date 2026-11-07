@@ -42,6 +42,16 @@ for (const width of [1440, 707, 390, 320]) {
       await panel.getByRole('checkbox', { name: 'Invite Synthetic Owner' }).check();
       const input = panel.getByRole('spinbutton', { name: 'Votes for Synthetic Owner' });
       expect((await input.boundingBox())!.height).toBe(44);
+      const contrast = await input.evaluate(el => {
+        const luminance = (color: string) => {
+          const rgb = color.match(/[\d.]+/g)!.slice(0, 3).map(Number).map(n => { const c = n / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
+          return .2126 * rgb[0]! + .7152 * rgb[1]! + .0722 * rgb[2]!;
+        };
+        const style = getComputedStyle(el), bg = luminance(style.backgroundColor);
+        const ratio = (color: string) => { const fg = luminance(color); return (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05); };
+        return { text: ratio(style.color), boundary: ratio(style.borderTopColor) };
+      });
+      expect(contrast.text).toBeGreaterThanOrEqual(4.5); expect(contrast.boundary).toBeGreaterThanOrEqual(3);
       await input.fill('100');
       await panel.getByRole('button', { name: 'Review allowances' }).click();
       await expect(input).toBeFocused(); await expect(input).toHaveValue('100');
@@ -67,8 +77,11 @@ test('@09-09 long labels, singular allowance, private ballot and nested confirma
     const panel = page.getByRole('dialog', { name: 'Voting controls', exact: true });
     await expect(panel.getByText('1 card selected', { exact: true })).toBeVisible();
     const disclosure = panel.locator('summary').filter({ hasText: label });
-    await disclosure.focus(); await page.keyboard.press('Enter');
+    const reservations: string[] = [];
+    page.on('request', request => { if (request.url().endsWith('/live/reserve')) reservations.push(request.url()); });
+    await disclosure.focus(); await expect(disclosure).toBeFocused(); await page.keyboard.press('Enter');
     await expect(panel.getByText(label, { exact: true }).last()).toBeVisible();
+    expect(reservations).toEqual([]);
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await panel.getByRole('checkbox', { name: 'Invite Synthetic Owner' }).check();
     await panel.getByRole('spinbutton', { name: 'Votes for Synthetic Owner' }).fill('1');

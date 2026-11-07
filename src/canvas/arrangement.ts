@@ -69,7 +69,7 @@ export function installArrangementShortcuts(host: EditorHost, onError: (error: u
   const onKey = (event: KeyboardEvent) => {
     if (event.defaultPrevented || !host.isConnected || event.isComposing) return;
     const editing = event.composedPath().some(target => target instanceof HTMLElement &&
-      (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"]')));
+      (target.isContentEditable || target.matches('input, textarea, select, dialog, .voting-tool, [role="textbox"]')));
     if (editing) return;
     const gfx = host.std.get(GfxControllerIdentifier);
     if (gfx.selection.editing) return;

@@ -1,26 +1,84 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { getActiveAccessScope, subscribeAccessScope } from '../canvas/runtime';
 import { selectedVotingCards, currentVotingCards, locateVotingCard, locallyAvailableVotingCards, type VotingCard } from '../canvas/voting/anchors';
 import { getSaveStatus, subscribeSaveStatus } from '../canvas/save-status';
 import type { BoardDescriptor } from '../boards/BoardLibrary';
-import './timer.css';
+import { MenuIcon } from './MenuIcon';
+import './voting.css';
 
 import { installVoting, initialVotingView, type VotingView, type Participant } from '../canvas/account/voting';
 export { installVoting } from '../canvas/account/voting';
+
+function containTab(event: ReactKeyboardEvent<HTMLElement>) {
+  if (event.key !== 'Tab') return;
+  const items = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), summary, [tabindex="0"]')].filter(item => item.getClientRects().length > 0);
+  const index = items.indexOf(document.activeElement as HTMLElement);
+  event.preventDefault();
+  items[(index + (event.shiftKey ? -1 : 1) + items.length) % items.length]?.focus();
+}
+
+function CardLabel({ label }: { label: string }) {
+  return <details className="voting-label"><summary role="button" tabIndex={0} onKeyDown={event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault(); event.stopPropagation();
+    const details = event.currentTarget.parentElement as HTMLDetailsElement;
+    details.open = !details.open;
+  }}><span>{label}</span></summary><p>{label}</p></details>;
+}
+
+function VotingPanel({ anchor, close, children, confirmation }: { anchor: RefObject<HTMLButtonElement>; close(): void; children: ReactNode; confirmation: boolean }) {
+  const panel = useRef<HTMLDialogElement>(null), heading = useRef<HTMLHeadingElement>(null);
+  const [viewport, setViewport] = useState(() => ({ width: window.visualViewport?.width ?? innerWidth, height: window.visualViewport?.height ?? innerHeight, left: window.visualViewport?.offsetLeft ?? 0, top: window.visualViewport?.offsetTop ?? 0 }));
+  const narrow = viewport.width < 600;
+  useEffect(() => {
+    const update = () => setViewport({ width: window.visualViewport?.width ?? innerWidth, height: window.visualViewport?.height ?? innerHeight, left: window.visualViewport?.offsetLeft ?? 0, top: window.visualViewport?.offsetTop ?? 0 });
+    window.addEventListener('resize', update); window.visualViewport?.addEventListener('resize', update); window.visualViewport?.addEventListener('scroll', update);
+    return () => { window.removeEventListener('resize', update); window.visualViewport?.removeEventListener('resize', update); window.visualViewport?.removeEventListener('scroll', update); };
+  }, []);
+  useLayoutEffect(() => {
+    const element = panel.current!, previous = document.activeElement;
+    if (narrow) element.showModal(); else element.show();
+    (previous instanceof HTMLElement && element.contains(previous) ? previous : heading.current)?.focus({ preventScroll: true });
+    return () => element.close();
+  }, [narrow]);
+  useEffect(() => {
+    const element = panel.current!;
+    let lastFocused: HTMLElement | undefined;
+    const remember = (event: FocusEvent) => { if (event.target instanceof HTMLElement) lastFocused = event.target; };
+    const observer = new MutationObserver(() => {
+      if (lastFocused && !lastFocused.isConnected && !confirmation && document.activeElement === document.body) {
+        heading.current?.focus({ preventScroll: true }); lastFocused = undefined;
+      }
+    });
+    element.addEventListener('focusin', remember); observer.observe(element, { childList: true, subtree: true });
+    return () => { element.removeEventListener('focusin', remember); observer.disconnect(); };
+  }, [confirmation]);
+  const bounds = anchor.current?.getBoundingClientRect(), width = narrow ? viewport.width - 32 : 360;
+  const left = narrow ? viewport.left + 16 : Math.max(viewport.left + 16, Math.min((bounds?.right ?? 376) - width, viewport.left + viewport.width - width - 16));
+  const top = narrow ? viewport.top + 16 : Math.max(viewport.top + 16, Math.min((bounds?.bottom ?? 56) + 8, viewport.top + viewport.height - 160));
+  return <dialog ref={panel} role={narrow ? 'dialog' : 'region'} aria-modal={narrow || undefined} aria-label="Voting controls" className="voting-panel"
+    style={{ left, top, width, maxHeight: viewport.height - (top - viewport.top) - 16, ...(narrow ? { height: viewport.height - 32 } : {}) }}
+    onCancel={event => { event.preventDefault(); if (!confirmation) close(); }}
+    onKeyDown={event => { event.stopPropagation(); if (narrow) containTab(event); if (event.key === 'Escape' && !confirmation && !event.nativeEvent.isComposing) { event.preventDefault(); close(); } }}
+    onKeyUp={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}>
+    <header className="voting-panel__heading"><h2 ref={heading} tabIndex={-1}>Voting</h2><button aria-label="Close voting controls" onClick={close}><MenuIcon name="close" /></button></header>
+    <div className="voting-panel__body">{children}</div>
+  </dialog>;
+}
 
 function VotingConfirmation({ action, busy, dismiss, confirm }: { action: 'end' | 'cancel'; busy: boolean; dismiss(): void; confirm(): void }) {
   const dialog = useRef<HTMLDialogElement>(null), keep = useRef<HTMLButtonElement>(null);
   useEffect(() => { const element = dialog.current!, previous = document.activeElement; element.showModal(); keep.current?.focus(); return () => { element.close(); if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); }; }, []);
   const title = action === 'end' ? 'End voting and reveal results?' : 'Cancel this voting session?';
-  return createPortal(<dialog ref={dialog} className="board-action-dialog" aria-label={title} aria-busy={busy}
-    onKeyDown={event => event.stopPropagation()} onKeyUp={event => event.stopPropagation()}
+  return createPortal(<dialog ref={dialog} className="board-action-dialog voting-confirmation" aria-label={title} aria-busy={busy}
+    onKeyDown={event => { event.stopPropagation(); containTab(event); }} onKeyUp={event => event.stopPropagation()}
     onCancel={event => { event.preventDefault(); dismiss(); }} onPointerDown={event => {
       event.stopPropagation(); const b = event.currentTarget.getBoundingClientRect();
       if (event.target === event.currentTarget && (event.clientX < b.left || event.clientX > b.right || event.clientY < b.top || event.clientY > b.bottom)) dismiss();
     }}>
-    <h2>{title}</h2><p>{action === 'end' ? 'Voting will close. Everyone with board access will see the final totals. Individual votes will be removed.' : 'All votes in this session will be discarded. No results will be shown.'}</p>
+    <h2>{title}</h2><p>{action === 'end' ? 'Voting will close for everyone. Aggregate totals will be visible to everyone with board access. Votes cannot be changed afterward.' : 'All ballots in this session will be discarded. Results will not be revealed.'}</p>
     {busy && <p role="status">{action === 'end' ? 'Ending voting…' : 'Canceling voting…'}</p>}
     <button ref={keep} onClick={dismiss}>Keep voting</button>
     <button className={action === 'cancel' ? 'access-destructive' : 'djai-primary'} disabled={busy} onClick={confirm}>{action === 'end' ? 'End and show results' : 'Cancel voting'}</button>
@@ -94,14 +152,14 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
   const unavailablePerson = (person: Participant) => !person.name.trim() || !view.participants?.some(current => current.accountId === person.accountId && current.name.trim());
   const valid = cards.length > 0 && !cards.some(card => card.unavailable || view.invalidCardIds?.includes(card.id)) && participants.length > 0 && participants.every(p => !invalidAllowance(p.accountId) && !view.invalidParticipantIds?.includes(p.accountId) && view.participants?.some(person => person.accountId === p.accountId && person.name.trim()));
   const visiblePeople = knownPeople.filter(person => (person.name || 'Participant unavailable').toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
-  const bounds = trigger.current?.getBoundingClientRect();
-  return <div className="shared-timer" onPointerDown={event => event.stopPropagation()}>
-    <button ref={trigger} className="shared-timer__trigger" aria-label="Voting" title="Voting" aria-expanded={open} onClick={show}>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m8 7 3 3 5-5M7 13H4v7h16v-7h-3M8 2h10v12H8z" /></svg>
+  const close = () => { setOpen(false); (trigger.current?.isConnected ? trigger.current : document.querySelector<HTMLElement>('editor-host'))?.focus({ preventScroll: true }); };
+  const tooltip = !view.snapshot ? 'Loading voting…' : view.snapshot.session?.state === 'ended' ? 'Voting results' : view.snapshot.invitation && !view.snapshot.invitation.joined ? 'Voting invitation' : 'Voting';
+  return <div className="voting-tool" onPointerDown={event => event.stopPropagation()}>
+    <button ref={trigger} className="voting-tool__trigger" aria-label="Voting" title={tooltip} aria-expanded={open} onClick={show}>
+      <MenuIcon name="ballot" /><span className="voting-tool__tooltip" role="tooltip">{tooltip}</span>
     </button>
     {!open && view.message && view.snapshot?.session?.state !== 'active' && <span role="status" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>{view.message}</span>}
-    {open && <section aria-label="Voting controls" className="shared-timer__popover" style={{ width: 'min(360px, calc(100vw - 32px))', left: Math.max(16,Math.min((bounds?.right ?? 376)-360,window.innerWidth-376)), top: (bounds?.bottom ?? 56)+8, maxHeight: 'calc(100dvh - 96px)' }}>
-      <div className="shared-timer__heading"><strong>Voting</strong><button aria-label="Close voting controls" onClick={() => { setOpen(false); trigger.current?.focus(); }}>×</button></div>
+    {open && <VotingPanel anchor={trigger} close={close} confirmation={!!confirmation}>
       {view.message && <p role="status">{view.message}</p>}
       {view.uncertain && <button disabled={view.busy} onClick={() => void controller.current?.check()}>Check status</button>}
       {view.checking && <p role="status">Checking vote…</p>}
@@ -113,7 +171,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
             {view.snapshot.session.results?.length === 0 ? <p>No cards remain in these results.{scope.canWrite ? ' Start a new voting session to choose cards.' : ''}</p> : <>
               {view.snapshot.session.results?.every(row => row.total === 0) && <p>No votes were cast.</p>}
               <ol>{view.snapshot.session.results?.map(row => <li key={row.id} aria-label={`Rank ${row.rank}, ${row.label}, ${row.total} ${row.total === 1 ? 'vote' : 'votes'}`} style={{ overflowWrap: 'anywhere' }}>
-                <p>Rank {row.rank} · {row.total} {row.total === 1 ? 'vote' : 'votes'}</p><details><summary>{row.label}</summary><p>{row.label}</p></details>
+                <p>Rank {row.rank} · {row.total} {row.total === 1 ? 'vote' : 'votes'}</p><CardLabel label={row.label} />
                 {row.available ? <button disabled={!localCards.has(row.id)} aria-label={`Locate card: ${row.label}`} onClick={() => { const gfx = canvas(); setLocateMessage(gfx && locateVotingCard(gfx,row.id) ? '' : 'This card cannot be located yet. Check again after the canvas updates.'); }}>Locate card</button> : <p>This card was deleted. Its final vote total is retained.</p>}
               </li>)}</ol>
             </>}
@@ -123,10 +181,10 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
             setCards(selected.cards); setExcluded(selected.excluded); setInvites({}); setFilter(''); setKnownPeople(view.participants ?? []); setLocateMessage(''); setDraft(true); void controller.current?.read();
           }}>New voting session</button>}
         </> : view.snapshot.invitation && scope.canWrite ? view.snapshot.invitation.joined ? <>
-          <p aria-live="polite">{view.snapshot.invitation.remaining} of {view.snapshot.invitation.allowance} votes remaining</p>
+          <p aria-live="polite">{view.snapshot.invitation.remaining} of {view.snapshot.invitation.allowance} {view.snapshot.invitation.allowance === 1 ? 'vote' : 'votes'} remaining</p>
           <p>Only you can see your votes until voting ends.</p>
           <p>{view.snapshot.invitation.remaining ? 'You can leave votes unused.' : 'All your votes are placed. Remove a vote to move it to another card.'}</p>
-        </> : <><h3>Voting is open</h3><p>Join to use your {view.snapshot.invitation.allowance} votes. You can change your votes until voting ends.</p>
+        </> : <><h3>Voting is open</h3><p>Join to use your {view.snapshot.invitation.allowance} {view.snapshot.invitation.allowance === 1 ? 'vote' : 'votes'}. You can change your votes until voting ends.</p>
           <button disabled={!view.connected || view.busy || view.uncertain} onClick={() => void controller.current?.join()}>Join voting</button>
         </> : <><h3>You are observing this vote</h3><p>{scope.canWrite ? 'Invitations are fixed for this session. You can see the results when voting ends.' : 'You can view the selected cards and final results. Voting requires an invited Owner or Editor.'}</p></>}
         {view.busy && !view.checking && <p role="status">Saving vote…</p>}
@@ -135,7 +193,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
           const own = view.snapshot!.invitation, count = own?.counts.find(c => c.cardId === card.id)?.count ?? 0;
           const checking = card.available === 1 && !localCards.has(card.id);
           return <li key={card.id} style={{ overflowWrap: 'anywhere' }}>
-            <details><summary>{card.label}</summary><p>{card.label}</p></details>
+            <CardLabel label={card.label} />
             {checking && <p role="status">Checking card availability…</p>}
             {!card.available && <p>Deleted card</p>}
             {card.available === 1 && card.generation > 1 && <p>This card is eligible again. Previous votes were removed; cast your votes again if you choose.</p>}
@@ -155,12 +213,12 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
         {draft && <button onClick={() => setDraft(false)}>{view.snapshot.session?.state === 'ended' ? 'Back to results' : 'Back to canceled session'}</button>}
         <h3>Cards</h3>
         {cards.length ? <><p>{cards.length} {cards.length === 1 ? 'card' : 'cards'} selected</p><ul>{cards.map(card => <li key={card.id} style={{ overflowWrap: 'anywhere' }}>
-          <span>{card.kind}</span><details><summary style={{ overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} aria-label={card.label}>{card.label}</summary><p>{card.label}</p></details>
+          <span>{card.kind}</span><CardLabel label={card.label} />
           {(card.unavailable || view.invalidCardIds?.includes(card.id)) && <p>Card unavailable. Remove this card before starting.</p>}
           <button aria-label={`Locate card: ${card.label}`} onClick={() => { const gfx = canvas(); setLocateMessage(gfx && locateVotingCard(gfx,card.id) ? '' : 'This card cannot be located yet. Check again after the canvas updates.'); }}>Locate card</button>
           <button disabled={view.busy || view.uncertain} aria-label={`Remove card from session: ${card.label}`} onClick={() => { setCards(prior => prior.filter(item => item.id !== card.id)); controller.current?.reviewRemoved('card',card.id); }}>Remove card from session</button>
         </li>)}</ul></> : <><h3>Select cards to vote on</h3><p>Select sticky notes, shapes with text, or mind-map topics on the canvas, then add them here.</p></>}
-        {excluded > 0 && <p>{excluded} unsupported objects were excluded. Choose sticky notes, shapes with text, or mind-map topics.</p>}
+        {excluded > 0 && <p>{excluded} unsupported {excluded === 1 ? 'object was' : 'objects were'} excluded. Choose sticky notes, shapes with text, or mind-map topics.</p>}
         {locateMessage && <p role="status">{locateMessage}</p>}
         <button disabled={!selectedCount || view.busy || view.uncertain} onClick={() => { const gfx = canvas(); if (!gfx) return; const selected = selectedVotingCards(gfx); setExcluded(selected.excluded); setCards(prior => [...prior,...selected.cards.filter(card => !prior.some(existing => existing.id === card.id))]); }}>Add selected cards</button>
         <button onClick={() => { setOpen(false); document.querySelector<HTMLElement>('editor-host')?.focus(); }}>Select cards on canvas</button>
@@ -174,14 +232,14 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
         {visiblePeople.map(person => { const name = person.name.trim() || 'Participant unavailable', checked = person.accountId in invites, invalid = checked && invalidAllowance(person.accountId), stale = unavailablePerson(person) || view.invalidParticipantIds?.includes(person.accountId); return <div key={person.accountId} style={{ marginBlock: 16, overflowWrap: 'anywhere' }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44 }}><input type="checkbox" checked={checked} disabled={view.busy || view.uncertain || (!checked && stale)} aria-label={`Invite ${name}`} onChange={event => { if (!event.target.checked) controller.current?.reviewRemoved('participant',person.accountId); setInvites(prior => { const next = { ...prior }; if (event.target.checked) next[person.accountId] = '5'; else delete next[person.accountId]; return next; }); }} />{name}</label>
           {stale && checked && <p>Participant unavailable. Remove this invitation before starting.</p>}
-          {checked && <label className="shared-timer__minutes">Votes for {name}<input type="number" min="1" max="99" step="1" value={invites[person.accountId]} aria-invalid={invalid} aria-describedby={invalid ? `voting-allowance-${person.accountId}` : undefined} disabled={view.busy || view.uncertain} onChange={event => setInvites(prior => ({ ...prior, [person.accountId]: event.target.value }))} /></label>}
+          {checked && <label className="voting-panel__allowance">Votes for {name}<input type="number" min="1" max="99" step="1" value={invites[person.accountId]} aria-invalid={invalid} aria-describedby={invalid ? `voting-allowance-${person.accountId}` : undefined} disabled={view.busy || view.uncertain} onChange={event => setInvites(prior => ({ ...prior, [person.accountId]: event.target.value }))} /></label>}
           {invalid && <p id={`voting-allowance-${person.accountId}`}>Enter a whole number from 1 to 99.</p>}
         </div>; })}
         {participants.some(p => invalidAllowance(p.accountId)) && <button onClick={() => { setFilter(''); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[aria-label="Voting controls"] input[aria-invalid="true"]')?.focus()); }}>Review allowances</button>}
         <p>Each participant sees only their own votes. Everyone sees totals after voting ends.</p>
-        <button className="djai-primary" disabled={!valid || !view.connected || view.busy || view.uncertain} onClick={() => void controller.current?.start(cards.map(card => card.id),participants)}>{view.busy ? 'Starting voting…' : 'Start voting'}</button>
+        <footer><button className="djai-primary" disabled={!valid || !view.connected || view.busy || view.uncertain} onClick={() => void controller.current?.start(cards.map(card => card.id),participants)}>{view.busy ? 'Starting voting…' : 'Start voting'}</button></footer>
       </>}
-    </section>}
+    </VotingPanel>}
     {confirmation && scope.canWrite && <VotingConfirmation action={confirmation.action} busy={view.busy || view.uncertain || !view.connected} dismiss={() => setConfirmation(undefined)} confirm={() => {
       const installed = controller.current, intended = confirmation;
       if (!installed || installed.get().busy || installed.get().uncertain || !installed.get().connected) return;

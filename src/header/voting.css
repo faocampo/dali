@@ -1,0 +1,43 @@
+.voting-tool { position: relative; flex-shrink: 0; color: var(--dali-ink); }
+.voting-tool__trigger { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 8px; border: 0; border-radius: var(--dali-radius-control); background: transparent; color: inherit; cursor: pointer; }
+.voting-tool__trigger:hover, .voting-tool__trigger[aria-expanded=true] { background: var(--dali-accent-soft); color: var(--dali-accent-ink); }
+.voting-tool__tooltip { display: none; position: absolute; z-index: 1200; top: calc(100% + 8px); right: 0; width: max-content; max-width: calc(100vw - 32px); padding: 8px; border-radius: 8px; background: var(--dali-ink); color: var(--dali-surface); font: 400 12px/1.5 var(--dali-font); }
+.voting-tool__trigger:hover .voting-tool__tooltip, .voting-tool__trigger:focus-visible .voting-tool__tooltip { display: block; }
+.voting-panel, .voting-confirmation { box-sizing: border-box; color: var(--dali-ink); background: var(--dali-surface); font: 400 14px/1.5 var(--dali-font); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.voting-panel { position: fixed; z-index: 1100; margin: 0; padding: 0; border: 1px solid var(--dali-line); border-radius: var(--dali-radius-panel); box-shadow: var(--dali-shadow-popover); overflow: auto; max-width: none; }
+.voting-panel::backdrop, .voting-confirmation::backdrop { background: var(--dali-backdrop); }
+.voting-panel__heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: 0; z-index: 1; padding: 8px 16px; background: var(--dali-surface); border-bottom: 1px solid var(--dali-line); }
+.voting-panel h2, .voting-confirmation h2 { margin: 0; font-size: 16px; line-height: 1.25; font-weight: 600; }
+.voting-panel h3 { margin: 24px 0 8px; font-size: 14px; font-weight: 600; }
+.voting-panel__body { padding: 0 16px 16px; }
+.voting-panel p, .voting-confirmation p { margin: 16px 0; }
+.voting-panel button, .voting-confirmation button { min-height: 44px; max-width: 100%; padding: 8px; border: 1px solid var(--dali-field-line); border-radius: var(--dali-radius-control); background: var(--dali-surface); color: var(--dali-ink); font: inherit; cursor: pointer; white-space: normal; }
+.voting-panel button:hover:not(:disabled), .voting-confirmation button:hover:not(:disabled) { background: var(--dali-hover); }
+.voting-panel button:disabled, .voting-confirmation button:disabled { opacity: .55; cursor: default; }
+.voting-panel .djai-primary, .voting-confirmation .djai-primary { background: var(--dali-accent); color: var(--dali-surface); border-color: var(--dali-accent); font-weight: 600; }
+.voting-panel .djai-primary:hover:not(:disabled), .voting-confirmation .djai-primary:hover:not(:disabled) { background: var(--dali-accent-hover); }
+.voting-confirmation .access-destructive { color: var(--dali-danger); }
+.voting-panel__heading button { border: 0; display: grid; place-items: center; width: 44px; padding: 8px; }
+.voting-panel :is(button, input, summary, h2):focus-visible, .voting-confirmation button:focus-visible, .voting-tool__trigger:focus-visible { outline: 2px solid var(--dali-accent); outline-offset: 2px; }
+.voting-panel ul, .voting-panel ol { list-style: none; margin: 0; padding: 0; }
+.voting-panel li { padding: 16px 0; border-bottom: 1px solid var(--dali-line); }
+.voting-panel li > button { margin: 8px 8px 0 0; }
+.voting-panel li > span { font-size: 12px; color: var(--dali-muted); }
+.voting-panel summary { cursor: pointer; }
+.voting-label summary { display: flex; gap: 8px; min-height: 44px; padding: 8px 0; box-sizing: border-box; }
+.voting-label summary::-webkit-details-marker { display: none; }
+.voting-label summary::before { content: '›'; flex: 0 0 8px; }
+.voting-label[open] summary::before { transform: rotate(90deg); }
+.voting-label summary > span { display: -webkit-box; flex: 1; min-width: 0; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.voting-panel li details p { padding: 8px; border-radius: 8px; background: var(--dali-surface-subtle); }
+.voting-panel label { overflow-wrap: anywhere; }
+.voting-panel__allowance { display: grid; gap: 8px; }
+.voting-panel input:not([type=checkbox]) { height: 44px; width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--dali-field-line); border-radius: 8px; color: var(--dali-ink); background: var(--dali-surface); font: inherit; font-variant-numeric: tabular-nums; }
+.voting-panel input[type=checkbox] { flex: 0 0 16px; width: 16px; height: 16px; margin: 0; accent-color: var(--dali-accent); }
+.voting-panel input[aria-invalid=true] { border-color: var(--dali-danger); }
+.voting-panel footer { position: sticky; bottom: -16px; margin: 16px -16px -16px; padding: 16px; background: var(--dali-surface); border-top: 1px solid var(--dali-line); }
+.voting-confirmation { width: min(440px, calc(100vw - 32px)); padding: 24px; border-radius: var(--dali-radius-dialog); box-shadow: var(--dali-shadow-dialog); }
+.voting-confirmation button { margin: 8px 8px 0 0; }
+@media (pointer: coarse) { .voting-tool__trigger { width: 44px; height: 44px; } }
+@media (max-width: 359px) { .voting-panel footer button { width: 100%; } .voting-panel li > button { margin-right: 4px; } }
+@media (prefers-reduced-motion: reduce) { .voting-panel, .voting-panel *, .voting-confirmation, .voting-confirmation * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

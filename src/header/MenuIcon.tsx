@@ -1,4 +1,5 @@
 const menuIconPaths = {
+  ballot: 'm8 7 3 3 5-5M7 13H4v7h16v-7h-3M8 2h10v12H8Z',
   timer: 'M9 2h6M12 2v3M18 6l2-2M12 9v5l3 2M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
   comment: 'M4 4h16v12H9l-5 4Z',
   present: 'M3 3h18M4 3v13h16V3M12 16v5m-4 0 4-3 4 3M10 7l5 3-5 3Z',
