@@ -22,6 +22,7 @@ import { ShareBoardDialog } from '../boards/ShareBoardDialog';
 import { BoardActionDialog } from '../boards/BoardActionDialog';
 import { requestBoardNavigation } from '../canvas/leave-policy';
 import { AccountMenu } from './AccountMenu';
+import './header-responsive.css';
 
 export function Header({
   boardTitle = 'Untitled board',
@@ -39,6 +40,42 @@ export function Header({
   const [sharing, setSharing] = useState(false);
   const [action, setAction] = useState<'rename' | 'duplicate' | 'delete'>();
   const [saveHelpOpen, setSaveHelpOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [compactHeader, setCompactHeader] = useState(() => window.matchMedia('(max-width: 1099px)').matches);
+  const actionsTrigger = useRef<HTMLButtonElement>(null);
+  const actionsRoot = useRef<HTMLDivElement>(null);
+  const actionButtons = () => Array.from(actionsRoot.current?.querySelectorAll<HTMLButtonElement>('.shared-timer__trigger, .voting-tool__trigger, .presentation-start, .header-share') ?? []).filter(button => !button.disabled && button.getClientRects().length > 0);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 1099px)');
+    const update = () => { setCompactHeader(media.matches); setActionsOpen(false); };
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  useEffect(() => { if (actionsOpen && compactHeader) actionButtons()[0]?.focus(); }, [actionsOpen, compactHeader]);
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const outside = (event: PointerEvent) => {
+      if (!actionsRoot.current?.contains(event.target as Node) && !actionsTrigger.current?.contains(event.target as Node)) setActionsOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [actionsOpen]);
+  useEffect(() => {
+    const root = actionsRoot.current;
+    if (!root) return;
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        const target = record.target as HTMLElement;
+        if (record.oldValue === 'true' && target.getAttribute('aria-expanded') === 'false' && target.matches('.shared-timer__trigger, .voting-tool__trigger') && window.matchMedia('(max-width: 1099px)').matches) {
+          setActionsOpen(false);
+          if (target.matches('.shared-timer__trigger') && target.querySelector('.shared-timer__countdown')) target.focus();
+          else actionsTrigger.current?.focus();
+        }
+      }
+    });
+    observer.observe(root, { subtree: true, attributes: true, attributeFilter: ['aria-expanded'], attributeOldValue: true });
+    return () => observer.disconnect();
+  }, []);
   const saveTrigger = useRef<HTMLButtonElement>(null);
   const closeSaveDetails = useCallback((restore = false) => { setSaveHelpOpen(false); if (restore) saveTrigger.current?.focus(); }, []);
   const [now, setNow] = useState(Date.now);
@@ -100,7 +137,7 @@ export function Header({
   }, []);
 
   return (
-    <header className="djai-header" style={{ zIndex: saveHelpOpen ? 40 : undefined }}>
+    <header className="djai-header djai-header--responsive" style={{ zIndex: saveHelpOpen || actionsOpen ? 40 : undefined }}>
       <a
         className="djai-brand"
         href="/"
@@ -126,7 +163,7 @@ export function Header({
             aria-describedby={saveStatus.savedAt && scope?.role !== 'viewer' ? 'save-age' : undefined}
             title={saveStatus.savedAt && scope?.role !== 'viewer' ? `Last saved ${new Date(saveStatus.savedAt).toLocaleTimeString()}` : undefined}
             onClick={() => setSaveHelpOpen(open => !open)}>
-            <span aria-hidden="true" />{saveCopy.label}
+            <span aria-hidden="true" /><span className="header-save-label">{saveCopy.label}</span>
             {saveStatus.savedAt && scope?.role !== 'viewer' && <small id="save-age" className="save-age">{formatSaveAge(saveStatus.savedAt, now)}</small>}
           </button>
           <span className="save-announcement" role={saveStatus.state === 'failed' && scope?.role !== 'viewer' ? 'alert' : 'status'}>{saveCopy.label}{downloadStatus && scope?.role !== 'viewer' && downloadStatus.phase !== 'error' && ` ${downloadStatus.label}`}</span>
@@ -136,15 +173,32 @@ export function Header({
       </div>
 
       <nav className="djai-header-actions">
+        {board && <button ref={actionsTrigger} className="header-actions-trigger" aria-label="More board actions" aria-haspopup="dialog" aria-expanded={actionsOpen} aria-controls="header-board-actions"
+          onClick={() => setActionsOpen(open => !open)} onKeyDown={event => {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setActionsOpen(true); requestAnimationFrame(() => { const buttons = actionButtons(); (event.key === 'ArrowUp' ? buttons.at(-1) : buttons[0])?.focus(); }); }
+          }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg></button>}
+        <div ref={actionsRoot} id="header-board-actions" className="header-board-actions" data-open={actionsOpen} role={compactHeader && actionsOpen ? 'dialog' : undefined} aria-label={compactHeader && actionsOpen ? 'Board actions' : undefined} onBlur={event => {
+          if (event.relatedTarget && event.relatedTarget !== actionsTrigger.current && !event.currentTarget.contains(event.relatedTarget as Node)) setActionsOpen(false);
+        }} onKeyDown={event => {
+          if ((event.target as HTMLElement).closest('.shared-timer__popover, .voting-panel')) return;
+          if (event.key === 'Escape' && actionsOpen) { event.preventDefault(); event.stopPropagation(); setActionsOpen(false); actionsTrigger.current?.focus(); }
+          if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) && actionsOpen) {
+            event.preventDefault(); const buttons = actionButtons(); const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+            const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+            buttons[next]?.focus();
+          }
+        }}>
+        {actionsOpen && <span className="header-actions-heading">Board actions</span>}
         {board && <div className="board-tools" role="group" aria-label="Board tools"><TimerControls board={board} /><VotingControls board={board} /><PresentationControls /></div>}
-        {board?.summary.role === 'owner' && <button className="djai-ghost" onClick={event => { event.currentTarget.focus(); setSharing(true); }}>Share board</button>}
+        {board?.summary.role === 'owner' && <button className="djai-ghost header-share" onClick={event => { event.currentTarget.focus(); setSharing(true); }}>Share board</button>}
         {board && <Participants boardId={board.summary.id} loading={!!board.liveEnabled && scope?.phase === 'active'} />}
+        </div>
         {member && <AccountMenu member={member} signOut={signOut} role={board?.summary.role} boardId={board?.summary.id} />}
 
       </nav>
 
       {exportOpen && <ExportDialog onClose={closeExport} />}
-      {sharing && board && <ShareBoardDialog board={board.summary} onClose={() => setSharing(false)} onChanged={state => {
+      {sharing && board && <ShareBoardDialog board={board.summary} onClose={() => { setSharing(false); if (compactHeader) requestAnimationFrame(() => actionsTrigger.current?.focus()); }} onChanged={state => {
         if (state) onBoardChanged?.({ ...board, summary: { ...board.summary, access: state.grants.length ? 'shared' : 'private', pendingCount: state.grants.filter(grant => grant.status === 'pending').length } });
       }} />}
       {action && board && <BoardActionDialog board={board.summary} kind={action} onClose={() => setAction(undefined)} onComplete={result => {
