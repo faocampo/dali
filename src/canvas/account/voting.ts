@@ -178,6 +178,8 @@ export function installVoting(options: Options) {
     try {
       const snapshot = decodeVoting(value,options), prior = view.snapshot;
       if (prior && (snapshot.revision < prior.revision || snapshot.revision === prior.revision && (snapshot.session?.id !== prior.session?.id || (snapshot.invitation?.revision ?? 0) < (prior.invitation?.revision ?? 0)))) return;
+      // An unchanged poll must not retire the read that is still loading its roster.
+      if (prior && options.canWrite() && prior.session?.state !== 'active' && !view.participants && snapshot.revision === prior.revision && snapshot.session?.id === prior.session?.id) return;
       ++serial; accept(snapshot,{ connected: true });
     } catch { emit({ connected: false }); }
   };
