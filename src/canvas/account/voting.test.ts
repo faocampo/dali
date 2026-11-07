@@ -181,3 +181,40 @@ it('@09-07 live delivery during roster loading preserves the authorized roster r
   await vi.waitFor(() => expect(controller.get().participants?.[0]?.accountId).toBe('actor'));
   expect(controller.get().participants).toEqual([{ accountId: 'actor', name: 'Synthetic Owner' }]);
 });
+
+it.each(['unchanged', 'public', 'private'] as const)('@09-05 %s live projection preserves a held pending-ownership read', async version => {
+  vi.stubGlobal('window', new EventTarget()); vi.stubGlobal('navigator', { onLine: true });
+  const fetcher = vi.fn(async () => Response.json(snapshot)); vi.stubGlobal('fetch', fetcher);
+  const scope = { boardId: 'board', docId: 'doc', accountId: 'actor', epoch: 'epoch' };
+  const controller = installVoting({ ...scope, isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  await vi.waitFor(() => expect(controller.get().connected).toBe(true));
+  const input = { action: 'join' as const, boardId: 'board', docId: 'doc', epoch: 'epoch', tabId: 'other-tab', operationId: 'other-operation', expectedRevision: 1, sessionId: 'session', privateRevision: 0 };
+  stored = { version: 1, scope, input, digest: await votingDigest(input) };
+  let release!: (value: PendingVote | undefined) => void;
+  vi.mocked(VotingStorage.prototype.read).mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+  const reading = controller.read();
+  await vi.waitFor(() => expect(release).toBeDefined());
+  const delivered = version === 'public' ? { ...snapshot, revision: 2 } : version === 'private' ? { ...snapshot, invitation: { ...snapshot.invitation, revision: 1 } } : snapshot;
+  deliverVoting('board', 'actor', delivered);
+  expect(controller.get().snapshot).toEqual(delivered);
+  release(structuredClone(stored)); await reading;
+  expect(controller.get().uncertain).toBe(true);
+  expect(controller.get().snapshot).toEqual(delivered);
+  const requests = fetcher.mock.calls.length;
+  await controller.join();
+  expect(fetcher).toHaveBeenCalledTimes(requests);
+});
+
+it('@09-05 a stale journal read cannot retire a newer command ownership', async () => {
+  vi.stubGlobal('window', new EventTarget()); vi.stubGlobal('navigator', { onLine: true });
+  const fetcher = vi.fn(async () => Response.json(snapshot)); vi.stubGlobal('fetch', fetcher);
+  const controller = installVoting({ boardId: 'board', docId: 'doc', accountId: 'actor', epoch: 'epoch', isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  await vi.waitFor(() => expect(controller.get().connected).toBe(true));
+  let release!: (value: PendingVote | undefined) => void;
+  vi.mocked(VotingStorage.prototype.read).mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+  const reading = controller.read(); await vi.waitFor(() => expect(release).toBeDefined());
+  await controller.join(); expect(controller.get().uncertain).toBe(true);
+  const pending = structuredClone(stored);
+  release(undefined); await reading;
+  expect(controller.get().uncertain).toBe(true); expect(stored).toEqual(pending);
+});
