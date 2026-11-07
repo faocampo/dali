@@ -6,7 +6,7 @@ import { getActiveAccessScope, subscribeAccessScope, type CanvasRuntime } from '
 import { accessScopeCurrent } from '../account/mutation-guard';
 import type { VotingView } from '../account/voting';
 import { votingCardVisible, clearVotingReveal } from './anchors';
-import { votingClick } from './click';
+import { votingClick, VOTING_CLICK_DELAY_MS } from './click';
 
 type BadgeView = { scope: CanvasRuntime['scope']; view: VotingView; voteMode: boolean; add(id: string): void; remove(id: string): void; focus(id: string): void };
 let current: BadgeView | null = null;
@@ -33,6 +33,7 @@ export function VotingBadges({ host, runtime }: { host: EditorHost; runtime: Can
     const gfx = host.std.get(GfxControllerIdentifier);
     let down: { x: number; y: number; pointerId: number } | undefined, pending: ReturnType<typeof setTimeout> | undefined;
     const cancel = () => { down = undefined; clearTimeout(pending); pending = undefined; };
+    const selection = gfx.selection.slots.updated.subscribe(() => { if (gfx.selection.editing) cancel(); });
     const editing = (event: Event) => gfx.selection.editing || event.composedPath().some(node => node instanceof HTMLElement && (node.isContentEditable || node.matches('input, textarea, select, button, a, affine-toolbar-widget, .handle, edgeless-auto-complete, [role="button"], [role="menuitem"], [role="option"], [role="slider"]')));
     const pointerDown = (event: PointerEvent) => {
       clearTimeout(pending);
@@ -50,13 +51,14 @@ export function VotingBadges({ host, runtime }: { host: EditorHost; runtime: Can
       pending = setTimeout(() => {
         const live = latest.current, currentSession = live?.view.snapshot?.session;
         if (accessScopeCurrent(runtime.scope, true) && !gfx.selection.editing && currentSession?.id === session.id && currentSession.cards.some(item => item.id === card.id && item.generation === card.generation && item.available)) live?.add(model.id);
-      }, 350);
+      }, VOTING_CLICK_DELAY_MS);
     };
     const pointerMove = (event: PointerEvent) => { if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 4) down = undefined; };
     host.addEventListener('pointerdown', pointerDown, true); host.addEventListener('pointerup', pointerUp, true);
     host.addEventListener('pointermove', pointerMove, true); host.addEventListener('contextmenu', cancel, true);
+    host.addEventListener('keydown', cancel, true); host.addEventListener('beforeinput', cancel, true);
     host.addEventListener('dblclick', cancel, true); host.addEventListener('pointercancel', cancel, true);
-    return () => { cancel(); host.removeEventListener('pointerdown', pointerDown, true); host.removeEventListener('pointerup', pointerUp, true); host.removeEventListener('pointermove', pointerMove, true); host.removeEventListener('contextmenu', cancel, true); host.removeEventListener('dblclick', cancel, true); host.removeEventListener('pointercancel', cancel, true); };
+    return () => { cancel(); selection.unsubscribe(); host.removeEventListener('pointerdown', pointerDown, true); host.removeEventListener('pointerup', pointerUp, true); host.removeEventListener('pointermove', pointerMove, true); host.removeEventListener('contextmenu', cancel, true); host.removeEventListener('keydown', cancel, true); host.removeEventListener('beforeinput', cancel, true); host.removeEventListener('dblclick', cancel, true); host.removeEventListener('pointercancel', cancel, true); };
   }, [host, runtime, source?.voteMode, readable]);
   useLayoutEffect(() => () => clearVotingReveal(host.std.get(GfxControllerIdentifier)), [host, runtime]);
   useLayoutEffect(() => host.std.getOptional(InteractivityIdentifier)?.activeInteraction$.subscribe(interaction => {

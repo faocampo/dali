@@ -3,6 +3,7 @@ import { setupFollowBoard } from './follow-me-fixtures';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import * as Y from 'yjs';
 import { moveNativeShape, shapeBounds } from './collaboration-fixtures';
+import { VOTING_CLICK_DELAY_MS } from '../src/canvas/voting/click';
 
 test('native voting uses explicit join, confirmed canvas counts and editable shapes', async ({ browser, baseURL }, info) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
@@ -93,7 +94,26 @@ test('native voting uses explicit join, confirmed canvas counts and editable sha
       const model = (el as HTMLElement & { gfx: GfxController }).gfx.getElementById(id);
       return model && 'text' in model ? String(model.text) : '';
     }, h.shapeIds[0]!)).toContain('edited');
-    await expect(badge).toHaveAttribute('aria-label', 'Synthetic native vote, Your votes: 1');
+    let editedLabel = await page.locator('affine-edgeless-root').evaluate((el, id) => {
+      const model = (el as HTMLElement & { gfx: GfxController }).gfx.getElementById(id);
+      return model && 'text' in model ? String(model.text).trim() : '';
+    }, h.shapeIds[0]!);
+    // The count must stay stable beyond the deferred single-click deadline.
+    await page.waitForTimeout(VOTING_CLICK_DELAY_MS + 50);
+    await expect(badge).toHaveAttribute('aria-label', `${editedLabel}, Your votes: 1`);
+    const slowPoint = await point();
+    await page.mouse.click(slowPoint.x, slowPoint.y);
+    await page.waitForTimeout(450);
+    await page.mouse.click(slowPoint.x, slowPoint.y);
+    await expect.poll(() => page.locator('affine-edgeless-root').evaluate(el => (el as HTMLElement & { gfx: GfxController }).gfx.selection.editing)).toBe(true);
+    await page.keyboard.type(' slow'); await page.keyboard.press('Escape');
+    await page.waitForTimeout(VOTING_CLICK_DELAY_MS + 50);
+    editedLabel = await page.locator('affine-edgeless-root').evaluate((el, id) => {
+      const model = (el as HTMLElement & { gfx: GfxController }).gfx.getElementById(id);
+      return model && 'text' in model ? String(model.text).trim() : '';
+    }, h.shapeIds[0]!);
+    expect(editedLabel).toContain('slow');
+    await expect(badge).toHaveAttribute('aria-label', `${editedLabel}, Your votes: 1`);
     await expect(page.locator('.voting-badges')).toHaveCSS('z-index', '12');
     const overlapBadge = async (target: import('@playwright/test').Locator) => {
       const box = (await target.boundingBox())!;
@@ -107,8 +127,52 @@ test('native voting uses explicit join, confirmed canvas counts and editable sha
     await page.getByRole('button', { name: 'Color', exact: true }).click();
     const slider = page.getByRole('slider', { name: 'Fill transparency' });
     await expect(slider).toBeVisible();
+    await slider.scrollIntoViewIfNeeded();
     const prior = await overlapBadge(slider);
-    await slider.click({ trial: true });
+    const fill = () => page.locator('affine-edgeless-root').evaluate((el, id) => {
+      const model = (el as HTMLElement & { gfx: GfxController }).gfx.getElementById(id);
+      return model && 'fillColor' in model ? String(model.fillColor) : '';
+    }, h.shapeIds[0]!);
+    const beforeFill = await fill(), beforeValue = await slider.inputValue(), track = (await slider.boundingBox())!;
+    const hitPath = await page.evaluate(({ x, y }) => {
+      const tags: string[] = []; let hit = document.elementFromPoint(x,y);
+      while (hit) {
+        tags.push(hit.tagName);
+        const next = hit.shadowRoot?.elementFromPoint(x,y);
+        if (!next || next === hit) break;
+        hit = next;
+      }
+      return tags;
+    }, { x: track.x + track.width * .65, y: track.y + track.height / 2 });
+    try {
+      await page.mouse.click(track.x + track.width * .65, track.y + track.height / 2);
+      await expect(slider).not.toHaveValue(beforeValue);
+      await expect.poll(fill).not.toBe(beforeFill);
+      await expect(badge).toHaveAttribute('aria-label', `${editedLabel}, Your votes: 1`);
+      await info.attach('native-menu-physical-input', { body: JSON.stringify({ hitPath, beforeValue, afterValue: await slider.inputValue(), beforeFill, afterFill: await fill() }), contentType: 'application/json' });
+    }
+    catch (error) {
+      const geometry = await slider.evaluate(el => {
+        const result = []; let node: Element | null = el;
+        while (node) {
+          const style = getComputedStyle(node), rect = node.getBoundingClientRect();
+          result.push({ tag: node.tagName, overflow: style.overflow, scrollTop: node.scrollTop, scrollHeight: node.scrollHeight, clientHeight: node.clientHeight, opacity: style.opacity, pointerEvents: style.pointerEvents, zIndex: style.zIndex, rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height } });
+          node = node.assignedSlot ?? node.parentElement ?? (node.getRootNode() instanceof ShadowRoot ? (node.getRootNode() as ShadowRoot).host : null);
+        }
+        return result;
+      });
+      const original = { afterValue: await slider.inputValue(), afterFill: await fill(), votes: await badge.getAttribute('aria-label') };
+      await page.locator('.voting-badges').evaluate(el => { (el as HTMLElement).style.visibility = 'hidden'; });
+      let hiddenError: string | undefined;
+      try {
+        await page.mouse.click(track.x + track.width * .65, track.y + track.height / 2);
+        await expect(slider).not.toHaveValue(beforeValue, { timeout: 1500 });
+      } catch (failure) { hiddenError = String(failure); }
+      const hidden = { error: hiddenError, afterValue: await slider.inputValue(), afterFill: await fill() };
+      await page.locator('.voting-badges').evaluate(el => { (el as HTMLElement).style.removeProperty('visibility'); });
+      await info.attach('native-menu-hit-diagnostic', { body: JSON.stringify({ error: String(error), hitPath, beforeValue, beforeFill, original, hidden, geometry }), contentType: 'application/json' });
+      throw error;
+    }
     await badge.evaluate((el, style) => { (el.parentElement as HTMLElement).style.cssText = style; }, prior);
     await page.mouse.click(1000, 650);
     await expect(slider).toBeHidden();
@@ -123,5 +187,8 @@ test('native voting uses explicit join, confirmed canvas counts and editable sha
     await page.getByRole('button', { name: 'More board actions', exact: true }).click();
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     await page.screenshot({ path: info.outputPath('voting-compact-ballot-390.png') });
+  } catch (error) {
+    await info.attach('primary-voting-failure', { body: String(error), contentType: 'text/plain' });
+    throw error;
   } finally { release(); if (!h.pages.owner.isClosed()) await h.pages.owner.unrouteAll({ behavior: 'wait' }); await h.close(); }
 });
