@@ -1,8 +1,24 @@
+<!-- generated-by: gsd-doc-writer -->
+
 # Dali
 
-Current status and manual continuation: [maintainer handoff](HANDOFF.md). Automated development is paused; no internal-pilot acceptance is claimed.
+An open-source canvas for visual thinking and planning, built on [DJAI Open Canvas](https://github.com/DJAI-Academy/djai-open-canvas/tree/27f8bb97b10984e04e48d7650d954d0a7ecd212c).
 
-Dali extends [DJAI Academy's Open Canvas](https://github.com/DJAI-Academy/djai-open-canvas/tree/27f8bb97b10984e04e48d7650d954d0a7ecd212c) (pinned upstream source) with an editable canvas and authenticated board library. Account boards use the application backend; earlier browser-local boards and images remain in IndexedDB and can be copied into an account. Clearing site data removes browser-local work.
+Dali is for people who want to organize ideas, maps, and visual plans on an editable canvas. It combines the upstream canvas editor with signed-in accounts and boards whose owners can grant editor or viewer access. The pinned upstream source and its applicable notices are preserved.
+
+## Project status
+
+Canvas editing, mind maps, authenticated board access, durable recovery, Follow Me, entity comments, and a shared timer have been delivered and accepted with documented limits. Phase 9 voting is in final verification. Phase 5 real-time collaboration remains open, with its 20-participant load validation deferred. Reusable templates, editable mockups, technical diagram palettes, and a manual Gantt widget remain planned. See the [roadmap](.planning/ROADMAP.md) for status and acceptance details.
+
+## Explore and contribute
+
+- [User guide](USER_GUIDE.md) — using boards and the canvas.
+- [Local and private-cloud setup](SETUP.md) — running Dali in development or operator-managed infrastructure.
+- [Technology stack](docs/TECH_STACK.md) — application components and core dependencies.
+- [Collaboration recommendations](docs/COLLABORATION.md) — ways to contribute and coordinate work.
+- [Roadmap](.planning/ROADMAP.md) — completed capabilities and planned work.
+
+Account boards use the application backend. Earlier browser-local boards and images remain in IndexedDB and can be copied into an account. Clearing browser site data removes browser-local work.
 
 ## Run locally
 

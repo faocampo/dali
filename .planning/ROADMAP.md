@@ -8,26 +8,31 @@
 
 ## Overview
 
-## Project status for collaborators
+### Current status for collaborators
 
 Dali is an open-source collaborative canvas built on DJAI Open Canvas. The project is developing an editable workspace for product and engineering planning, with signed-in board access and durable storage.
 
-### Delivered
+### Delivered and accepted
 
 - **Canvas editing and image export:** create and arrange common canvas objects, import reference images, and export boards, frames, or selections as PNG.
 - **Mind maps:** build styled hierarchical maps, edit them from the keyboard, collapse branches, and let their layout adapt as they change.
 - **Board access:** sign in through configurable OpenID Connect, create private boards, and share boards with internal Editors or Viewers.
 - **Persistence and recovery:** save account boards to the application backend, reopen them across sessions, and use documented backup and restore workflows.
+- **Follow Me, entity comments, and shared timer:** guide participants through a canvas, keep comments attached to canvas objects, and coordinate timed exercises.
 
-These capabilities correspond to Phases 1–4. Their acceptance includes documented scope limits and deferred operator checks; it does not declare an internal pilot or production release.
+These capabilities correspond to Phases 1–4 and 6–8. Their acceptance includes documented scope limits and deferred operator checks; it does not declare an internal pilot or production release.
 
-### In progress: real-time collaboration
+### Open: real-time collaboration
 
-Phase 5 is underway. Plans 05-01 through 05-07 are complete, and plan 05-08 is ready. The work covers live editing, presence, personal undo and redo, reconnect and recovery flows, and access changes. Phase 5 remains open until the remaining collaborative mind-map and cross-browser acceptance work is finished. The approved acceptance also requires a measured test with 20 authenticated participants editing one canvas together.
+Phase 5 remains incomplete. Eight of its nine plans are complete; the remaining acceptance includes cross-browser checks, and the 20-participant load validation is deferred to backlog 999.9. Live editing, presence, personal undo and redo, reconnect and recovery flows, and access changes have implementation and test coverage, while the phase-level acceptance remains open.
 
-### Planned after Phase 5
+### In progress: voting
 
-The approved v1 sequence continues with presenter-follow navigation, entity comments, a shared timer, voting, reusable product and roadmap templates, editable mockups, technical diagram palettes, and a manual task-and-date Gantt widget. These are planned capabilities, not current features. The detailed phase goals and acceptance criteria below remain the source for the complete scope.
+Phase 9 voting supports private ballots on selected cards, per-person allowances, and aggregate results after a session ends. Ten of twelve plans are complete; final verification and visual acceptance remain. Voting is not yet recorded as phase-accepted.
+
+### Planned work
+
+The remaining v1 roadmap covers reusable product and roadmap templates, editable mockups, technical diagram palettes, and a manual task-and-date Gantt widget. Their phase goals and acceptance criteria below define the approved scope.
 
 All 42 v1 requirements and the phase order are approved. The plan is to deliver phases sequentially, verifying each capability before moving on.
 
@@ -601,7 +606,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 2. Daily Mind Maps | 9/9 | Complete    | 2026-09-15 |
 | 3. Okta and Board Access | 12/12 | Complete    | 2026-09-25 |
 | 4. Durable Boards and Recovery | 17/17 | Complete    | 2026-09-29 |
-| 5. Real-Time Collaborative Editing | 7/9 | In progress | - |
+| 5. Real-Time Collaborative Editing | 8/9 | Open; validation deferred | - |
 | 6. Follow Me | 7/7 | Complete    | 2026-10-21 |
 | 7. Entity Comments | 10/10 | Complete    | 2026-11-02 |
 | 8. Shared Timer | 6/6 | Complete    | 2026-11-06 |
@@ -613,14 +618,14 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 
 ## Coverage and Sources
 
-**Coverage:** 42 of 42 approved v1 requirements assigned exactly once; 0 unmapped; 0 duplicated. 18 requirements accepted across Phases 1–4 within their recorded scope and deferrals; 24 requirements pending. Phase allocation is approved.
+**Coverage:** 42 of 42 approved v1 requirements assigned exactly once; 0 unmapped; 0 duplicated. 21 requirements are accepted across Phases 1–4 and 6–8 within their recorded scope and deferrals; 21 remain pending in Phases 5 and 9–13. Phase allocation is approved.
 
 - [PROJECT.md](PROJECT.md) (core value, user workflows, constraints, and execution preferences).
 - [REQUIREMENTS.md](REQUIREMENTS.md) (42 approved v1 requirements, validation expectations, exclusions, and phase traceability).
 - [config.json](config.json) (fine granularity and enabled research, plan-check, and verification settings).
 - [research/SUMMARY.md](research/SUMMARY.md) (research findings and risks, including the final scope update that supersedes the earlier phase proposal).
 
-*Last updated: 2026-10-08 — Plans 05-01 through 05-07 are complete; 05-08 is ready. Phase 5 and the whole v1 roadmap remain incomplete. See [Project State](STATE.md) (current execution position and acceptance evidence) and [HANDOFF.md](../HANDOFF.md) (maintainer continuation and known limits).*
+*Last updated: 2026-11-07 — Seven phases are accepted. Phase 5 remains open with its 20-participant load validation deferred; Phase 9 voting is in final verification (10/12 plans complete). See [Project State](STATE.md) (current execution position and acceptance evidence).*
 
 ## Backlog
 
