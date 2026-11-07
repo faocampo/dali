@@ -1,20 +1,20 @@
 # Phase 9 — Rendered voting review
 
-**Disposition: review evidence ready; Plan 09-11 remains blocked.** The current full voting browser suite has one unresolved WebKit timer-console failure. The rendered audit also records one minor recovery-copy issue. Independent verification and Plan 09-12 human acceptance remain pending.
+**Disposition: current automated and rendered evidence ready.** The corrected candidate passes the full voting browser suite and strict UI matrix. Three P2 UI contract findings are corrected and verified below. The earlier intermittent runtime failure is retained with unknown cause; the current full gate passes. Independent rereview and Plan 09-12 human acceptance remain pending.
 
 ## Evidence and implementation integrity
 
-The implementation preserves the approved Dalí light canvas system: Inter text, ink/surface/accent tokens, compact anchored desktop panels, narrow modal panels, explicit invitation, private personal ballots and aggregate results. The bounded visual pass inspected all 26 original authenticated synthetic screenshots and the saved standalone HTML at desktop and mobile widths. The detector returned zero findings on the voting controls, styles and badge components; the actual rendered review identified the recovery-copy issue below. This is a scoped integrity pass with a recorded issue, rather than a phase acceptance verdict.
+The implementation preserves the approved Dalí light canvas system: Inter text, ink/surface/accent tokens, compact anchored desktop panels, narrow modal panels, explicit invitation, private personal ballots and aggregate results. The refreshed bounded visual pass inspected all 26 current authenticated synthetic screenshots and the saved standalone HTML at desktop and mobile widths. Two explicitly historical screenshots provide before-correction comparisons. The detector returned zero findings on the voting controls, styles and badge components; the initial review and independent verification identified the three corrected obligations below. The refreshed surface passes the scoped integrity review; human phase acceptance remains separate.
 
-Open [09-VISUAL-REVIEW.html](09-VISUAL-REVIEW.html) (standalone review with 26 embedded original PNG captures and provenance). See [09-EXECUTION.md](09-EXECUTION.md) (current gates, preserved failures and owning-plan repairs) and [09-VALIDATION.md](09-VALIDATION.md) (requirement/task evidence map).
+Open [09-VISUAL-REVIEW.html](09-VISUAL-REVIEW.html) (standalone review with 26 current PNGs, two historical comparisons, measured accessible names and provenance). See [09-EXECUTION.md](09-EXECUTION.md) (current gates, preserved failures and owning-plan repairs) and [09-VALIDATION.md](09-VALIDATION.md) (requirement/task evidence map).
 
-Candidate revision: `9d9ffb1aeb488ca1dcd109eaa6927028e036a921`.
+Candidate revision: `54f1c730d09b702e09c766ea2d7e88fa4686445c`.
 
-- Tracked source SHA-256: `672f11e7841a31814a487e1b890103e4f333dac7094f2c452a458eb56502d563`.
-- Composed source SHA-256, including preserved preexisting untracked test inputs: `b2605b806cac26aeb62b1bb634d8ef5c5e679a35f83406eef5bbec929a7dc93f`.
-- Capture engine: Chromium `151.0.7922.34`; 18 authenticated existing UI flows passed, zero skips/retries, 90.94 seconds. The capture copy adds screenshots and an actual cancel-confirmation open/dismiss action. Loading/error states use the existing controlled request fixtures; application DOM renders all states.
-- Independent three-engine automated UI gate: 54/54 cases, 150/150 state/project obligations, 270 recorded assertions, zero missing/failed/skipped/retried obligations, 295.36 seconds.
-- Export verification: all 26 embedded PNGs decode; 26 valid figure anchors; no external requests or page errors; no horizontal overflow at 1440px or 390px. Both saved HTML renders were visually inspected.
+- Tracked source SHA-256: `e9ea64343169a562417e6bdbae543d9d141e73d761b72b34587b129de24ab91c`.
+- Composed source SHA-256, including preserved preexisting untracked test inputs: `0db3942e6992cfab1da22db4bfd35d42c319ef799572729dfe507c44041fd158`.
+- Capture engine: Chromium `151.0.7922.34`; 18 authenticated existing UI flows passed, zero skips/retries, 74.17 seconds. The capture copy adds screenshots and an actual cancel-confirmation open/dismiss action. Loading/error states use the existing controlled request fixtures; application DOM renders all states.
+- Independent three-engine automated UI gate: 54/54 cases, 150/150 state/project obligations, 270 recorded assertions, zero missing/failed/skipped/retried obligations, 248.70 seconds.
+- Export verification: all 28 embedded PNGs decode; 28 valid figure anchors; no external requests or page errors; no horizontal overflow at 1440px or 390px. Both saved HTML renders were visually inspected.
 - Captions include synthetic role, engine/version, configured and measured viewport, fullscreen state, test name, UTC capture time and individual image SHA-256. Raw logs and original capture metadata remain outside publishable repository content. Screenshots were inspected for synthetic content before embedding.
 
 ## Audit health score
@@ -23,42 +23,44 @@ Scores describe the observed voting surface and implementation scope; they do no
 
 | Dimension | Score | Evidence and limit |
 |---|---:|---|
-| Accessibility | 3/4 | Visible focus, labeled allowance/error, native controls, confirmation focus and keyboard paths pass. Human assistive interaction and native browser zoom remain untested. |
+| Accessibility | 3/4 | Visible focus, labeled allowance/error, native controls, confirmation focus and keyboard paths pass. Native browser zoom remains untested; existing assistive-technology backlog 999.3 is retained. |
 | Performance | 3/4 | Scoped native subscriptions, coalesced frame updates and cleanup have regression coverage; static UI avoids expensive decorative animation. Existing application chunk advisory remains; no isolated voting frame-time or bundle benchmark. |
 | Responsive design | 3/4 | Actual 320/390/707/1440px captures, long text, scrollable panels and fullscreen tested. Physical touch/zoom still require human evidence. |
 | Theming | 3/4 | Voting surfaces consistently use approved light-theme tokens. Full theme switching and dark mode are outside this pinned design contract. |
-| Implementation integrity | 3/4 | Product-specific invitation/privacy/result hierarchy and native canvas integration are coherent. Recovery failure currently retains loading copy. |
-| **Total** | **15/20** | **Good within inspected scope; open runtime and human gates remain.** |
+| Implementation integrity | 4/4 | Product-specific invitation/privacy/result hierarchy and native canvas integration are coherent. All three reviewed UI contract gaps have focused and three-engine coverage. |
+| **Total** | **16/20** | **Good within inspected scope; historical runtime uncertainty and human acceptance limits remain.** |
 
 ## Findings and disposition
 
-### P1 — Unresolved runtime error blocks the full verification gate
+### Historical P1 — Intermittent runtime failure; current full gate passes
 
-Location: `tests/voting.spec.ts:155` (invited Editor join/repeat/refund/resume journey), WebKit cleanup. The full five-file run passed 77/78 cases; the failing case recorded a timer-request console error mentioning access-control checks. Original vote assertions reached cleanup. A focused instrumented replay passed and a controlled successful timer GET held across explicit reload produced a `cancelled` request without a console error. These observations do not establish the original failure's cause or justify suppressing it.
+The earlier full five-file run at the preceding candidate passed 77/78 cases and recorded a WebKit timer-request access-control console error during invited-editor cleanup. Focused diagnostics did not establish its cause; controlled navigation cancellation produced no matching console error. No allowance or suppression was introduced.
 
-Impact: the required clean-runtime gate remains unsatisfied, with the user-facing effect of the intermittent error unknown. Owning integration investigation must establish the exact failing request and lifecycle before any correlated allowance or source repair. No WCAG violation is inferred. No skip, console suppression, completion or deferral was applied. This is an automation/integration finding, separate from the visual score.
+After the independently requested UI corrections, the complete current five-file three-engine run passed **78/78 in 504.06 seconds**, including that WebKit journey. The orchestrator confirmed that this complete current run satisfies the automated gate while retaining the earlier failure and unknown cause. No timer-source fix or causal explanation is claimed. Full results and failed evidence remain in the execution record.
 
-### P2 — Failed loading also says “Loading voting…”
+### Corrected P2 findings — E8, E3 and E4
 
-Location: `src/header/VotingControls.tsx:189` and `:201` (tooltip and absent-snapshot branch). Captures `UI-E8-error` and `E8-recovery-320` show the actionable failure message and Retry loading alongside “Loading voting…”. The trigger tooltip also retains loading text. The initial held-read capture shows retry while the loading status is present.
+| Finding | Before | Correction and observed evidence |
+|---|---|---|
+| E8 failed-load status | Error/retry appeared alongside Loading voting in panel and tooltip. | Explicit read-loading state now drives progress versus failure. A held retry removes old failure text, hides duplicate retry and restores loading; failure shows retry and Voting unavailable. Current desktop/320px captures confirm the distinction. |
+| E3 invitation contract | Invitation omitted eligible-card count and privacy explanation. | Authoritative available-card count and Only you can see your votes until voting ends appear before Join. Current 320px invitation capture shows two eligible cards and readable privacy text. |
+| E4 accessible action names | Add/Remove names included action/card but omitted confirmed own count. | Names include full card label and Your votes: n. Browser assertions cover zero, acknowledged one and held pre-commit zero; captured DOM metadata exposes the actual names in expandable export details. |
 
-Impact: users can retry successfully, but the displayed status leaves it unclear whether a request is still progressing or awaits action. Category: implementation integrity / recovery-state clarity. No standards violation is asserted from this screenshot alone.
+Owning source: `src/header/VotingControls.tsx` (rendered state/copy/labels), `src/canvas/account/voting.ts` (explicit read progress with current ownership fence). RED commit `1f3e444`; correction `54f1c73`. Full client 459/459; focused UI 2/2; full affected browser 78/78; strict UI 54/54 and 150/150 state obligations; timer 9/9. The final images preserve the approved palette, typography and controls. No visual redesign was introduced.
 
-Recommended owning Plan 09-09 correction: render loading versus failed/retry copy from explicit request state, preserving missing-authority mutation guards and exact retry behavior; add a focused state assertion and refresh affected E8 captures. Suggested command: `$impeccable clarify`. The frozen candidate remains unchanged for this review; the issue is open and has no accepted deferral.
-
-Counts: P0 visual findings 0; P1 runtime-gate findings 1; P2 visual findings 1; P3 findings 0. Outstanding human checks are evidence gaps rather than invented defects.
+Current unresolved blocking visual findings: **0**. Reviewed P2 findings corrected: **3**. The historical runtime finding has a clean current full run and an unknown prior cause. Human acceptance gaps remain explicit below; no missing evidence is recast as a proven visual defect.
 
 ## Rendered observations
 
 | Surface | Inspected evidence | Observation |
 |---|---|---|
 | E1 / E2 entry and setup | `UI-E1-overflow`, `UI-E2-populated`, `UI-E2-partial`, `voting-320/390/707/1440` | Expanded setup retains selected-card list, explicit participant allowance and fixed action footer. Invalid 100 remains editable with a visible field outline and whole-number guidance. Long content scrolls within the panel. |
-| E3 invitation | `UI-E3-populated` | Explicit Join voting action precedes private ballot controls. Long card labels wrap/clamp with native disclosure. |
+| E3 invitation | `UI-E3-populated` | Eligible-card count, allowance and privacy explanation precede explicit Join voting and private ballot controls. Long card labels wrap/clamp with native disclosure. |
 | E4 personal ballot | `UI-E4-populated`, `E3-E4-E5-owner/editor` | Remaining votes, privacy explanation, own counts and Add/Remove controls remain visually distinct. Owner and Editor screenshots show different own totals. |
 | E5 card badges / observer | `E3-E4-E5-viewer`, recipient and result captures | Viewer sees an observation explanation and neutral eligible-card mark during voting; recipients see their own counts. Final aggregate three is consistent across roles. Selection handles and native toolbar remain visible. |
 | E6 confirmation | `UI-E6-overflow`, `E6-cancel-confirmation` | End/reveal and cancel/discard consequences are distinct and wrap at 320px. Keep voting remains visible. Destructive cancel uses the danger token. |
 | E7 results | `UI-E7-populated`, `voting-results-narrow`, all `E5-E7-results-*` | Aggregate ranks, zero-vote card retention and Locate card remain legible. Viewer has no writer-only New voting session action. |
-| E8 recovery/access | `UI-E8-loading/error`, `E8-recovery-320`, `E8-read-access-loss` | Retry remains reachable; access removal replaces board content and focuses its heading. Mixed loading/error copy is recorded above. |
+| E8 recovery/access | `UI-E8-loading/error`, `E8-recovery-320`, `E8-read-access-loss` | Retry remains reachable; access removal replaces board content and focuses its heading. Loading and failed/retry states now have distinct copy and tooltip. |
 | Fullscreen / local tools | `voting-fullscreen-320/1440`, `comments-draft-restored` | Actual fullscreen flag and viewport recorded. Short fullscreen viewport uses scrollable ballot content. Returning to Comments preserves the synthetic draft and focus. |
 
 Measured/source-backed styling: panel body is 14px/1.5 and heading 16px/1.25; confirmation heading is rendered at its existing larger dialog scale. Panel buttons and allowance inputs are at least 44px high. Checkbox labels provide the larger hit area; the native checkbox itself is 16px. Trigger/badges use the approved 40px fine-pointer size and 44px coarse-pointer rule. The 40px desktop exception is part of the approved contract and is not reported as a mobile failure.
@@ -69,6 +71,6 @@ Token contrast against white, calculated using sRGB relative luminance: ink `#17
 
 Native Escape exited fullscreen in Firefox and WebKit. Chromium harness Escape retained fullscreen; API-exit cleanup passed separately. Firefox's configured 320px native fullscreen expands to a wider measured viewport, so that case proves fullscreen lifecycle, while the separate true 320px modal case proves narrow geometry. The HTML embeds Chromium screenshots only; the three-engine result is reported separately.
 
-Native browser zoom, physical touch/mouse/keyboard interactions, assistive-technology review and the explicit final visual verdict remain Plan 09-12 work. Independent evidence review is pending. No phase completion SUMMARY has been written.
+Native browser zoom, physical touch/mouse/keyboard interactions and the explicit final visual verdict remain Plan 09-12 work. Existing assistive-technology backlog 999.3 remains unchanged. Independent rereview is pending. Plan 09-11 completion records automated/rendered evidence only; Plan 09-12 retains native and human acceptance.
 
-Recommended sequence: resolve the runtime gate with its owning integration evidence; address the P2 state-copy finding with `$impeccable clarify`; verify the affected states; finish with a bounded `$impeccable polish` review if visual fixes are made. These recommendations do not constitute accepted deferrals or authorization to advance the phase.
+Recommended next step: independent rereview of the corrected candidate, then the bounded Plan 09-12 native/product walkthrough. The requested clarification corrections and bounded visual confirmation are complete; further cosmetic changes are not proposed.
