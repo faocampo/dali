@@ -1,3 +1,4 @@
+import { votingActionName } from './voting-accessible-names';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
@@ -39,7 +40,7 @@ async function setupVoting(browser: Browser, baseURL: string, actor: 'owner' | '
     if (actor === 'editor') { page = h.pages.editor; await page.getByRole('button',{ name: 'Voting', exact: true }).click(); }
     await expect(page.getByRole('button', { name: 'Join voting', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Join voting', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') })).toBeEnabled();
 
     return h;
   } catch (error) { await h.close(); throw error; }
@@ -59,7 +60,7 @@ test('@09-06 board replacement clears private ballot while an old poll response 
       entered(); await held;
       await route.fulfill({ response });
     },{ times: 1 });
-    await page.getByRole('button',{ name: 'Add vote: Synthetic voting card', exact: true }).click();
+    await page.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') }).click();
     await arrived;
     const epoch = (h.service.database.prepare('SELECT epoch FROM recovery_state').get() as { epoch: string }).epoch;
     const created = await page.request.post('/api/boards',{ headers: { Origin: h.service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': h.accounts.owner, 'X-Dali-Recovery-Epoch': epoch }, data: { title: 'Synthetic replacement board', operationId: crypto.randomUUID() } });
@@ -69,7 +70,7 @@ test('@09-06 board replacement clears private ballot while an old poll response 
     release();
     await page.getByRole('button',{ name: 'Voting', exact: true }).click();
     await expect(page.getByText(/votes remaining|Your votes:/)).toHaveCount(0);
-    await expect(page.getByRole('button',{ name: 'Add vote: Synthetic voting card', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') })).toHaveCount(0);
   } finally { release?.(); await h.close(); }
 });
 
@@ -78,11 +79,11 @@ test('@09-06 write downgrade becomes observation and preserves the acknowledged 
   let stopObservingThumbnail: (() => Promise<void>) | undefined;
   try {
     const page = h.pages.editor;
-    await page.getByRole('button',{ name: 'Add vote: Synthetic voting card', exact: true }).click();
+    await page.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') }).click();
     await expect(page.getByText('4 of 5 votes remaining',{ exact: true })).toBeVisible();
     stopObservingThumbnail = await h.expectThumbnailRevocation(page);
     h.service.database.prepare("UPDATE board_grants SET role='viewer' WHERE board_id=? AND member_id=?").run(h.boardId,h.accounts.editor);
-    await expect(page.getByRole('button',{ name: 'Add vote: Synthetic voting card', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') })).toHaveCount(0);
     await expect(page.getByRole('region',{ name: 'Voting controls' })).toHaveCount(0);
     await page.getByRole('button',{ name: 'Voting', exact: true }).click();
     await expect(page.getByText('You are observing this vote',{ exact: true })).toBeVisible();
@@ -112,7 +113,7 @@ test('@09-06 account replacement ignores a held prior-account action response', 
       entered(); await held;
       await route.fulfill({ response });
     },{ times: 1 });
-    await page.getByRole('button',{ name: 'Add vote: Synthetic voting card', exact: true }).click();
+    await page.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') }).click();
     await arrived;
     await page.getByLabel('Account for Synthetic Owner',{ exact: true }).click();
     await page.getByRole('button',{ name: 'Sign out of Dalí', exact: true }).click();

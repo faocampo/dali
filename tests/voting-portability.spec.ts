@@ -1,3 +1,4 @@
+import { votingActionName } from './voting-accessible-names';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
@@ -47,7 +48,7 @@ async function setupVoting(browser: Browser, baseURL: string, roles: ('owner' | 
     await expect(page.getByRole('region', { name: 'Voting controls' })).not.toContainText('unconfirmed');
     await expect(page.getByRole('button', { name: 'Join voting', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Join voting', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') })).toBeEnabled();
 
     return h;
   } catch (error) { await h.close(); throw error; }
@@ -105,7 +106,7 @@ for (const state of ['active', 'completed'] as const) test(`@09-08 ${state} voti
   const h = await setupVoting(browser, baseURL!);
   try {
     const page = h.pages.owner, database = h.service.database;
-    await page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true }).click();
+    await page.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') }).click();
     await expect(page.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
     if (state === 'completed') {
       await page.getByText('Manage voting', { exact: true }).click();
@@ -114,7 +115,7 @@ for (const state of ['active', 'completed'] as const) test(`@09-08 ${state} voti
       await expect(page.getByRole('listitem', { name: 'Rank 1, Synthetic voting card, 1 vote', exact: true })).toBeVisible();
     } else {
       await page.route('**/voting/actions', async route => { const response = await route.fetch(); expect(response.status()).toBe(200); await route.fulfill({ response, body: '{' }); }, { times: 1 });
-      await page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true }).click();
+      await page.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') }).click();
       await expect(page.getByText('This action is unconfirmed. Check its status before trying again.', { exact: true })).toBeVisible();
       await expect(page.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
       expect(await pendingVotes(page)).toHaveLength(1);
@@ -174,7 +175,7 @@ for (const reason of ['divergent', 'unknown'] as const) test(`@09-08 ${reason} l
   let interrupt = () => {};
   try {
     const page = h.pages.owner, database = h.service.database;
-    await page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true }).click();
+    await page.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') }).click();
     await expect(page.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close voting controls', exact: true }).click();
     await commentOn(page, h.shapeIds[0]!);
@@ -258,7 +259,7 @@ test('@09-08 changed server epoch recovery download imports an idle editable boa
   let interrupt = () => {};
   try {
     const page = h.pages.owner, database = h.service.database;
-    await page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true }).click();
+    await page.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') }).click();
     await expect(page.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close voting controls', exact: true }).click();
     await commentOn(page, h.shapeIds[0]!);

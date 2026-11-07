@@ -1,3 +1,4 @@
+import { votingActionName } from './voting-accessible-names';
 import { test, expect } from './fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
@@ -27,7 +28,7 @@ async function openVotingBoard(h: VotingHarness, page: VotingHarness['pages']['o
 
 test('@09-10 matrix unknown authority delegates each unavailable surface to loading and recovery', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner']);
-  let release = () => {}, releaseLive = () => {};
+  let release = () => {}, releaseLive = () => {}, releaseRetry = () => {};
   try {
     const page = h.pages.owner;
     await leaveVotingBoard(h, page);
@@ -69,7 +70,16 @@ test('@09-10 matrix unknown authority delegates each unavailable surface to load
       const message = sheet.getByText('Voting could not be loaded. Retry loading to get the latest session.', { exact: true });
       await expect(message).toBeVisible(); expect(await message.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     });
-  } finally { release(); releaseLive(); await h.pages.owner.unrouteAll({ behavior: 'wait' }); await h.close(); }
+    const retryGate = new Promise<void>(resolve => { releaseRetry = resolve; });
+    await page.route(`**/api/boards/${h.boardId}/voting`, async route => { await retryGate; await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); }, { times: 1 });
+    await sheet.getByRole('button', { name: 'Retry loading', exact: true }).click();
+    await expect(sheet.getByText('Loading voting…', { exact: true })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Retry loading', exact: true })).toHaveCount(0);
+    await expect(sheet.getByText('Voting could not be loaded. Retry loading to get the latest session.', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Voting', exact: true })).toHaveAttribute('title', 'Loading voting…');
+    releaseRetry();
+    await expect(sheet.getByRole('button', { name: 'Retry loading', exact: true })).toBeVisible();
+  } finally { release(); releaseLive(); releaseRetry(); await h.pages.owner.unrouteAll({ behavior: 'wait' }); await h.close(); }
 });
 
 test('@09-10 matrix retained eligibility uses kind fallbacks through invitation ballot and results', async ({ browser, baseURL }) => {
@@ -90,7 +100,7 @@ test('@09-10 matrix retained eligibility uses kind fallbacks through invitation 
     await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
     await observe('UI-E3-partial', 'An invited frozen card with erased text retains its kind fallback', async () => { await expect(page.getByRole('button', { name: 'Locate card: Untitled shape', exact: true })).toBeEnabled(); await expect(page.getByRole('button', { name: 'Join voting', exact: true })).toBeEnabled(); });
     await page.getByRole('button', { name: 'Join voting', exact: true }).click();
-    await observe('UI-E4-partial', 'Missing card text preserves frozen ballot eligibility and own confirmed zero', async () => { await expect(page.getByRole('button', { name: 'Add vote: Untitled shape', exact: true })).toBeEnabled(); await expect(page.getByText('Your votes: 0', { exact: true })).toBeVisible(); });
+    await observe('UI-E4-partial', 'Missing card text preserves frozen ballot eligibility and own confirmed zero', async () => { await expect(page.getByRole('button', { name: votingActionName('Add vote: Untitled shape') })).toBeEnabled(); await expect(page.getByText('Your votes: 0', { exact: true })).toBeVisible(); });
     await page.getByText('Manage voting', { exact: true }).click(); await page.getByRole('button', { name: 'End voting', exact: true }).click(); await page.getByRole('button', { name: 'End and show results', exact: true }).click();
     await observe('UI-E7-partial', 'Completed results retain the missing-text kind fallback and real zero total', async () => { await expect(page.getByRole('listitem', { name: 'Rank 1, Untitled shape, 0 votes', exact: true })).toBeVisible(); await expect(page.getByText('No votes were cast.', { exact: true })).toBeVisible(); });
   } finally { await h.close(); }
@@ -154,11 +164,11 @@ test('@09-10 matrix setup invitation ballot confirmation and ranked results rend
     await expect.soft(panel.getByRole('button', { name: /^Remove vote:/ }).first()).toHaveAccessibleName(`Remove vote: ${label}, Your votes: 0`);
     await observe('UI-E4-zero-one-many', 'Zero own counts keep removal disabled across multiple ballot rows', async () => { const remove = panel.getByRole('button', { name: /^Remove vote:/ }); await expect(remove).toHaveCount(2); await expect(remove.nth(0)).toBeDisabled(); await expect(remove.nth(1)).toBeDisabled(); });
     await observe('UI-E4-overflow', 'Ballot actions remain contained in the narrow panel', fits);
-    await observe('UI-E4-long-text', 'Voting controls retain the full unbroken label in their accessible name', async () => { await expect(panel.getByRole('button', { name: `Add vote: ${label}`, exact: true })).toBeEnabled(); await fits(); });
+    await observe('UI-E4-long-text', 'Voting controls retain the full unbroken label in their accessible name', async () => { await expect(panel.getByRole('button', { name: votingActionName(`Add vote: ${label}`) })).toBeEnabled(); await fits(); });
     await panel.getByRole('button', { name: `Locate card: ${label}`, exact: true }).click();
     await observe('UI-E5-long-text', 'The canvas badge retains the full recipient-safe accessible name', async () => { await expect(page.getByRole('button', { name: `${label}, Your votes: 0`, exact: true })).toHaveCount(1); });
     await observe('UI-E5-overflow', 'Badge target geometry remains bounded at the narrow viewport', async () => { const b = (await page.locator('[data-voting-badge]').first().boundingBox())!; expect(b.width).toBeGreaterThanOrEqual(40); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(320); });
-    await panel.getByRole('button', { name: `Add vote: ${label}`, exact: true }).click();
+    await panel.getByRole('button', { name: votingActionName(`Add vote: ${label}`) }).click();
     await expect(panel.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
     await expect.soft(panel.getByRole('button', { name: /^Add vote:/ }).first()).toHaveAccessibleName(`Add vote: ${label}, Your votes: 1`);
     await expect.soft(panel.getByRole('button', { name: /^Remove vote:/ }).first()).toHaveAccessibleName(`Remove vote: ${label}, Your votes: 1`);
@@ -294,11 +304,11 @@ test('@09-10 recipient and observer overlays reveal only final aggregate totals 
     for (const name of ['Synthetic Owner', 'Synthetic Editor']) await owner.getByRole('checkbox', { name: `Invite ${name}`, exact: true }).check();
     await owner.getByRole('button', { name: 'Start voting', exact: true }).click();
     await owner.getByRole('button', { name: 'Join voting', exact: true }).click();
-    await owner.getByRole('button', { name: 'Add vote: Synthetic private card', exact: true }).click();
+    await owner.getByRole('button', { name: votingActionName('Add vote: Synthetic private card') }).click();
     for (const role of ['editor', 'viewer'] as const) await h.pages[role].getByRole('button', { name: 'Voting', exact: true }).click();
     await h.pages.editor.getByRole('button', { name: 'Join voting', exact: true }).click();
     for (let i = 0; i < 2; i++) {
-      await h.pages.editor.getByRole('button', { name: 'Add vote: Synthetic private card', exact: true }).click();
+      await h.pages.editor.getByRole('button', { name: votingActionName('Add vote: Synthetic private card') }).click();
       await expect(h.pages.editor.getByText(`Your votes: ${i + 1}`, { exact: true })).toBeVisible();
     }
     for (const role of ['owner', 'editor', 'viewer'] as const) {
@@ -342,7 +352,7 @@ test('@09-10 recipient badges match the ballot, focus its row and hide on close'
     await expect(badge).toBeVisible();
     await badge.click();
     await expect(page.locator('[data-voting-row]').filter({ hasText: 'Synthetic badge card' })).toBeFocused();
-    await page.getByRole('button', { name: 'Add vote: Synthetic badge card', exact: true }).click();
+    await page.getByRole('button', { name: votingActionName('Add vote: Synthetic badge card') }).click();
     await expect(page.getByRole('button', { name: 'Synthetic badge card, Your votes: 1', exact: true })).toBeVisible();
     const geometry = async () => page.locator('affine-edgeless-root').evaluate((element, id) => {
       const gfx = (element as HTMLElement & { gfx: GfxController }).gfx, b = gfx.surface!.getElementById(id)!.elementBound;
@@ -526,7 +536,7 @@ test('@09-09 long labels, singular allowance, private ballot and nested confirma
     await expect(panel.getByText('Join to use your 1 vote. You can change your votes until voting ends.', { exact: true })).toBeVisible();
     await panel.getByRole('button', { name: 'Join voting', exact: true }).click();
     await expect(panel.getByText('1 of 1 vote remaining', { exact: true })).toBeVisible();
-    await panel.getByRole('button', { name: `Add vote: ${label}`, exact: true }).click();
+    await panel.getByRole('button', { name: votingActionName(`Add vote: ${label}`) }).click();
     await expect(panel.getByText('0 of 1 vote remaining', { exact: true })).toBeVisible();
     await panel.getByText('Manage voting', { exact: true }).click();
     const end = panel.getByRole('button', { name: 'End voting', exact: true });

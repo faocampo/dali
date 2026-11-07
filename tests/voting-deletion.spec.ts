@@ -1,3 +1,4 @@
+import { votingActionName } from './voting-accessible-names';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
@@ -41,7 +42,7 @@ test('@09-04 native deletion refunds confirmed votes', async ({ browser, baseURL
     await page.getByRole('checkbox', { name: 'Invite Synthetic Owner', exact: true }).check();
     await page.getByRole('button', { name: 'Start voting', exact: true }).click();
     await page.getByRole('button', { name: 'Join voting', exact: true }).click();
-    await page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true }).click();
+    await page.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') }).click();
     await expect(page.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close voting controls' }).click();
     await page.mouse.click(point.clearX, point.clearY);
@@ -58,13 +59,13 @@ test('@09-04 native deletion refunds confirmed votes', async ({ browser, baseURL
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     await expect(page.getByText('Checking card availability…', { exact: true })).toBeVisible();
     await expect(page.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') })).toBeDisabled();
     releaseDelete(); await deleted;
     await expect.poll(() => h.service.database.prepare('SELECT available FROM voting_cards').get()).toEqual({ available: 0 });
     await expect(page.getByText('5 of 5 votes remaining', { exact: true })).toBeVisible();
     await expect(page.getByText('A card was deleted. 1 of your votes was returned.', { exact: true })).toBeVisible();
     await expect(page.getByText('All eligible cards were deleted. An Owner or Editor can end or cancel voting.', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') })).toHaveCount(0);
     expect(h.service.database.prepare('SELECT count FROM voting_ballots').all()).toEqual([]);
     await page.getByRole('button', { name: 'Close voting controls' }).click();
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -72,7 +73,7 @@ test('@09-04 native deletion refunds confirmed votes', async ({ browser, baseURL
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     await expect(page.getByText('This card is eligible again. Previous votes were removed; cast your votes again if you choose.', { exact: true })).toBeVisible();
     await expect(page.getByText('Your votes: 0', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true }).click();
+    await page.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') }).click();
     await expect(page.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close voting controls' }).click();
     await page.getByRole('button', { name: 'Redo', exact: true }).click();
@@ -128,7 +129,7 @@ test('@09-04 rejected native deletion retains acknowledged votes on authoritativ
     await page.getByRole('checkbox',{ name: 'Invite Synthetic Owner',exact: true }).check();
     await page.getByRole('button',{ name: 'Start voting',exact: true }).click();
     await page.getByRole('button',{ name: 'Join voting',exact: true }).click();
-    await page.getByRole('button',{ name: 'Add vote: Synthetic rollback card',exact: true }).click();
+    await page.getByRole('button',{ name: votingActionName('Add vote: Synthetic rollback card') }).click();
     await expect(page.getByText('4 of 5 votes remaining',{ exact: true })).toBeVisible();
     await page.getByRole('button',{ name: 'Close voting controls' }).click(); await select(page);
     const before = bytes();
@@ -148,7 +149,7 @@ test('@09-04 rejected native deletion retains acknowledged votes on authoritativ
     await fresh.page.getByRole('button',{ name: 'Voting',exact: true }).click();
     await expect(fresh.page.getByText('4 of 5 votes remaining',{ exact: true })).toBeVisible();
     await expect.poll(() => fresh.page.locator('affine-edgeless-root').evaluate((element,id) => !!(element as HTMLElement & { gfx: GfxController }).gfx.getElementById(id), cardId!)).toBe(true);
-    await expect(fresh.page.getByRole('button',{ name: 'Add vote: Synthetic rollback card',exact: true })).toBeEnabled();
+    await expect(fresh.page.getByRole('button',{ name: votingActionName('Add vote: Synthetic rollback card') })).toBeEnabled();
     await expect(fresh.page.getByText('Checking card availability…',{ exact: true })).toHaveCount(0);
     expect(bytes()).toEqual(before);
   } catch (error) {
@@ -201,7 +202,7 @@ test('@09-07 deleted completed result keeps rank and total and authoritative Und
     await page.getByRole('checkbox', { name: 'Invite Synthetic Owner', exact: true }).check();
     await page.getByRole('button', { name: 'Start voting', exact: true }).click();
     await page.getByRole('button', { name: 'Join voting', exact: true }).click();
-    await page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true }).click();
+    await page.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') }).click();
     await expect(page.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
 
     await page.getByText('Manage voting',{ exact: true }).click();

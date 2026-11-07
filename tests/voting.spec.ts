@@ -1,3 +1,4 @@
+import { votingActionName } from './voting-accessible-names';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
@@ -187,12 +188,12 @@ test('@09-03 invited Editor joins, repeats, refunds and resumes while Owner and 
     await editor.getByRole('button', { name: 'Voting', exact: true }).click();
     await editor.getByRole('button', { name: 'Join voting', exact: true }).click();
     await expect(editor.getByText('5 of 5 votes remaining', { exact: true })).toBeVisible();
-    const add = editor.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true });
+    const add = editor.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') });
     await add.click();
     await expect(editor.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
     await add.click();
     await expect(editor.getByText('3 of 5 votes remaining', { exact: true })).toBeVisible();
-    await editor.getByRole('button', { name: 'Remove vote: Synthetic voting card', exact: true }).click();
+    await editor.getByRole('button', { name: votingActionName('Remove vote: Synthetic voting card') }).click();
     await expect(editor.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
     await editor.reload();
     await editor.getByRole('button', { name: 'Voting', exact: true }).click();
@@ -253,9 +254,9 @@ test('@09-06 private live state converges across tabs and observer DOM stays ide
       await tab.route('**/voting',route => route.abort());
       await editor.getByRole('button',{ name: 'Join voting', exact: true }).click();
       await expect(tab.getByText('5 of 5 votes remaining',{ exact: true })).toBeVisible();
-      await editor.getByRole('button',{ name: 'Add vote: Synthetic voting card', exact: true }).click();
+      await editor.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') }).click();
       await expect(tab.getByText('4 of 5 votes remaining',{ exact: true })).toBeVisible();
-      await editor.getByRole('button',{ name: 'Remove vote: Synthetic voting card', exact: true }).click();
+      await editor.getByRole('button',{ name: votingActionName('Remove vote: Synthetic voting card') }).click();
       await expect(tab.getByText('5 of 5 votes remaining',{ exact: true })).toBeVisible();
       for (const [index,observer] of [page,viewer].entries()) {
         expect(await observer.getByRole('region',{ name: 'Voting controls' }).innerHTML()).toBe(before[index]);
@@ -304,7 +305,7 @@ test('@09-07 confirmed end retains results through refresh and deliberate fresh 
     const editor = h.pages.editor, viewer = h.pages.viewer;
     await editor.getByRole('button',{ name: 'Voting', exact: true }).click();
     await editor.getByRole('button',{ name: 'Join voting', exact: true }).click();
-    await editor.getByRole('button',{ name: 'Add vote: Synthetic voting card', exact: true }).click();
+    await editor.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') }).click();
     await expect(editor.getByText('4 of 5 votes remaining',{ exact: true })).toBeVisible();
     await page.getByText('Manage voting',{ exact: true }).click();
     await page.getByRole('button',{ name: 'End voting', exact: true }).click();

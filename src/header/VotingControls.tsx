@@ -186,7 +186,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
   const valid = cards.length > 0 && !cards.some(card => card.unavailable || view.invalidCardIds?.includes(card.id)) && participants.length > 0 && participants.every(p => !invalidAllowance(p.accountId) && !view.invalidParticipantIds?.includes(p.accountId) && view.participants?.some(person => person.accountId === p.accountId && person.name.trim()));
   const visiblePeople = knownPeople.filter(person => (person.name || 'Participant unavailable').toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
   const close = () => { setOpen(false); (trigger.current?.isConnected ? trigger.current : document.querySelector<HTMLElement>('editor-host'))?.focus({ preventScroll: true }); };
-  const tooltip = !view.snapshot ? 'Loading voting…' : view.snapshot.session?.state === 'ended' ? 'Voting results' : view.snapshot.invitation && !view.snapshot.invitation.joined ? 'Voting invitation' : 'Voting';
+  const tooltip = !view.snapshot ? view.loading ? 'Loading voting…' : 'Voting unavailable' : view.snapshot.session?.state === 'ended' ? 'Voting results' : view.snapshot.invitation && !view.snapshot.invitation.joined ? 'Voting invitation' : 'Voting';
   const content = <div className="voting-tool" onPointerDown={event => event.stopPropagation()}>
     <button ref={trigger} className="voting-tool__trigger" aria-label="Voting" title={tooltip} aria-expanded={open} onClick={show}>
       <MenuIcon name="ballot" /><span className="voting-tool__tooltip" role="tooltip">{tooltip}</span>
@@ -197,8 +197,8 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
       {view.message && <p role="status">{view.message}</p>}
       {view.uncertain && <button disabled={view.busy} onClick={() => void controller.current?.check()}>Check status</button>}
       {view.checking && <p role="status">Checking vote…</p>}
-      {!view.connected && !view.busy && !view.uncertain && <button onClick={() => void controller.current?.read()}>Retry loading</button>}
-      {!view.snapshot ? <p>Loading voting…</p> : view.snapshot.session && !draft ? <>
+      {!view.connected && !view.loading && !view.busy && !view.uncertain && <button onClick={() => void controller.current?.read()}>Retry loading</button>}
+      {!view.snapshot ? view.loading ? <p>Loading voting…</p> : !view.message && <p>Voting is unavailable. Retry loading to check the current session.</p> : view.snapshot.session && !draft ? <>
         {view.snapshot.session.state !== 'active' ? <>
           <h3>{view.snapshot.session.state === 'canceled' ? 'Voting canceled' : 'Voting results'}</h3>
           {view.snapshot.session.state === 'ended' && <>
@@ -219,6 +219,8 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
           <p>Only you can see your votes until voting ends.</p>
           <p>{view.snapshot.invitation.remaining ? 'You can leave votes unused.' : 'All your votes are placed. Remove a vote to move it to another card.'}</p>
         </> : <><h3>Voting is open</h3><p>Join to use your {view.snapshot.invitation.allowance} {view.snapshot.invitation.allowance === 1 ? 'vote' : 'votes'}. You can change your votes until voting ends.</p>
+          <p>{view.snapshot.session.cards.filter(card => card.available === 1).length} eligible {view.snapshot.session.cards.filter(card => card.available === 1).length === 1 ? 'card' : 'cards'}</p>
+          <p>Only you can see your votes until voting ends.</p>
           <button disabled={!view.connected || view.busy || view.uncertain} onClick={() => void controller.current?.join()}>Join voting</button>
         </> : <><h3>You are observing this vote</h3><p>{scope.canWrite ? 'Invitations are fixed for this session. You can see the results when voting ends.' : 'You can view the selected cards and final results. Voting requires an invited Owner or Editor.'}</p></>}
         {view.busy && !view.checking && <p role="status">Saving vote…</p>}
@@ -233,8 +235,8 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
             {card.available === 1 && card.generation > 1 && <p>This card is eligible again. Previous votes were removed; cast your votes again if you choose.</p>}
             {card.available === 1 && <button disabled={checking} aria-label={`Locate card: ${card.label}`} onClick={() => locate(card.id)}>Locate card</button>}
             {own?.joined && scope.canWrite && card.available === 1 && <><p>Your votes: {count}</p>
-              <button style={{ minHeight: 44 }} aria-label={`Remove vote: ${card.label}`} disabled={!view.connected || view.busy || view.uncertain || checking || count === 0} onClick={() => void controller.current?.remove(card.id)}>Remove vote</button>
-              <button style={{ minHeight: 44 }} aria-label={`Add vote: ${card.label}`} disabled={!view.connected || view.busy || view.uncertain || checking || own.remaining === 0} onClick={() => void controller.current?.add(card.id)}>Add vote</button>
+              <button style={{ minHeight: 44 }} aria-label={`Remove vote: ${card.label}, Your votes: ${count}`} disabled={!view.connected || view.busy || view.uncertain || checking || count === 0} onClick={() => void controller.current?.remove(card.id)}>Remove vote</button>
+              <button style={{ minHeight: 44 }} aria-label={`Add vote: ${card.label}, Your votes: ${count}`} disabled={!view.connected || view.busy || view.uncertain || checking || own.remaining === 0} onClick={() => void controller.current?.add(card.id)}>Add vote</button>
             </>}
           </li>;
         })}</ul>

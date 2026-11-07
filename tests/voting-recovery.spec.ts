@@ -1,3 +1,4 @@
+import { votingActionName } from './voting-accessible-names';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
@@ -38,7 +39,7 @@ async function setupVoting(browser: Browser, baseURL: string) {
     await expect(page.getByRole('region', { name: 'Voting controls' })).not.toContainText('unconfirmed');
     await expect(page.getByRole('button', { name: 'Join voting', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Join voting', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') })).toBeEnabled();
 
     return h;
   } catch (error) { await h.close(); throw error; }
@@ -54,13 +55,13 @@ for (const committed of [false, true]) test(`@09-05 refresh resolves ${committed
       if (committed) expect((await route.fetch()).status()).toBe(200);
       await route.fulfill({ status: 200, contentType: 'application/json', body: '{' });
     }, { times: 1 });
-    await page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true }).click();
+    await page.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') }).click();
     await expect(page.getByText('This action is unconfirmed. Check its status before trying again.', { exact: true })).toBeVisible();
     await page.reload();
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Check status', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Check status', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Add vote: Synthetic voting card', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: votingActionName('Add vote: Synthetic voting card') })).toBeEnabled();
     await expect(page.getByText(`${committed ? 4 : 5} of 5 votes remaining`, { exact: true })).toBeVisible();
     expect(posts).toBe(1);
     expect(h.service.database.prepare('SELECT count FROM voting_ballots').all()).toEqual(committed ? [{ count: 1 }] : []);
@@ -79,7 +80,7 @@ test('@09-05 storage quota prevents transport and preserves confirmed readable v
         return original.apply(this,args);
       };
     });
-    await page.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true }).click();
+    await page.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') }).click();
     await expect(page.getByText('Your action could not be saved on this device. Try again before voting.',{ exact: true })).toBeVisible();
     await expect(page.getByText('5 of 5 votes remaining',{ exact: true })).toBeVisible();
     await expect(page.getByRole('button',{ name: 'Locate card: Synthetic voting card',exact: true })).toBeEnabled();
@@ -93,7 +94,7 @@ test('@09-05 another tab fences a held original and refresh retains ownership wi
   try {
     const page = h.pages.owner, second = await page.context().newPage(); await h.open(second);
     await second.getByRole('button',{ name: 'Voting',exact: true }).click();
-    await expect(second.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true })).toBeEnabled();
+    await expect(second.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') })).toBeEnabled();
     let arrived!: () => void; const entered = new Promise<void>(resolve => { arrived = resolve; });
     const held = new Promise<void>(resolve => { release = resolve; });
     let posts = 0; page.context().on('request',request => { if (request.url().endsWith('/voting/actions')) posts++; });
@@ -105,16 +106,18 @@ test('@09-05 another tab fences a held original and refresh retains ownership wi
       catch (error) { routeFailure = error; }
       finally { finished(); }
     },{ times: 1 });
-    await page.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true }).click(); await entered;
-    await expect(second.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true })).toBeDisabled();
+    await page.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') }).click(); await entered;
+    await expect(page.getByRole('button', { name: /^Add vote:/ })).toHaveAccessibleName('Add vote: Synthetic voting card, Your votes: 0');
+    await expect(page.getByRole('button', { name: /^Remove vote:/ })).toHaveAccessibleName('Remove vote: Synthetic voting card, Your votes: 0');
+    await expect(second.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') })).toBeDisabled();
     await second.reload(); await second.getByRole('button',{ name: 'Voting',exact: true }).click();
     await expect(second.getByRole('button',{ name: 'Check status',exact: true })).toBeVisible();
     await second.getByRole('button',{ name: 'Check status',exact: true }).click();
-    await expect(second.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true })).toBeEnabled();
+    await expect(second.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') })).toBeEnabled();
     release();
     await expect(page.getByRole('button',{ name: 'Check status',exact: true })).toBeVisible();
     await page.getByRole('button',{ name: 'Check status',exact: true }).click();
-    await expect(page.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true })).toBeEnabled();
+    await expect(page.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') })).toBeEnabled();
     expect(posts).toBe(1); expect(h.service.database.prepare('SELECT count FROM voting_ballots').all()).toEqual([]);
   } catch (error) {
     primaryFailure = true;
@@ -142,7 +145,7 @@ test('@09-05 simultaneous tabs without notifications share one durable pending o
     const second = await page.context().newPage();
     await second.addInitScript(() => { Object.defineProperty(window,'BroadcastChannel',{ value: undefined,configurable: true }); });
     await h.open(second); await second.getByRole('button',{ name: 'Voting',exact: true }).click();
-    const add = (target: typeof page) => target.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true });
+    const add = (target: typeof page) => target.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') });
     await expect(add(second)).toBeEnabled();
     const held = new Promise<void>(resolve => { release = resolve; }); let posts = 0;
     await page.context().route('**/voting/actions',async route => { posts++; await held; await route.fulfill({ status: 200,contentType: 'application/json',body: '{' }); });
@@ -166,7 +169,7 @@ test('@09-05 reconnect honors a canceled session and never recasts the original 
     const page = h.pages.owner; let posts = 0;
     page.on('request',request => { if (request.url().endsWith('/voting/actions')) posts++; });
     await page.route('**/voting/actions',async route => { expect((await route.fetch()).status()).toBe(200); await route.fulfill({ status: 200,contentType: 'application/json',body: '{' }); },{ times: 1 });
-    await page.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true }).click();
+    await page.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') }).click();
     await expect(page.getByRole('button',{ name: 'Check status',exact: true })).toBeVisible();
     await page.evaluate(() => window.dispatchEvent(new Event('offline')));
     h.service.database.transaction(() => {
@@ -178,7 +181,7 @@ test('@09-05 reconnect honors a canceled session and never recasts the original 
     await expect(page.getByText('Your action was confirmed.',{ exact: true })).toBeVisible();
     await expect(page.getByRole('heading',{ name: 'Voting canceled',exact: true })).toBeVisible();
     await expect(page.getByText('Your votes:',{ exact: false })).toHaveCount(0);
-    await expect(page.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button',{ name: votingActionName('Add vote: Synthetic voting card') })).toHaveCount(0);
     expect(posts).toBe(1); expect(h.service.database.prepare('SELECT count FROM voting_ballots').all()).toEqual([]);
   } finally { await h.close(); }
 });
