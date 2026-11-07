@@ -8,6 +8,28 @@ function pending(signal?: AbortSignal | null) {
   return new Promise<Response>((_resolve, reject) => signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
 }
 describe('generation-scoped live snapshots', () => {
+  it('@09-06 disposal exposes completion of authenticated connection retirement', async () => {
+    let acknowledge!: (value: Response) => void;
+    const request = vi.fn<typeof fetch>().mockImplementation(async (url,init) => {
+      if (String(url).endsWith('/connect')) return Response.json({ connectionId: 'original', revision: 3, epoch, root: update, content: update });
+      if (String(url).endsWith('/disconnect')) return new Promise<Response>(resolve => { acknowledge = resolve; });
+      return pending(init?.signal);
+    });
+    const live = new BoardLiveSource({ ...scope,fetch: request });
+    await live.start(() => {},() => {});
+    const retiring = live.dispose();
+    try {
+      expect(retiring).toBeInstanceOf(Promise);
+      expect(live.dispose()).toBe(retiring);
+      expect(live.connected).toBe(false);
+      let completed = false;
+      void Promise.resolve(retiring).then(() => { completed = true; });
+      await Promise.resolve(); expect(completed).toBe(false);
+      acknowledge(Response.json({ acknowledged: true }));
+      await retiring; expect(completed).toBe(true);
+      expect(request.mock.calls.filter(([url]) => String(url).endsWith('/disconnect'))).toHaveLength(1);
+    } finally { acknowledge?.(Response.json({ acknowledged: true })); }
+  });
   it('announces interrupted polling even when the request already invalidated authority', async () => {
     const disconnected = vi.fn(), lost = vi.fn();
     const request = vi.fn<typeof fetch>().mockImplementation(async url => {
