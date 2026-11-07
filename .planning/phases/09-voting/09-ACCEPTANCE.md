@@ -82,3 +82,17 @@ The user requested compact sharing controls during review. Commit `4804762` impl
 - Both existing local review services returned HTTP 200 after the amendment; the rebuilt sharing bundle is available on reload.
 
 Human review remains pending. The previous turn made implementation and verification progress. This continuation refreshed readiness and candidate provenance; progression beyond Phase 9 still requires the explicit review specified by Plan 09-12.
+
+## Native review response — refinements requested
+
+User reports: invitation participation, Start/End, Add/Remove, zoom, keyboard usability, dialog focus and continued shape editing work. They request invitation notices and ten UI/input corrections. Browser/platform confirmed: Chrome on macOS. The full issue list and implementation/evidence plan are in [09-NATIVE-REFINEMENTS.md](09-NATIVE-REFINEMENTS.md). These are partial successful outcomes plus actionable issues, not phase acceptance. The revised canvas-first voting experience is explicitly authorized by this response.
+
+## Revised candidate ready for scoped review
+
+All ten reported browser comments and the invitation notice are implemented. Candidate `7befc7d` has 476 passing client tests, both passing static checks, 87 distinct affected browser cases with passing results across preserved runs, and a final strict UI run passing 54/54 cases and 150/150 required state/browser obligations. See [09-NATIVE-REFINEMENTS.md](09-NATIVE-REFINEMENTS.md) (complete changes, current provenance and retained failures) and [09-NATIVE-VISUAL-REVIEW.html](09-NATIVE-VISUAL-REVIEW.html) (six embedded synthetic visual captures).
+
+One earlier WebKit functional run failed the strict console cleanup check on a timer request. The final three affected cases passed a bounded retry; the original cause remains unknown and the failure remains recorded. No console suppression or broader native-device claim is introduced.
+
+The revised review launcher supports responsive overflow controls. A fresh synthetic review service was prepared and returned HTTP 200; authenticated Owner, Editor and Viewer windows verified three participants, follow controls, Owner ballot, Editor invitation and Viewer observation. A separate recovery tab verifies explicit retry. Operational URLs and manifests remain outside this public repository.
+
+Please review the amended fixed-height header/overflow, invitation and canvas voting feedback, menu layering, N/note Enter, eraser icon and contextual comment access. Existing successful Chrome/macOS outcomes remain recorded; final acceptance of these refinements is pending. Phase 9 remains open at Plan 09-12.

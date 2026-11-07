@@ -1,5 +1,7 @@
 # Phase 9 — Rendered voting review
 
+> Evidence scope update: the review below describes revision `54f1c73`. Subsequent Chrome/macOS human review requested compact responsive controls, direct canvas voting, invitation notifications and canvas input repairs. Those amendments are tracked in [09-NATIVE-REFINEMENTS.md](09-NATIVE-REFINEMENTS.md) (authorized changes and verification obligations). The amendments are implemented and verified in their own record, including 87 distinct passing browser cases and a final 54/54 UI run with all 150 obligations. Their rendered export is [09-NATIVE-VISUAL-REVIEW.html](09-NATIVE-VISUAL-REVIEW.html) (six embedded synthetic captures). The historical scores and gates below remain scoped to their original candidate. Revised human acceptance remains open.
+
 **Disposition: current automated and rendered evidence ready.** The corrected candidate passes the full voting browser suite and strict UI matrix. Three P2 UI contract findings are corrected and verified below. The earlier intermittent runtime failure is retained with unknown cause; the current full gate passes. Independent rereview and Plan 09-12 human acceptance remain pending.
 
 ## Evidence and implementation integrity

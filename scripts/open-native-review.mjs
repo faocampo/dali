@@ -9,6 +9,11 @@ if (!url) throw new Error('Set DALI_REVIEW_URL to an existing synthetic review b
 const origin = new URL(url).origin;
 if (!['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) throw new Error('Use a local synthetic review service');
 const browser = await chromium.launch({ headless: false });
+async function revealBoardAction(page, target) {
+  if (await target.isVisible()) return;
+  const overflow = page.getByRole('button', { name: 'More board actions', exact: true });
+  if (await overflow.isVisible() && await overflow.getAttribute('aria-expanded') !== 'true') await overflow.click();
+}
 const close = async () => { await browser.close(); process.exit(0); };
 process.once('SIGINT', close);
 process.once('SIGTERM', close);
@@ -31,6 +36,7 @@ try {
     pages.push({ role, page });
   }
   for (const { role, page } of pages) {
+    await revealBoardAction(page, page.getByRole('group', { name: 'Board participants: 3', exact: true }));
     await expect(page.getByRole('group', { name: 'Board participants: 3', exact: true })).toBeVisible({ timeout: 20000 });
     for (const other of pages.filter(value => value.role !== role))
       await expect(page.getByRole('button', { name: `Follow Synthetic ${other.role}`, exact: true }).filter({ visible: true }).last()).toBeEnabled();
@@ -40,6 +46,7 @@ try {
   if (process.env.DALI_REVIEW_VOTING === '1') {
     const readiness = [];
     for (const { role, page } of pages) {
+      await revealBoardAction(page, page.getByRole('button', { name: 'Voting', exact: true }));
       await page.getByRole('button', { name: 'Voting', exact: true }).click();
       if (role === 'Owner') await expect(page.getByText('4 of 5 votes remaining', { exact: true })).toBeVisible();
       if (role === 'Editor') await expect(page.getByRole('button', { name: 'Join voting', exact: true })).toBeVisible();
@@ -64,6 +71,7 @@ try {
       });
       await recovery.goto(`${origin}/?board=${board}`);
       await recovery.locator('affine-edgeless-root').waitFor();
+      await revealBoardAction(recovery, recovery.getByRole('button', { name: 'Voting', exact: true }));
       await recovery.getByRole('button', { name: 'Voting', exact: true }).click();
       await expect(recovery.getByRole('button', { name: 'Retry loading', exact: true })).toBeVisible();
       retryReady = true;
@@ -75,6 +83,7 @@ try {
   if (process.argv.includes('--verify-follow')) {
     for (let index = 0; index < pages.length; index++) {
       const follower = pages[index], target = pages[(index + 1) % pages.length];
+      await revealBoardAction(follower.page, follower.page.getByRole('button', { name: `Follow Synthetic ${target.role}`, exact: true }).filter({ visible: true }).last());
       await follower.page.getByRole('button', { name: `Follow Synthetic ${target.role}`, exact: true }).filter({ visible: true }).last().click();
       await expect(follower.page.getByRole('button', { name: 'Stop following', exact: true })).toBeVisible();
       const center = 500 + index * 100;

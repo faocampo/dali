@@ -275,3 +275,7 @@ Researcher-authored explicit state requirements below are ready for the actual U
 - [x] Dimension 7 Inventory Provenance: PASS / not applicable with Tool: none
 
 **Approval:** seven-dimension checker passed; actual probe confirms all 50 proposed state resolutions. The user approved the contract and state coverage on 2026-11-06, including all eight surfaces, 50 state resolutions and the 1–99 vote allowance bound (default 5). This is a design contract; implementation and rendered acceptance remain future work.
+
+## Native review amendment — 2026-11-07
+
+The user requests a compact voting panel with consolidated icon controls and canvas-first voting: click an eligible shape to vote and show a numbered indicator beside it. Indicator clicks must perform a meaningful voting action with feedback; all counters stay below menus. Keep a compact accessible keyboard alternative, existing private/confirmed-count semantics and explicit Join. Notify invited participants that voting is available. Keep editing available without accidental votes during drag or text editing. The header must remain a single fixed-height row, moving excess controls into an accessible overflow surface. This supersedes the earlier locate-first ballot composition; storage and authorization contracts remain unchanged. See [09-NATIVE-REFINEMENTS.md](09-NATIVE-REFINEMENTS.md) (reported outcomes, ownership and verification plan). Revised implementation and visual acceptance remain pending.

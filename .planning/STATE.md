@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 9 — Voting
 current_plan: 12
 status: executing
-stopped_at: "09-12 task 01 complete: native voting review running; awaiting explicit scoped human acceptance"
-last_updated: "2026-11-07T06:06:32.073Z"
-last_activity: 2026-11-06
-last_activity_desc: Phase 8 accepted; Phase 9 Voting discussion started
-state_head: 3ca9470a71ac254d491a6f21bbd70c0d829e5c03
+stopped_at: 09-12 refinements verified; fresh scoped human review ready
+last_updated: "2026-11-07T20:53:27.713479+00:00"
+last_activity: 2026-11-07
+last_activity_desc: Phase 9 native refinements verified; revised human acceptance pending
+state_head: 7befc7d57b88c6d98025e3c3f8abecc4e5022ab5
 progress:
   total_phases: 13
   completed_phases: 7
@@ -215,7 +215,7 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 **Resume file:** phases/09-voting/09-ACCEPTANCE.md
 
 Last session: 2026-10-25T20:51:15.519Z
-Stopped at: 09-12 task 01 complete: native voting review running; awaiting explicit scoped human acceptance
+Stopped at: 09-12 native review reported UI/input issues; authorized refinements implementing with regression checks
 Handoff file: [HANDOFF.md](../HANDOFF.md)
 Next action: Record the explicit scoped Phase 9 native review response in 09-ACCEPTANCE.md; address reported issues before closure. Preserve historical failures and prior-phase deferrals.
 
@@ -382,3 +382,7 @@ Current focused revalidation: 7/9 passed; both WebKit keyboard widths reproduce 
 ## User-authorized continuation — 2026-10-30
 
 The user deferred the two known WebKit comment-composer Undo failures to backlog 999.16 and authorized continuing remaining Phase 7 acceptance. This supersedes the preceding Needs Human repair-budget checkpoint for this issue. Preserve failed results and original assertions; label the two scenarios deferred rather than passed. Continue final-candidate automated verification and prepare the required human comments review. COMMENT-01 remains pending until the remaining acceptance and scoped disposition are verified.
+
+## Phase 9 native refinements ready
+
+The Chrome/macOS review issues are implemented and verified. Final evidence: 476 client tests; both static checks; 87 distinct affected browser cases across retained runs; final strict UI 54/54 and 150/150 state/browser obligations. One prior WebKit timer cleanup console error is retained with unknown cause and a passing bounded retry. Fresh authenticated synthetic review windows are ready. See [09-NATIVE-REFINEMENTS.md](phases/09-voting/09-NATIVE-REFINEMENTS.md) (changes and evidence) and [09-NATIVE-VISUAL-REVIEW.html](phases/09-voting/09-NATIVE-VISUAL-REVIEW.html) (rendered review). Plan 09-12 and Phase 9 remain open for revised human acceptance.
