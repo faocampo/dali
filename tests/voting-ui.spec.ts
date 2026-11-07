@@ -76,7 +76,7 @@ test('@09-10 matrix unknown authority delegates each unavailable surface to load
     await expect(sheet.getByText('Loading voting…', { exact: true })).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Retry loading', exact: true })).toHaveCount(0);
     await expect(sheet.getByText('Voting could not be loaded. Retry loading to get the latest session.', { exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Voting', exact: true })).toHaveAttribute('title', 'Loading voting…');
+    await expect(page.locator('.voting-tool__trigger')).toHaveAttribute('title', 'Loading voting…');
     releaseRetry();
     await expect(sheet.getByRole('button', { name: 'Retry loading', exact: true })).toBeVisible();
   } finally { release(); releaseLive(); releaseRetry(); await h.pages.owner.unrouteAll({ behavior: 'wait' }); await h.close(); }
@@ -509,7 +509,11 @@ for (const width of [1440, 707, 390, 320]) {
       }
       await page.screenshot({ path: info.outputPath(`voting-${width}.png`) });
       await page.keyboard.press('Escape');
-      await expect(panel).toHaveCount(0); await expect(trigger).toBeFocused();
+      await expect(panel).toHaveCount(0);
+      if (width < 1100) {
+        const overflow = page.getByRole('button', { name: 'More board actions', exact: true });
+        await expect(overflow).toBeFocused(); await overflow.click();
+      } else await expect(trigger).toBeFocused();
       await trigger.click(); await expect(page.getByRole('spinbutton', { name: 'Votes for Synthetic Owner' })).toHaveValue('100');
     } finally { await h.close(); }
   });
@@ -626,6 +630,7 @@ for (const width of [1440, 320]) test(`@09-09 actual fullscreen preserves one vo
       expect(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     }
     await page.keyboard.press('Escape');
+    if (width < 1100) await page.getByRole('button', { name: 'More board actions', exact: true }).click();
     await page.getByRole('button', { name: 'Start presenting', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Stop presenting', exact: true })).toBeVisible();
     await expect(trigger).toHaveCount(1); await expect(trigger).toBeVisible();
@@ -660,6 +665,7 @@ for (const width of [1440, 320]) test(`@09-09 actual fullscreen preserves one vo
     await page.screenshot({ path: info.outputPath(`voting-fullscreen-${width}.png`) });
     await panel.getByRole('button', { name: 'Close voting controls', exact: true }).click();
     await page.getByRole('button', { name: 'Stop presenting', exact: true }).click();
+    if (width < 1100) await page.getByRole('button', { name: 'More board actions', exact: true }).click();
     await expect(trigger).toHaveCount(1); await trigger.click();
     await expect(page.getByText('7 of 7 votes remaining', { exact: true })).toBeVisible();
     expect(h.service.database.prepare('SELECT id FROM voting_sessions').all()).toEqual(sessions);
