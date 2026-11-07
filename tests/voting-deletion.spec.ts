@@ -83,10 +83,11 @@ test('@09-04 native deletion refunds confirmed votes', async ({ browser, baseURL
   } finally { releaseDelete(); await h.close(); }
 });
 
-test('@09-04 rejected native deletion retains acknowledged votes on authoritative readback', async ({ browser, baseURL }) => {
+test('@09-04 rejected native deletion retains acknowledged votes on authoritative readback', async ({ browser, baseURL }, info) => {
   const service = await acceptanceService(baseURL!);
   const contexts: BrowserContext[] = [], errors: { text: string; url?: string }[] = [];
   let rejectedPath = '', rejectedResponses = 0;
+  let inspectedPage: Page | undefined, inspectedCard = '';
   const signIn = async () => {
     const context = await browser.newContext({ baseURL: service.origin }); contexts.push(context);
     const page = await context.newPage();
@@ -142,12 +143,24 @@ test('@09-04 rejected native deletion retains acknowledged votes on authoritativ
     await page.getByRole('button',{ name: 'Voting',exact: true }).click();
     await expect(page.getByText('4 of 5 votes remaining',{ exact: true })).toBeVisible();
     await expect(page.getByText(/of your votes .* returned/)).toHaveCount(0);
-    const fresh = await signIn(); await fresh.page.goto(`/?board=${boardId}`);
+    const fresh = await signIn(); inspectedPage = fresh.page; inspectedCard = cardId!;
+    await fresh.page.goto(`/?board=${boardId}`);
     await fresh.page.getByRole('button',{ name: 'Voting',exact: true }).click();
     await expect(fresh.page.getByText('4 of 5 votes remaining',{ exact: true })).toBeVisible();
+    await expect.poll(() => fresh.page.locator('affine-edgeless-root').evaluate((element,id) => !!(element as HTMLElement & { gfx: GfxController }).gfx.getElementById(id), cardId!)).toBe(true);
     await expect(fresh.page.getByRole('button',{ name: 'Add vote: Synthetic rollback card',exact: true })).toBeEnabled();
     await expect(fresh.page.getByText('Checking card availability…',{ exact: true })).toHaveCount(0);
     expect(bytes()).toEqual(before);
+  } catch (error) {
+    await info.attach('primary-failure', { body: String(error), contentType: 'text/plain' });
+    if (inspectedPage && !inspectedPage.isClosed()) {
+      await info.attach('fresh-page', { body: await inspectedPage.screenshot(), contentType: 'image/png' });
+      await info.attach('fresh-native-state', { body: JSON.stringify(await inspectedPage.evaluate(id => {
+        const root = document.querySelector('affine-edgeless-root') as (HTMLElement & { gfx?: GfxController }) | null;
+        return { root: !!root, model: !!root?.gfx?.getElementById(id), editing: root?.gfx?.selection.editing, selected: root?.gfx?.selection.selectedElements.map(model => model.id), text: document.body.innerText };
+      }, inspectedCard)), contentType: 'application/json' });
+    }
+    throw error;
   } finally {
     await Promise.all(contexts.map(context => context.close())); await service.close();
     const expected = errors.filter(error => error.url === rejectedPath && /Failed to load resource.*500/.test(error.text));

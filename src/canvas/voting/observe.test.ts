@@ -32,6 +32,7 @@ describe('voting native canvas lifetime', () => {
     const canvas = nativeCanvas(), f = fixture(canvas);
     canvas.document.emit();
     canvas.cards.add('fresh-card'); canvas.added.emit(); canvas.updated.emit();
+    expect(f.frames.size).toBe(1);
     f.flush();
     expect(f.available()).toEqual(['fresh-card']);
     expect(f.changed).toHaveBeenCalledTimes(1);
@@ -44,6 +45,7 @@ describe('voting native canvas lifetime', () => {
     expect(f.available()).toEqual(['new-card']);
     old.document.emit(); old.selected.emit();
     expect(f.changed).not.toHaveBeenCalled();
+    expect(old.document.listeners.size).toBe(0); expect(old.selected.listeners.size).toBe(0);
     next.updated.emit(); f.dispose(); f.flush();
     expect(f.frames.size).toBe(0); expect(f.disconnected).toHaveBeenCalledTimes(1);
     expect(next.document.listeners.size).toBe(0); expect(next.updated.listeners.size).toBe(0);

@@ -161,9 +161,11 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
       setLocalCards(locallyAvailableVotingCards(gfx));
     };
     const changed = () => { if (controller.current?.get().snapshot?.session) void controller.current.read(); };
-    const dispose = observeVotingCanvas({ current: canvas, update, documentChanged: changed, frame: requestAnimationFrame, cancelFrame: cancelAnimationFrame, observeMount: notify => {
+    const dispose = observeVotingCanvas({ current: canvas, update, documentChanged: changed, frame: callback => requestAnimationFrame(callback), cancelFrame: id => cancelAnimationFrame(id), observeMount: notify => {
       const root = document.querySelector('[data-presentation-root]');
-      const observer = new MutationObserver(notify);
+      const observer = new MutationObserver(records => {
+        if (records.some(record => [...record.addedNodes, ...record.removedNodes].some(node => node instanceof Element && (node.matches('editor-host, affine-edgeless-root') || node.querySelector('editor-host, affine-edgeless-root'))))) notify();
+      });
       if (root) observer.observe(root, { childList: true, subtree: true });
       return () => observer.disconnect();
     } });

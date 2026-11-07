@@ -265,7 +265,7 @@ test('@09-06 private live state converges across tabs and observer DOM stays ide
   } finally { await h.close(); }
 });
 
-test('@09-07 confirmed end retains results through refresh and deliberate fresh cancellation', async ({ browser, baseURL }) => {
+test('@09-07 confirmed end retains results through refresh and deliberate fresh cancellation', async ({ browser, baseURL }, info) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
   let releaseEnd = () => {};
   try {
@@ -291,6 +291,9 @@ test('@09-07 confirmed end retains results through refresh and deliberate fresh 
       return { x: rect.left + x, y: rect.top + y };
     }, h.shapeIds[0]!);
     await page.mouse.click(point.x, point.y);
+    const nativeSelection = () => page.locator('affine-edgeless-root').evaluate(element => { const gfx = (element as HTMLElement & { gfx: GfxController }).gfx; return { ids: gfx.selection.selectedElements.map(model => model.id), editing: gfx.selection.editing }; });
+    await info.attach('native-selection-before-voting', { body: JSON.stringify(await nativeSelection()), contentType: 'application/json' });
+    await expect.poll(nativeSelection).toEqual({ ids: [h.shapeIds[0]], editing: false });
     await expect(page.getByRole('button', { name: 'Voting', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Voting controls' }).locator('summary').filter({ hasText: 'Synthetic voting card' })).toBeVisible();
@@ -367,5 +370,15 @@ test('@09-07 confirmed end retains results through refresh and deliberate fresh 
     await expect(page.getByRole('heading',{ name: 'Voting canceled', exact: true })).toBeVisible();
     await expect(page.getByRole('listitem',{ name: /^Rank/ })).toHaveCount(0);
     expect(h.service.database.prepare('SELECT state FROM voting_sessions ORDER BY created_at').all()).toEqual([{ state: 'ended' },{ state: 'canceled' }]);
+  } catch (error) {
+    await info.attach('primary-failure', { body: String(error), contentType: 'text/plain' });
+    if (!h.pages.owner.isClosed()) {
+      await info.attach('owner-before-teardown', { body: await h.pages.owner.screenshot(), contentType: 'image/png' });
+      await info.attach('owner-native-state', { body: JSON.stringify(await h.pages.owner.evaluate(() => {
+        const root = document.querySelector('affine-edgeless-root') as (HTMLElement & { gfx?: GfxController }) | null;
+        return { root: !!root, editing: root?.gfx?.selection.editing, selected: root?.gfx?.selection.selectedElements.map(model => model.id), text: document.body.innerText };
+      })), contentType: 'application/json' });
+    }
+    throw error;
   } finally { releaseEnd(); await h.close(); }
 });
