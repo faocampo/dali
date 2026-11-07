@@ -1,12 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { votingCards } from '../../../server/boards/voting-eligibility';
 import { currentVotingCards, selectedVotingCards } from './anchors';
 import { installVoting } from '../../header/VotingControls';
+import { VotingStorage, type PendingVote } from './storage';
 vi.mock('../runtime', () => ({ getActiveAccessScope: () => null, subscribeAccessScope: () => () => {} }));
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function fixture() {
   const doc = new Y.Doc(), blocks = doc.getMap<Y.Map<unknown>>('blocks');
@@ -81,10 +82,28 @@ describe('native voting eligibility parity', () => {
 });
 
 describe('setup reconciliation', () => {
+  let stored: PendingVote | undefined;
+  beforeEach(() => {
+    stored = undefined;
+    vi.spyOn(VotingStorage.prototype, 'read').mockImplementation(async scope => stored && Object.keys(scope).every(key => scope[key as keyof typeof scope] === stored!.scope[key as keyof typeof scope]) ? structuredClone(stored) : undefined);
+    vi.spyOn(VotingStorage.prototype, 'claim').mockImplementation(async value => { if (stored) return false; stored = structuredClone(value); return true; });
+    vi.spyOn(VotingStorage.prototype, 'resolve').mockImplementation(async value => { if (stored?.digest === value.digest) stored = undefined; });
+  });
   const snapshot = { epoch: 'synthetic-epoch', revision: 0, session: null, invitation: null };
   const options = { boardId: 'synthetic-board', docId: 'synthetic-doc', accountId: 'synthetic-owner', epoch: 'synthetic-epoch', isCurrent: () => true, canWrite: () => true };
   function globals(fetcher: typeof fetch) {
-    vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true }); vi.stubGlobal('fetch',fetcher);
+    vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true });
+    vi.stubGlobal('fetch', async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      if (String(url).includes('/receipts/')) {
+        expect(stored).toBeDefined();
+        const receipt = new URL(String(url), 'https://example.org');
+        expect(receipt.pathname.endsWith('/' + stored!.input.operationId)).toBe(true);
+        expect(receipt.searchParams.get('digest')).toBe(stored!.digest);
+        expect(receipt.searchParams.get('tabId')).toBe(stored!.input.tabId);
+        return Response.json({ status: 'rejected', result: { acknowledged: false, operationId: stored!.input.operationId, code: 'VOTING_NOT_APPLIED' } });
+      }
+      return fetcher(url, init);
+    });
   }
   it('retains affected IDs after rejection and permits fresh intent only after explicit review', async () => {
     const operations: string[] = [];
@@ -127,6 +146,7 @@ describe('setup reconciliation', () => {
     const controller = installVoting({ ...options, isCurrent: () => current });
     await vi.waitFor(() => expect(controller.get().connected).toBe(true));
     const mutation = controller.start(['card'],[{ accountId: 'person', allowance: 5 }]);
+    await vi.waitFor(() => expect(release).toBeDefined());
     const before = controller.get(); current = false; controller.dispose();
     release!(Response.json({ ...snapshot, acknowledged: true, operationId: 'stale' }));
     await mutation;
