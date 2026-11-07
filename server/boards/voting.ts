@@ -172,11 +172,13 @@ export function registerVotingRoutes(app: FastifyInstance, config: AuthConfig, d
   app.get<{ Params: { boardId: string } }>('/api/boards/:boardId/voting', async (request,reply) => {
     reply.header('Cache-Control','no-store');
     if (!requireBoardCapability(database,request,reply,request.params.boardId,'read',now)) return;
+    if (!requireRecoveryEpoch(database,request,reply)) return;
     return votingSnapshot(database,request.params.boardId,currentSession(database,request,now)!.accountId);
   });
   app.get<{ Params: { boardId: string } }>('/api/boards/:boardId/voting/participants', async (request,reply) => {
     reply.header('Cache-Control','no-store');
     if (!requireBoardCapability(database,request,reply,request.params.boardId,'write',now)) return;
+    if (!requireRecoveryEpoch(database,request,reply)) return;
     return { participants: writers(database,request.params.boardId) };
   });
   app.post<{ Params: { boardId: string } }>('/api/boards/:boardId/voting/actions', {

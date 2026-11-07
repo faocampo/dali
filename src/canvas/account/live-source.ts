@@ -398,8 +398,9 @@ export class BoardLiveSource {
     if (typeof result.eligible !== 'boolean') throw new Error('Invalid history authorization');
     return result.eligible;
   }
-  dispose() {
-    if (this.controller.signal.aborted) return;
+  private disposal: Promise<void> = Promise.resolve();
+  dispose(): Promise<void> {
+    if (this.controller.signal.aborted) return this.disposal;
     const connection = this.connectionId;
     this.controller.abort(); this.clearComments(); this.publishPresence({ state: 'error', participants: [] }); this.options.signal?.removeEventListener('abort', this.abort);
     this.connectionChanged('disconnected');
@@ -409,12 +410,13 @@ export class BoardLiveSource {
       // every browser/proxy. Retire only this original session, even on pagehide.
       // This cleanup never applies a response to a newer runtime.
       try {
-        void (this.options.disconnectFetch ?? this.options.fetch ?? fetch)(`/api/boards/${encodeURIComponent(this.options.boardId)}/live/disconnect`, {
-          method: 'POST', credentials: 'same-origin', cache: 'no-store', keepalive: true,
+        this.disposal = (this.options.disconnectFetch ?? this.options.fetch ?? fetch)(`/api/boards/${encodeURIComponent(this.options.boardId)}/live/disconnect`, {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store', keepalive: true, signal: AbortSignal.timeout(3000),
           headers: { 'Content-Type': 'application/json', 'X-Dali-Account': this.options.accountId, 'X-Dali-Request': '1', ...(this.epoch ? { 'X-Dali-Recovery-Epoch': this.epoch } : {}) },
           body: JSON.stringify({ connectionId: connection }),
-        }).catch(() => {});
+        }).then(() => {}, () => {});
       } catch { /* Transport expiry remains the fallback when cleanup cannot be sent. */ }
     }
+    return this.disposal;
   }
 }

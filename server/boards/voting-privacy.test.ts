@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CollaborationBroker } from './reservations.js';
 import { decodeVoting } from '../../src/canvas/account/voting.js';
+import { votingDigest } from '../../src/canvas/voting/storage.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -101,10 +102,12 @@ it('@09-06 live delivery carries only the authenticated recipient projection', a
 
 it('@09-06 another join add and remove leave complete observer responses unchanged', async () => {
   await active(); await joinActor();
-  const before = await read(); const viewerBefore = await read('viewer');
+  database.prepare("INSERT INTO board_grants(board_id,member_id,role) VALUES(?,?,'editor')").run(board.summary.id,actors.nonMember!.accountId);
+  const before = await read(); const viewerBefore = await read('viewer'); const uninvitedBefore = await read('nonMember');
+  expect(uninvitedBefore.statusCode).toBe(200); expect(uninvitedBefore.json().invitation).toBeNull();
   for (const action of ['join','add','remove'] as const) {
     expect((await act(await personal(action,'editor'),'editor')).statusCode).toBe(200);
-    for (const [actor, previous] of [['owner',before],['viewer',viewerBefore]] as const) {
+    for (const [actor, previous] of [['owner',before],['viewer',viewerBefore],['nonMember',uninvitedBefore]] as const) {
       const after = await read(actor);
       expect(after.body).toBe(previous.body);
       expect(after.headers).toEqual(previous.headers);
@@ -148,4 +151,37 @@ it('@09-06 strict recipient decoder rejects extra private metadata at every leve
     target.otherVoterCount = 1;
     expect(() => decodeVoting(value,{ epoch: board.recoveryEpoch, docId: board.contentDocId })).toThrow('Invalid voting response');
   }
+});
+
+it('@09-06 exact action replies and minimal receipts reveal no other participant changes', async () => {
+  await active();
+  const ownJoin = await personal('join');
+  const first = await act(ownJoin);
+  const query = new URLSearchParams({ docId: ownJoin.docId, epoch: ownJoin.epoch, tabId: ownJoin.tabId, digest: await votingDigest(ownJoin) });
+  const receipt = () => app.inject({ url: `/api/boards/${board.summary.id}/voting/receipts/${ownJoin.operationId}?${query}`, headers: headers() });
+  const originalReceipt = await receipt();
+  for (const action of ['join','add','remove'] as const) {
+    expect((await act(await personal(action,'editor'),'editor')).statusCode).toBe(200);
+    expect((await act(ownJoin)).body).toBe(first.body);
+    expect((await receipt()).body).toBe(originalReceipt.body);
+  }
+  expect(originalReceipt.json()).toEqual({ status: 'acknowledged', result: { acknowledged: true, operationId: ownJoin.operationId, sessionId: ownJoin.sessionId } });
+});
+
+it('@09-06 public start reaches an already waiting Viewer with no personal invitation', async () => {
+  const live = (action: string, payload: object) => app.inject({ method: 'POST',url: `/api/boards/${board.summary.id}/live/${action}`,headers: headers('viewer'),payload });
+  const connection = (await live('connect',{ tabId: 'public-observer' })).json();
+  const initial = (await live('poll',{ connectionId: connection.connectionId,epoch: connection.epoch,revision: connection.revision,waitMs: 0 })).json();
+  let entered!: () => void; const admitted = new Promise<void>(resolve => { entered = resolve; });
+  const original = CollaborationBroker.prototype.subscribeComments;
+  const spy = vi.spyOn(CollaborationBroker.prototype,'subscribeComments').mockImplementation(function(this: CollaborationBroker,id,listener) { const release = original.call(this,id,listener); entered(); return release; });
+  let delivered = false;
+  const pending = live('poll',{ connectionId: connection.connectionId,epoch: initial.epoch,revision: initial.revision,presenceVersion: initial.presenceVersion,commentRevision: initial.commentRevision,timerRevision: initial.timer.revision,votingRevision: 0,votingPrivateRevision: 0,waitMs: 20000 }).then(r => { delivered = true; return r; });
+  try {
+    await admitted; await active();
+    await vi.waitFor(() => expect(delivered).toBe(true),{ timeout: 2000 });
+    const response = await pending;
+    expect(response.json().voting).toEqual((await read('viewer')).json());
+    expect(response.json().voting).toMatchObject({ revision: 1,invitation: null,session: { state: 'active' } });
+  } finally { spy.mockRestore(); await pending; }
 });

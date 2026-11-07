@@ -129,6 +129,9 @@ export function installVoting(options: Options) {
       if (!response.ok) {
         if (response.status >= 400 && response.status < 500) {
           const failure = await response.json().catch(() => ({})) as { code?: string; invalidCardIds?: unknown; invalidParticipantIds?: unknown };
+          if ([401,403,404].includes(response.status) || failure.code === 'IDENTITY_CHANGED' || failure.code === 'RECOVERY_EPOCH_MISMATCH') {
+            emit({ snapshot: undefined, participants: undefined, connected: false, message: 'Your access changed. Voting controls are unavailable.' });
+          }
           await terminal(value);
           emit({ uncertain: false });
           if (response.status === 409 && failure.code === 'VOTING_SETUP_CHANGED') {

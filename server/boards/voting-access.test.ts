@@ -1,4 +1,7 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { CollaborationBroker } from './reservations.js';
+import { VotingStorage, votingDigest } from '../../src/canvas/voting/storage.js';
+import { installVoting } from '../../src/canvas/account/voting.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -119,4 +122,94 @@ for (const action of ['start','join','add','remove'] as const) for (const fault 
   expect(Object.keys(result.json())).toEqual(['code']);
   expect(database.prepare('SELECT * FROM voting_ballots').all()).toEqual(before);
   if (action === 'start') expect(database.prepare('SELECT count(*) AS n FROM voting_sessions').get()).toEqual({ n: 0 });
+});
+
+for (const fault of accessFaults) it(`@09-06 held poll rechecks ${fault} before any protected delivery`, async () => {
+  await active(); await joinActor('editor');
+  const live = (action: string, payload: object) => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/${action}`, headers: headers('editor'), payload });
+  const connection = (await live('connect',{ tabId: 'held-editor' })).json();
+  const first = (await live('poll',{ connectionId: connection.connectionId, epoch: connection.epoch, revision: connection.revision, waitMs: 0 })).json();
+  let entered!: () => void; const admitted = new Promise<void>(resolve => { entered = resolve; });
+  const original = CollaborationBroker.prototype.subscribeComments;
+  const spy = vi.spyOn(CollaborationBroker.prototype,'subscribeComments').mockImplementation(function(this: CollaborationBroker, id, listener) {
+    const release = original.call(this,id,listener); entered(); return release;
+  });
+  const pending = live('poll',{ connectionId: connection.connectionId, epoch: first.epoch, revision: first.revision, presenceVersion: first.presenceVersion, commentRevision: first.commentRevision, timerRevision: first.timer.revision, votingRevision: first.voting.revision, votingPrivateRevision: first.voting.invitation.revision, waitMs: 1000 }).then(r => r);
+  try {
+    await admitted;
+    if (fault === 'downgrade') database.prepare("UPDATE board_grants SET role='viewer' WHERE board_id=? AND member_id=?").run(board.summary.id,actors.editor!.accountId);
+    if (fault === 'revoke') database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(board.summary.id,actors.editor!.accountId);
+    if (fault === 'system-viewer') database.prepare("UPDATE members SET system_role='viewer' WHERE id=?").run(actors.editor!.accountId);
+    if (fault === 'logout') database.prepare('DELETE FROM sessions WHERE member_id=?').run(actors.editor!.accountId);
+    if (fault === 'epoch') database.prepare('UPDATE recovery_state SET epoch=?').run(randomUUID());
+    const response = await pending;
+    if (fault === 'downgrade' || fault === 'system-viewer') {
+      expect(response.statusCode).toBe(200);
+      expect(Object.keys(response.json()).sort()).toEqual(['epoch','revision','role']);
+      expect(response.json().role).toBe('viewer');
+      expect((await read('editor')).json().invitation.joined).toBe(true);
+    } else {
+      expect(response.statusCode).toBe(fault === 'logout' ? 401 : fault === 'revoke' ? 404 : 409);
+      expect(Object.keys(response.json())).toEqual(['code']);
+    }
+  } finally { spy.mockRestore(); await pending; }
+});
+
+it('@09-06 rejects forged scope and retains actor-bound minimal receipts after write loss', async () => {
+  await active(); await joinActor('editor');
+  const input = await personal('add','editor');
+  expect((await act(input,'editor')).statusCode).toBe(200);
+  const query = new URLSearchParams({ tabId: input.tabId, docId: input.docId, epoch: input.epoch, digest: await votingDigest(input) });
+  const receipt = (actor: string, q = query) => app.inject({ url: `/api/boards/${board.summary.id}/voting/receipts/${input.operationId}?${q}`, headers: headers(actor) });
+  expect((await receipt('owner')).json()).toEqual({ status: 'unknown' });
+  for (const [key,value] of [['tabId','wrong-tab'],['digest','0'.repeat(64)],['docId','wrong-doc'],['epoch',randomUUID()]]) {
+    const changed = new URLSearchParams(query); changed.set(key!,value!);
+    const response = await receipt('editor',changed);
+    expect(response.json()).not.toHaveProperty('result');
+  }
+  for (const change of [{ boardId: 'wrong' },{ docId: 'wrong' },{ sessionId: 'wrong' },{ epoch: randomUUID() }]) {
+    const response = await act({ ...await personal('add','editor'), ...change },'editor');
+    expect(response.statusCode).toBe(409); expect(Object.keys(response.json())).toEqual(['code']);
+  }
+  for (const extra of [{ 'x-dali-account': actors.owner!.accountId },{ origin: 'https://attacker.example.org' }]) {
+    const response = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/voting/actions`, headers: { ...headers('editor'), ...extra }, payload: await personal('add','editor') });
+    expect(response.statusCode).toBe('origin' in extra ? 403 : 409); expect(Object.keys(response.json())).toEqual(['code']);
+  }
+  database.prepare("UPDATE board_grants SET role='viewer' WHERE board_id=? AND member_id=?").run(board.summary.id,actors.editor!.accountId);
+  expect((await receipt('editor')).json()).toEqual({ status: 'acknowledged', result: { acknowledged: true, operationId: input.operationId, sessionId: input.sessionId } });
+  expect((await read('editor')).json().invitation.counts).toEqual([{ cardId: 'synthetic-card', count: 1 }]);
+});
+
+it('@09-06 creator retains Owner capability under system Viewer restriction', async () => {
+  seedVotingCard(database,board.contentDocId);
+  database.prepare("UPDATE members SET system_role='viewer' WHERE id=?").run(actors.owner!.accountId);
+  expect((await act(intent())).statusCode).toBe(200);
+});
+
+it('@09-06 a replacement login cannot reuse the previous session live connection', async () => {
+  await active();
+  const connection = (await app.inject({ method: 'POST',url: `/api/boards/${board.summary.id}/live/connect`,headers: headers(),payload: { tabId: 'old-login' } })).json();
+  const replacement = await signInVotingActor(app,'owner');
+  expect(replacement.accountId).toBe(actors.owner!.accountId);
+  const response = await app.inject({ method: 'POST',url: `/api/boards/${board.summary.id}/live/poll`,headers: { ...headers(),cookie: replacement.cookie },payload: { connectionId: connection.connectionId,revision: connection.revision,epoch: connection.epoch,waitMs: 0 } });
+  expect(response.statusCode).toBe(409);
+  expect(response.json()).toEqual({ code: 'CONNECTION_EXPIRED' });
+});
+
+it('@09-06 denied mutation clears protected client state even when receipt lookup is denied', async () => {
+  await active();
+  const snapshot = (await read()).json();
+  vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true });
+  vi.spyOn(VotingStorage.prototype,'read').mockResolvedValue(undefined);
+  vi.spyOn(VotingStorage.prototype,'claim').mockResolvedValue(true);
+  vi.stubGlobal('fetch',vi.fn(async (url: string) => url.endsWith('/voting') ? new Response(JSON.stringify(snapshot)) : new Response(JSON.stringify({ code: 'CAPABILITY_REQUIRED' }),{ status: 403 })));
+  const controller = installVoting({ boardId: board.summary.id,docId: board.contentDocId,accountId: actors.owner!.accountId,epoch: board.recoveryEpoch,isCurrent: () => true,canWrite: () => true });
+  try {
+    await vi.waitFor(() => expect(controller.get().connected).toBe(true));
+    await controller.join();
+    expect(controller.get().snapshot).toBeUndefined();
+    expect(controller.get().participants).toBeUndefined();
+    expect(controller.get().connected).toBe(false);
+    expect(controller.get().uncertain).toBe(true);
+  } finally { controller.dispose(); vi.unstubAllGlobals(); vi.restoreAllMocks(); }
 });

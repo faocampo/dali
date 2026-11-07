@@ -81,6 +81,7 @@ function publish(value: AccessScope) { scope = Object.freeze(value); listeners.f
 export function nextAccessGeneration() { return ++generation; }
 export function suspendAccessScope(_reason: string): void {
   if (!scope || scope.phase !== 'active') return;
+  const retiringLive = current?.workspace.live;
   if (current) {
     current.store.readonly = true;
     if (scope.canWrite && journal) capture.push(...current.captureUnacknowledged());
@@ -89,6 +90,9 @@ export function suspendAccessScope(_reason: string): void {
   publish({ ...scope, phase: 'paused', canWrite: false });
   if (saveScope) dispatchSaveEvent({ type: 'recovery', scope: saveScope, state: 'denied' });
   abort?.abort();
+  // Session revocation must follow authenticated retirement, including when
+  // the scope abort already initiated the idempotent connection cleanup.
+  if (retiringLive) capture.push(retiringLive.dispose());
 }
 export async function preserveCanvasRuntime() { await Promise.all(capture); await journal?.preserve(); await preserveTitle?.(); }
 /** Copying an open board requires acknowledgment of its visible native state. */

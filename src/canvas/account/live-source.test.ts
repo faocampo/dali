@@ -253,7 +253,8 @@ describe('generation-scoped live snapshots', () => {
     runtime.abort(); live.dispose();
     const cleanup = transport.mock.calls.filter(([url]) => String(url).endsWith('/disconnect'));
     expect(cleanup).toHaveLength(1);
-    expect(cleanup[0]![1]!.signal).toBeUndefined();
+    expect(cleanup[0]![1]!.signal).toBeInstanceOf(AbortSignal);
+    expect(cleanup[0]![1]!.signal!.aborted).toBe(false);
     expect(cleanup[0]![1]).toMatchObject({ keepalive: true, headers: { 'X-Dali-Account': scope.accountId, 'X-Dali-Recovery-Epoch': epoch } });
     expect(JSON.parse(cleanup[0]![1]!.body as string)).toEqual({ connectionId: 'retiring-connection' });
     expect(scoped.mock.calls.filter(([url]) => String(url).endsWith('/disconnect'))).toHaveLength(0);
@@ -271,7 +272,8 @@ describe('generation-scoped live snapshots', () => {
     expect(cleanup).toHaveLength(1);
     expect(cleanup[0]![0]).toBe(`/api/boards/${scope.boardId}/live/disconnect`);
     expect(cleanup[0]![1]).toMatchObject({ method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'X-Dali-Account': scope.accountId, 'X-Dali-Recovery-Epoch': epoch } });
-    expect(cleanup[0]![1]!.signal).toBeUndefined();
+    expect(cleanup[0]![1]!.signal).toBeInstanceOf(AbortSignal);
+    expect(cleanup[0]![1]!.signal!.aborted).toBe(false);
     expect(JSON.parse(cleanup[0]![1]!.body as string)).toEqual({ connectionId: 'original-connection' });
     expect(live.connected).toBe(false);
   });
