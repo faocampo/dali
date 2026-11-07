@@ -483,7 +483,7 @@ Browser/build execution is serialized; persisted-format approval precedes the fi
   3. A participant can vote only on eligible cards and cannot spend more than their allowance, including through concurrent attempts or retried requests. (VOTE-03)
   4. Participants can see the results after voting ends and continue editing and discussing the selected cards. (VOTE-04)
 
-**Plans**: 5/12 plans executed
+**Plans**: 6/12 plans executed
 **UI hint**: yes
 
 Plans:
@@ -492,7 +492,7 @@ Plans:
 - [x] 09-03-PLAN.md — Explicit join and private personal ballots
 - [x] 09-04-PLAN.md — Atomic deletion refunds and undo eligibility
 - [x] 09-05-PLAN.md — Durable uncertain intent and terminal fencing
-- [ ] 09-06-PLAN.md — Recipient-private live delivery and access transitions
+- [x] 09-06-PLAN.md — Recipient-private live delivery and access transitions
 - [ ] 09-07-PLAN.md — Confirmed end, cancellation and durable ranked results
 - [ ] 09-08-PLAN.md — Canvas-only copies, archives and recovery forks
 - [ ] 09-09-PLAN.md — Responsive voting controls and tool coexistence
@@ -605,7 +605,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 6. Follow Me | 7/7 | Complete    | 2026-10-21 |
 | 7. Entity Comments | 10/10 | Complete    | 2026-11-02 |
 | 8. Shared Timer | 6/6 | Complete    | 2026-11-06 |
-| 9. Voting | 5/12 | In Progress | - |
+| 9. Voting | 6/12 | In Progress | - |
 | 10. Reusable Product and Roadmap Templates | 0/TBD | Not started | - |
 | 11. Editable Mockups | 0/TBD | Not started | - |
 | 12. Technical Diagram Palettes | 0/TBD | Not started | - |
