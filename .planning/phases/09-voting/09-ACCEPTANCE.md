@@ -69,3 +69,16 @@ Reopening assumes the initial active session has not been consumed by the review
 ## Human disposition
 
 Exact response: **pending**. Accepted scope: **pending**. Reported issues or explicitly approved deferrals: **pending**. Phase closure: **pending human disposition and independent final verification**.
+
+## Sharing refinement — revised review candidate
+
+The user requested compact sharing controls during review. Commit `4804762` implements that refinement; no native Voting verdict has been supplied. The review candidate is now that commit plus the preserved working-tree inputs.
+
+- Tracked source fingerprint: `fd4963b3f63becc5076ab09bbfa5e25e5bf21237a5a784106f1c217d892996dc`.
+- Composed source fingerprint: `7177af561ad6cc95305b915f68e3c41972ad8fd10dddeabed4df9800c58e2351`.
+- Six targeted sharing checks pass; final desktop/mobile confirmation passes 2/2. Both static checks pass. See [09-SHARING-REFINEMENT.md](09-SHARING-REFINEMENT.md) (change and validation record) and [09-SHARING-REVIEW.html](09-SHARING-REVIEW.html) (current rendered sharing).
+- Required post-refinement `@09-07` Chromium smoke passes 1/1 in 32.8 seconds (case 6.1 seconds), verifying confirmed End, refreshed results and deliberate fresh cancellation.
+- The full Voting and UI matrix evidence above remains scoped to its recorded earlier revision. This amendment records affected verification; it does not relabel those runs as rerun on the sharing refinement.
+- Both existing local review services returned HTTP 200 after the amendment; the rebuilt sharing bundle is available on reload.
+
+Human review remains pending. The previous turn made implementation and verification progress. This continuation refreshed readiness and candidate provenance; progression beyond Phase 9 still requires the explicit review specified by Plan 09-12.
