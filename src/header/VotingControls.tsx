@@ -9,6 +9,7 @@ import type { BoardDescriptor } from '../boards/BoardLibrary';
 import { MenuIcon } from './MenuIcon';
 import { announceBoardTool, useBoardToolSlot, useBoardToolsPortal } from './TimerControls';
 import './voting.css';
+import { VoteStepper } from '../canvas/voting/VoteStepper';
 import { displayVotingBadges } from '../canvas/voting/VotingBadges';
 import { getFollow, stopFollowing } from '../canvas/account/follow';
 import { getPresentation, leavePresentation } from '../canvas/account/presentation';
@@ -25,12 +26,7 @@ function containTab(event: ReactKeyboardEvent<HTMLElement>) {
 }
 
 function CardLabel({ label }: { label: string }) {
-  return <details className="voting-label"><summary role="button" tabIndex={0} onKeyDown={event => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    event.preventDefault(); event.stopPropagation();
-    const details = event.currentTarget.parentElement as HTMLDetailsElement;
-    details.open = !details.open;
-  }}><span>{label}</span></summary><p>{label}</p></details>;
+  return <span className="voting-label">{label}</span>;
 }
 
 function VotingPanel({ anchor, close, children, confirmation }: { anchor: RefObject<HTMLButtonElement>; close(): void; children: ReactNode; confirmation: boolean }) {
@@ -104,14 +100,14 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
   const [excluded,setExcluded] = useState(0), [selectedCount,setSelectedCount] = useState(0);
   const [locateMessage,setLocateMessage] = useState('');
   const [pendingLocate, setPendingLocate] = useState<string>();
-  const [voteMode, setVoteMode] = useState(true), [dismissedInvitation, setDismissedInvitation] = useState<string>();
+  const [dismissedInvitation, setDismissedInvitation] = useState<string>();
   const [localCards,setLocalCards] = useState<ReadonlySet<string>>(new Set());
   const [invites,setInvites] = useState<Record<string,string>>({});
   const [filter,setFilter] = useState(''), [knownPeople,setKnownPeople] = useState<Participant[]>([]);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (draft || !scope || scope.phase !== 'active') return;
-    return displayVotingBadges({ scope, view, voteMode: voteMode && !confirmation && !!view.snapshot?.invitation?.joined && view.snapshot?.session?.state === 'active', add: id => { void controller.current?.add(id); }, remove: id => { void controller.current?.remove(id); }, focus: id => {
+    return displayVotingBadges({ scope, view, voteMode: !confirmation && !!view.snapshot?.invitation?.joined && view.snapshot?.session?.state === 'active', add: id => { void controller.current?.add(id); }, remove: id => { void controller.current?.remove(id); }, focus: id => {
       setOpen(true);
       requestAnimationFrame(() => {
         const active = getActiveAccessScope();
@@ -120,9 +116,9 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
         row?.scrollIntoView({ block: 'nearest', behavior: 'instant' }); row?.focus({ preventScroll: true });
       });
     } });
-  }, [open, draft, scope, view, voteMode, confirmation]);
+  }, [open, draft, scope, view, confirmation]);
   useEffect(() => {
-    setDraft(false); setVoteMode(true); setDismissedInvitation(undefined); setConfirmation(undefined); initialized.current = false; setExcluded(0); setLocateMessage(''); setFilter(''); setKnownPeople([]);
+    setDraft(false); setDismissedInvitation(undefined); setConfirmation(undefined); initialized.current = false; setExcluded(0); setLocateMessage(''); setFilter(''); setKnownPeople([]);
     setOpen(false); setInvites({}); setCards([]); setView(initialVotingView);
     if (!scope || scope.phase !== 'active' || scope.boardId !== board.summary.id) return;
     const matches = () => { const active = getActiveAccessScope(); return active?.phase === 'active' && active.generation === scope.generation && active.accountId === scope.accountId && active.boardId === scope.boardId; };
@@ -200,12 +196,11 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
     {!open && view.message && view.snapshot?.session?.state !== 'active' && <span role="status" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>{view.message}</span>}
     {createPortal(<>{!open && view.snapshot?.session?.state === 'active' && view.snapshot.invitation && !view.snapshot.invitation.joined && scope.canWrite && dismissedInvitation !== view.snapshot.session.id && <aside className="voting-invitation" aria-label="Voting invitation" aria-live="polite">
       <MenuIcon name="ballot" /><div><strong>Voting is open</strong><span>{view.snapshot.invitation.allowance} votes available</span></div>
-      <button className="djai-primary" disabled={!view.connected || view.busy || view.uncertain} onClick={() => { setVoteMode(true); void controller.current?.join(); }}>Join voting</button>
+      <button className="djai-primary" disabled={!view.connected || view.busy || view.uncertain} onClick={() => { void controller.current?.join(); }}>Join voting</button>
       <button aria-label="Dismiss voting invitation" onClick={() => setDismissedInvitation(view.snapshot!.session!.id)}><MenuIcon name="close" /></button>
     </aside>}
-    {view.snapshot?.session?.state === 'active' && view.snapshot.invitation?.joined && scope.canWrite && <div className="voting-mode" aria-label="Canvas voting">
-      <button aria-pressed={voteMode} onClick={() => setVoteMode(true)}><MenuIcon name="ballot" />Vote</button>
-      <button aria-pressed={!voteMode} onClick={() => setVoteMode(false)}><MenuIcon name="rename" />Edit</button>
+    {view.snapshot?.session?.state === 'active' && view.snapshot.invitation?.joined && scope.canWrite && <div className="voting-status" aria-label="Canvas voting">
+      <MenuIcon name="ballot" />
       <span role="status">{view.uncertain ? 'Check vote status' : view.busy ? (open ? 'Saving…' : 'Saving vote…') : `${view.snapshot.invitation.remaining} ${view.snapshot.invitation.remaining === 1 ? 'vote' : 'votes'} left`}</span>
       {!open && view.uncertain && <button disabled={view.busy} onClick={() => void controller.current?.check()}>Check status</button>}
       {!open && view.message && <span role="status">{view.message}</span>}
@@ -235,11 +230,11 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
         </> : view.snapshot.invitation && scope.canWrite ? view.snapshot.invitation.joined ? <>
           <p aria-live="polite">{view.snapshot.invitation.remaining} of {view.snapshot.invitation.allowance} {view.snapshot.invitation.allowance === 1 ? 'vote' : 'votes'} remaining</p>
           <p className="voting-hint">Your votes stay private until voting ends.</p>
-          <p className="voting-hint">Click a card to vote. Choose Edit to move or change cards.</p>
+          <p className="voting-hint">Click to vote. Drag to move. Double-click to edit.</p>
         </> : <><h3>Voting is open</h3><p>Join to use your {view.snapshot.invitation.allowance} {view.snapshot.invitation.allowance === 1 ? 'vote' : 'votes'}. You can change your votes until voting ends.</p>
           <p>{view.snapshot.session.cards.filter(card => card.available === 1).length} eligible {view.snapshot.session.cards.filter(card => card.available === 1).length === 1 ? 'card' : 'cards'}</p>
           <p className="voting-hint">Your votes stay private until voting ends.</p>
-          <button disabled={!view.connected || view.busy || view.uncertain} onClick={() => { setVoteMode(true); void controller.current?.join(); }}>Join voting</button>
+          <button disabled={!view.connected || view.busy || view.uncertain} onClick={() => { void controller.current?.join(); }}>Join voting</button>
         </> : <><h3>You are observing this vote</h3><p>{scope.canWrite ? 'Invitations are fixed for this session. You can see the results when voting ends.' : 'You can view the selected cards and final results. Voting requires an invited Owner or Editor.'}</p></>}
         {view.busy && !view.checking && <p role="status">Saving vote…</p>}
         {view.snapshot.session.state === 'active' && view.snapshot.session.cards.every(card => !card.available) && <p>All eligible cards were deleted. An Owner or Editor can end or cancel voting.</p>}
@@ -252,10 +247,12 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
             {!card.available && <p>Deleted card</p>}
             {card.available === 1 && card.generation > 1 && <p>This card is eligible again. Previous votes were removed; cast your votes again if you choose.</p>}
             {card.available === 1 && <button disabled={checking} title={`Locate card: ${card.label}`} aria-label={`Locate card: ${card.label}`} onClick={() => locate(card.id)}><MenuIcon name="fit" /></button>}
-            {own?.joined && scope.canWrite && card.available === 1 && <><p>Your votes: {count}</p>
-              <button style={{ minHeight: 44 }} title="Remove vote" aria-label={`Remove vote: ${card.label}, Your votes: ${count}`} disabled={!view.connected || view.busy || view.uncertain || checking || count === 0} onClick={() => void controller.current?.remove(card.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
-              <button style={{ minHeight: 44 }} title="Add vote" aria-label={`Add vote: ${card.label}, Your votes: ${count}`} disabled={!view.connected || view.busy || view.uncertain || checking || own.remaining === 0} onClick={() => void controller.current?.add(card.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg></button>
-            </>}
+            {own?.joined && scope.canWrite && card.available === 1 && <VoteStepper count={count}
+              addLabel={`Add vote: ${card.label}, Your votes: ${count}`} removeLabel={`Remove vote: ${card.label}, Your votes: ${count}`}
+              pending={view.busy} addDisabled={!view.connected || view.busy || view.uncertain || checking || own.remaining === 0}
+              removeDisabled={!view.connected || view.busy || view.uncertain || checking || count === 0}
+              onAdd={() => void controller.current?.add(card.id)} onRemove={() => void controller.current?.remove(card.id)} />}
+
           </li>;
         })}</ul>
         {view.snapshot.session.state === 'active' && scope.canWrite && <details><summary>Manage voting</summary>

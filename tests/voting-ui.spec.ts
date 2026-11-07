@@ -100,7 +100,7 @@ test('@09-10 matrix retained eligibility uses kind fallbacks through invitation 
     await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
     await observe('UI-E3-partial', 'An invited frozen card with erased text retains its kind fallback', async () => { await expect(page.getByRole('button', { name: 'Locate card: Untitled shape', exact: true })).toBeEnabled(); await expect(page.getByRole('button', { name: 'Join voting', exact: true })).toBeEnabled(); });
     await page.getByRole('button', { name: 'Join voting', exact: true }).click();
-    await observe('UI-E4-partial', 'Missing card text preserves frozen ballot eligibility and own confirmed zero', async () => { await expect(page.getByRole('button', { name: votingActionName('Add vote: Untitled shape') })).toBeEnabled(); await expect(page.getByText('Your votes: 0', { exact: true })).toBeVisible(); });
+    await observe('UI-E4-partial', 'Missing card text preserves frozen ballot eligibility and own confirmed zero', async () => { await expect(page.getByRole('button', { name: votingActionName('Add vote: Untitled shape') })).toBeEnabled(); await expect(page.getByRole('button', { name: /^Add vote:.*, Your votes: 0$/ })).toBeVisible(); });
     await page.getByText('Manage voting', { exact: true }).click(); await page.getByRole('button', { name: 'End voting', exact: true }).click(); await page.getByRole('button', { name: 'End and show results', exact: true }).click();
     await observe('UI-E7-partial', 'Completed results retain the missing-text kind fallback and real zero total', async () => { await expect(page.getByRole('listitem', { name: 'Rank 1, Untitled shape, 0 votes', exact: true })).toBeVisible(); await expect(page.getByText('No votes were cast.', { exact: true })).toBeVisible(); });
   } finally { await h.close(); }
@@ -150,7 +150,7 @@ test('@09-10 matrix setup invitation ballot confirmation and ranked results rend
     await observe('UI-E2-partial', 'Invalid allowance keeps the attempted value and blocks submission', async () => { await expect(panel.getByRole('spinbutton')).toHaveValue('100'); await expect(panel.getByText('Enter a whole number from 1 to 99.', { exact: true })).toBeVisible(); await expect(panel.getByRole('button', { name: 'Start voting', exact: true })).toBeDisabled(); });
     await panel.getByRole('spinbutton').fill('5');
     await observe('UI-E2-overflow', 'Populated setup scrolls within the narrow viewport', fits);
-    await observe('UI-E2-long-text', 'Unbroken card text has an accessible full-label disclosure', async () => { const disclosure = panel.locator('summary').filter({ hasText: label }); await disclosure.click(); await expect(panel.getByText(label, { exact: true }).last()).toBeVisible(); await fits(); });
+    await observe('UI-E2-long-text', 'Unbroken card text is readable once without a disclosure', async () => { await expect(panel.locator('.voting-label').filter({ hasText: label })).toHaveCount(1); await expect(panel.locator('.voting-label').filter({ hasText: label })).toBeVisible(); await expect(panel.locator('summary')).toHaveCount(0); await fits(); });
     await observe('UI-E2-zero-one-many', 'Multiple explicitly selected cards retain individual remove actions', async () => { await expect(panel.getByRole('button', { name: /^Remove card from session:/ })).toHaveCount(2); });
     await panel.getByRole('button', { name: 'Start voting', exact: true }).click();
     await observe('UI-E3-populated', 'An invitation requires explicit join with the frozen allowance', async () => { await expect(panel.getByRole('button', { name: 'Join voting', exact: true })).toBeEnabled(); await expect(panel.getByText('Join to use your 5 votes. You can change your votes until voting ends.', { exact: true })).toBeVisible(); });
@@ -160,7 +160,7 @@ test('@09-10 matrix setup invitation ballot confirmation and ranked results rend
     await observe('UI-E3-overflow', 'Invitation content preserves narrow panel bounds', fits);
     await observe('UI-E3-long-text', 'Invitation locate names retain the complete unbroken card label', async () => { await expect(panel.getByRole('button', { name: `Locate card: ${label}`, exact: true })).toBeEnabled(); await fits(); });
     await panel.getByRole('button', { name: 'Join voting', exact: true }).click();
-    await observe('UI-E4-populated', 'The joined ballot exposes only confirmed own counts and remaining allowance', async () => { await expect(panel.getByText('5 of 5 votes remaining', { exact: true })).toBeVisible(); await expect(panel.getByText('Your votes: 0', { exact: true })).toHaveCount(2); });
+    await observe('UI-E4-populated', 'The joined ballot exposes only confirmed own counts and remaining allowance', async () => { await expect(panel.getByText('5 of 5 votes remaining', { exact: true })).toBeVisible(); await expect(panel.getByRole('button', { name: /^Add vote:.*, Your votes: 0$/ })).toHaveCount(2); });
     await expect.soft(panel.getByRole('button', { name: /^Add vote:/ }).first()).toHaveAccessibleName(`Add vote: ${label}, Your votes: 0`);
     await expect.soft(panel.getByRole('button', { name: /^Remove vote:/ }).first()).toHaveAccessibleName(`Remove vote: ${label}, Your votes: 0`);
     await observe('UI-E4-zero-one-many', 'Zero own counts keep removal disabled across multiple ballot rows', async () => { const remove = panel.getByRole('button', { name: /^Remove vote:/ }); await expect(remove).toHaveCount(2); await expect(remove.nth(0)).toBeDisabled(); await expect(remove.nth(1)).toBeDisabled(); });
@@ -310,7 +310,7 @@ test('@09-10 recipient and observer overlays reveal only final aggregate totals 
     await h.pages.editor.getByRole('button', { name: 'Join voting', exact: true }).click();
     for (let i = 0; i < 2; i++) {
       await h.pages.editor.getByRole('button', { name: votingActionName('Add vote: Synthetic private card') }).click();
-      await expect(h.pages.editor.getByText(`Your votes: ${i + 1}`, { exact: true })).toBeVisible();
+      await expect(h.pages.editor.getByRole('button', { name: new RegExp(`^Add vote:.*, Your votes: ${i + 1}$`) })).toBeVisible();
     }
     for (const role of ['owner', 'editor', 'viewer'] as const) {
       const page = h.pages[role];
@@ -530,10 +530,10 @@ test('@09-09 long labels, singular allowance, private ballot and nested confirma
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     const panel = page.getByRole('dialog', { name: 'Voting controls', exact: true });
     await expect(panel.getByText('1 card selected', { exact: true })).toBeVisible();
-    const disclosure = panel.locator('summary').filter({ hasText: label });
+    await expect(panel.locator('summary')).toHaveCount(0);
     const reservations: string[] = [];
     page.on('request', request => { if (request.url().endsWith('/live/reserve')) reservations.push(request.url()); });
-    await disclosure.focus(); await expect(disclosure).toBeFocused(); await page.keyboard.press('Enter');
+    await expect(panel.locator('.voting-label').filter({ hasText: label })).toHaveCount(1);
     await expect(panel.getByText(label, { exact: true }).last()).toBeVisible();
     expect(reservations).toEqual([]);
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);

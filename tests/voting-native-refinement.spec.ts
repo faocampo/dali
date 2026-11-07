@@ -35,15 +35,15 @@ test('native voting uses explicit join, confirmed canvas counts and editable sha
       const gfx = (el as HTMLElement & { gfx: GfxController }).gfx, model = gfx.getElementById(id);
       const badge = document.querySelector('.voting-badge-group')?.getBoundingClientRect();
       if (!model || !('elementBound' in model) || !badge) return Infinity;
-      const b = model.elementBound, [x,y] = gfx.viewport.toViewCoord(b.x+b.w,b.y+b.h), root = el.getBoundingClientRect();
-      return Math.abs(badge.x-root.left-Math.max(0,Math.min(gfx.viewport.width-40,x+8))) + Math.abs(badge.y-root.top-Math.max(0,Math.min(gfx.viewport.height-40,y+32)));
+      const b = model.elementBound, [x,y] = gfx.viewport.toViewCoord(b.x+b.w/2,b.y+b.h), root = el.getBoundingClientRect();
+      return Math.abs(badge.x-root.left-Math.max(0,Math.min(gfx.viewport.width-40,x-20))) + Math.abs(badge.y-root.top-Math.max(0,Math.min(gfx.viewport.height-40,y+8)));
     }, h.shapeIds[0]!)).toBeLessThan(2);
     await h.pages.editor.screenshot({ path: info.outputPath('voting-invitation-889.png') });
     expect(h.service.database.prepare('SELECT joined FROM voting_participants WHERE board_id=? AND account_id=?').get(h.boardId, h.accounts.editor)).toEqual({ joined: 0 });
     await invitation.getByRole('button', { name: 'Dismiss voting invitation' }).click();
     await expect(invitation).toHaveCount(0);
     await expect(h.pages.viewer.getByRole('button', { name: 'Join voting', exact: true })).toHaveCount(0);
-    await expect(h.pages.viewer.locator('.voting-mode, .voting-badge-remove')).toHaveCount(0);
+    await expect(h.pages.viewer.locator('.voting-status, .voting-badge-remove')).toHaveCount(0);
     await h.pages.viewer.locator('[data-voting-badge]').click();
     await expect(h.pages.viewer.getByRole('heading', { name: 'You are observing this vote' })).toBeVisible();
     await expect(h.pages.viewer.getByRole('button', { name: /^Add vote:/ })).toHaveCount(0);
@@ -65,19 +65,18 @@ test('native voting uses explicit join, confirmed canvas counts and editable sha
       await route.continue();
     });
     const p = await point(); await page.mouse.click(p.x,p.y);
-    await expect(page.locator('.voting-mode')).toContainText('Saving vote…');
+    await expect(page.locator('.voting-status')).toContainText('Saving vote…');
     await expect(badge).toHaveAttribute('aria-label', 'Synthetic native vote, Your votes: 0');
     await expect(badge).toBeDisabled(); release();
     await expect(badge).toHaveAttribute('aria-label', 'Synthetic native vote, Your votes: 1');
     await badge.click(); await expect(badge).toHaveAttribute('aria-label', 'Synthetic native vote, Your votes: 2');
     await page.locator('.voting-badge-remove').click(); await expect(badge).toHaveAttribute('aria-label', 'Synthetic native vote, Your votes: 1');
-    await page.getByRole('button', { name: 'Edit', exact: true }).click();
-    await page.mouse.click(p.x,p.y);
+    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Vote', exact: true })).toHaveCount(0);
     await expect(badge).toHaveAttribute('aria-label', 'Synthetic native vote, Your votes: 1');
     await moveNativeShape(page, h.shapeIds[0]!, 60, 40);
     await expect(badge).toHaveAttribute('aria-label', 'Synthetic native vote, Your votes: 1');
     let moved = await point(); expect(Math.hypot(moved.x-p.x,moved.y-p.y)).toBeGreaterThan(20);
-    await page.getByRole('button', { name: 'Vote', exact: true }).click();
     await moveNativeShape(page, h.shapeIds[0]!, 30, 20);
     const handle = page.locator('.handle[aria-label="bottom-right"] .resize');
     await expect(handle).toBeVisible();
@@ -88,7 +87,10 @@ test('native voting uses explicit join, confirmed canvas counts and editable sha
     await expect.poll(() => shapeBounds(page, h.shapeIds[0]!)).not.toBe(beforeResize);
     moved = await point();
     await expect(badge).toHaveAttribute('aria-label', 'Synthetic native vote, Your votes: 1');
+    await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
     await page.mouse.dblclick(moved.x,moved.y);
+    await expect.poll(() => page.locator('affine-edgeless-root').evaluate(el => (el as HTMLElement & { gfx: GfxController }).gfx.selection.editing)).toBe(true);
+    await expect(page.locator('edgeless-shape-text-editor [contenteditable=true]')).toBeFocused();
     await page.keyboard.type(' edited'); await page.keyboard.press('Escape');
     await expect.poll(() => page.locator('affine-edgeless-root').evaluate((el, id) => {
       const model = (el as HTMLElement & { gfx: GfxController }).gfx.getElementById(id);
@@ -118,7 +120,7 @@ test('native voting uses explicit join, confirmed canvas counts and editable sha
     const overlapBadge = async (target: import('@playwright/test').Locator) => {
       const box = (await target.boundingBox())!;
       return badge.evaluate((el, box) => {
-        const group = el.parentElement as HTMLElement, overlay = group.parentElement!.getBoundingClientRect();
+        const group = el.closest('.voting-badge-group') as HTMLElement, overlay = group.parentElement!.getBoundingClientRect();
         const prior = group.style.cssText;
         group.style.left = `${box.x - overlay.x}px`; group.style.top = `${box.y - overlay.y}px`;
         return prior;
@@ -173,7 +175,7 @@ test('native voting uses explicit join, confirmed canvas counts and editable sha
       await info.attach('native-menu-hit-diagnostic', { body: JSON.stringify({ error: String(error), hitPath, beforeValue, beforeFill, original, hidden, geometry }), contentType: 'application/json' });
       throw error;
     }
-    await badge.evaluate((el, style) => { (el.parentElement as HTMLElement).style.cssText = style; }, prior);
+    await badge.evaluate((el, style) => { (el.closest('.voting-badge-group') as HTMLElement).style.cssText = style; }, prior);
     await page.mouse.click(1000, 650);
     await expect(slider).toBeHidden();
     await page.screenshot({ path: info.outputPath('voting-canvas-badge.png') });
@@ -181,7 +183,7 @@ test('native voting uses explicit join, confirmed canvas counts and editable sha
     const heading = page.getByRole('heading', { name: 'Voting', exact: true });
     const panelPrior = await overlapBadge(heading);
     await heading.click({ trial: true });
-    await badge.evaluate((el, style) => { (el.parentElement as HTMLElement).style.cssText = style; }, panelPrior);
+    await badge.evaluate((el, style) => { (el.closest('.voting-badge-group') as HTMLElement).style.cssText = style; }, panelPrior);
     await page.getByRole('button', { name: 'Close voting controls' }).click();
     await page.setViewportSize({ width: 390, height: 800 });
     await page.getByRole('button', { name: 'More board actions', exact: true }).click();

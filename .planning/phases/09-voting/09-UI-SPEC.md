@@ -279,3 +279,11 @@ Researcher-authored explicit state requirements below are ready for the actual U
 ## Native review amendment — 2026-11-07
 
 The user requests a compact voting panel with consolidated icon controls and canvas-first voting: click an eligible shape to vote and show a numbered indicator beside it. Indicator clicks must perform a meaningful voting action with feedback; all counters stay below menus. Keep a compact accessible keyboard alternative, existing private/confirmed-count semantics and explicit Join. Notify invited participants that voting is available. Keep editing available without accidental votes during drag or text editing. The header must remain a single fixed-height row, moving excess controls into an accessible overflow surface. This supersedes the earlier locate-first ballot composition; storage and authorization contracts remain unchanged. See [09-NATIVE-REFINEMENTS.md](09-NATIVE-REFINEMENTS.md) (reported outcomes, ownership and verification plan). Revised implementation and visual acceptance remain pending.
+
+### Vote control simplification — user-requested refinement
+
+- Show each eligible card name once as wrapping text; remove its expandable duplicate.
+- Remove the Vote/Edit mode switch. Joined participants click eligible shapes to vote, drag to move, and double-click to edit. Native editing, resize and drag gestures cancel deferred click votes.
+- Use one compact connected vote capsule centered below each eligible shape. A short stem anchors it to the shape; minus removes a vote and the count/plus action adds one. Confirmed votes receive violet emphasis. Use the same component in ballot rows.
+- Preserve explicit Join, private counts, server confirmation, pending/uncertain disabling, permissions, keyboard labels, and overlay ordering. The compact remaining-votes status stays available.
+- This amendment follows direct user feedback; revised native acceptance remains open.

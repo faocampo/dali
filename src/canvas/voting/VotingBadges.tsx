@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { VoteStepper } from './VoteStepper';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier, InteractivityIdentifier } from '@blocksuite/affine/std/gfx';
 import { getActiveAccessScope, subscribeAccessScope, type CanvasRuntime } from '../runtime';
@@ -84,7 +85,7 @@ export function VotingBadges({ host, runtime }: { host: EditorHost; runtime: Can
         const [left, top] = gfx.viewport.toViewCoord(b.x, b.y), [right, bottom] = gfx.viewport.toViewCoord(b.x + b.w, b.y + b.h);
         if (right < 0 || bottom < 0 || left > gfx.viewport.width || top > gfx.viewport.height) return [];
         const value = 'total' in row ? `Total votes: ${row.total}` : own?.joined ? `Your votes: ${own.counts.find(count => count.cardId === row.id)?.count ?? 0}` : 'Eligible card';
-        return [{ id: row.id, label: row.label, value, x: Math.max(0, Math.min(gfx.viewport.width - width, right + 8)) + shell.left - origin.left, y: Math.max(0, Math.min(gfx.viewport.height - size, bottom + 32)) + shell.top - origin.top, selected: selected.has(row.id) }];
+        return [{ id: row.id, label: row.label, value, x: Math.max(0, Math.min(gfx.viewport.width - width, (left + right - width) / 2)) + shell.left - origin.left, y: Math.max(0, Math.min(gfx.viewport.height - size, bottom + 8)) + shell.top - origin.top, selected: selected.has(row.id) }];
       }).sort((a, b) => Number(a.selected) - Number(b.selected) || a.id.localeCompare(b.id)));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(sync); };
@@ -100,12 +101,17 @@ export function VotingBadges({ host, runtime }: { host: EditorHost; runtime: Can
   const locked = !source?.view.connected || source.view.busy || source.view.uncertain;
   const content = <div ref={overlay} className="voting-badges">
     {positions.map(item => <div key={item.id} className="voting-badge-group" aria-busy={source?.view.busy || undefined} style={{ left: item.x, top: item.y, zIndex: item.selected ? 2 : 1 }} onPointerDown={event => event.stopPropagation()}>
-      {canVote && <button className="voting-badge-remove" aria-label={`Remove canvas vote: ${item.label}, ${item.value}`} disabled={locked || !own.counts.some(count => count.cardId === item.id && count.count > 0)} onClick={() => { if (accessScopeCurrent(runtime.scope, true)) source?.remove(item.id); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>}
-      <button data-voting-badge={item.id} className="voting-badge" aria-label={`${item.label}, ${item.value}`} aria-description={canVote ? 'Add one vote' : 'Show voting details'} title={canVote ? `Add vote: ${item.label}` : `${item.label}, ${item.value}`} disabled={canVote ? locked || own.remaining === 0 : false}
-        onClick={event => { event.stopPropagation(); if (accessScopeCurrent(runtime.scope)) { if (canVote) source?.add(item.id); else source?.focus(item.id); } }}>
+      {canVote ? <VoteStepper cardId={item.id} count={Number(item.value.split(': ')[1])}
+        addLabel={`${item.label}, ${item.value}`} removeLabel={`Remove canvas vote: ${item.label}, ${item.value}`}
+        pending={source?.view.busy} addDisabled={!!locked || own.remaining === 0}
+        removeDisabled={!!locked || !own.counts.some(count => count.cardId === item.id && count.count > 0)}
+        onAdd={() => { if (accessScopeCurrent(runtime.scope, true)) source?.add(item.id); }}
+        onRemove={() => { if (accessScopeCurrent(runtime.scope, true)) source?.remove(item.id); }} />
+      : <button data-voting-badge={item.id} className="voting-badge voting-badge--summary" aria-label={`${item.label}, ${item.value}`} title={`${item.label}, ${item.value}`}
+        onClick={event => { event.stopPropagation(); if (accessScopeCurrent(runtime.scope)) source?.focus(item.id); }}>
         <span aria-hidden="true">{item.value === 'Eligible card' ? <svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></svg> : item.value.split(': ')[1]}</span>
-        {canVote && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>}
-      </button>
+      </button>}
+
     </div>)}
   </div>;
   return widgets ? createPortal(content, widgets) : content;
