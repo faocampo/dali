@@ -4,6 +4,7 @@ import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { getActiveAccessScope, subscribeAccessScope } from '../canvas/runtime';
 import { selectedVotingCards, currentVotingCards, locateVotingCard, locallyAvailableVotingCards, clearVotingReveal, type VotingCard } from '../canvas/voting/anchors';
 import { getSaveStatus, subscribeSaveStatus } from '../canvas/save-status';
+import { observeVotingCanvas } from '../canvas/voting/observe';
 import type { BoardDescriptor } from '../boards/BoardLibrary';
 import { MenuIcon } from './MenuIcon';
 import { announceBoardTool, useBoardToolSlot, useBoardToolsPortal } from './TimerControls';
@@ -153,19 +154,21 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
   };
   useEffect(() => {
     if (!open) return;
-    const gfx = canvas();
-    if (!gfx) return;
-    const update = () => {
+    const update = (gfx: GfxController | undefined) => {
+      if (!gfx) { setSelectedCount(0); setLocalCards(new Set()); return; }
       setSelectedCount(selectedVotingCards(gfx).cards.length);
       setCards(prior => currentVotingCards(gfx,prior));
       setLocalCards(locallyAvailableVotingCards(gfx));
     };
-    const changed = () => { update(); if (controller.current?.get().snapshot?.session) void controller.current.read(); };
-    update();
-    const selection = gfx.selection.slots.updated.subscribe(update);
-    gfx.doc.spaceDoc.on('update',changed);
+    const changed = () => { if (controller.current?.get().snapshot?.session) void controller.current.read(); };
+    const dispose = observeVotingCanvas({ current: canvas, update, documentChanged: changed, frame: requestAnimationFrame, cancelFrame: cancelAnimationFrame, observeMount: notify => {
+      const root = document.querySelector('[data-presentation-root]');
+      const observer = new MutationObserver(notify);
+      if (root) observer.observe(root, { childList: true, subtree: true });
+      return () => observer.disconnect();
+    } });
     const saved = subscribeSaveStatus(() => { if (getSaveStatus().state === 'saved' && controller.current?.get().snapshot?.session) void controller.current.read(); });
-    return () => { selection.unsubscribe(); saved(); gfx.doc.spaceDoc.off('update',changed); };
+    return () => { dispose(); saved(); };
   }, [open,scope?.generation]);
   if (!scope || scope.phase !== 'active' || scope.boardId !== board.summary.id) return null;
   const show = () => {
