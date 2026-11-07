@@ -369,3 +369,25 @@ it('@07-02-01 backs up deleted-anchor tombstones, attribution and unfinished com
     expect(copy.prepare('SELECT companion_json FROM comment_import_staging').get()).toEqual({ companion_json: companion });
   } finally { copy.close(); }
 });
+
+it.each(['missing-result','canceled-result','personal-ballot','private-receipt'] as const)('@09-07 terminal backup rejects %s while preserving excluded setup rows', async defect => {
+  const session = randomUUID(), operation = randomUUID();
+  database.prepare("INSERT INTO voting_sessions(id,board_id,doc_id,state,public_revision,created_at,ended_at) VALUES(?,?,?,'ended',2,1000,2000)").run(session,board.summary.id,board.contentDocId);
+  database.prepare('INSERT INTO voting_board_state VALUES(?,?,2)').run(board.summary.id,session);
+  database.prepare('INSERT INTO voting_cards VALUES(?,?,?,?,0,1,1)').run(board.summary.id,session,'retained','Synthetic retained');
+  database.prepare('INSERT INTO voting_cards VALUES(?,?,?,?,1,0,2)').run(board.summary.id,session,'excluded','Synthetic excluded');
+  database.prepare('INSERT INTO voting_participants VALUES(?,?,?,?,1,2)').run(board.summary.id,session,actors.owner!.accountId,5);
+  database.prepare('INSERT INTO voting_results VALUES(?,?,?,1)').run(board.summary.id,session,'retained');
+  database.prepare('INSERT INTO voting_receipts VALUES(?,?,?,?,?,?,?,?)').run(board.summary.id,actors.owner!.accountId,'synthetic-terminal',operation,board.recoveryEpoch,board.contentDocId,'a'.repeat(64),JSON.stringify({ acknowledged: true, operationId: operation, sessionId: session }));
+  const result = await publishBackup(options());
+  expect(result.manifest.counts).toMatchObject({ voting_sessions: 1, voting_ballots: 0, voting_results: 1, voting_cards: 2 });
+  const path = join(directory,'terminal-corrupt.sqlite'); await copyFile(join(destination,result.id,'database.sqlite'),path);
+  const copy = new Database(path);
+  try {
+    if (defect === 'missing-result') copy.exec('DELETE FROM voting_results');
+    if (defect === 'canceled-result') copy.exec("UPDATE voting_sessions SET state='canceled'");
+    if (defect === 'personal-ballot') copy.prepare('INSERT INTO voting_ballots VALUES(?,?,?,?,1,1)').run(board.summary.id,session,'retained',actors.owner!.accountId);
+    if (defect === 'private-receipt') copy.prepare('UPDATE voting_receipts SET result_json=?').run(JSON.stringify({ acknowledged: true, operationId: operation, sessionId: session, joined: true }));
+  } finally { copy.close(); }
+  expect(() => validateBackupDatabase(path)).toThrow('Backup database validation failed');
+});

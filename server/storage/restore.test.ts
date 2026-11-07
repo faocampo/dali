@@ -71,7 +71,7 @@ it('@09-01 restores a durable invitation with a fresh login and epoch', async ()
   const doc = new Y.Doc(); Y.applyUpdate(doc, row.update_bytes);
   const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
   const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>;
-  const shape = new Y.Map<unknown>(); shape.set('id', 'synthetic-vote'); shape.set('type', 'shape'); shape.set('xywh', '[0,0,160,120]'); shape.set('text', new Y.Text('Synthetic vote'));
+  const shape = new Y.Map<unknown>(); shape.set('id', 'synthetic-vote'); shape.set('type', 'shape'); shape.set('shapeType', 'rect'); shape.set('xywh', '[0,0,160,120]'); shape.set('text', new Y.Text('Synthetic vote'));
   elements.set('synthetic-vote', shape);
   database.prepare('UPDATE board_documents SET update_bytes=? WHERE doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(doc)), board.contentDocId); doc.destroy();
   const action = { action: 'start', boardId: board.summary.id, docId: board.contentDocId, epoch: board.recoveryEpoch, tabId: 'synthetic-vote', operationId: randomUUID(), expectedRevision: 0,
@@ -86,7 +86,50 @@ it('@09-01 restores a durable invitation with a fresh login and epoch', async ()
   app = await buildApp({ database, config, storagePolicy: { kind: 'fixture' } });
   expect((await app.inject({ url: '/api/session', headers: headers() })).statusCode).toBe(401);
   actors.owner = await signIn(app, 'owner');
-  expect((await app.inject({ url: `/api/boards/${board.summary.id}/voting`, headers: headers() })).json()).toEqual({ ...prior, epoch: report.epoch });
+  expect((await app.inject({ url: `/api/boards/${board.summary.id}/voting`, headers: { ...headers(), 'x-dali-recovery-epoch': report.epoch } })).json()).toEqual({ ...prior, epoch: report.epoch });
+  expect((await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/voting/actions`, headers: headers(), payload: action })).statusCode).toBe(409);
+});
+
+it.each(['active','ended','canceled','excluded'] as const)('@09-07 actual restore retains %s voting state and fences old operations', async state => {
+  expect(database.prepare("SELECT name FROM sqlite_schema WHERE name='voting_sessions'").get()).toEqual({ name: 'voting_sessions' });
+  const row = database.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(board.contentDocId) as { update_bytes: Buffer };
+  const doc = new Y.Doc(); Y.applyUpdate(doc, row.update_bytes);
+  const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+  const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>;
+  const shape = new Y.Map<unknown>(); shape.set('id', 'synthetic-vote'); shape.set('type', 'shape'); shape.set('shapeType', 'rect'); shape.set('xywh', '[0,0,160,120]'); shape.set('text', new Y.Text('Synthetic vote'));
+  elements.set('synthetic-vote', shape);
+  database.prepare('UPDATE board_documents SET update_bytes=? WHERE doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(doc)), board.contentDocId); doc.destroy();
+  const action = { action: 'start', boardId: board.summary.id, docId: board.contentDocId, epoch: board.recoveryEpoch, tabId: 'synthetic-vote', operationId: randomUUID(), expectedRevision: 0,
+    cardIds: ['synthetic-vote'], participants: [{ accountId: actors.owner!.accountId, allowance: 5 }] };
+  const started = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/voting/actions`, headers: headers(), payload: action });
+  expect(started.statusCode).toBe(200);
+  const send = (payload: object) => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/voting/actions`, headers: headers(), payload });
+  const identity = { boardId: board.summary.id, docId: board.contentDocId, epoch: board.recoveryEpoch, tabId: 'joined-tab', sessionId: started.json().session.id, expectedRevision: 1 };
+  expect((await send({ ...identity, operationId: randomUUID(), action: 'join', privateRevision: 0 })).statusCode).toBe(200);
+  expect((await send({ ...identity, operationId: randomUUID(), action: 'add', privateRevision: 1, cardId: 'synthetic-vote', generation: 1 })).statusCode).toBe(200);
+  const pointInTime = await publishBackup(options());
+  if (state === 'excluded') {
+    const current = new Y.Doc(); Y.applyUpdate(current,(database.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(board.contentDocId) as { update_bytes: Buffer }).update_bytes);
+    const nativeSurface = [...current.getMap<Y.Map<unknown>>('blocks').values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+    const vector = Y.encodeStateVector(current);
+    ((nativeSurface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>).delete('synthetic-vote');
+    const deleted = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/docs/${board.contentDocId}/push`, headers: { ...headers(), 'content-type': 'application/octet-stream' }, payload: Buffer.from(Y.encodeStateAsUpdate(current,vector)) });
+    current.destroy(); expect(deleted.statusCode).toBe(200);
+  }
+  if (state !== 'active') expect((await send({ ...identity, operationId: randomUUID(), action: state === 'canceled' ? 'cancel' : 'end', expectedRevision: state === 'excluded' ? 2 : 1 })).statusCode).toBe(200);
+  const oldCopy = openDatabase(join(destination,pointInTime.id,'database.sqlite'));
+  try { expect(oldCopy.prepare('SELECT count FROM voting_ballots').all()).toEqual([{ count: 1 }]); } finally { oldCopy.close(); }
+  const preservedReceipts = database.prepare('SELECT result_json FROM voting_receipts ORDER BY operation_id').all();
+  const prior = (await app.inject({ url: `/api/boards/${board.summary.id}/voting`, headers: headers() })).json();
+  const input = await selected(); const report = await restoreBackup(input);
+  expect(report.counts).toMatchObject({ voting_sessions: 1, voting_participants: 1, voting_receipts: state === 'active' ? 3 : 4, voting_ballots: state === 'active' ? 1 : 0, voting_results: state === 'ended' ? 1 : 0 });
+  await expect(verifyRestore(input.destination)).resolves.toMatchObject({ epoch: report.epoch });
+  database = openDatabase(join(input.destination, 'database.sqlite'));
+  app = await buildApp({ database, config, storagePolicy: { kind: 'fixture' } });
+  expect((await app.inject({ url: '/api/session', headers: headers() })).statusCode).toBe(401);
+  actors.owner = await signIn(app, 'owner');
+  expect((await app.inject({ url: `/api/boards/${board.summary.id}/voting`, headers: { ...headers(), 'x-dali-recovery-epoch': report.epoch } })).json()).toEqual({ ...prior, epoch: report.epoch });
+  expect(database.prepare('SELECT result_json FROM voting_receipts ORDER BY operation_id').all()).toEqual(preservedReceipts);
   expect((await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/voting/actions`, headers: headers(), payload: action })).statusCode).toBe(409);
 });
 

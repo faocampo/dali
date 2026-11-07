@@ -94,16 +94,18 @@ it('@09-06 voting reads reject a stale recovery epoch without protected fields',
   expect(response.json()).toEqual({ code: 'RECOVERY_EPOCH_MISMATCH' });
 });
 
-// Plan 09-07 consumes this same matrix for End/Cancel when their command contract exists.
-// These lifecycle actions are deliberately not represented by skipped tests.
 export const lifecycleAccessCases = ['end','cancel'] as const;
 export const accessFaults = ['downgrade','revoke','system-viewer','logout','epoch'] as const;
-for (const action of ['start','join','add','remove'] as const) for (const fault of accessFaults) it(`@09-06 ${action} rechecks ${fault} after admission`, async () => {
+for (const action of ['start','join','add','remove',...lifecycleAccessCases] as const) for (const fault of accessFaults) it(`@09-06 ${action} rechecks ${fault} after admission`, async () => {
   seedVotingCard(database,board.contentDocId);
   if (action !== 'start') await active();
   if (action === 'add' || action === 'remove') await joinActor('editor');
   if (action === 'remove') expect((await act(await personal('add','editor'),'editor')).statusCode).toBe(200);
-  const input = action === 'start' ? intent() : await personal(action,'editor');
+  const snapshot = (await read('editor')).json();
+  const input = action === 'start' ? intent() : action === 'end' || action === 'cancel' ? {
+    action, boardId: board.summary.id, docId: board.contentDocId, epoch: board.recoveryEpoch,
+    tabId: 'terminal-editor', operationId: randomUUID(), expectedRevision: snapshot.revision, sessionId: snapshot.session.id,
+  } : await personal(action,'editor');
   const before = database.prepare('SELECT * FROM voting_ballots').all();
   let entered!: () => void, release!: () => void;
   const admitted = new Promise<void>(resolve => { entered = resolve; });
@@ -121,6 +123,7 @@ for (const action of ['start','join','add','remove'] as const) for (const fault 
   expect(result.statusCode).toBe(fault === 'logout' ? 401 : fault === 'revoke' ? 404 : fault === 'epoch' ? 409 : 403);
   expect(Object.keys(result.json())).toEqual(['code']);
   expect(database.prepare('SELECT * FROM voting_ballots').all()).toEqual(before);
+  if (action === 'end' || action === 'cancel') expect(database.prepare('SELECT state FROM voting_sessions').get()).toEqual({ state: 'active' });
   if (action === 'start') expect(database.prepare('SELECT count(*) AS n FROM voting_sessions').get()).toEqual({ n: 0 });
 });
 

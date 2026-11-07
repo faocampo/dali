@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { decodeVoting } from '../../src/canvas/account/voting.js';
 import { votingDigest } from '../../src/canvas/voting/storage.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -103,7 +104,7 @@ it('@09-07 end freezes zero-inclusive competition ranks and removes personal bal
   expect(database.prepare('SELECT * FROM voting_ballots').all()).toEqual([]);
   expect((await read('viewer')).json()).toEqual((await read()).json());
   expect((await act(input,'editor')).json()).toEqual(result.json());
-  const query = new URLSearchParams({ tabId: input.tabId, docId: input.docId, epoch: input.epoch, digest: await votingDigest(input as unknown as Parameters<typeof votingDigest>[0]) });
+  const query = new URLSearchParams({ tabId: input.tabId, docId: input.docId, epoch: input.epoch, digest: await votingDigest(input) });
   const receipt = await app.inject({ url: `/api/boards/${board.summary.id}/voting/receipts/${input.operationId}?${query}`, headers: headers('editor') });
   expect(receipt.json()).toEqual({ status: 'acknowledged', result: { acknowledged: true, operationId: input.operationId, sessionId: input.sessionId } });
 });
@@ -119,4 +120,106 @@ it.each(['end','cancel'] as const)('@09-07 %s is terminal and zero votes stay ag
   expect(snapshot.session.cards).toEqual([]);
   expect((await act({ ...input, operationId: randomUUID() })).statusCode).toBe(409);
   expect(database.prepare('SELECT * FROM voting_ballots').all()).toEqual([]);
+});
+
+function holdNextCommit() {
+  let entered!: () => void, release!: () => void, first = true;
+  const admitted = new Promise<void>(resolve => { entered = resolve; });
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  barrier = async () => { if (first) { first = false; entered(); await gate; } };
+  return { admitted, release };
+}
+const bytes = () => (database.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(board.contentDocId) as { update_bytes: Buffer }).update_bytes;
+const push = (update: Uint8Array) => app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/docs/${board.contentDocId}/push`, headers: { ...headers(), 'content-type': 'application/octet-stream' }, payload: Buffer.from(update) });
+function nativeHistory() {
+  const doc = new Y.Doc(); Y.applyUpdate(doc,bytes());
+  const blocks = doc.getMap<Y.Map<unknown>>('blocks');
+  const surface = [...blocks.values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+  const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>;
+  const undo = new Y.UndoManager(blocks,{ captureTimeout: 0 });
+  const update = (fn: () => void) => { const vector = Y.encodeStateVector(doc); fn(); return Y.encodeStateAsUpdate(doc,vector); };
+  return { remove: () => update(() => elements.delete('synthetic-card')), undo: () => update(() => { undo.undo(); }), close: () => { undo.destroy(); doc.destroy(); } };
+}
+it.each(['vote-first','end-first'] as const)('@09-07 deterministic %s ordering includes only committed ballots', async order => {
+  await active(); await joinActor();
+  const vote = await personal('add'), end = await finish('end');
+  const hold = holdNextCommit();
+  const pending = act(order === 'vote-first' ? end : vote).then(r => r); await hold.admitted;
+  try { expect((await act(order === 'vote-first' ? vote : end)).statusCode).toBe(200); }
+  finally { hold.release(); }
+  expect((await pending).statusCode).toBe(order === 'vote-first' ? 200 : 409);
+  expect((await read()).json().session.results[0].total).toBe(order === 'vote-first' ? 1 : 0);
+  expect(database.prepare('SELECT * FROM voting_ballots').all()).toEqual([]);
+});
+it.each(['end','cancel'] as const)('@09-07 concurrent terminal commands have one winner: %s', async winner => {
+  await active(); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
+  const first = await finish(winner), losing = await finish(winner === 'end' ? 'cancel' : 'end');
+  const hold = holdNextCommit(); const pending = act(losing).then(r => r); await hold.admitted;
+  try { expect((await act(first)).statusCode).toBe(200); } finally { hold.release(); }
+  expect((await pending).statusCode).toBe(409);
+  const snapshot = (await read()).json(); expect(snapshot.revision).toBe(2);
+  expect(snapshot.session.state).toBe(winner === 'end' ? 'ended' : 'canceled');
+  expect(database.prepare('SELECT total FROM voting_results').all()).toEqual(winner === 'end' ? [{ total: 1 }] : []);
+  expect(database.prepare('SELECT * FROM voting_ballots').all()).toEqual([]);
+  expect((await act(first)).json().revision).toBe(2);
+});
+it.each(['delete-first','end-first'] as const)('@09-07 %s and authoritative Undo preserve the frozen result set', async order => {
+  await active(); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
+  const history = nativeHistory();
+  try {
+    const end = await finish('end'), deletion = history.remove(), hold = holdNextCommit();
+    const pending = (order === 'delete-first' ? act(end) : push(deletion)).then(r => r); await hold.admitted;
+    try { expect((await (order === 'delete-first' ? push(deletion) : act(end))).statusCode).toBe(200); } finally { hold.release(); }
+    expect((await pending).statusCode).toBe(order === 'delete-first' ? 409 : 200);
+    if (order === 'delete-first') expect((await act(await finish('end'))).statusCode).toBe(200);
+    const snapshot = (await read()).json();
+    expect(snapshot.session.results).toEqual(order === 'delete-first' ? [] : [{ id: 'synthetic-card', label: 'Deleted card', available: 0, total: 1, rank: 1 }]);
+    expect((await push(history.undo())).statusCode).toBe(200);
+    expect((await read()).json().session.results).toEqual(order === 'delete-first' ? [] : [{ id: 'synthetic-card', label: 'Synthetic voting card', available: 1, total: 1, rank: 1 }]);
+    expect(database.prepare('SELECT * FROM voting_ballots').all()).toEqual([]);
+  } finally { history.close(); }
+});
+it('@09-07 deletion and Undo before end retain a zero row and reject old generations', async () => {
+  await active(); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
+  const delayed = await personal('add'), history = nativeHistory();
+  try {
+    expect((await push(history.remove())).statusCode).toBe(200);
+    expect((await push(history.undo())).statusCode).toBe(200);
+    expect((await act(delayed)).statusCode).toBe(409);
+    expect((await act(await finish('end'))).statusCode).toBe(200);
+    expect((await read()).json().session.results[0]).toMatchObject({ total: 0, rank: 1, available: 1 });
+  } finally { history.close(); }
+});
+it.each(['end','cancel'] as const)('@09-07 %s rolls back ballot cleanup if receipt storage fails', async action => {
+  await active(); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
+  const before = (await read()).json(), input = await finish(action);
+  database.exec("CREATE TRIGGER synthetic_receipt_failure BEFORE INSERT ON voting_receipts BEGIN SELECT RAISE(ABORT, 'synthetic receipt failure'); END;");
+  expect((await act(input)).statusCode).toBe(500);
+  expect((await read()).json()).toEqual(before);
+  expect(database.prepare('SELECT total FROM voting_results').all()).toEqual([]);
+  expect(database.prepare('SELECT count FROM voting_ballots').all()).toEqual([{ count: 1 }]);
+});
+it('@09-07 fresh start retains historical aggregate receipts and only projects the latest session', async () => {
+  const first = await active(); await joinActor(); expect((await act(await personal('add'))).statusCode).toBe(200);
+  const end = await finish('end'); expect((await act(end)).statusCode).toBe(200);
+  const receipts = database.prepare('SELECT * FROM voting_receipts').all();
+  expect((await act({ ...intent(), expectedRevision: 2 })).statusCode).toBe(200);
+  const latest = (await read()).json(); expect(latest.session.id).not.toBe(first); expect(latest.session.state).toBe('active');
+  expect(latest.session).not.toHaveProperty('results'); expect(latest.invitation).toMatchObject({ joined: false, remaining: 5, counts: [] });
+  expect(database.prepare('SELECT total FROM voting_results WHERE session_id=?').all(first)).toEqual([{ total: 1 }]);
+  for (const receipt of receipts) expect(database.prepare('SELECT * FROM voting_receipts WHERE operation_id=?').get((receipt as { operation_id: string }).operation_id)).toEqual(receipt);
+  expect((await act(end)).json().session.id).toBe(latest.session.id);
+  expect((await read()).json()).toEqual(latest);
+});
+
+it('@09-07 terminal projections reject personal metadata and malformed ranks', async () => {
+  await active(); expect((await act(await finish('end'))).statusCode).toBe(200);
+  const snapshot = (await read()).json(), scope = { epoch: board.recoveryEpoch, docId: board.contentDocId };
+  expect(decodeVoting(snapshot,scope)).toEqual(snapshot);
+  for (const changed of [
+    { ...snapshot, invitation: { allowance: 2, joined: true, revision: 0, remaining: 2, counts: [] } },
+    { ...snapshot, session: { ...snapshot.session, participants: [actors.owner!.accountId] } },
+    { ...snapshot, session: { ...snapshot.session, results: [{ ...snapshot.session.results[0], voters: [actors.owner!.accountId] }] } },
+    { ...snapshot, session: { ...snapshot.session, results: [{ ...snapshot.session.results[0], rank: 0 }] } },
+  ]) expect(() => decodeVoting(changed,scope)).toThrow();
 });

@@ -54,6 +54,20 @@ Remaining uncommitted owned test work: `server/boards/voting-access.test.ts`, `s
 
 Queued existing-server regression files did **not** run because the shell chain stopped on the tracer failure: voting, voting-concurrency, voting-deletion, voting-receipts and voting-privacy. Remaining continuation work: repair nested Escape, rerun the held-response tracer, run the queued server regressions and relevant static checks, commit Task 2, create the completion summary, then let the parent advance phase metadata. No Phase 09-08 work began.
 
+## Authorized continuation: nested Escape repair
+
+The parent diagnosed and repaired the nested Escape behavior by suspending the outer panel's document-capture Escape handler for the lifetime of a confirmation. The effect now depends on both panel-open state and confirmation state. Native dialog cancellation owns Escape while the confirmation exists, even when the disabled submission control no longer owns focus. This avoids relying on the event target to determine overlay ownership.
+
+The parent's focused actual held-response Chromium tracer passed 1/1 in 28.8 seconds including startup. The executor resumed with ownership of this narrow repair and the retained test changes. Both TypeScript checks passed again. The previously queued five voting server regression files passed **50/50** in **11.85 seconds**. The three-engine terminal tracer result and final commit are recorded below after verification.
+
+The historical checkpoint above remains an accurate attempt record, superseded only by the subsequent verified completion. Prior failed browser diagnostics and the earlier Plan 09-05 timer console issue retain their original evidence boundaries.
+
+## Final verification
+
+The final command `npm run test:browser -- tests/voting.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1 --grep @09-07 --max-failures=1` passed **3/3** in **52.6 seconds**. All three engines verified pre-submission Escape, held acknowledged End with duplicate submission disabled, dismissal of the submitted confirmation while retaining the outer panel, dismissal of that panel while the issued request remains tracked, actor-only result reopening after response release, Viewer results without restart, refresh, native card movement, saved comments, fresh unchecked invitations/default allowance, Back to results, and confirmed cancellation without totals.
+
+The complete verified scope is 138 terminal/access/backup/restore server cases, 50 additional voting server regressions, 21 client cases, nine deletion browser cases and three terminal browser cases. Focused reruns are subsets of these totals. Both static checks and owned-file whitespace/privacy review passed before the final source commit. No test skips, retries, assertion suppression or unresolved required verification remains. The parent retains phase-wide metadata ownership and later-phase acceptance gates.
+
 ## Implementation adjustments
 
 - The durable action union also lives in `src/canvas/voting/storage.ts`; its narrow extension is necessary for end/cancel to use the existing journal and digest protocol.

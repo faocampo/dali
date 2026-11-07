@@ -56,10 +56,10 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
     setKnownPeople(prior => [...view.participants!, ...prior.filter(p => p.accountId in invites && !view.participants!.some(current => current.accountId === p.accountId))]);
   }, [view.participants,invites]);
   useEffect(() => {
-    if (!open) return;
+    if (!open || confirmation) return;
     const escape = (event: KeyboardEvent) => { if (event.target instanceof Element && event.target.closest('dialog')) return; if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } };
     document.addEventListener('keydown',escape,true); return () => document.removeEventListener('keydown',escape,true);
-  }, [open]);
+  }, [open,confirmation]);
   useEffect(() => {
     if (view.snapshot?.session?.state === 'active') setDraft(false);
     if (confirmation && (!scope?.canWrite || view.snapshot?.session?.id !== confirmation.sessionId || view.snapshot.session.state !== 'active')) setConfirmation(undefined);

@@ -267,6 +267,7 @@ test('@09-06 private live state converges across tabs and observer DOM stays ide
 
 test('@09-07 confirmed end retains results through refresh and deliberate fresh cancellation', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
+  let releaseEnd = () => {};
   try {
     const page = h.pages.owner;
     for (const actor of Object.values(h.pages)) await actor.goto('/');
@@ -308,7 +309,22 @@ test('@09-07 confirmed end retains results through refresh and deliberate fresh 
     await expect(confirmation.getByRole('button',{ name: 'Keep voting' })).toBeFocused();
     await page.keyboard.press('Escape'); await expect(confirmation).toHaveCount(0);
     await page.getByRole('button',{ name: 'End voting', exact: true }).click();
+    let received!: () => void;
+    const acknowledged = new Promise<void>(resolve => { received = resolve; });
+    const gate = new Promise<void>(resolve => { releaseEnd = resolve; });
+    let endRequests = 0;
+    await page.route('**/voting/actions',async route => {
+      if (route.request().postDataJSON().action !== 'end') { await route.continue(); return; }
+      endRequests++; const response = await route.fetch(); expect(response.ok()).toBe(true); received(); await gate; await route.fulfill({ response });
+    });
     await confirmation.getByRole('button',{ name: 'End and show results' }).click();
+    await acknowledged;
+    await expect(confirmation.getByRole('button',{ name: 'End and show results' })).toBeDisabled();
+    await page.keyboard.press('Escape'); await expect(confirmation).toHaveCount(0);
+    await expect(page.getByRole('button',{ name: 'End voting', exact: true })).toBeDisabled();
+    await page.getByRole('button',{ name: 'Close voting controls' }).click();
+    releaseEnd();
+    expect(endRequests).toBe(1);
     await expect(page.getByRole('heading',{ name: 'Voting results', exact: true })).toBeVisible();
     await expect(page.getByRole('listitem',{ name: 'Rank 1, Synthetic voting card, 1 vote', exact: true })).toBeVisible();
     expect(h.service.database.prepare('SELECT * FROM voting_ballots').all()).toEqual([]);
@@ -351,5 +367,5 @@ test('@09-07 confirmed end retains results through refresh and deliberate fresh 
     await expect(page.getByRole('heading',{ name: 'Voting canceled', exact: true })).toBeVisible();
     await expect(page.getByRole('listitem',{ name: /^Rank/ })).toHaveCount(0);
     expect(h.service.database.prepare('SELECT state FROM voting_sessions ORDER BY created_at').all()).toEqual([{ state: 'ended' },{ state: 'canceled' }]);
-  } finally { await h.close(); }
+  } finally { releaseEnd(); await h.close(); }
 });
