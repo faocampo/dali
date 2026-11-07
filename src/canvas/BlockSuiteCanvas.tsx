@@ -1,6 +1,7 @@
 import { createPreviewScheduler } from './preview-scheduler';
 import { CommentsPanel } from './comments/CommentsPanel';
 import { CommentMarkers } from './comments/CommentMarkers';
+import { VotingBadges } from './voting/VotingBadges';
 import { resolveCommentAnchor } from './comments/anchors';
 import { installCommentEntry } from './object-actions-toolbar';
 import { beforeManualCanvasNavigation, onPresentationManualNavigation, startFollowing, stopFollowing } from './account/follow';
@@ -192,6 +193,7 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
       {host && <ObjectContextMenu host={host} writable={!!writable} onOpenComments={openCommentThread} commentLabel={commentLabel} />}
       {host && <CommentsPanel host={host} runtime={runtime} onOpenChange={setCommentsOpen} openRequest={commentRequest} />}
       {host && <CommentMarkers host={host} runtime={runtime} onOpen={openCommentThread} />}
+      {host && <VotingBadges host={host} runtime={runtime} />}
       {host && writable && !commentsOpen && (layersOpen
         ? <LayersInspector host={host} onClose={() => setLayersOpen(false)} />
         : <SelectionInspector host={host} onOpenComments={openCommentThread} commentLabel={commentLabel} />)}

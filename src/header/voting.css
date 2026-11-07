@@ -41,3 +41,7 @@
 @media (pointer: coarse) { .voting-tool__trigger { width: 44px; height: 44px; } }
 @media (max-width: 359px) { .voting-panel footer button { width: 100%; } .voting-panel li > button { margin-right: 4px; } }
 @media (prefers-reduced-motion: reduce) { .voting-panel, .voting-panel *, .voting-confirmation, .voting-confirmation * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+.voting-badges { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+.voting-badge { position: absolute; width: 40px; height: 40px; padding: 0; pointer-events: auto; border: 1px solid var(--dali-field-line); border-radius: 8px; background: var(--dali-surface); color: var(--dali-ink); font: 600 14px var(--dali-font); font-variant-numeric: tabular-nums; cursor: pointer; }
+.voting-badge:focus-visible, [data-voting-row]:focus-visible { outline: 2px solid var(--dali-accent); outline-offset: 2px; }
+@media (pointer: coarse) { .voting-badge { width: 44px; height: 44px; } }

@@ -2,12 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { createPortal } from 'react-dom';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { getActiveAccessScope, subscribeAccessScope } from '../canvas/runtime';
-import { selectedVotingCards, currentVotingCards, locateVotingCard, locallyAvailableVotingCards, type VotingCard } from '../canvas/voting/anchors';
+import { selectedVotingCards, currentVotingCards, locateVotingCard, locallyAvailableVotingCards, clearVotingReveal, type VotingCard } from '../canvas/voting/anchors';
 import { getSaveStatus, subscribeSaveStatus } from '../canvas/save-status';
 import type { BoardDescriptor } from '../boards/BoardLibrary';
 import { MenuIcon } from './MenuIcon';
 import { announceBoardTool, useBoardToolSlot, useBoardToolsPortal } from './TimerControls';
 import './voting.css';
+import { displayVotingBadges } from '../canvas/voting/VotingBadges';
+import { getFollow, stopFollowing } from '../canvas/account/follow';
+import { getPresentation, leavePresentation } from '../canvas/account/presentation';
 
 import { installVoting, initialVotingView, type VotingView, type Participant } from '../canvas/account/voting';
 export { installVoting } from '../canvas/account/voting';
@@ -99,10 +102,18 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
   const [confirmation,setConfirmation] = useState<{ action: 'end' | 'cancel'; sessionId: string }>();
   const [excluded,setExcluded] = useState(0), [selectedCount,setSelectedCount] = useState(0);
   const [locateMessage,setLocateMessage] = useState('');
+  const [pendingLocate, setPendingLocate] = useState<string>();
   const [localCards,setLocalCards] = useState<ReadonlySet<string>>(new Set());
   const [invites,setInvites] = useState<Record<string,string>>({});
   const [filter,setFilter] = useState(''), [knownPeople,setKnownPeople] = useState<Participant[]>([]);
   const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open || draft || !scope || scope.phase !== 'active') return;
+    return displayVotingBadges({ scope, view, focus: id => {
+      const row = document.querySelector<HTMLElement>(`[data-voting-row="${CSS.escape(id)}"]`);
+      row?.scrollIntoView({ block: 'nearest', behavior: 'instant' }); row?.focus({ preventScroll: true });
+    } });
+  }, [open, draft, scope, view]);
   useEffect(() => {
     setDraft(false); setConfirmation(undefined); initialized.current = false; setExcluded(0); setLocateMessage(''); setFilter(''); setKnownPeople([]);
     setOpen(false); setInvites({}); setCards([]); setView(initialVotingView);
@@ -127,6 +138,19 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
     if (confirmation && (!scope?.canWrite || view.snapshot?.session?.id !== confirmation.sessionId || view.snapshot.session.state !== 'active')) setConfirmation(undefined);
   }, [view.snapshot?.session?.id,view.snapshot?.session?.state,scope?.canWrite,confirmation]);
   const canvas = () => document.querySelector<HTMLElement & { gfx: GfxController }>('affine-edgeless-root')?.gfx;
+  useEffect(() => {
+    if (!open) setPendingLocate(undefined);
+    const gfx = canvas();
+    return () => { if (gfx) clearVotingReveal(gfx); };
+  }, [open, scope?.generation]);
+  const locate = (id: string) => {
+    if (getFollow()?.targetConnectionId || getPresentation()?.state === 'joined') {
+      setPendingLocate(id); setLocateMessage('Stop following to locate this card.'); return;
+    }
+    setPendingLocate(undefined);
+    const gfx = canvas();
+    setLocateMessage(gfx && locateVotingCard(gfx, id) ? '' : 'This card cannot be located yet. Check again after the canvas updates.');
+  };
   useEffect(() => {
     if (!open) return;
     const gfx = canvas();
@@ -164,6 +188,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
     </button>
     {!open && view.message && view.snapshot?.session?.state !== 'active' && <span role="status" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>{view.message}</span>}
     {open && <VotingPanel anchor={trigger} close={close} confirmation={!!confirmation}>
+      {pendingLocate && <button onClick={() => { const id = pendingLocate; if (getPresentation()?.state === 'joined') leavePresentation(); stopFollowing(); locate(id); }}>Stop following</button>}
       {view.message && <p role="status">{view.message}</p>}
       {view.uncertain && <button disabled={view.busy} onClick={() => void controller.current?.check()}>Check status</button>}
       {view.checking && <p role="status">Checking vote…</p>}
@@ -174,9 +199,9 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
           {view.snapshot.session.state === 'ended' && <>
             {view.snapshot.session.results?.length === 0 ? <p>No cards remain in these results.{scope.canWrite ? ' Start a new voting session to choose cards.' : ''}</p> : <>
               {view.snapshot.session.results?.every(row => row.total === 0) && <p>No votes were cast.</p>}
-              <ol>{view.snapshot.session.results?.map(row => <li key={row.id} aria-label={`Rank ${row.rank}, ${row.label}, ${row.total} ${row.total === 1 ? 'vote' : 'votes'}`} style={{ overflowWrap: 'anywhere' }}>
+              <ol>{view.snapshot.session.results?.map(row => <li key={row.id} data-voting-row={row.id} tabIndex={-1} aria-label={`Rank ${row.rank}, ${row.label}, ${row.total} ${row.total === 1 ? 'vote' : 'votes'}`} style={{ overflowWrap: 'anywhere' }}>
                 <p>Rank {row.rank} · {row.total} {row.total === 1 ? 'vote' : 'votes'}</p><CardLabel label={row.label} />
-                {row.available ? <button disabled={!localCards.has(row.id)} aria-label={`Locate card: ${row.label}`} onClick={() => { const gfx = canvas(); setLocateMessage(gfx && locateVotingCard(gfx,row.id) ? '' : 'This card cannot be located yet. Check again after the canvas updates.'); }}>Locate card</button> : <p>This card was deleted. Its final vote total is retained.</p>}
+                {row.available ? <button disabled={!localCards.has(row.id)} aria-label={`Locate card: ${row.label}`} onClick={() => locate(row.id)}>Locate card</button> : <p>This card was deleted. Its final vote total is retained.</p>}
               </li>)}</ol>
             </>}
           </>}
@@ -196,12 +221,12 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
         <ul>{view.snapshot.session.cards.map(card => {
           const own = view.snapshot!.invitation, count = own?.counts.find(c => c.cardId === card.id)?.count ?? 0;
           const checking = card.available === 1 && !localCards.has(card.id);
-          return <li key={card.id} style={{ overflowWrap: 'anywhere' }}>
+          return <li key={card.id} data-voting-row={card.id} tabIndex={-1} style={{ overflowWrap: 'anywhere' }}>
             <CardLabel label={card.label} />
             {checking && <p role="status">Checking card availability…</p>}
             {!card.available && <p>Deleted card</p>}
             {card.available === 1 && card.generation > 1 && <p>This card is eligible again. Previous votes were removed; cast your votes again if you choose.</p>}
-            {card.available === 1 && <button disabled={checking} aria-label={`Locate card: ${card.label}`} onClick={() => { const gfx = canvas(); setLocateMessage(gfx && locateVotingCard(gfx,card.id) ? '' : 'This card cannot be located yet. Check again after the canvas updates.'); }}>Locate card</button>}
+            {card.available === 1 && <button disabled={checking} aria-label={`Locate card: ${card.label}`} onClick={() => locate(card.id)}>Locate card</button>}
             {own?.joined && scope.canWrite && card.available === 1 && <><p>Your votes: {count}</p>
               <button style={{ minHeight: 44 }} aria-label={`Remove vote: ${card.label}`} disabled={!view.connected || view.busy || view.uncertain || checking || count === 0} onClick={() => void controller.current?.remove(card.id)}>Remove vote</button>
               <button style={{ minHeight: 44 }} aria-label={`Add vote: ${card.label}`} disabled={!view.connected || view.busy || view.uncertain || checking || own.remaining === 0} onClick={() => void controller.current?.add(card.id)}>Add vote</button>
@@ -219,7 +244,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
         {cards.length ? <><p>{cards.length} {cards.length === 1 ? 'card' : 'cards'} selected</p><ul>{cards.map(card => <li key={card.id} style={{ overflowWrap: 'anywhere' }}>
           <span>{card.kind}</span><CardLabel label={card.label} />
           {(card.unavailable || view.invalidCardIds?.includes(card.id)) && <p>Card unavailable. Remove this card before starting.</p>}
-          <button aria-label={`Locate card: ${card.label}`} onClick={() => { const gfx = canvas(); setLocateMessage(gfx && locateVotingCard(gfx,card.id) ? '' : 'This card cannot be located yet. Check again after the canvas updates.'); }}>Locate card</button>
+          <button aria-label={`Locate card: ${card.label}`} onClick={() => locate(card.id)}>Locate card</button>
           <button disabled={view.busy || view.uncertain} aria-label={`Remove card from session: ${card.label}`} onClick={() => { setCards(prior => prior.filter(item => item.id !== card.id)); controller.current?.reviewRemoved('card',card.id); }}>Remove card from session</button>
         </li>)}</ul></> : <><h3>Select cards to vote on</h3><p>Select sticky notes, shapes with text, or mind-map topics on the canvas, then add them here.</p></>}
         {excluded > 0 && <p>{excluded} unsupported {excluded === 1 ? 'object was' : 'objects were'} excluded. Choose sticky notes, shapes with text, or mind-map topics.</p>}
