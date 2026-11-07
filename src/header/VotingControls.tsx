@@ -72,9 +72,9 @@ function VotingPanel({ anchor, close, children, confirmation }: { anchor: RefObj
   </dialog>;
 }
 
-function VotingConfirmation({ action, busy, dismiss, confirm }: { action: 'end' | 'cancel'; busy: boolean; dismiss(): void; confirm(): void }) {
+function VotingConfirmation({ action, busy, dismiss, confirm, opener }: { action: 'end' | 'cancel'; busy: boolean; dismiss(): void; confirm(): void; opener: HTMLButtonElement }) {
   const dialog = useRef<HTMLDialogElement>(null), keep = useRef<HTMLButtonElement>(null);
-  useEffect(() => { const element = dialog.current!, previous = document.activeElement; element.showModal(); keep.current?.focus(); return () => { element.close(); if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); }; }, []);
+  useEffect(() => { const element = dialog.current!; element.showModal(); keep.current?.focus(); return () => { element.close(); if (opener.isConnected) opener.focus(); }; }, [opener]);
   const title = action === 'end' ? 'End voting and reveal results?' : 'Cancel this voting session?';
   return createPortal(<dialog ref={dialog} className="board-action-dialog voting-confirmation" aria-label={title} aria-busy={busy}
     onKeyDown={event => { event.stopPropagation(); containTab(event); }} onKeyUp={event => event.stopPropagation()}
@@ -99,7 +99,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
   useEffect(() => { if (open && scope?.phase === 'active') announceBoardTool('voting', scope); }, [open, scope?.generation]);
   const initialized = useRef(false);
   const [draft,setDraft] = useState(false);
-  const [confirmation,setConfirmation] = useState<{ action: 'end' | 'cancel'; sessionId: string }>();
+  const [confirmation,setConfirmation] = useState<{ action: 'end' | 'cancel'; sessionId: string; opener: HTMLButtonElement }>();
   const [excluded,setExcluded] = useState(0), [selectedCount,setSelectedCount] = useState(0);
   const [locateMessage,setLocateMessage] = useState('');
   const [pendingLocate, setPendingLocate] = useState<string>();
@@ -234,8 +234,8 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
           </li>;
         })}</ul>
         {view.snapshot.session.state === 'active' && scope.canWrite && <details><summary>Manage voting</summary>
-          <button disabled={!view.connected || view.busy || view.uncertain} onClick={() => setConfirmation({ action: 'end', sessionId: view.snapshot!.session!.id })}>End voting</button>
-          <button disabled={!view.connected || view.busy || view.uncertain} onClick={() => setConfirmation({ action: 'cancel', sessionId: view.snapshot!.session!.id })}>Cancel voting</button>
+          <button disabled={!view.connected || view.busy || view.uncertain} onClick={event => setConfirmation({ action: 'end', sessionId: view.snapshot!.session!.id, opener: event.currentTarget })}>End voting</button>
+          <button disabled={!view.connected || view.busy || view.uncertain} onClick={event => setConfirmation({ action: 'cancel', sessionId: view.snapshot!.session!.id, opener: event.currentTarget })}>Cancel voting</button>
         </details>}
         {locateMessage && <p role="status">{locateMessage}</p>}
       </> : !scope.canWrite ? <p>An Owner or Editor can start a voting session.</p> : <>
@@ -269,7 +269,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
         <footer><button className="djai-primary" disabled={!valid || !view.connected || view.busy || view.uncertain} onClick={() => void controller.current?.start(cards.map(card => card.id),participants)}>{view.busy ? 'Starting voting…' : 'Start voting'}</button></footer>
       </>}
     </VotingPanel>}
-    {confirmation && scope.canWrite && <VotingConfirmation action={confirmation.action} busy={view.busy || view.uncertain || !view.connected} dismiss={() => setConfirmation(undefined)} confirm={() => {
+    {confirmation && scope.canWrite && <VotingConfirmation action={confirmation.action} opener={confirmation.opener} busy={view.busy || view.uncertain || !view.connected} dismiss={() => setConfirmation(undefined)} confirm={() => {
       const installed = controller.current, intended = confirmation;
       if (!installed || installed.get().busy || installed.get().uncertain || !installed.get().connected) return;
       void installed[intended.action]().then(() => {

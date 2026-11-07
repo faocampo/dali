@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { EditorHost } from '@blocksuite/affine/std';
-import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
+import { GfxControllerIdentifier, InteractivityIdentifier } from '@blocksuite/affine/std/gfx';
 import { getActiveAccessScope, subscribeAccessScope, type CanvasRuntime } from '../runtime';
 import { accessScopeCurrent } from '../account/mutation-guard';
 import type { VotingView } from '../account/voting';
@@ -25,6 +25,9 @@ export function VotingBadges({ host, runtime }: { host: EditorHost; runtime: Can
   const [positions, setPositions] = useState<{ id: string; label: string; value: string; x: number; y: number; selected: boolean }[]>([]);
   const readable = accessScopeCurrent(runtime.scope) && source?.scope.generation === runtime.scope.generation && source.scope.accountId === runtime.scope.accountId && source.scope.boardId === runtime.scope.boardId;
   useLayoutEffect(() => () => clearVotingReveal(host.std.get(GfxControllerIdentifier)), [host, runtime]);
+  useLayoutEffect(() => host.std.getOptional(InteractivityIdentifier)?.activeInteraction$.subscribe(interaction => {
+    if (overlay.current) overlay.current.dataset.nativeGesture = String(!!interaction);
+  }), [host, readable]);
   useLayoutEffect(() => {
     const gfx = host.std.get(GfxControllerIdentifier); let frame = 0;
     const sync = () => {

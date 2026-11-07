@@ -18,9 +18,11 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
   const deniedThumbnails: { page: Page; url: string; after: number }[] = [];
   const revokedReads: { page: Page; url: string; after: number }[] = [];
   const barriers: { dispose(): Promise<void> }[] = [];
+  const revokedReadPages = new Set<Page>();
   const close = async () => {
     try {
       await Promise.all(barriers.map(barrier => barrier.dispose()));
+      await Promise.all([...revokedReadPages].map(page => page.unrouteAll({ behavior: 'wait' })));
       await Promise.all(Object.values(contexts).map(context => context.close()));
     } finally { await service.close(); }
     const unexpected = errors.filter((error, index) => {
@@ -95,6 +97,7 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
     };
     const expectBoardReadRevocation = async (page: Page) => {
       expect(page).toBe(pages.viewer);
+      revokedReadPages.add(page);
       const after = errors.length;
       const urls = ['timer', 'live/poll', 'live/disconnect'].map(suffix => `${service.origin}/api/boards/${board.summary.id}/${suffix}`);
       const observe = async (route: Route) => {
