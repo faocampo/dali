@@ -78,3 +78,18 @@ affine-edgeless-root .widgets-container > .voting-badges { pointer-events: none;
 .voting-invitation .djai-primary { background: var(--dali-accent); color: var(--dali-surface); }
 .voting-invitation button:disabled { opacity: .55; cursor: default; }
 .voting-invitation strong, .voting-invitation span { display: block; }
+
+.voting-management { margin-top: 8px; }
+.voting-management > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px; border-radius: var(--dali-radius-control); list-style: none; color: var(--dali-muted); font-size: 12px; font-weight: 600; }
+.voting-management > summary::-webkit-details-marker { display: none; }
+.voting-management > summary:hover { background: var(--dali-hover); color: var(--dali-ink); }
+.voting-management > summary svg { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.voting-management__chevron { margin-left: auto; }
+.voting-management[open] .voting-management__chevron { transform: rotate(90deg); }
+.voting-management__actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 0; }
+.voting-panel .voting-management__actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: 1 1 auto; min-height: 40px; padding: 8px 12px; border: 0; font-size: 13px; font-weight: 500; }
+.voting-panel .voting-management__end { background: var(--dali-accent-soft); color: var(--dali-accent-ink); }
+.voting-panel .voting-management__end:hover:not(:disabled) { background: var(--dali-hover); }
+.voting-panel .voting-management__cancel { background: transparent; color: var(--dali-danger); }
+.voting-panel .voting-management__cancel:hover:not(:disabled) { background: var(--dali-danger-soft); }
+@media (pointer: coarse) { .voting-management > summary, .voting-panel .voting-management__actions button { min-height: 44px; } }

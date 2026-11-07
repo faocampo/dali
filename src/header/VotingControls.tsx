@@ -255,9 +255,11 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
 
           </li>;
         })}</ul>
-        {view.snapshot.session.state === 'active' && scope.canWrite && <details><summary>Manage voting</summary>
-          <button disabled={!view.connected || view.busy || view.uncertain} onClick={event => setConfirmation({ action: 'end', sessionId: view.snapshot!.session!.id, opener: event.currentTarget })}>End voting</button>
-          <button disabled={!view.connected || view.busy || view.uncertain} onClick={event => setConfirmation({ action: 'cancel', sessionId: view.snapshot!.session!.id, opener: event.currentTarget })}>Cancel voting</button>
+        {view.snapshot.session.state === 'active' && scope.canWrite && <details className="voting-management"><summary><MenuIcon name="Settings" /><span>Manage voting</span><svg className="voting-management__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></summary>
+          <div className="voting-management__actions">
+          <button className="voting-management__end" disabled={!view.connected || view.busy || view.uncertain} onClick={event => setConfirmation({ action: 'end', sessionId: view.snapshot!.session!.id, opener: event.currentTarget })}><MenuIcon name="check" />End voting</button>
+          <button className="voting-management__cancel" disabled={!view.connected || view.busy || view.uncertain} onClick={event => setConfirmation({ action: 'cancel', sessionId: view.snapshot!.session!.id, opener: event.currentTarget })}><MenuIcon name="close" />Cancel voting</button>
+          </div>
         </details>}
         {locateMessage && <p role="status">{locateMessage}</p>}
       </> : !scope.canWrite ? <p>An Owner or Editor can start a voting session.</p> : <>
