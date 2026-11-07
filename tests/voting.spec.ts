@@ -264,3 +264,78 @@ test('@09-06 private live state converges across tabs and observer DOM stays ide
     } finally { await other.close(); }
   } finally { await h.close(); }
 });
+
+ test('@09-07 confirmed end retains results through refresh and deliberate fresh cancellation', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor', 'viewer']);
+  try {
+    const page = h.pages.owner;
+    for (const actor of Object.values(h.pages)) await actor.goto('/');
+    const binding = h.service.database.prepare('SELECT content_doc_id FROM boards WHERE id=?').get(h.boardId) as { content_doc_id: string };
+    const stored = h.service.database.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(binding.content_doc_id) as { update_bytes: Buffer };
+    const doc = new Y.Doc();
+    try {
+      Y.applyUpdate(doc,stored.update_bytes);
+      const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+      const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<Y.Map<unknown>>;
+      elements.get(h.shapeIds[0]!)!.set('text',new Y.Text('Synthetic voting card'));
+      h.service.database.prepare('UPDATE board_documents SET update_bytes=? WHERE doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(doc)),binding.content_doc_id);
+    } finally { doc.destroy(); }
+    for (const actor of Object.values(h.pages)) await h.open(actor);
+    const point = await page.locator('affine-edgeless-root').evaluate((element, id) => {
+      const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+      const model = gfx.getElementById(id)!;
+      if (!('elementBound' in model)) throw new Error('Missing native card bounds');
+      const b = model.elementBound, rect = element.getBoundingClientRect();
+      const [x, y] = gfx.viewport.toViewCoord(b.x + b.w / 2, b.y + b.h / 2);
+      return { x: rect.left + x, y: rect.top + y };
+    }, h.shapeIds[0]!);
+    await page.mouse.click(point.x, point.y);
+    await expect(page.getByRole('button', { name: 'Voting', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Voting', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Voting controls' }).locator('summary').filter({ hasText: 'Synthetic voting card' })).toBeVisible();
+    await page.getByRole('checkbox', { name: 'Invite Synthetic Editor', exact: true }).check();
+    await page.getByRole('button', { name: 'Start voting', exact: true }).click();
+    await expect(page.getByText('You are observing this vote', { exact: true })).toBeVisible();
+
+    const editor = h.pages.editor, viewer = h.pages.viewer;
+    await editor.getByRole('button',{ name: 'Voting', exact: true }).click();
+    await editor.getByRole('button',{ name: 'Join voting', exact: true }).click();
+    await editor.getByRole('button',{ name: 'Add vote: Synthetic voting card', exact: true }).click();
+    await expect(editor.getByText('4 of 5 votes remaining',{ exact: true })).toBeVisible();
+    await page.getByText('Manage voting',{ exact: true }).click();
+    await page.getByRole('button',{ name: 'End voting', exact: true }).click();
+    const confirmation = page.getByRole('dialog',{ name: 'End voting and reveal results?' });
+    await expect(confirmation.getByRole('button',{ name: 'Keep voting' })).toBeFocused();
+    await page.keyboard.press('Escape'); await expect(confirmation).toHaveCount(0);
+    await page.getByRole('button',{ name: 'End voting', exact: true }).click();
+    await confirmation.getByRole('button',{ name: 'End and show results' }).click();
+    await expect(page.getByRole('heading',{ name: 'Voting results', exact: true })).toBeVisible();
+    await expect(page.getByRole('listitem',{ name: 'Rank 1, Synthetic voting card, 1 vote', exact: true })).toBeVisible();
+    expect(h.service.database.prepare('SELECT * FROM voting_ballots').all()).toEqual([]);
+    await expect(viewer.getByRole('region',{ name: 'Voting controls' })).toHaveCount(0);
+    await viewer.getByRole('button',{ name: 'Voting', exact: true }).click();
+    await expect(viewer.getByRole('heading',{ name: 'Voting results', exact: true })).toBeVisible();
+    await expect(viewer.getByRole('button',{ name: 'New voting session' })).toHaveCount(0);
+    await page.reload(); await page.getByRole('button',{ name: 'Voting', exact: true }).click();
+    await expect(page.getByRole('listitem',{ name: 'Rank 1, Synthetic voting card, 1 vote', exact: true })).toBeVisible();
+    await page.getByRole('button',{ name: 'New voting session' }).click();
+    await expect(page.getByRole('checkbox',{ name: 'Invite Synthetic Editor', exact: true })).not.toBeChecked();
+    await page.getByRole('button',{ name: 'Back to results' }).click();
+    await expect(page.getByRole('heading',{ name: 'Voting results', exact: true })).toBeVisible();
+    await page.getByRole('button',{ name: 'Close voting controls' }).click();
+    await page.locator('affine-edgeless-root').evaluate((element,id) => (element as HTMLElement & { gfx: GfxController }).gfx.selection.set({ elements: [id], editing: false }),h.shapeIds[0]!);
+    await page.getByRole('button',{ name: 'Voting', exact: true }).click();
+    await page.getByRole('button',{ name: 'New voting session' }).click();
+    await page.getByRole('checkbox',{ name: 'Invite Synthetic Owner', exact: true }).check();
+    await expect(page.getByRole('spinbutton',{ name: 'Votes for Synthetic Owner', exact: true })).toHaveValue('5');
+    await page.getByRole('button',{ name: 'Start voting', exact: true }).click();
+    await page.getByText('Manage voting',{ exact: true }).click();
+    await page.getByRole('button',{ name: 'Cancel voting', exact: true }).click();
+    const cancel = page.getByRole('dialog',{ name: 'Cancel this voting session?' });
+    await expect(cancel.getByRole('button',{ name: 'Keep voting' })).toBeFocused();
+    await cancel.getByRole('button',{ name: 'Cancel voting', exact: true }).click();
+    await expect(page.getByRole('heading',{ name: 'Voting canceled', exact: true })).toBeVisible();
+    await expect(page.getByRole('listitem',{ name: /^Rank/ })).toHaveCount(0);
+    expect(h.service.database.prepare('SELECT state FROM voting_sessions ORDER BY created_at').all()).toEqual([{ state: 'ended' },{ state: 'canceled' }]);
+  } finally { await h.close(); }
+});
