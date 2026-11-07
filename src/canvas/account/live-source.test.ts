@@ -91,8 +91,8 @@ describe('generation-scoped live snapshots', () => {
     const request = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
       if (String(url).endsWith('/connect')) return Response.json({ connectionId: 'original', revision: 3, epoch, root: update, content: update });
       if (String(url).endsWith('/presentation/cancel')) throw new Error('Synthetic interruption');
-      if (String(url).endsWith('/presentation/stop')) return Response.json({ claim: null });
-      if (String(url).endsWith('/presentation/start')) return Response.json({ claim: { boardId: 'board', presentationId: 'successor', ownerConnectionId: 'original', attemptId: JSON.parse(init!.body as string).attemptId, state: 'provisional' } });
+      if (String(url).endsWith('/presentation/stop')) return Response.json({ claim: null, presentation: { active: null, version: 1, enrollments: [] } });
+      if (String(url).endsWith('/presentation/start')) return Response.json({ claim: { boardId: 'board', presentationId: 'successor', ownerConnectionId: 'original', attemptId: JSON.parse(init!.body as string).attemptId, state: 'provisional' }, presentation: { active: null, version: 1, enrollments: [] } });
       if (String(url).endsWith('/disconnect')) return Response.json({ acknowledged: true });
       return pending(init?.signal);
     });
@@ -117,7 +117,7 @@ describe('generation-scoped live snapshots', () => {
       if (String(url).endsWith('/presentation/cancel')) {
         bodies.push(JSON.parse(init!.body as string));
         if (++cancellations < 3) throw new Error('Synthetic interruption');
-        return Response.json({ claim: null });
+        return Response.json({ claim: null, presentation: { active: null, version: 1, enrollments: [] } });
       }
       if (String(url).endsWith('/disconnect')) return Response.json({ acknowledged: true });
       return pending(init?.signal);

@@ -46,8 +46,14 @@ it('presentation action receipts carry the authoritative public revision without
     expect(joined.json().presentation.enrollments).toEqual([{ connectionId: viewer.connectionId, presentationId: claim.presentationId }]);
     const poll = await call('viewer', 'poll', { connectionId: viewer.connectionId, revision: 0, epoch: readRecoveryEpoch(database), waitMs: 0 });
     expect(poll.json().presentation).toEqual(joined.json().presentation);
+    const left = await call('viewer', 'presentation/leave', { connectionId: viewer.connectionId, presentationId: claim.presentationId }); expect(left.statusCode).toBe(200);
+    expect(left.json().presentation.enrollments).toEqual([]); expect(left.json().presentation.version).toBeGreaterThan(joined.json().presentation.version);
     const stopped = await call('owner', 'presentation/stop', { ...startInput, presentationId: claim.presentationId }); expect(stopped.statusCode).toBe(200);
-    expect(stopped.json().presentation.active).toBeNull(); expect(stopped.json().presentation.version).toBeGreaterThan(joined.json().presentation.version);
+    expect(stopped.json().presentation.active).toBeNull(); expect(stopped.json().presentation.version).toBeGreaterThan(left.json().presentation.version);
+    const successor = { connectionId: owner.connectionId, attemptId: 'ordered:2:synthetic' };
+    const provisional = await call('owner', 'presentation/start', successor); expect(provisional.statusCode).toBe(200);
+    const canceled = await call('owner', 'presentation/cancel', successor); expect(canceled.statusCode).toBe(200);
+    expect(canceled.json().presentation.active).toBeNull(); expect(canceled.json().presentation.version).toBeGreaterThan(provisional.json().presentation.version);
     expect((await call('owner', 'presentation/start', { ...startInput, extra: true })).statusCode).toBe(400);
     expect((await call('viewer', 'presentation/start', { connectionId: viewer.connectionId, attemptId: 'denied' })).statusCode).toBe(403);
     expect((await call('owner', 'presentation/start', startInput, { 'x-dali-recovery-epoch': randomUUID() })).statusCode).toBe(409);

@@ -142,7 +142,7 @@ export function registerCollaborationRoutes(app: FastifyInstance, config: AuthCo
           action === 'join' ? presentation.join(connection, id, attempt) :
           action === 'leave' ? presentation.leave(connection, id, attempt) :
           action === 'stop' ? presentation.stop(connection, attempt, id) : presentation.cancel(connection, attempt);
-        return { acknowledged: true, claim: claim ?? null };
+        return { acknowledged: true, claim: claim ?? null, presentation: presentation.delivery(board.id) };
       } catch (error) { return reply.code(409).send({ code: error instanceof Error ? error.message : 'PRESENTATION_FAILED' }); }
     });
   app.post<{ Params: Params; Body: { tabId?: unknown; activate?: unknown } }>('/api/boards/:boardId/live/connect', {

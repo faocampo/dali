@@ -53,6 +53,15 @@ export class BoardLiveSource {
   private pollController?: AbortController;
   private presentationListeners = new Set<() => void>();
   subscribePresentation = (listener: () => void) => { this.presentationListeners.add(listener); return () => { this.presentationListeners.delete(listener); }; };
+  private applyPresentation(value: unknown) {
+    this.current();
+    if (!object(value) || !Number.isSafeInteger(value.version) || (value.version as number) < 0 || !Array.isArray(value.enrollments) ||
+        value.enrollments.some(e => !object(e) || !id(e.connectionId) || !id(e.presentationId)) ||
+        (value.active !== null && (!object(value.active) || value.active.state !== 'active' || !id(value.active.presentationId) || !id(value.active.ownerConnectionId) || !id(value.active.attemptId) || value.active.boardId !== this.options.boardId))) throw new Error('Invalid presentation snapshot');
+    const snapshot = value as unknown as PresentationSnapshot;
+    if (snapshot.version < this.presentationState.version) return;
+    this.presentationState = snapshot; this.presentationListeners.forEach(listener => listener()); this.current();
+  }
   private async presentationAction(action: string, body: Record<string, unknown>): Promise<PresentationClaim | null> {
     this.current(); const connection = this.connectionId;
     if (!this.connected) throw new Error('Live source unavailable');
@@ -61,6 +70,7 @@ export class BoardLiveSource {
     if (!this.connected || connection !== this.connectionId) throw new Error('Presentation response is stale');
     const claim = result.claim;
     if (claim !== null && (!object(claim) || !id(claim.presentationId) || !id(claim.ownerConnectionId) || !id(claim.attemptId) || claim.boardId !== this.options.boardId || !['active', 'provisional'].includes(claim.state as string))) throw new Error('Invalid presentation response');
+    this.applyPresentation(result.presentation);
     if (action === 'stop' || action === 'leave') {
       const cleanup = this.presentationCleanups.get(body.attemptId as string);
       if (cleanup && cleanup.connection === connection) cleanup.completed = true;
@@ -100,7 +110,8 @@ export class BoardLiveSource {
       if (delay) await new Promise(resolve => setTimeout(resolve, delay));
       if (cleanup.completed || !this.connected || connection !== this.connectionId) return;
       try {
-        await this.request('presentation/cancel', { connectionId: connection, attemptId }, AbortSignal.timeout(3000));
+        const result = await this.request('presentation/cancel', { connectionId: connection, attemptId }, AbortSignal.timeout(3000));
+        if (this.connected && connection === this.connectionId) this.applyPresentation(result.presentation);
         return;
       } catch { /* Retry only this idempotent retirement, never admission. */ }
     }
@@ -238,11 +249,7 @@ export class BoardLiveSource {
       this.current();
     }
     if (snapshot.presentation !== undefined) {
-      const p = snapshot.presentation;
-      if (!object(p) || !Number.isSafeInteger(p.version) || p.version < 0 || !Array.isArray(p.enrollments) ||
-          p.enrollments.some(e => !object(e) || !id(e.connectionId) || !id(e.presentationId)) ||
-          (p.active !== null && (!object(p.active) || p.active.state !== 'active' || !id(p.active.presentationId) || !id(p.active.ownerConnectionId) || !id(p.active.attemptId) || p.active.boardId !== this.options.boardId))) throw new Error('Invalid presentation snapshot');
-      this.presentationState = p; this.presentationListeners.forEach(listener => listener()); this.current();
+      this.applyPresentation(snapshot.presentation);
     }
     if (snapshot.timer !== undefined) {
       const timer = decodeTimer(snapshot.timer, snapshot.epoch);
