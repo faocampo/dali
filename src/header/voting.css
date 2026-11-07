@@ -41,8 +41,31 @@
 @media (pointer: coarse) { .voting-tool__trigger { width: 44px; height: 44px; } }
 @media (max-width: 359px) { .voting-panel footer button { width: 100%; } .voting-panel li > button { margin-right: 4px; } }
 @media (prefers-reduced-motion: reduce) { .voting-panel, .voting-panel *, .voting-confirmation, .voting-confirmation * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
-.voting-badges { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
-.voting-badge { position: absolute; width: 40px; height: 40px; padding: 0; pointer-events: auto; border: 1px solid var(--dali-field-line); border-radius: 8px; background: var(--dali-surface); color: var(--dali-ink); font: 600 14px var(--dali-font); font-variant-numeric: tabular-nums; cursor: pointer; }
+.voting-badges { position: absolute; inset: 0; pointer-events: none; z-index: 12; }
+affine-edgeless-root .widgets-container > .voting-badges { pointer-events: none; }
+.voting-badge-group { position: absolute; display: flex; pointer-events: auto; }
+.voting-badge, .voting-badge-remove { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 40px; height: 40px; padding: 8px; border: 1px solid var(--dali-field-line); border-radius: 8px; background: var(--dali-surface); color: var(--dali-accent-ink); font: 600 14px var(--dali-font); font-variant-numeric: tabular-nums; cursor: pointer; }
+.voting-badge:disabled, .voting-badge-remove:disabled { cursor: default; opacity: .65; }
+.voting-badge svg, .voting-badge-remove svg, .voting-panel button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .voting-badge:focus-visible, [data-voting-row]:focus-visible { outline: 2px solid var(--dali-accent); outline-offset: 2px; }
-.voting-badges[data-native-gesture=true] .voting-badge { pointer-events: none; }
-@media (pointer: coarse) { .voting-badge { width: 44px; height: 44px; } }
+.voting-badges[data-native-gesture=true] .voting-badge-group { pointer-events: none; }
+@media (pointer: coarse) { .voting-badge, .voting-badge-remove { min-width: 44px; height: 44px; } }
+.voting-panel h3 { margin: 16px 0 4px; }
+.voting-panel p { margin: 8px 0; }
+.voting-panel .voting-card-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 0; }
+.voting-card-row .voting-label { flex: 1 1 100px; min-width: 0; }
+.voting-panel .voting-card-row > button { margin: 0; width: 40px; padding: 8px; }
+.voting-card-row > p { font-size: 12px; color: var(--dali-muted); }
+.voting-person-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-block: 4px; overflow-wrap: anywhere; }
+.voting-person-row > label:first-child { flex: 1; min-width: 120px; }
+.voting-person-row .voting-panel__allowance { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dali-muted); }
+.voting-person-row input[type=number] { width: 64px; }
+.voting-hint { font-size: 12px; color: var(--dali-muted); }
+.voting-mode, .voting-invitation { position: fixed; z-index: 19; right: 16px; top: 64px; display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: var(--dali-radius-panel); background: var(--dali-surface); color: var(--dali-ink); box-shadow: var(--dali-shadow-popover); font: 400 13px/1.5 var(--dali-font); max-width: calc(100vw - 32px); box-sizing: border-box; }
+.voting-mode { top: auto; bottom: 80px; flex-wrap: wrap; }
+.voting-mode button, .voting-invitation button { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; border: 0; border-radius: 8px; padding: 8px; background: var(--dali-surface); color: inherit; font: inherit; cursor: pointer; }
+.voting-mode button[aria-pressed=true] { background: var(--dali-accent-soft); color: var(--dali-accent-ink); }
+.voting-mode button:focus-visible, .voting-invitation button:focus-visible, .voting-badge-remove:focus-visible { outline: 2px solid var(--dali-accent); outline-offset: 2px; }
+.voting-invitation .djai-primary { background: var(--dali-accent); color: var(--dali-surface); }
+.voting-invitation button:disabled { opacity: .55; cursor: default; }
+.voting-invitation strong, .voting-invitation span { display: block; }

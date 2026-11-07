@@ -136,6 +136,7 @@ test('@09-10 matrix setup invitation ballot confirmation and ranked results rend
     await selectCards(h, [label, 'Synthetic second card']);
     await page.setViewportSize({ width: 320, height: 800 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    if (page.viewportSize()!.width < 1100) await page.getByRole('button', { name: 'More board actions', exact: true }).click();
     const trigger = page.getByRole('button', { name: 'Voting', exact: true });
     await trigger.click();
     const panel = page.getByRole('dialog', { name: 'Voting controls', exact: true });
@@ -154,7 +155,7 @@ test('@09-10 matrix setup invitation ballot confirmation and ranked results rend
     await panel.getByRole('button', { name: 'Start voting', exact: true }).click();
     await observe('UI-E3-populated', 'An invitation requires explicit join with the frozen allowance', async () => { await expect(panel.getByRole('button', { name: 'Join voting', exact: true })).toBeEnabled(); await expect(panel.getByText('Join to use your 5 votes. You can change your votes until voting ends.', { exact: true })).toBeVisible(); });
     await expect.soft(panel.getByText('2 eligible cards', { exact: true })).toBeVisible();
-    await expect.soft(panel.getByText('Only you can see your votes until voting ends.', { exact: true })).toBeVisible();
+    await expect.soft(panel.getByText('Your votes stay private until voting ends.', { exact: true })).toBeVisible();
     await observe('UI-E3-zero-one-many', 'The invited two-card list contains only readable card actions', async () => { await expect(panel.getByRole('button', { name: /^Locate card:/ })).toHaveCount(2); await expect(panel.getByRole('button', { name: /^Add vote:/ })).toHaveCount(0); });
     await observe('UI-E3-overflow', 'Invitation content preserves narrow panel bounds', fits);
     await observe('UI-E3-long-text', 'Invitation locate names retain the complete unbroken card label', async () => { await expect(panel.getByRole('button', { name: `Locate card: ${label}`, exact: true })).toBeEnabled(); await fits(); });
@@ -338,7 +339,7 @@ test('@09-10 recipient and observer overlays reveal only final aggregate totals 
   } finally { await h.close(); }
 });
 
-test('@09-10 recipient badges match the ballot, focus its row and hide on close', async ({ browser, baseURL }) => {
+test('@09-10 recipient badges cast votes, track geometry and persist on close', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner']);
   try {
     const page = h.pages.owner;
@@ -351,21 +352,20 @@ test('@09-10 recipient badges match the ballot, focus its row and hide on close'
     const badge = page.getByRole('button', { name: 'Synthetic badge card, Your votes: 0', exact: true });
     await expect(badge).toBeVisible();
     await badge.click();
-    await expect(page.locator('[data-voting-row]').filter({ hasText: 'Synthetic badge card' })).toBeFocused();
-    await page.getByRole('button', { name: votingActionName('Add vote: Synthetic badge card') }).click();
+
     await expect(page.getByRole('button', { name: 'Synthetic badge card, Your votes: 1', exact: true })).toBeVisible();
     const geometry = async () => page.locator('affine-edgeless-root').evaluate((element, id) => {
       const gfx = (element as HTMLElement & { gfx: GfxController }).gfx, b = gfx.surface!.getElementById(id)!.elementBound;
       const [x, y] = gfx.viewport.toViewCoord(b.x + b.w, b.y + b.h);
-      return { x: Math.max(0, Math.min(gfx.viewport.width - 40, x + 8)), y: Math.max(0, Math.min(gfx.viewport.height - 40, y + 8)) };
+      return { x: Math.max(0, Math.min(gfx.viewport.width - 104, x + 8)), y: Math.max(0, Math.min(gfx.viewport.height - 40, y + 32)) };
     }, h.shapeIds[0]!);
     await expect.poll(async () => {
-      const expected = await geometry(), actual = await page.locator('[data-voting-badge]').evaluate(el => ({ x: parseFloat((el as HTMLElement).style.left), y: parseFloat((el as HTMLElement).style.top) }));
+      const expected = await geometry(), actual = await page.locator('[data-voting-badge]').evaluate(el => ({ x: parseFloat((el.parentElement as HTMLElement).style.left), y: parseFloat((el.parentElement as HTMLElement).style.top) }));
       return Math.abs(expected.x - actual.x) + Math.abs(expected.y - actual.y);
     }).toBeLessThan(2);
     await page.locator('affine-edgeless-root').evaluate(element => { const gfx = (element as HTMLElement & { gfx: GfxController }).gfx; gfx.viewport.setViewport(.7, [200, 150], false); });
     await expect.poll(async () => {
-      const expected = await geometry(), actual = await page.locator('[data-voting-badge]').evaluate(el => ({ x: parseFloat((el as HTMLElement).style.left), y: parseFloat((el as HTMLElement).style.top) }));
+      const expected = await geometry(), actual = await page.locator('[data-voting-badge]').evaluate(el => ({ x: parseFloat((el.parentElement as HTMLElement).style.left), y: parseFloat((el.parentElement as HTMLElement).style.top) }));
       return Math.abs(expected.x - actual.x) + Math.abs(expected.y - actual.y);
     }).toBeLessThan(2);
     await page.locator('affine-edgeless-root').evaluate(element => { (element as HTMLElement & { gfx: GfxController }).gfx.viewport.setCenter(100000, 100000); });
@@ -411,9 +411,9 @@ test('@09-10 recipient badges match the ballot, focus its row and hide on close'
     expect(await shapeBounds(page, h.shapeIds[0]!)).not.toBe(beforeResize);
     await expect(page.locator('[data-voting-badge]')).toBeVisible();
     await page.locator('[data-voting-badge]').click();
-    await expect(page.locator('[data-voting-row]').filter({ hasText: 'Synthetic badge card' })).toBeFocused();
+    await expect(page.locator('[data-voting-badge]')).toHaveAttribute('aria-label', 'Synthetic badge card, Your votes: 2');
     await page.getByRole('button', { name: 'Close voting controls', exact: true }).click();
-    await expect(page.locator('[data-voting-badge]')).toHaveCount(0);
+    await expect(page.locator('[data-voting-badge]')).toBeVisible();
   } finally { await h.close(); }
 });
 
@@ -454,9 +454,9 @@ test('@09-10 overlapping badges prioritize native selection and leave comments r
         return page.evaluate(({ x, y }) => document.elementFromPoint(x + 20, y + 20)?.closest('[data-voting-badge]')?.getAttribute('data-voting-badge'), b);
       }).toBe(id);
       await page.locator(`[data-voting-badge="${id}"]`).click();
-      await expect(page.locator(`[data-voting-row="${id}"]`)).toBeFocused();
+      await expect(page.locator(`[data-voting-badge="${id}"]`)).toHaveAttribute('aria-label', /Your votes: 1$/);
     }
-    await page.locator('.comment-entry').focus(); await page.keyboard.press('Enter');
+    await page.locator('editor-toolbar').getByRole('button', { name: /^(Add comment|Open comments)$/ }).focus(); await page.keyboard.press('Enter');
     await page.getByRole('textbox', { name: 'Write a comment', exact: true }).fill('Synthetic concurrent discussion');
     await page.getByRole('button', { name: 'Send comment', exact: true }).click();
     await expect(page.getByText('Synthetic concurrent discussion', { exact: true })).toBeVisible();
@@ -475,6 +475,7 @@ for (const width of [1440, 707, 390, 320]) {
     try {
       const page = h.pages.owner;
       await page.setViewportSize({ width, height: 800 });
+      if (width < 1100) await page.getByRole('button', { name: 'More board actions', exact: true }).click();
       const trigger = page.getByRole('button', { name: 'Voting', exact: true });
       await trigger.focus(); await page.keyboard.press('Enter');
       const panel = page.getByRole(width < 600 ? 'dialog' : 'region', { name: 'Voting controls', exact: true });
@@ -520,6 +521,7 @@ test('@09-09 long labels, singular allowance, private ballot and nested confirma
     const page = h.pages.owner, label = 'SyntheticUnbrokenCardLabel'.repeat(12);
     await selectCards(h, [label]);
     await page.setViewportSize({ width: 390, height: 800 });
+    await page.getByRole('button', { name: 'More board actions', exact: true }).click();
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     const panel = page.getByRole('dialog', { name: 'Voting controls', exact: true });
     await expect(panel.getByText('1 card selected', { exact: true })).toBeVisible();
@@ -611,6 +613,7 @@ for (const width of [1440, 320]) test(`@09-09 actual fullscreen preserves one vo
     await selectCards(h, ['Synthetic fullscreen card']);
     await page.setViewportSize({ width, height: 800 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    if (page.viewportSize()!.width < 1100) await page.getByRole('button', { name: 'More board actions', exact: true }).click();
     const trigger = page.getByRole('button', { name: 'Voting', exact: true });
     await trigger.click();
     await page.getByRole('checkbox', { name: 'Invite Synthetic Owner' }).check();
@@ -651,8 +654,8 @@ for (const width of [1440, 320]) test(`@09-09 actual fullscreen preserves one vo
     const sessions = h.service.database.prepare('SELECT id FROM voting_sessions').all();
     if (width === 1440) await expect.poll(async () => {
       const native = (await page.locator('.affine-edgeless-selected-rect').boundingBox())!;
-      const badge = (await page.locator('[data-voting-badge]').boundingBox())!;
-      return Math.max(Math.abs(badge.x - native.x - native.width - 8), Math.abs(badge.y - native.y - native.height - 8));
+      const badge = (await page.locator('.voting-badge-group').boundingBox())!;
+      return Math.max(Math.abs(badge.x - native.x - native.width - 8), Math.abs(badge.y - native.y - native.height - 32));
     }).toBeLessThanOrEqual(0.01);
     await page.screenshot({ path: info.outputPath(`voting-fullscreen-${width}.png`) });
     await panel.getByRole('button', { name: 'Close voting controls', exact: true }).click();
