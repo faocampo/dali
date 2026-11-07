@@ -1,6 +1,6 @@
 # Phase 9 — Current-candidate verification
 
-Status: blocked on the full-voting runtime gate; rendered review evidence is ready. Plan 09-11 has no completion claim. Independent verification and Plan 09-12 human acceptance remain pending.
+Status: Plan 09-11 automated and rendered evidence complete on the corrected candidate. Independent rereview and Plan 09-12 human acceptance remain pending. Historical failures and checkpoints below are preserved.
 
 ## Candidate and execution scope
 
@@ -144,7 +144,7 @@ The following identifies the cases included in the gates above. A mapping is an 
 | T-09-33 | Plan 09-12 explicit human acceptance record. Pending; this plan cannot satisfy that gate. |
 | T-09-SC | No dependency installation or manifest/lockfile modification by this plan. |
 
-## Final evidence checkpoint
+## Historical evidence checkpoint before independent-review corrections
 
 Plan 09-11 stops with Task 09-11-01 blocked and Task 09-11-02 rendered evidence ready. The current candidate has **164 passing / 1 failing distinct browser cases**: additional affected presentation 24/24, voting 77/78, strict UI 54/54 and timer 9/9. All have zero skips, flaky cases and retries. The 18 passing capture flows repeat existing UI cases and are excluded from this distinct total. UI took 295.36 seconds; timer took 112.44 seconds; capture instrumentation took 90.94 seconds. The strict reporter records 50 distinct state pairs per engine, 150 total, with 90 assertions per engine and no reporter issues.
 
@@ -153,3 +153,34 @@ The capture run used the same frozen production source and actual authenticated 
 Native Escape is verified in Firefox/WebKit; Chromium harness Escape remains unverified, with separate API cleanup passing. Firefox native fullscreen can expand a configured narrow viewport, so the separate true-320px modal test supplies narrow-layout evidence. Human browser zoom, physical input, assistive interaction and explicit visual acceptance remain unrun Plan 09-12 obligations. Independent evidence verification is pending.
 
 The unresolved timer-console failure has no accepted deferral and no proven navigation-cancellation explanation. The controlled cancellation diagnostic emitted no console error, so no runtime-error allowance was introduced. The P2 recovery-copy finding also remains open. The next decision is the disposition of these recorded issues after independent evidence review; this record grants no acceptance or phase advancement. No Plan 09-11 completion SUMMARY, requirement-completion update or Plan 09-12 execution was performed.
+
+## Independent-review UI corrections — owning Plan 09-09
+
+The independent review identified three P2 obligations: failed-load copy/tooltip, invitation eligible-card count/privacy text, and confirmed own counts in Add/Remove accessible names. The orchestrator authorized correcting these before any runtime-deferral decision. The preceding checkpoint and all failed runs remain historical evidence.
+
+Commit `1f3e444` records meaningful RED tests before source edits. The focused controller case failed because read progress had no explicit signal. Both selected Chromium UI cases failed on the expected missing copy/names. The long-content case accumulated its soft assertion failures until the existing 120-second limit; the failed-load case additionally recorded a live-poll HTTP 409 console event after its prolonged held response. Those secondary failures remain preserved without suppression. Both static checks passed before the RED commit.
+
+Commit `54f1c730d09b702e09c766ea2d7e88fa4686445c` adds an explicit read-loading signal fenced by existing journal ownership lifetime, distinguishes loading from failure/retry in panel and tooltip, shows the authoritative available-card count/privacy explanation before Join, and appends the acknowledged own count to each Add/Remove accessible name. Existing mutation admission, exact receipts, current-scope and journal fences remain unchanged. A shared anchored, escaped matcher updates 42 affected test selectors while preserving full card-name/count structure. Focused UI assertions check zero and acknowledged-one labels; the held-action recovery case checks that labels retain zero before server commit.
+
+Focused controller GREEN passed 20/20 in 1.08 seconds. Focused authenticated Chromium UI GREEN passed 2/2 in 36.2 seconds, including a held retry that removes stale failure copy and exposes actual progress. Full client passed 459/459 across 40 files in 16.07 seconds. Both static checks and the production build passed (Vite 10.61 seconds) before the correction commit. The Impeccable detector returned no findings. Server inputs are unchanged from the retained 693-test pass.
+
+New tracked source SHA-256: `e9ea64343169a562417e6bdbae543d9d141e73d761b72b34587b129de24ab91c`; composed source SHA-256: `0db3942e6992cfab1da22db4bfd35d42c319ef799572729dfe507c44041fd158`. Affected full voting/UI browser gates and refreshed captures passed as recorded below. The prior 77/78 runtime failure remains historical evidence with unknown cause; these UI corrections do not establish a timer-source fix.
+
+
+## Final corrected-candidate disposition
+
+| Gate | Current result | Scope |
+|---|---|---|
+| Client | 459/459, 40 files, 16.07s | Rerun after UI/read-state changes |
+| Server | 693/693, 38 files, 212.36s | Retained: server inputs unchanged since full presentation-contract gate |
+| Static / production build | Both static checks passed; Vite 10.61s | Corrected candidate |
+| Voting browser | 78/78, 504.06s | Five files, three engines, one worker |
+| Strict UI browser | 54/54 and 150/150 obligations, 248.70s | Three engines; 270 matrix assertions plus focused contract assertions |
+| Timer browser | 9/9, 88.47s | Three engines |
+| Additional presentation browser | 24/24, 160.85s | Retained: presentation action/controller inputs unchanged by UI correction |
+| Capture flows | 18/18, 74.17s | Repeated UI cases; excluded from distinct count |
+| Export | 28 images decode; valid anchors; zero errors/external requests/overflow | 26 current captures and two historical comparisons; desktop/mobile with name details expanded |
+
+The final browser evidence covers **165/165 distinct cases** with zero retries, skipped, flaky or failed cases. The current 141 voting/UI/timer cases were rerun at the corrected fingerprint; 24 presentation cases retain unchanged owning inputs. All 26 refreshed screenshots and both exported renders were inspected. The audit records all three P2 UI obligations corrected, no unresolved blocking visual finding, and exact before/after evidence. The export contains synthetic content only, measured accessible names, revision-specific captions and embedded original PNGs.
+
+The orchestrator confirmed that the complete current 78/78 run satisfies the runtime gate. The prior WebKit failure is preserved; its cause remains unknown and no timer-source repair, suppression or exception is claimed. No user deferral is requested for that historical run. Independent rereview is required before the next plan. Plan 09-12 retains native browser zoom, physical interaction, Chromium native Escape and explicit visual/product acceptance. Existing assistive-technology backlog 999.3 remains unchanged. State/roadmap and requirement updates remain the orchestrator responsibility.

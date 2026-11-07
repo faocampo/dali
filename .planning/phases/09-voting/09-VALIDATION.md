@@ -1,7 +1,7 @@
 ---
 phase: "09"
 slug: voting
-status: in_progress
+status: awaiting_human_review
 nyquist_compliant: false
 wave_0_complete: true
 created: "2026-11-06"
@@ -9,7 +9,7 @@ created: "2026-11-06"
 
 # Phase 9 — Validation Strategy
 
-Executable plan map prepared after approval of D-13/D-14. The implementation fixtures and test families now exist and have executed. Current-candidate results, preserved failures and source fingerprints are recorded in [09-EXECUTION.md](09-EXECUTION.md) (verification evidence and owning-plan repairs). The strict UI matrix passed 54 cases and 150 state/project obligations. The full voting suite remains blocked at 77/78 by an unresolved WebKit timer-console error; rendered review and human native acceptance are separate gates. Nyquist certification is not claimed here.
+Executable plan map prepared after approval of D-13/D-14. The implementation fixtures and test families now exist and have executed. Current-candidate results, preserved failures and source fingerprints are recorded in [09-EXECUTION.md](09-EXECUTION.md) (verification evidence and owning-plan repairs). The strict UI matrix passed 54 cases and 150 state/project obligations. The corrected full voting suite passed 78/78; the historical 77/78 WebKit timer-console failure is preserved with unknown cause. Rendered review is complete; independent rereview and human native acceptance are separate gates. Nyquist certification is not claimed here.
 
 ## Test Infrastructure
 
@@ -19,7 +19,7 @@ Existing Vitest client/server suites and Playwright production browser projects.
 - Quick server slice after creation: `npm run test:server -- server/boards/voting.test.ts --maxWorkers=1`
 - Full gates: `npm test`, `npm run test:server -- --maxWorkers=1`, `npm run typecheck`, `npm run typecheck:server`, production build and browser matrix.
 - Browser matrix after creation: `npm run test:browser -- tests/voting.spec.ts tests/voting-recovery.spec.ts tests/voting-ui.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1`
-- Measured focused feedback: ownership controller 1.10 seconds, native-binding/controller 1.08 seconds, presentation/live/reconnect 1.12 seconds, presentation server contract/registry 1.15 seconds. Current full client 16.97 seconds and full server 212.36 seconds. Expensive suites remain serialized.
+- Measured focused feedback: ownership controller 1.10 seconds, native-binding/controller 1.08 seconds, presentation/live/reconnect 1.12 seconds, presentation server contract/registry 1.15 seconds. Current full client 16.07 seconds and full server 212.36 seconds. Expensive suites remain serialized.
 
 ## Sampling Rate
 
@@ -29,10 +29,10 @@ Every task receives a focused automated check and relevant static checks; every 
 
 | Requirement | Automated behavior | Planned test family | Status |
 |---|---|---|---|
-| VOTE-01 | Eligible objects, explicit invitations/join, one active session, role enforcement | eligibility, server setup/join, authenticated browser | Current automated evidence saved; full voting runtime gate and human acceptance open |
-| VOTE-02 | Default 5; 1–99 integer bounds; frozen individual allowances | input, server setup, UI validation | Current automated evidence saved; phase acceptance open |
-| VOTE-03 | Private votes, multi-votes/removals, concurrency, exact receipts, delete/refund/undo races | server races, controller, recovery browser | Current automated evidence saved; one WebKit runtime-console failure unresolved |
-| VOTE-04 | End/cancel, aggregate privacy, tied ranks, deleted results, refresh/restart | results, storage, browser | Current automated evidence saved; phase acceptance open |
+| VOTE-01 | Eligible objects, explicit invitations/join, one active session, role enforcement | eligibility, server setup/join, authenticated browser | Current automated evidence passed; human acceptance pending |
+| VOTE-02 | Default 5; 1–99 integer bounds; frozen individual allowances | input, server setup, UI validation | Current automated evidence passed; phase acceptance pending |
+| VOTE-03 | Private votes, multi-votes/removals, concurrency, exact receipts, delete/refund/undo races | server races, controller, recovery browser | Current automated evidence passed; historical runtime failure preserved |
+| VOTE-04 | End/cancel, aggregate privacy, tied ranks, deleted results, refresh/restart | results, storage, browser | Current automated evidence passed; phase acceptance pending |
 | All | Permission/epoch changes, backup/restore, transfer policy, all E1–E8/50 UI states | security/storage, responsive browser | Strict UI matrix 150/150; human native acceptance pending |
 
 ## Executable Task Verification Map
@@ -45,7 +45,7 @@ Storage rules are approved in D-13/D-14. Twelve plans define 24 tasks across 11 
 | 09-01-02 | 1 | VOTE-01, VOTE-02 | `npm run test:server -- server/boards/voting.test.ts server/storage/backup.test.ts server/storage/restore.test.ts --maxWorkers=1` | T-09-01–03 | Passed in current full-suite superset |
 | 09-02-01 | 2 | VOTE-01, VOTE-02 | `npm run test:browser -- tests/voting.spec.ts --project=prod --workers=1 --grep @09-02` | T-09-04–06 | Passed in current full-suite superset |
 | 09-02-02 | 2 | VOTE-01, VOTE-02 | `npm test -- src/canvas/voting/eligibility.test.ts`<br>`npm run test:server -- server/boards/voting.test.ts --maxWorkers=1`<br>`npm run test:browser -- tests/voting.spec.ts --project=prod --workers=1 --grep @09-02` | T-09-04–06 | Passed in current full-suite superset |
-| 09-03-01 | 3 | VOTE-01, VOTE-02, VOTE-03 | `npm test -- src/canvas/account/voting.test.ts`<br>`npm run test:browser -- tests/voting.spec.ts --project=prod --workers=1 --grep @09-03` | T-09-07–09 | Client passes; WebKit browser runtime gate failed |
+| 09-03-01 | 3 | VOTE-01, VOTE-02, VOTE-03 | `npm test -- src/canvas/account/voting.test.ts`<br>`npm run test:browser -- tests/voting.spec.ts --project=prod --workers=1 --grep @09-03` | T-09-07–09 | Passed in current full-suite superset; prior WebKit failure preserved |
 | 09-03-02 | 3 | VOTE-01, VOTE-02, VOTE-03 | `npm run test:server -- server/boards/voting.test.ts server/boards/voting-concurrency.test.ts --maxWorkers=1`<br>`npm test -- src/canvas/account/voting.test.ts` | T-09-07–09 | Passed in current full-suite superset |
 | 09-04-01 | 4 | VOTE-03, VOTE-04 | `npm run test:server -- server/boards/voting-deletion.test.ts --maxWorkers=1`<br>`npm run test:browser -- tests/voting-deletion.spec.ts --project=prod --workers=1 --grep @09-04` | T-09-10–12 | Passed in current full-suite superset |
 | 09-04-02 | 4 | VOTE-03, VOTE-04 | `npm run test:server -- server/boards/voting-deletion.test.ts --maxWorkers=1`<br>`npm run test:browser -- tests/voting-deletion.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1` | T-09-10–12 | Passed in current full-suite superset |
@@ -61,8 +61,8 @@ Storage rules are approved in D-13/D-14. Twelve plans define 24 tasks across 11 
 | 09-09-02 | 8 | VOTE-01, VOTE-02, VOTE-03, VOTE-04 | `npm run test:browser -- tests/voting-ui.spec.ts tests/timer-ui.spec.ts --project=prod --workers=1 --grep @09-09`<br>`npm run typecheck` | T-09-25–27 | Passed in current full-suite superset |
 | 09-10-01 | 9 | VOTE-01, VOTE-03, VOTE-04 | `npm run test:browser -- tests/voting-ui.spec.ts --project=prod --workers=1 --grep @09-10`<br>`npm run typecheck` | T-09-28–30 | Passed in current full-suite superset |
 | 09-10-02 | 9 | VOTE-01, VOTE-03, VOTE-04 | `npm run test:browser -- tests/voting-ui.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1 --reporter=./tests/voting-ui-matrix-reporter.ts` | T-09-28–30 | Passed in current full-suite superset |
-| 09-11-01 | 10 | VOTE-01, VOTE-02, VOTE-03, VOTE-04 | `npm test`<br>`npm run test:server -- --maxWorkers=1`<br>`npm run typecheck`<br>`npm run typecheck:server`<br>`npm run build`<br>`npm run test:browser -- tests/voting.spec.ts tests/voting-deletion.spec.ts tests/voting-recovery.spec.ts tests/voting-access.spec.ts tests/voting-portability.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1`<br>`npm run test:browser -- tests/voting-ui.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1 --reporter=./tests/voting-ui-matrix-reporter.ts`<br>`npm run test:browser -- tests/timer-ui.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1` | T-09-31–32 | Blocked: full voting 77/78; other required gates passed |
-| 09-11-02 | 10 | VOTE-01, VOTE-02, VOTE-03, VOTE-04 | `npm run test:browser -- tests/voting-ui.spec.ts --project=prod --workers=1`<br>`git diff --check` | T-09-31–32 | Rendered audit/export saved; P2 finding open; independent review pending |
+| 09-11-01 | 10 | VOTE-01, VOTE-02, VOTE-03, VOTE-04 | `npm test`<br>`npm run test:server -- --maxWorkers=1`<br>`npm run typecheck`<br>`npm run typecheck:server`<br>`npm run build`<br>`npm run test:browser -- tests/voting.spec.ts tests/voting-deletion.spec.ts tests/voting-recovery.spec.ts tests/voting-access.spec.ts tests/voting-portability.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1`<br>`npm run test:browser -- tests/voting-ui.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1 --reporter=./tests/voting-ui-matrix-reporter.ts`<br>`npm run test:browser -- tests/timer-ui.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1` | T-09-31–32 | Passed: all current required automated gates |
+| 09-11-02 | 10 | VOTE-01, VOTE-02, VOTE-03, VOTE-04 | `npm run test:browser -- tests/voting-ui.spec.ts --project=prod --workers=1`<br>`git diff --check` | T-09-31–32 | Rendered audit/export refreshed; three P2 findings corrected; independent rereview pending |
 | 09-12-01 | 11 | VOTE-01, VOTE-02, VOTE-03, VOTE-04 | `npm run test:browser -- tests/voting.spec.ts --project=prod --workers=1 --grep @09-07` | T-09-33–33 | Pending explicit human acceptance plan |
 | 09-12-02 | 11 | VOTE-01, VOTE-02, VOTE-03, VOTE-04 | `git diff --check` | T-09-33–33 | Pending explicit human acceptance plan |
 
@@ -89,7 +89,7 @@ Native browser zoom, physical input, assistive interaction and final visual acce
 - [x] No three consecutive tasks lack automated verification.
 - [x] Missing test references are created before use.
 - [x] Quick feedback runtime measured.
-- [ ] Full automated matrix passes.
+- [x] Full automated matrix passes.
 - [x] Human-only scope recorded accurately.
 
-**Approval:** planned strategy; product/UI approval is recorded separately in [09-UI-SPEC.md](09-UI-SPEC.md) (approved voting surfaces and states). The full automated gate remains blocked by the unresolved WebKit timer-console failure. Rendered review records an open P2 recovery-copy finding. Final rendered/native acceptance remains pending; D-13/D-14 storage approval is settled.
+**Approval:** planned strategy; product/UI approval is recorded separately in [09-UI-SPEC.md](09-UI-SPEC.md) (approved voting surfaces and states). The current full automated gate passes. Rendered review verifies all three P2 corrections and retains historical failed evidence. Final rendered/native acceptance remains pending; D-13/D-14 storage approval is settled.
