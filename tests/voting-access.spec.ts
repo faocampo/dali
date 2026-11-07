@@ -75,10 +75,12 @@ test('@09-06 board replacement clears private ballot while an old poll response 
 
 test('@09-06 write downgrade becomes observation and preserves the acknowledged ballot', async ({ browser,baseURL }) => {
   const h = await setupVoting(browser,baseURL!,'editor');
+  let stopObservingThumbnail: (() => Promise<void>) | undefined;
   try {
     const page = h.pages.editor;
     await page.getByRole('button',{ name: 'Add vote: Synthetic voting card', exact: true }).click();
     await expect(page.getByText('4 of 5 votes remaining',{ exact: true })).toBeVisible();
+    stopObservingThumbnail = await h.expectThumbnailRevocation(page);
     h.service.database.prepare("UPDATE board_grants SET role='viewer' WHERE board_id=? AND member_id=?").run(h.boardId,h.accounts.editor);
     await expect(page.getByRole('button',{ name: 'Add vote: Synthetic voting card', exact: true })).toHaveCount(0);
     await expect(page.getByRole('region',{ name: 'Voting controls' })).toHaveCount(0);
@@ -86,7 +88,14 @@ test('@09-06 write downgrade becomes observation and preserves the acknowledged 
     await expect(page.getByText('You are observing this vote',{ exact: true })).toBeVisible();
     await expect(page.getByText(/votes remaining|Your votes:/)).toHaveCount(0);
     expect(h.service.database.prepare('SELECT count FROM voting_ballots WHERE account_id=?').all(h.accounts.editor)).toEqual([{ count: 1 }]);
-  } finally { await h.close(); }
+  } finally {
+    try {
+      if (stopObservingThumbnail) {
+        await h.pages.editor.unrouteAll({ behavior: 'wait' });
+        await stopObservingThumbnail();
+      }
+    } finally { await h.close(); }
+  }
 });
 
 test('@09-06 account replacement ignores a held prior-account action response', async ({ browser,baseURL }) => {
