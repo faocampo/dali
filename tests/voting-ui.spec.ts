@@ -577,8 +577,18 @@ test('@09-09 local tools yield their visible slot and preserve voting timer and 
 
 for (const width of [1440, 320]) test(`@09-09 actual fullscreen preserves one voting controller and draft at ${width}px`, async ({ browser, baseURL }, info) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+  const trace: unknown[] = [], pending = new Set<Promise<void>>();
+  const page = h.pages.owner;
+  const responseTrace = (response: import('@playwright/test').Response) => {
+    const path = new URL(response.url()).pathname;
+    if (!/\/live\/(poll|presentation\/)/.test(path)) return;
+    const entry: Record<string, unknown> = { at: Date.now(), path, status: response.status() };
+    trace.push(entry);
+    const read = response.json().then(body => { entry.presentation = body.presentation; entry.claim = body.claim; entry.code = body.code; }).catch(error => { entry.readError = String(error); }).finally(() => { pending.delete(read); });
+    pending.add(read);
+  };
+  page.on('response', responseTrace);
   try {
-    const page = h.pages.owner;
     page.setDefaultTimeout(10000);
     await selectCards(h, ['Synthetic fullscreen card']);
     await page.setViewportSize({ width, height: 800 });
@@ -633,7 +643,15 @@ for (const width of [1440, 320]) test(`@09-09 actual fullscreen preserves one vo
     await expect(page.getByText('7 of 7 votes remaining', { exact: true })).toBeVisible();
     expect(h.service.database.prepare('SELECT id FROM voting_sessions').all()).toEqual(sessions);
     expect(h.service.database.prepare('SELECT COUNT(*) AS count FROM voting_participants').get()).toEqual({ count: 1 });
-  } finally { await h.close(); }
+  } catch (error) {
+    await info.attach('primary-failure', { body: String(error), contentType: 'text/plain' });
+    await info.attach('fullscreen-before-teardown', { body: JSON.stringify(await page.evaluate(() => ({ fullscreen: !!document.fullscreenElement, text: document.body.innerText }))), contentType: 'application/json' });
+    throw error;
+  } finally {
+    page.off('response', responseTrace); await Promise.all(pending);
+    await info.attach('presentation-response-order', { body: JSON.stringify(trace), contentType: 'application/json' });
+    await h.close();
+  }
 });
 
 test('@09-10 fullscreen exit retains confirmed voting and records native Escape outcome', async ({ browser, baseURL }, info) => {

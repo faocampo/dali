@@ -1,6 +1,7 @@
 import * as Y from 'yjs';
 import { describe, expect, it, vi } from 'vitest';
 import { BoardLiveSource } from './live-source';
+import { installPresentation } from './presentation';
 const update = btoa(String.fromCharCode(...Y.encodeStateAsUpdate(new Y.Doc())));
 const epoch = '00000000-0000-0000-0000-000000000001';
 const scope = { accountId: 'account', boardId: 'board', rootDocId: 'root', contentDocId: 'content', generation: 1, getRecoveryEpoch: () => epoch };
@@ -8,6 +9,45 @@ function pending(signal?: AbortSignal | null) {
   return new Promise<Response>((_resolve, reject) => signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
 }
 describe('generation-scoped live snapshots', () => {
+  for (const presentation of [undefined, { active: null, version: -1, enrollments: [] }, { active: { boardId: 'other-board' }, version: 2, enrollments: [] }]) it(`rejects invalid authoritative presentation action state ${JSON.stringify(presentation)}`, async () => {
+    const request = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/connect')) return Response.json({ connectionId: 'original', revision: 3, epoch, root: update, content: update });
+      if (String(url).endsWith('/presentation/confirm')) return Response.json({ claim: { boardId: 'board', presentationId: 'synthetic', ownerConnectionId: 'original', attemptId: 'attempt', state: 'active' }, presentation });
+      if (String(url).endsWith('/disconnect')) return Response.json({ acknowledged: true });
+      return pending(init?.signal);
+    });
+    const live = new BoardLiveSource({ ...scope, fetch: request });
+    try { await live.start(() => {}, () => {}); await expect(live.confirmPresentation('attempt', 'synthetic')).rejects.toThrow('Invalid presentation snapshot'); }
+    finally { await live.dispose(); }
+  });
+  for (const delivery of ['pre-confirm-idle', 'newer-end'] as const) it(`keeps confirmed presentation admission ordered against ${delivery}`, async () => {
+    const polls: ((response: Response) => void)[] = [];
+    const claim = { boardId: 'board', presentationId: 'synthetic-presentation', ownerConnectionId: 'original', attemptId: 'ordered:1:synthetic', state: 'active', expiresAt: Date.now() + 60000 };
+    const request = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/connect')) return Response.json({ connectionId: 'original', revision: 3, epoch, root: update, content: update, presentation: { active: null, version: 0, enrollments: [] } });
+      if (String(url).endsWith('/poll')) return new Promise<Response>((resolve, reject) => { polls.push(resolve); init?.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true }); });
+      if (String(url).endsWith('/presentation/start')) return Response.json({ claim: { ...claim, state: 'provisional' }, presentation: { active: null, version: 1, enrollments: [] } });
+      if (String(url).endsWith('/presentation/confirm')) return Response.json({ claim, presentation: { active: claim, version: 2, enrollments: [] } });
+      return Response.json({ claim: null });
+    });
+    const live = new BoardLiveSource({ ...scope, fetch: request });
+    await live.start(() => {}, () => {});
+    const root = {}; let fullscreen: object | null = null;
+    const controller = installPresentation({ root, isCurrent: () => live.connected, canWrite: () => true,
+      fullscreen: { request: async () => { fullscreen = root; }, exit: async () => { fullscreen = null; }, current: () => fullscreen, subscribe: () => () => {} },
+      finishEditing: async () => {}, nextAttemptId: () => claim.attemptId,
+      admit: async () => (await live.startPresentation(claim.attemptId))!, confirm: async () => { await live.confirmPresentation(claim.attemptId, claim.presentationId); },
+      release: async () => {}, inhibit: () => {},
+    });
+    const unsubscribe = live.subscribePresentation(() => controller.reconcile(live.presentationState.active?.presentationId));
+    try {
+      await controller.start(); expect(controller.get().state).toBe('presenting'); expect(fullscreen).toBe(root);
+      polls[0]!(Response.json({ revision: 3, epoch, presentation: { active: null, version: delivery === 'pre-confirm-idle' ? 1 : 3, enrollments: [] } }));
+      await vi.waitFor(() => expect(polls.length).toBe(2));
+      expect(controller.get().state).toBe(delivery === 'pre-confirm-idle' ? 'presenting' : 'idle');
+      expect(fullscreen).toBe(delivery === 'pre-confirm-idle' ? root : null);
+    } finally { unsubscribe(); controller.dispose(); await live.dispose(); }
+  });
   it('@09-06 disposal exposes completion of authenticated connection retirement', async () => {
     let acknowledge!: (value: Response) => void;
     const request = vi.fn<typeof fetch>().mockImplementation(async (url,init) => {
