@@ -6,7 +6,7 @@ export function Tooltips() {
   useEffect(() => {
     let current: HTMLElement | null = null;
     let title = '';
-    const hide = () => { if (current && title) current.title = title; current = null; title = ''; setTip(null); };
+    const hide = () => { if (current && title && !current.hasAttribute('title')) current.title = title; current = null; title = ''; setTip(null); };
     const show = (event: Event) => {
       const button = (event.target as HTMLElement)?.closest<HTMLElement>('.canvas-tool-button,.board-control');
       if (button === current) return;

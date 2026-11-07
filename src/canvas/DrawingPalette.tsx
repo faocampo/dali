@@ -25,6 +25,8 @@ const modes = [
 ];
 export function DrawingPalette({ host, kind, active, icon }: { host: EditorHost; kind: 'Shapes' | 'Lines' | 'Freehand'; active: boolean; icon: ReactNode }) {
   const gfx = host.std.get(GfxControllerIdentifier);
+  const [activeTool, setActiveTool] = useState(gfx.tool.currentToolName$.peek());
+  useEffect(() => gfx.tool.currentToolName$.subscribe(setActiveTool), [gfx]);
   const editProps = host.std.get(EditPropsStore);
   const [penWidth, setPenWidth] = useState(() => editProps.lastProps$.peek().brush.lineWidth);
   const changePenWidth = (width: number) => {
@@ -48,14 +50,14 @@ export function DrawingPalette({ host, kind, active, icon }: { host: EditorHost;
   }, [position]);
   const pick = (action: () => void) => { close(); action(); };
   return <>
-    <button ref={trigger} type="button" className="canvas-tool-button" aria-label={kind} title={`${kind} (${kind === 'Shapes' ? 'S' : kind === 'Lines' ? 'C' : 'P'})`} aria-pressed={active} aria-haspopup="dialog" aria-expanded={!!position} onClick={() => {
+    <button ref={trigger} type="button" className="canvas-tool-button" data-active-tool={kind === 'Freehand' ? activeTool : undefined} aria-label={kind} title={kind === 'Freehand' && activeTool === 'eraser' ? 'Freehand — Eraser active' : `${kind} (${kind === 'Shapes' ? 'S' : kind === 'Lines' ? 'C' : 'P'})`} aria-pressed={active} aria-haspopup="dialog" aria-expanded={!!position} onClick={() => {
       const bounds = trigger.current!.getBoundingClientRect();
       if (position) close();
       else {
         setPenWidth(editProps.lastProps$.peek().brush.lineWidth);
         setPosition({ left: Math.min(bounds.right + 12, window.innerWidth - 284), top: Math.max(64, Math.min(bounds.top, window.innerHeight - 430)) });
       }
-    }}><span aria-hidden="true">{icon}</span></button>
+    }}><span aria-hidden="true">{kind === 'Freehand' && activeTool === 'eraser' ? <Glyph path="m4 15 10-11 7 7-9 10H9Zm4-4 7 7M12 21h9" /> : icon}</span></button>
     {position && createPortal(<div ref={popup} role="dialog" aria-label={`${kind} palette`} className="drawing-palette" style={{ ...position, maxHeight: `calc(100dvh - ${position.top + 12}px)` }} onBlur={event => {
       if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close(false);
     }} onKeyDown={event => {

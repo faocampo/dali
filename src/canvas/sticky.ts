@@ -9,6 +9,31 @@ import { canvasInsertionRect, serializeInsertionRect } from './insertion-placeme
 import { DefaultTheme, type Color } from '@blocksuite/affine/model';
 import type { BlockStdScope } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
+import { TextSelection, type EditorHost } from '@blocksuite/affine/std';
+import { getInlineEditorByModel } from '@blocksuite/affine-rich-text';
+import { canvasReservationCovers } from './account/reservations';
+
+/** A sticky's Enter stays within its admitted text object, like a soft return. */
+export function installStickyNoteLineBreak(host: EditorHost) {
+  const key = (event: KeyboardEvent) => {
+    const path = event.composedPath();
+    if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || !path.includes(host) || !path.some(node => node instanceof HTMLElement && node.isContentEditable)) return;
+    const selection = host.std.selection.find(TextSelection);
+    if (!selection || (selection.to && selection.to.blockId !== selection.from.blockId)) return;
+    const paragraph = host.store.getBlock(selection.from.blockId)?.model;
+    const note = paragraph && host.store.getParent(paragraph);
+    if (paragraph?.flavour !== 'affine:paragraph' || note?.flavour !== 'affine:note') return;
+    const editor = getInlineEditorByModel(host.std, paragraph.id);
+    const range = editor?.getInlineRange();
+    if (!editor || !range) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    if (host.store.readonly || !host.isConnected || !canvasReservationCovers(host, [note.id, paragraph.id])) return;
+    editor.insertLineBreak(range);
+    editor.setInlineRange({ index: range.index + 1, length: 0 });
+  };
+  document.addEventListener('keydown', key, true);
+  return () => document.removeEventListener('keydown', key, true);
+}
 
 /**
  * Square-ish and hand-sized. BlockSuite's own default note is 498x92, which is
@@ -57,6 +82,7 @@ export function insertSticky(std: BlockStdScope, background: Color = DefaultThem
   store.addBlock('affine:paragraph', {}, noteId);
 
   std.host.focus();
+  gfx.selection.set({ elements: [noteId], editing: false });
   store.captureSync();
   return noteId;
 }

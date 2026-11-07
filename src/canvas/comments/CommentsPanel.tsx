@@ -94,9 +94,18 @@ function CommentsPanelView({ host, runtime, onOpenChange, openRequest, controlle
   const [activating, setActivating] = useState(false); const [activationError, setActivationError] = useState('');
   const activationBusy = useRef(false);
   const [actions, setActions] = useState<string>(); const [editing, setEditing] = useState<{ id: string; body: string; version: number }>(); const [deleting, setDeleting] = useState<{ id: string; version: number }>();
-  const trigger = useRef<HTMLButtonElement>(null); const composer = useRef<HTMLTextAreaElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null); const initiator = useRef<HTMLElement | null>(null); const focusedThread = useRef<string>();
+  const toolbarInitiator = useRef<HTMLElement>();
+  useEffect(() => {
+    const remember = (event: Event) => {
+      const button = event.composedPath().find(node => node instanceof HTMLElement && node.matches('editor-icon-button[data-testid="comment"]'));
+      if (button instanceof HTMLElement) toolbarInitiator.current = button;
+    };
+    host.addEventListener('click', remember, true);
+    return () => host.removeEventListener('click', remember, true);
+  }, [host]);
   const actionMenu = useRef<HTMLDivElement>(null);
   const editComposer = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => { if (editing) editComposer.current?.focus(); }, [editing?.id]);
@@ -125,7 +134,8 @@ function CommentsPanelView({ host, runtime, onOpenChange, openRequest, controlle
     if (!openRequest || !accessScopeCurrent(runtime.scope)) return;
     const anchor = resolveCommentAnchor(host.std.get(GfxControllerIdentifier), { ...runtime.scope, docId: runtime.descriptor.contentDocId }, openRequest.entityId);
     if (!anchor?.visible) return;
-    if (!open) initiator.current = document.activeElement instanceof HTMLElement ? document.activeElement : host;
+    if (!open) initiator.current = toolbarInitiator.current?.isConnected ? toolbarInitiator.current : document.activeElement instanceof HTMLElement ? document.activeElement : host;
+    toolbarInitiator.current = undefined;
     setSelection({ key: anchor.scope.entityId, count: 1, kind: 'object', title: anchor.label }); setOpen(true); onOpenChange(true);
   }, [openRequest, host, runtime, onOpenChange]);
   useEffect(() => {
@@ -244,9 +254,6 @@ function CommentsPanelView({ host, runtime, onOpenChange, openRequest, controlle
   const panelTop = narrow ? viewport.top + 16 : Math.max(viewport.top + 16, (document.querySelector('header')?.getBoundingClientRect().bottom ?? 56) + 16);
   const panelHeight = Math.max(0, viewport.height - (panelTop - viewport.top) - (narrow ? 16 : 80));
   return <>
-    {selected && <button ref={trigger} className="comment-entry" aria-expanded={open} onClick={event => { initiator.current = event.currentTarget; setOpen(true); onOpenChange(true); }}>
-      {current.messages.length || !writable ? 'Open comments' : 'Add comment'}
-    </button>}
     {open && createPortal(<dialog ref={panel} className="comments-panel" data-compact={panelHeight < 600} aria-label="Comments" aria-modal={narrow} style={{ width: panelWidth, height: panelHeight, left: viewport.left + viewport.width - panelWidth - 16, top: panelTop }} onCancel={event => { event.preventDefault(); if (actions) { const id = actions; setActions(undefined); restoreActions(id); } else close(); }} onPointerDown={event => event.stopPropagation()} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); if (actions) { const id = actions; setActions(undefined); restoreActions(id); } else if (editing) { setEditing(undefined); restoreActions(editing.id); } else close(); } }} onKeyUp={event => event.stopPropagation()}>
       <header><div><h2 ref={heading} tabIndex={-1}>Comments</h2><div className="comment-disclosure" tabIndex={0} aria-label={selection?.title ?? 'Selected object'}><p>{selection?.title ?? 'Selected object'}</p><span className="comment-tooltip" role="tooltip">{selection?.title ?? 'Selected object'}</span></div></div><button className="comment-tooltip-trigger comment-icon-button" aria-label="Close comments" onClick={close}><MenuIcon name="close" /><span className="comment-tooltip" role="tooltip">Close comments</span></button></header>
       {selected && current.thread && <div className="comments-thread-controls"><span className="comment-thread-state" data-resolved={!!current.thread.resolved}>{!!current.thread.resolved && <MenuIcon name="check" />}{current.thread.resolved ? 'Resolved' : 'Open thread'}</span>{writable && <button disabled={busy || connection !== 'connected'} onClick={async () => { const action = current.thread?.resolved ? 'reopen' : 'resolve'; await controller.send(action, { body: '', expectedVersion: current.thread!.version }); }}><MenuIcon name={current.thread.resolved ? 'refresh' : 'check'} />{current.thread.resolved ? 'Reopen thread' : 'Resolve thread'}</button>}</div>}

@@ -10,16 +10,27 @@ describe('account mutation lifetime', () => {
     const scope: AccessScope = { accountId: 'synthetic-reader', boardId: 'synthetic-board', generation: 1, role: 'viewer', canWrite: false, phase: 'active' };
     access.scope = scope;
     const host = {} as HTMLElement; const handlers = new Map<string, (event: Event) => void>();
+    let path: EventTarget[] = [host];
+    class NativeButton extends EventTarget {
+      constructor(private comment: boolean) { super(); }
+      matches(selector: string) { return this.comment && selector === 'editor-icon-button[data-testid="comment"]'; }
+    }
     class KeyEvent extends Event {
       constructor(public key: string, public shiftKey = false, public ctrlKey = false, public metaKey = false) { super('keydown', { cancelable: true }); }
-      override composedPath() { return [host]; }
+      override composedPath() { return path; }
     }
     vi.stubGlobal('KeyboardEvent', KeyEvent);
+    vi.stubGlobal('HTMLElement', NativeButton);
     vi.stubGlobal('document', { addEventListener: (name: string, listener: (event: Event) => void) => handlers.set(name, listener), removeEventListener: (name: string) => handlers.delete(name) });
     const release = installReadOnlyInputs(host, { readonly: true } as Store, scope);
     try {
       for (const [key, shift, control, blocked] of [['F10', true, false, false], ['Delete', false, false, true], ['d', false, true, true], ['v', false, true, true], ['z', false, true, true], ['a', false, false, true]] as const) {
         const event = new KeyEvent(key, shift, control); handlers.get('keydown')!(event); expect(event.defaultPrevented, key).toBe(blocked);
+      }
+      for (const comment of [true, false]) {
+        path = [new NativeButton(comment), host];
+        const event = new KeyEvent('Enter'); handlers.get('keydown')!(event);
+        expect(event.defaultPrevented).toBe(!comment);
       }
     } finally { release(); vi.unstubAllGlobals(); }
     expect(handlers.size).toBe(0);

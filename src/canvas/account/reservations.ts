@@ -8,6 +8,7 @@ import { installDeferredCreation } from './deferred-creation';
 import { capturePersonalHistorySessions, discardPersonalHistoryStep, runPersonalHistoryStep } from './personal-history';
 import { derivedMindmapLayoutOrigin, installMindmapLayoutGate } from './mindmap-layout';
 import { mindmapOwner } from '../selection-summary';
+import { retainsNativeNoteLease } from './note-focus-lease';
 
 type ReservationAction = <T>(ids: string[], create: boolean, operation: () => T | Promise<T>, structural?: boolean) => Promise<T>;
 const actions = new WeakMap<EditorHost, ReservationAction>();
@@ -45,6 +46,7 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
   let releaseWork: Promise<void> | undefined;
   let layoutWork: Promise<void> | undefined;
   let queuedAction = false;
+  let blurFrame: number | undefined;
   const pendingLayouts = new Map<string, () => void>();
   const disposeLayoutGate = installMindmapLayoutGate(host, (id, topics, arrange) => {
     if (!gfx.selection.editing && [id, ...topics].every(topic => live.allowsObject(topic))) return false;
@@ -223,11 +225,22 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
   });
   const blur = () => {
     if (!textSession) return;
+    const held = token;
+    if (blurFrame !== undefined) cancelAnimationFrame(blurFrame);
     // Focus events cross nested shadow roots with a retargeted relatedTarget.
-    // Inspect the settled focused editor before ending its text reservation.
-    queueMicrotask(() => {
+    // Native notes also focus BODY between host and caret placement. Inspect
+    // the next frame, and never let an old blur end a newer reservation.
+    blurFrame = requestAnimationFrame(() => {
+      blurFrame = undefined;
+      if (disposed || !textSession || token !== held) return;
       let target = document.activeElement;
       while (target?.shadowRoot?.activeElement) target = target.shadowRoot.activeElement;
+      // Native note multi-click handling briefly focuses the editor host while
+      // keeping the same note in editing mode. Retain only its existing lease;
+      // the following native caret placement still belongs to this session.
+      if (retainsNativeNoteLease({ host, focused: target, writable: !host.store.readonly && live.canEdit,
+        editing: gfx.selection.editing, selected: gfx.selection.selectedElements,
+        doc: host.store.spaceDoc, allows: id => live.allowsObject(id) })) return;
       if (target instanceof HTMLElement && target.isContentEditable) {
         let node: Node | null = target;
         while (node) {
@@ -254,6 +267,9 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
     const nativeAction = nativeButton?.dataset.testid;
     // Opening a conversation only reads; its mutations acquire their own scoped lease.
     if (event.type === 'click' && (nativeAction === 'copy' || nativeAction === 'comment')) return;
+    // Native icon buttons activate on keypress. Cancelling their preceding
+    // keydown suppresses that event, even if a synthetic keydown is replayed.
+    if (nativeAction === 'comment' && event instanceof KeyboardEvent && event.key === 'Enter') return;
     if (event.type === 'click' && nativeAction === 'duplicate') {
       stop(event);
       void import('../arrangement').then(actions => actions.duplicateCanvasSelection(host)).catch(error => {
@@ -506,6 +522,7 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
   window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end); host.addEventListener('focusout', blur);
   return () => {
     finishers.delete(host);
+    if (blurFrame !== undefined) cancelAnimationFrame(blurFrame);
     clearInterval(layoutTimer); pendingLayouts.clear(); disposeLayoutGate();
     statusResize.disconnect(); statusViewport.unsubscribe(); window.removeEventListener('resize', positionStatus);
     disposed = true; pending = undefined; status.remove(); selection.unsubscribe(); actions.delete(host); busyHistory.delete(host); liveAvailability.delete(host); coverage.delete(host); disposeConnection();
