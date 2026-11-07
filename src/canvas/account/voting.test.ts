@@ -71,8 +71,8 @@ for (const field of ['accountId','boardId','docId','epoch'] as const) it(`@09-05
 it('@09-05 reconnect reconciles only the original and fresh terminal projection wins over historical acknowledgment', async () => {
   const window = new EventTarget(); vi.stubGlobal('window',window); vi.stubGlobal('navigator',{ onLine: true });
   const original = await retainJoin();
-  const ended = { ...snapshot,revision: 2,session: { ...snapshot.session,state: 'canceled' },invitation: null };
-  const fetcher = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/receipts/') ? { status: 'acknowledged',result: { acknowledged: true,operationId: original.input.operationId,sessionId: 'session' } } : ended)));
+  const ended = { ...snapshot,revision: 2,session: { ...snapshot.session,state: 'canceled',cards: [],results: [] },invitation: null };
+  const fetcher = vi.fn(async (url: string) => new Response(JSON.stringify(url.endsWith('/participants') ? { participants: [] } : url.includes('/receipts/') ? { status: 'acknowledged',result: { acknowledged: true,operationId: original.input.operationId,sessionId: 'session' } } : ended)));
   vi.stubGlobal('fetch',fetcher);
   const controller = installVoting({ ...original.scope,isCurrent: () => true,canWrite: () => true }); dispose = controller.dispose;
   await flush(); window.dispatchEvent(new Event('online'));
@@ -165,4 +165,19 @@ it('@09-03 conflict reload preserves confirmed values and requires new deliberat
   await action;
   expect(controller.get().snapshot?.invitation?.remaining).toBe(4);
   expect(fetcher.mock.calls.filter(call => call[0].endsWith('/actions'))).toHaveLength(1);
+});
+
+it('@09-07 live delivery during roster loading preserves the authorized roster response', async () => {
+  vi.stubGlobal('window',new EventTarget()); vi.stubGlobal('navigator',{ onLine: true });
+  const idle = { epoch: 'epoch', revision: 0, session: null, invitation: null };
+  let release!: (value: Response) => void;
+  const roster = new Promise<Response>(resolve => { release = resolve; });
+  const fetcher = vi.fn(async (url: string) => url.endsWith('/participants') ? roster : new Response(JSON.stringify(idle)));
+  vi.stubGlobal('fetch',fetcher);
+  const controller = installVoting({ boardId: 'board', docId: 'doc', accountId: 'actor', epoch: 'epoch', isCurrent: () => true, canWrite: () => true }); dispose = controller.dispose;
+  await vi.waitFor(() => expect(fetcher.mock.calls.some(([url]) => url.endsWith('/participants'))).toBe(true));
+  deliverVoting('board','actor',idle);
+  release(new Response(JSON.stringify({ participants: [{ accountId: 'actor', name: 'Synthetic Owner' }] })));
+  await vi.waitFor(() => expect(controller.get().participants?.[0]?.accountId).toBe('actor'));
+  expect(controller.get().participants).toEqual([{ accountId: 'actor', name: 'Synthetic Owner' }]);
 });
