@@ -1984,3 +1984,40 @@ main.session-recovery, section.session-recovery { margin: clamp(24px, 12vh, 120p
 .freehand-width-presets button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 48px; padding: 4px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
 .freehand-width-presets button:hover, .freehand-width-presets button[aria-pressed="true"] { background: var(--dali-accent-soft); color: var(--dali-accent-ink); }
 .freehand-width-presets button[aria-pressed="true"] { border-color: var(--dali-accent); }
+
+/* Compact access management: one collaborator per row. */
+.share-dialog .djai-panel-head, .share-dialog .export-footer { padding: 16px 24px; }
+.share-dialog__body { padding: 0 24px 16px; }
+.share-dialog .share-summary { margin: 12px 0 16px; font-size: 13px; }
+.share-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px !important; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.share-invite { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.share-invite > input { grid-column: 1; grid-row: 1; width: 100%; box-sizing: border-box; min-width: 0; }
+.share-invite .share-new-controls { grid-column: 2; grid-row: 1; margin: 0; width: auto; align-items: center; }
+.share-new-controls label { min-width: 88px; }
+.share-invite > :is(ul, p, [role=alert]) { grid-column: 1 / -1; margin: 0; font-size: 12px; }
+.share-invite > p:empty { display: none; }
+.share-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; padding-bottom: 8px; color: var(--dali-muted); font-size: 12px; }
+.share-dialog .share-list-heading input { min-width: 0; width: 160px; }
+.share-dialog .share-row, .share-dialog .share-owner { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding-block: 8px; min-height: 40px; }
+.share-dialog .share-person { display: flex; align-items: baseline; gap: 8px; overflow: hidden; }
+.share-dialog .share-person strong { font-size: 13px; flex: 0 1 auto; }
+.share-dialog .share-person :is(strong, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-dialog .share-person span { flex: 1 2 auto; }
+.share-dialog .share-row-controls { grid-column: 2; grid-row: 1; display: flex; align-items: center; width: auto; gap: 4px; }
+.share-dialog .share-row-controls label { min-width: 88px; margin: 0; }
+.share-dialog .share-row-controls select { padding: 6px 8px; height: 36px; min-height: 36px; }
+.share-dialog button.share-icon:not(.djai-primary) { width: 36px; height: 36px; min-height: 36px; padding: 8px; border-color: transparent; background: transparent; }
+.share-dialog .share-pending { grid-column: 1; font-size: 12px; color: var(--dali-muted); }
+.share-dialog .share-owner-role { margin-right: 8px; }
+@media (max-width: 600px) {
+  .share-dialog .djai-panel-head, .share-dialog__body, .share-dialog .export-footer { padding-inline: 16px; }
+  .share-invite { grid-template-columns: minmax(0, 1fr); }
+  .share-invite .share-new-controls { grid-column: 1; grid-row: 2; justify-content: flex-end; }
+  .share-invite .share-new-controls label { flex: 0 1 auto; }
+  .share-dialog .share-person span { display: none; }
+  .share-dialog .share-row-controls label { min-width: 76px; }
+  .share-list-heading { flex-wrap: wrap; }
+}
+@media (pointer: coarse) {
+  .share-dialog .share-icon, .share-dialog .share-row-controls select { min-width: 44px; min-height: 44px; }
+}

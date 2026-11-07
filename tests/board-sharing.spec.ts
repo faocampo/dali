@@ -138,7 +138,7 @@ test('@UI-X1 uncertain removed row remains reconcilable after another row saves'
   await first.getByRole('button', { name: 'Remove access' }).click(); await dialog.getByRole('alertdialog').getByRole('button', { name: 'Remove access', exact: true }).click();
   await expect(first.getByRole('button', { name: 'Check again' })).toBeVisible();
   await second.getByLabel('Access role').selectOption('editor'); await second.getByRole('button', { name: 'Save access' }).click();
-  await expect(second.locator('span').getByText('Editor', { exact: true })).toBeVisible();
+  await expect(second.getByLabel('Access role')).toHaveAttribute('title', 'Saved role: Editor');
   await expect(dialog.getByRole('button', { name: 'Check again', exact: true })).toBeVisible();
   check = true; await dialog.getByRole('button', { name: 'Check again', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeEnabled(); expect(deletes).toBe(1);
@@ -152,14 +152,14 @@ test('@03-07-01 owner grants pending Viewer access and revokes with acknowledgme
   await boardAction(card(page, id), 'Share board');
   const dialog = page.getByRole('dialog', { name: 'Share board' });
   await expect(dialog.getByText('Only you have access')).toBeVisible();
-  await expect(dialog.getByText('Only the owner can manage access. A board link works only for people who already have access.', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Only invited people can access this board.', { exact: true })).toBeVisible();
   await dialog.getByRole('combobox', { name: 'Find an internal member or enter an internal email' }).fill('waiting@example.org');
   await dialog.getByRole('option', { name: /waiting@example.org/ }).click();
   await expect(dialog.getByLabel('Access', { exact: true })).toHaveValue('viewer');
   await expect(dialog.getByText('Access starts after this person signs in with a verified internal account.', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Grant access', exact: true }).click();
   const row = dialog.locator('[data-grant-id]').filter({ hasText: 'waiting@example.org' });
-  await expect(row).toContainText('Pending member sign-in');
+  await expect(row.locator('.share-pending')).toHaveText('Pending');
   await expect(dialog.getByRole('status')).toHaveText('Pending access added.');
   expect(database.prepare('SELECT role FROM pending_grants WHERE board_id=?').get(id)).toEqual({ role: 'viewer' });
   await row.getByRole('button', { name: 'Remove access' }).click();
@@ -180,12 +180,12 @@ test('@03-07-01 existing members default Viewer and link copy preserves grants',
   await dialog.getByLabel('Access', { exact: true }).selectOption('editor');
   await dialog.getByRole('button', { name: 'Grant access', exact: true }).click();
   const row = dialog.locator('[data-grant-id]').filter({ hasText: 'other@example.org' });
-  await expect(row).toContainText('Active');
+  await expect(row.getByLabel('Access role')).toHaveValue('editor');
   await expect(dialog.getByRole('status')).toHaveText('Access granted.');
   await row.getByLabel('Access role').selectOption('viewer');
   expect(database.prepare('SELECT role FROM board_grants WHERE board_id=?').get(id)).toEqual({ role: 'editor' });
   await row.getByRole('button', { name: 'Save access' }).click();
-  await expect(row.locator('span').getByText('Viewer', { exact: true })).toBeVisible();
+  await expect(row.getByLabel('Access role')).toHaveValue('viewer');
   await expect(dialog.getByRole('status')).toHaveText('Access updated.');
   const before = database.prepare('SELECT * FROM board_grants WHERE board_id=?').all(id);
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw new Error('unavailable'); } }, configurable: true }));
@@ -283,7 +283,7 @@ test('@03-07-02 UI-SHARE-error grant and revoke failures preserve state and reco
   fail = false; await dialog.getByRole('button', { name: 'Check again', exact: true }).click();
   const row = dialog.locator('[data-grant-id]'); await expect(row).toHaveCount(1); expect(events.slice(0, 4)).toEqual(['POST', 'reconcile', 'reconcile', 'POST']);
   fail = true; await row.getByRole('button', { name: 'Remove access' }).click(); await dialog.getByRole('alertdialog').getByRole('button', { name: 'Remove access', exact: true }).click();
-  await expect(row.getByRole('alert')).toContainText("We couldn't confirm this change. Check again before retrying."); await expect(row).toContainText('Pending member sign-in');
+  await expect(row.getByRole('alert')).toContainText("We couldn't confirm this change. Check again before retrying."); await expect(row.locator('.share-pending')).toHaveText('Pending');
   await expect(row.getByLabel('Access role')).toHaveAccessibleDescription("We couldn't confirm this change. Check again before retrying.");
   await expect(row.getByRole('button', { name: 'Check again' })).toBeEnabled();
   await expect(row.getByRole('button', { name: 'Save access' })).toBeDisabled();
@@ -312,9 +312,9 @@ test('@03-07-02 UI-SHARE-loading row isolation and lost-response reconciliation 
   await page.route('**/grants/*', async route => { if (route.request().method() !== 'PATCH') return route.continue(); patches++; await route.fetch(); await wait; await route.abort(); });
   await first.getByLabel('Access role').selectOption('editor'); await first.getByRole('button', { name: 'Save access' }).click();
   await expect(first).toHaveAttribute('aria-busy', 'true'); await expect(second.getByRole('button', { name: 'Save access' })).toBeEnabled();
-  await expect(first.locator('span').getByText('Viewer', { exact: true })).toBeVisible();
+  await expect(first.getByLabel('Access role')).toHaveAttribute('title', 'Saved role: Viewer');
   // Let the real ten-second request timeout fire after the service committed.
-  await expect(first.locator('span').getByText('Editor', { exact: true })).toBeVisible(); release(); expect(patches).toBe(1); expect(reconciles).toBe(1);
+  await expect(first.getByLabel('Access role')).toHaveAttribute('title', 'Saved role: Editor'); release(); expect(patches).toBe(1); expect(reconciles).toBe(1);
 });
 
 for (const count of [0, 1, 50]) test(`@03-07-02 UI-SHARE-zero-one-many ${count} rows and long-text overflow at 490px`, async ({ page }) => {

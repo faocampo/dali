@@ -33,11 +33,12 @@ for (const width of [1456, 390]) test(`sharing controls align with icons at ${wi
     await route.fulfill({ response, json: { ...access, grants: [
     { id: 'editor', memberId: 'editor', email: 'editor@example.org', displayName: 'Synthetic Editor', role: 'editor', status: 'active', revision: 1 },
     { id: 'viewer', memberId: 'viewer', email: 'viewer@example.org', displayName: 'Synthetic Viewer', role: 'viewer', status: 'active', revision: 1 },
+    ...Array.from({ length: 28 }, (_, index) => ({ id: 'member-' + index, memberId: 'member-' + index, email: `member${index}@example.org`, displayName: `Collaborator ${index}`, role: 'viewer', status: 'active', revision: 1 })),
     ] } });
   });
   await page.getByRole('button', { name: 'Share board', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Share board' });
-  await expect(dialog.locator('.share-row')).toHaveCount(2);
+  await expect(dialog.locator('.share-row')).toHaveCount(30);
   for (const row of await dialog.locator('.share-row-controls').all()) {
     const save = (await row.getByRole('button', { name: 'Save access', exact: true }).boundingBox())!;
     const remove = (await row.getByRole('button', { name: 'Remove access', exact: true }).boundingBox())!;
@@ -46,5 +47,12 @@ for (const width of [1456, 390]) test(`sharing controls align with icons at ${wi
   }
   for (const button of await dialog.getByRole('button').all()) await expect(button.locator('svg[aria-hidden="true"]')).toHaveCount(1);
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect((await dialog.locator('.share-owner').boundingBox())!.height).toBeLessThanOrEqual(60);
+  expect((await dialog.locator('.share-row').first().boundingBox())!.height).toBeLessThanOrEqual(60);
   await page.screenshot({ path: info.outputPath(`sharing-${width}.png`) });
+  await dialog.getByRole('searchbox', { name: 'Filter collaborators' }).fill('member27@');
+  await expect(dialog.locator('.share-row')).toHaveCount(1);
+  await expect(dialog.locator('.share-row')).toContainText('Collaborator 27');
+  await dialog.getByRole('searchbox', { name: 'Filter collaborators' }).fill('');
+  await expect(dialog.locator('.share-row')).toHaveCount(30);
 });
