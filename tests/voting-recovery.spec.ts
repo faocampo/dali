@@ -87,8 +87,9 @@ test('@09-05 storage quota prevents transport and preserves confirmed readable v
   } finally { await h.close(); }
 });
 
-test('@09-05 another tab fences a held original and refresh retains ownership without recasting', async ({ browser, baseURL }) => {
-  const h = await setupVoting(browser,baseURL!); let release = () => {};
+test('@09-05 another tab fences a held original and refresh retains ownership without recasting', async ({ browser, baseURL }, info) => {
+  const h = await setupVoting(browser,baseURL!); let release = () => {}, drained = Promise.resolve();
+  let routeFailure: unknown, primaryFailure = false;
   try {
     const page = h.pages.owner, second = await page.context().newPage(); await h.open(second);
     await second.getByRole('button',{ name: 'Voting',exact: true }).click();
@@ -96,7 +97,14 @@ test('@09-05 another tab fences a held original and refresh retains ownership wi
     let arrived!: () => void; const entered = new Promise<void>(resolve => { arrived = resolve; });
     const held = new Promise<void>(resolve => { release = resolve; });
     let posts = 0; page.context().on('request',request => { if (request.url().endsWith('/voting/actions')) posts++; });
-    await page.route('**/voting/actions',async route => { arrived(); await held; const response = await route.fetch(); expect((await response.json()).acknowledged).toBe(false); await route.fulfill({ response }); },{ times: 1 });
+    await page.route('**/voting/actions',async route => {
+      let finished!: () => void;
+      drained = new Promise<void>(resolve => { finished = resolve; });
+      arrived();
+      try { await held; const response = await route.fetch(); expect((await response.json()).acknowledged).toBe(false); await route.fulfill({ response }); }
+      catch (error) { routeFailure = error; }
+      finally { finished(); }
+    },{ times: 1 });
     await page.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true }).click(); await entered;
     await expect(second.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true })).toBeDisabled();
     await second.reload(); await second.getByRole('button',{ name: 'Voting',exact: true }).click();
@@ -108,7 +116,22 @@ test('@09-05 another tab fences a held original and refresh retains ownership wi
     await page.getByRole('button',{ name: 'Check status',exact: true }).click();
     await expect(page.getByRole('button',{ name: 'Add vote: Synthetic voting card',exact: true })).toBeEnabled();
     expect(posts).toBe(1); expect(h.service.database.prepare('SELECT count FROM voting_ballots').all()).toEqual([]);
-  } finally { release(); await h.close(); }
+  } catch (error) {
+    primaryFailure = true;
+    await info.attach('primary-failure', { body: String(error), contentType: 'text/plain' });
+    for (const [index, page] of h.pages.owner.context().pages().entries()) {
+      if (!page.isClosed()) {
+        await info.attach(`tab-${index}-failure`, { body: await page.screenshot(), contentType: 'image/png' });
+        await info.attach(`tab-${index}-state`, { body: JSON.stringify(await page.evaluate(() => ({ visibility: document.visibilityState, voting: document.querySelector('.voting-panel')?.textContent }))), contentType: 'application/json' });
+      }
+    }
+    throw error;
+  } finally {
+    release(); await drained;
+    if (routeFailure) await info.attach('held-route-failure', { body: String(routeFailure), contentType: 'text/plain' });
+    await h.close();
+    if (!primaryFailure && routeFailure) throw routeFailure;
+  }
 });
 
 test('@09-05 simultaneous tabs without notifications share one durable pending owner', async ({ browser, baseURL }) => {

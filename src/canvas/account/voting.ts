@@ -35,7 +35,7 @@ const deliveries = new Set<(boardId: string, accountId: string, value: unknown) 
 export function deliverVoting(boardId: string, accountId: string, value: unknown) { deliveries.forEach(receive => receive(boardId,accountId,value)); }
 /** Owns exactly one authenticated board/document lifetime; mutations require explicit intent. */
 export function installVoting(options: Options) {
-  let view: VotingView = initialVotingView, disposed = false, serial = 0;
+  let view: VotingView = initialVotingView, disposed = false, serial = 0, ownershipSerial = 0;
   const storage = new VotingStorage(), scope = { accountId: options.accountId, boardId: options.boardId, docId: options.docId, epoch: options.epoch };
   let pending: PendingVote | undefined;
   const listeners = new Set<() => void>(), lifetime = new AbortController(), tabId = crypto.randomUUID();
@@ -59,19 +59,31 @@ export function installVoting(options: Options) {
   };
   const read = async () => {
     if (!current() || view.busy) return;
-    const turn = ++serial;
+    const turn = ++serial, ownershipTurn = ++ownershipSerial;
     try {
       const response = await fetch(path, { headers, cache: 'no-store', signal: signal() });
-      if (!current() || turn !== serial) return;
-      if ([401,403,404,409].includes(response.status)) { emit({ snapshot: undefined, participants: undefined, connected: false }); return; }
-      if (!response.ok) throw new Error('Voting unavailable');
-      const snapshot = decodeVoting(await response.json(),options);
-      if (turn !== serial) return;
+      if (!current() || ownershipTurn !== ownershipSerial) return;
+      const superseded = turn !== serial;
+      if (!superseded && [401,403,404,409].includes(response.status)) { emit({ snapshot: undefined, participants: undefined, connected: false }); return; }
+      if (!superseded && !response.ok) throw new Error('Voting unavailable');
+      const snapshot = superseded ? view.snapshot : decodeVoting(await response.json(),options);
+      if (!snapshot || !current() || ownershipTurn !== ownershipSerial) return;
       let restored: PendingVote | undefined;
       try { restored = await storage.read(scope); }
-      catch { if (current() && turn === serial) accept(snapshot,{ connected: false, participants: undefined, message: VOTING_STORAGE_ERROR }); return; }
-      if (!current() || turn !== serial) return;
+      catch {
+        if (current() && ownershipTurn === ownershipSerial) {
+          const failure = { connected: false, participants: undefined, message: VOTING_STORAGE_ERROR };
+          if (turn === serial) accept(snapshot, failure); else emit(failure);
+        }
+        return;
+      }
+      if (!current() || ownershipTurn !== ownershipSerial) return;
       pending = restored;
+      // A newer authorized projection replaces values, not pending-operation ownership.
+      if (turn !== serial) {
+        emit({ connected: navigator.onLine, uncertain: !!pending, ...(pending ? { message: 'This action is unconfirmed. Check its status before trying again.' } : {}) });
+        return;
+      }
       let participants: Participant[] | undefined;
       if (options.canWrite() && snapshot.session?.state !== 'active') {
         emit({ snapshot, participants: undefined, connected: false });
@@ -123,7 +135,7 @@ export function installVoting(options: Options) {
     if (['join','add','remove'].includes(action) && (!session || session.state !== 'active' || !own || (action === 'join' ? own.joined : !own.joined))) return;
     const card = session?.cards.find(card => card.id === cardId);
     if ((action === 'add' || action === 'remove') && (!card?.available || options.canUseCard?.(card.id) === false || (action === 'add' ? own!.remaining <= 0 : !own!.counts.some(c => c.cardId === cardId)))) return;
-    ++serial; emit({ busy: true, message: undefined, invalidCardIds: undefined, invalidParticipantIds: undefined });
+    ++serial; ++ownershipSerial; emit({ busy: true, message: undefined, invalidCardIds: undefined, invalidParticipantIds: undefined });
     let refresh = false;
     const input: VotingIntent = structuredClone({ action, boardId: options.boardId, docId: options.docId, epoch: options.epoch, tabId, operationId: crypto.randomUUID(), expectedRevision: view.snapshot.revision, ...(action === 'start' ? { cardIds, participants } : { sessionId: session!.id, ...(action === 'end' || action === 'cancel' ? {} : { privateRevision: own!.revision, ...(action === 'join' ? {} : { cardId, generation: card!.generation }) }) }) });
     let persisted = false;
@@ -172,7 +184,7 @@ export function installVoting(options: Options) {
     } catch { emit({ uncertain: persisted, connected: false, message: persisted ? 'This action is unconfirmed. Check its status before trying again.' : VOTING_STORAGE_ERROR }); }
     finally { emit({ busy: false }); if (refresh) await read(); }
   };
-  const offline = () => { ++serial; emit({ connected: false, message: 'Connection lost. Voting is paused on this device until connection and access are restored.' }); };
+  const offline = () => { ++serial; ++ownershipSerial; emit({ connected: false, message: 'Connection lost. Voting is paused on this device until connection and access are restored.' }); };
   const receive = (boardId: string, accountId: string, value: unknown) => {
     if (!current() || view.busy || view.uncertain || !navigator.onLine || boardId !== options.boardId || accountId !== options.accountId) return;
     try {
@@ -192,5 +204,5 @@ export function installVoting(options: Options) {
   return { get: () => view, subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; }, read, load: read, start: (cardIds: string[], participants: { accountId: string; allowance: number }[]) => command('start',cardIds,participants), join: () => command('join'), end: () => command('end'), cancel: () => command('cancel'), add: (cardId: string) => command('add',[],[],cardId), remove: (cardId: string) => command('remove',[],[],cardId),
     reviewRemoved(kind: 'card' | 'participant', id: string) { emit(kind === 'card' ? { invalidCardIds: view.invalidCardIds?.filter(value => value !== id) } : { invalidParticipantIds: view.invalidParticipantIds?.filter(value => value !== id) }); },
     check,
-    dispose() { invalidate(); deliveries.delete(receive); disposed = true; ++serial; lifetime.abort(); listeners.clear(); window.removeEventListener('offline',offline); window.removeEventListener('online',online); } };
+    dispose() { invalidate(); deliveries.delete(receive); disposed = true; ++serial; ++ownershipSerial; lifetime.abort(); listeners.clear(); window.removeEventListener('offline',offline); window.removeEventListener('online',online); } };
 }
