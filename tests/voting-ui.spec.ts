@@ -3,6 +3,27 @@ import { setupFollowBoard } from './follow-me-fixtures';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import * as Y from 'yjs';
 
+test('@09-10 recipient badges match the ballot, focus its row and hide on close', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+  try {
+    const page = h.pages.owner;
+    await selectCards(h, ['Synthetic badge card']);
+    await page.getByRole('button', { name: 'Voting', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Invite Synthetic Owner' }).check();
+    await page.getByRole('button', { name: 'Start voting', exact: true }).click();
+    await page.getByRole('button', { name: 'Join voting', exact: true }).click();
+    await page.getByRole('button', { name: 'Locate card: Synthetic badge card', exact: true }).click();
+    const badge = page.getByRole('button', { name: 'Synthetic badge card, Your votes: 0', exact: true });
+    await expect(badge).toBeVisible();
+    await badge.click();
+    await expect(page.locator('[data-voting-row]').filter({ hasText: 'Synthetic badge card' })).toBeFocused();
+    await page.getByRole('button', { name: 'Add vote: Synthetic badge card', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Synthetic badge card, Your votes: 1', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Close voting', exact: true }).click();
+    await expect(page.locator('[data-voting-badge]')).toHaveCount(0);
+  } finally { await h.close(); }
+});
+
 async function selectCards(h: Awaited<ReturnType<typeof setupFollowBoard>>, labels: string[]) {
   const page = h.pages.owner;
   await page.goto('/');
