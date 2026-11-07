@@ -344,7 +344,7 @@ test('@09-07 confirmed end retains results through refresh and deliberate fresh 
     await expect(page.getByRole('heading',{ name: 'Voting results', exact: true })).toBeVisible();
     await page.getByRole('button',{ name: 'Close voting controls' }).click();
     await page.mouse.click(point.x,point.y);
-    await expect(page.locator('.comment-entry')).toBeVisible();
+    await expect(page.locator('editor-toolbar').getByRole('button', { name: /^(Add comment|Open comments)$/, exact: true })).toBeVisible();
     const position = () => page.locator('affine-edgeless-root').evaluate((element,id) => {
       const model = (element as HTMLElement & { gfx: GfxController }).gfx.getElementById(id)!;
       return 'xywh' in model ? model.xywh : '';
@@ -353,7 +353,7 @@ test('@09-07 confirmed end retains results through refresh and deliberate fresh 
     await page.locator('editor-host').focus(); await page.keyboard.press('ArrowRight');
     await expect.poll(position).not.toBe(beforeMove);
     await expect(page.getByRole('button',{ name: 'Saved, Open save details', exact: true })).toBeVisible();
-    await page.locator('.comment-entry').click();
+    await page.locator('editor-toolbar').getByRole('button', { name: /^(Add comment|Open comments)$/, exact: true }).click();
     await page.getByRole('textbox',{ name: 'Write a comment', exact: true }).fill('Synthetic discussion after voting');
     await page.getByRole('button',{ name: 'Send comment', exact: true }).click();
     await expect(page.getByTestId('comment-message')).toHaveText('Synthetic discussion after voting');

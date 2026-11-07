@@ -588,7 +588,7 @@ test('@09-09 local tools yield their visible slot and preserve voting timer and 
       window.dispatchEvent(new CustomEvent('dali:board-tool-open', { detail: { ...last, boardId: 'synthetic-other-board', tool: 'timer' } }));
     });
     await expect(page.getByRole('region', { name: 'Voting controls' })).toBeVisible();
-    await page.locator('.comment-entry').focus(); await page.keyboard.press('Enter');
+    await page.locator('editor-toolbar').getByRole('button', { name: /^(Add comment|Open comments)$/, exact: true }).focus(); await page.keyboard.press('Enter');
     await expect(page.getByRole('region', { name: 'Voting controls' })).toHaveCount(0);
     await expect(composer).toHaveValue('Synthetic preserved discussion draft');
     expect(await page.evaluate(() => (window as unknown as { toolEvents: object[] }).toolEvents.every(event => Object.keys(event).sort().join(',') === 'boardId,generation,tool'))).toBe(true);
