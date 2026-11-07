@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildApp } from '../app.js';
 import { openDatabase, type AccountDatabase } from '../storage/database.js';
-import { readRecoveryEpoch } from '../storage/recovery-state.js';
+import { readRecoveryEpoch, resetRestoredRecoveryState } from '../storage/recovery-state.js';
 import { createOidcProvider, IDENTITY_COOKIE } from '../../tests/oidc-provider.js';
 import type { FastifyInstance } from 'fastify';
 import * as Y from 'yjs';
@@ -111,21 +111,34 @@ function freshDocument(destination: { contentDocId: string }) {
   } finally { source.destroy(); content.destroy(); root.destroy(); }
 }
 
-it.each(['active', 'completed', 'canceled'] as const)('@09-08 %s voting stays on source across duplicate, import and recovery fork', async state => {
+const transferCases = (['active', 'completed', 'canceled'] as const).flatMap(state =>
+  (['owner', 'editor', 'original-owner'] as const).flatMap(role => [false, true].map(restored => ({ state, role, restored }))));
+it.each(transferCases)('@09-08 $state $role restored=$restored voting stays on source across duplicate, import and recovery fork', async ({ state, role, restored }) => {
   await sourceVoting(state);
+  const originalVoting = votingRows(board.summary.id);
+  if (restored) {
+    const oldEpoch = board.recoveryEpoch;
+    board.recoveryEpoch = resetRestoredRecoveryState(database);
+    for (const identity of ['owner', 'editor', 'viewer']) actors[identity] = await signInVotingActor(app, identity);
+    expect((await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/recovery-forks`, headers: { ...headers(), 'x-dali-recovery-epoch': oldEpoch },
+      payload: { operationId: randomUUID(), title: 'Stale fork', snapshotDigest: 'a'.repeat(64), manifest: [] } })).statusCode).toBe(409);
+    expect(votingRows(board.summary.id)).toEqual(originalVoting);
+  }
+  if (role === 'original-owner') database.prepare("UPDATE members SET system_role='viewer' WHERE id=?").run(actors.owner!.accountId);
+  const actor = role === 'editor' ? 'editor' : 'owner';
   const before = votingRows(board.summary.id);
   const documents = database.prepare('SELECT * FROM board_documents WHERE board_id=?').all(board.summary.id);
-  for (const route of ['duplicate', 'import', 'recovery-forks']) {
+  for (const route of role === 'original-owner' ? ['duplicate', 'recovery-forks'] : ['duplicate', 'import', 'recovery-forks']) {
     const operationId = randomUUID();
-    const reserved = await app.inject({ method: 'POST', url: route === 'import' ? '/api/imports' : `/api/boards/${board.summary.id}/${route}`, headers: headers(),
+    const reserved = await app.inject({ method: 'POST', url: route === 'import' ? '/api/imports' : `/api/boards/${board.summary.id}/${route}`, headers: headers(actor),
       payload: { operationId, ...(route === 'duplicate' ? { revision: 1 } : { title: 'Synthetic transfer', manifest: [], ...(route === 'recovery-forks' ? { snapshotDigest: 'a'.repeat(64) } : {}) }) } });
     expect(reserved.statusCode, reserved.body).toBe(200);
     const destination = reserved.json().result;
-    expect((await app.inject({ method: 'PUT', url: `/api/imports/${operationId}/document`, headers: headers(), payload: freshDocument(destination) })).statusCode).toBe(200);
-    const committed = await app.inject({ method: 'POST', url: `/api/imports/${operationId}/commit`, headers: headers(), payload: {} });
+    expect((await app.inject({ method: 'PUT', url: `/api/imports/${operationId}/document`, headers: headers(actor), payload: freshDocument(destination) })).statusCode).toBe(200);
+    const committed = await app.inject({ method: 'POST', url: `/api/imports/${operationId}/commit`, headers: headers(actor), payload: {} });
     expect(committed.statusCode, committed.body).toBe(200);
     expect(votingRows(destination.summary.id)).toEqual(votingTables.map(() => []));
-    const readback = await app.inject({ url: `/api/boards/${destination.summary.id}/voting`, headers: headers() });
+    const readback = await app.inject({ url: `/api/boards/${destination.summary.id}/voting`, headers: headers(actor) });
     expect(readback.json()).toMatchObject({ revision: 0, session: null, invitation: null });
     expect(votingRows(board.summary.id)).toEqual(before);
     expect(database.prepare('SELECT * FROM board_documents WHERE board_id=?').all(board.summary.id)).toEqual(documents);
@@ -136,10 +149,25 @@ it.each(['active', 'completed', 'canceled'] as const)('@09-08 %s voting stays on
       const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
       const ids = [...((surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>).keys()];
       expect(ids).not.toContain('synthetic-card');
-      const started = await app.inject({ method: 'POST', url: `/api/boards/${destination.summary.id}/voting/actions`, headers: headers(), payload: {
-        ...intent(), boardId: destination.summary.id, docId: destination.contentDocId, cardIds: ids } });
+      const started = await app.inject({ method: 'POST', url: `/api/boards/${destination.summary.id}/voting/actions`, headers: headers(actor), payload: {
+        ...intent(), boardId: destination.summary.id, docId: destination.contentDocId, cardIds: ids, participants: [{ accountId: actors[actor]!.accountId, allowance: 5 }] } });
       expect(started.statusCode, started.body).toBe(200);
       expect(votingRows(board.summary.id)).toEqual(before);
     } finally { doc.destroy(); }
   }
+});
+
+it('@09-08 Viewer cannot copy, export or fork and system Viewer cannot import', async () => {
+  await sourceVoting('active'); const before = votingRows(board.summary.id);
+  const boards = database.prepare('SELECT * FROM boards').all();
+  for (const route of ['duplicate', 'recovery-forks', 'editable-export']) {
+    const response = await app.inject({ method: route === 'editable-export' ? 'GET' : 'POST', url: `/api/boards/${board.summary.id}/${route}`, headers: headers('viewer'),
+      ...(route === 'editable-export' ? {} : { payload: route === 'duplicate' ? { operationId: randomUUID(), revision: 1 } : { operationId: randomUUID(), title: 'Denied', snapshotDigest: 'a'.repeat(64), manifest: [] } }) });
+    expect(response.statusCode).toBe(403);
+  }
+  database.prepare("UPDATE members SET system_role='viewer' WHERE id=?").run(actors.owner!.accountId);
+  expect((await app.inject({ method: 'POST', url: '/api/imports', headers: headers(), payload: { operationId: randomUUID(), title: 'Denied import', manifest: [] } })).statusCode).toBe(403);
+  expect(database.prepare('SELECT * FROM boards').all()).toEqual(boards);
+  expect(database.prepare('SELECT * FROM import_staging').all()).toEqual([]);
+  expect(votingRows(board.summary.id)).toEqual(before);
 });
