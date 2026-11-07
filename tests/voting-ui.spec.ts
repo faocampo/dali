@@ -459,7 +459,8 @@ test('@09-10 overlapping badges prioritize native selection and leave comments r
     await page.locator('editor-toolbar').getByRole('button', { name: /^(Add comment|Open comments)$/ }).focus(); await page.keyboard.press('Enter');
     await page.getByRole('textbox', { name: 'Write a comment', exact: true }).fill('Synthetic concurrent discussion');
     await page.getByRole('button', { name: 'Send comment', exact: true }).click();
-    await expect(page.getByText('Synthetic concurrent discussion', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('comment-message')).toHaveText('Synthetic concurrent discussion');
+    await expect(page.getByTestId('comment-message')).toBeVisible();
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     const comment = page.locator(`[data-comment-marker="${h.shapeIds[1]}"]`);
     await expect(comment).toBeVisible();
