@@ -1,7 +1,7 @@
 ---
 phase: "10"
 slug: reusable-product-and-roadmap-templates
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: "2026-11-10"
@@ -11,7 +11,7 @@ created: "2026-11-10"
 
 ## Authority and Scope
 
-Implements TPL-01, TPL-02, ROAD-01 and ROAD-02 from [REQUIREMENTS.md](../../REQUIREMENTS.md) (approved acceptance requirements), using all twelve accepted decisions in [10-CONTEXT.md](10-CONTEXT.md) (capture, ownership, insertion and reliability decisions). Routine presentation choices below are researcher defaults for approval. Product decisions are settled; this UI contract, its checker results and rendered acceptance remain pending.
+Implements TPL-01, TPL-02, ROAD-01 and ROAD-02 from [REQUIREMENTS.md](../../REQUIREMENTS.md) (approved acceptance requirements), using all twelve accepted decisions in [10-CONTEXT.md](10-CONTEXT.md) (capture, ownership, insertion and reliability decisions). Routine presentation choices below are researcher defaults for approval. Product decisions and this UI contract/state coverage are approved by the user on 2026-11-10. All seven checker dimensions passed. Implementation and rendered acceptance remain pending.
 
 Sources inspected: [PROJECT.md](../../PROJECT.md) (scope and access constraints), [ROADMAP.md](../../ROADMAP.md) (sequential phase boundaries), [STATE.md](../../STATE.md) (current phase and preserved deferrals), [09-UI-SPEC.md](../09-voting/09-UI-SPEC.md) (compact visual contract and single-row header amendment), [tokens.css](../../../src/styles/tokens.css) (canonical colors, typography and spacing), [controls.css](../../../src/styles/controls.css) (form and focus conventions), [header-responsive.css](../../../src/header/header-responsive.css) (64px header and action overflow), [BoardLibrary.tsx](../../../src/boards/BoardLibrary.tsx) (authorized library and protected previews), [BoardActionDialog.tsx](../../../src/boards/BoardActionDialog.tsx) (dialog and uncertain-request patterns), and [templates.ts](../../../src/boards/templates.ts) (current built-ins and new-board seeding). No Phase 10 technical research artifact was available at drafting time. These sources establish integration points; they do not demonstrate the new capture/asset pipeline.
 
@@ -235,7 +235,7 @@ Use correct singular/plural: 1 template / {n} templates, 1 object / {n} objects,
 
 ## UI Considerations
 
-The compiled GSD UI-consideration probe ran on 2026-11-10 against all seven authored element mappings below. Manual review retained each surface's combined kinds rather than relying solely on heuristic classification. Result: **42 applicable, 42 resolved with explicit criteria, zero unresolved, zero unclassified**. These are specified acceptance criteria, not executed UI tests. User confirmation of the surface inventory and state coverage remains pending with contract approval.
+The compiled GSD UI-consideration probe ran on 2026-11-10 against all seven authored element mappings below. Manual review retained each surface's combined kinds rather than relying solely on heuristic classification. Result: **42 applicable, 42 resolved with explicit criteria, zero unresolved, zero unclassified**. These are specified acceptance criteria, not executed UI tests. The user approved the surface inventory and state coverage on 2026-11-10.
 
 ### Element-kind mapping for probe input
 
@@ -303,7 +303,7 @@ The compiled GSD UI-consideration probe ran on 2026-11-10 against all seven auth
 5. Exercise permission downgrade/revocation/account change in gallery, preview, capture, submission and receipt recovery. Include a system Viewer who remains Owner of an existing board, verifying capture/insertion under that exception and denial of new-board creation.
 6. Inspect actual rendered states at 1440, 707, 390 and 320px, 200% zoom, keyboard-only and reduced motion; test fullscreen mounting, focus restoration, IME entry, long names, empty/many lists, thumbnail failure and image failure. Keep existing comments drafts, timer and voting controls usable after modal closure. Complete the requested Impeccable visual UX audit before phase closure. Existing native/assistive-technology backlog deferrals remain explicit.
 
-No unresolved product question was introduced by this draft. Technical support and storage decisions remain research obligations, with consequential findings routed through the appropriate approval gate. Checker and probe results are recorded below; user contract approval remains pending.
+No unresolved product question was introduced by this draft. Technical support and storage decisions remain research obligations, with consequential findings routed through the appropriate approval gate. Checker and probe results are recorded below; user contract approval was received on 2026-11-10.
 
 ## Registry Safety
 
@@ -323,4 +323,4 @@ No unresolved product question was introduced by this draft. Technical support a
 
 **Checker:** All seven dimensions PASS after one revision, independently reviewed on 2026-11-10. Initial copywriting and spacing findings were corrected; preview hierarchy is explicit.
 
-**Approval:** Explicit user contract approval pending. The state probe is complete. No implementation, rendered verification or phase completion is claimed.
+**Approval:** User explicitly approved the contract and state coverage on 2026-11-10 and authorized research, planning and implementation. The state probe is complete. No implementation, rendered verification or phase completion is claimed.
