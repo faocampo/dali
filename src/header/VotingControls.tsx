@@ -207,7 +207,7 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
     </div>}</>, fullscreenRoot ?? document.body)}
     {open && <VotingPanel anchor={trigger} close={close} confirmation={!!confirmation}>
       {pendingLocate && <button onClick={() => { const id = pendingLocate; if (getPresentation()?.state === 'joined') leavePresentation(); stopFollowing(); locate(id); }}>Stop following</button>}
-      {view.message && <p role="status">{view.message}</p>}
+      {view.message && <p role="status" className={view.message === 'Voting ended. Results are available.' ? 'voting-result-notice' : undefined}>{view.message === 'Voting ended. Results are available.' && <MenuIcon name="check" />}{view.message}</p>}
       {view.uncertain && <button disabled={view.busy} onClick={() => void controller.current?.check()}>Check status</button>}
       {view.checking && <p role="status">Checking vote…</p>}
       {!view.connected && !view.loading && !view.busy && !view.uncertain && <button onClick={() => void controller.current?.read()}>Retry loading</button>}
@@ -217,16 +217,16 @@ export function VotingControls({ board }: { board: BoardDescriptor }) {
           {view.snapshot.session.state === 'ended' && <>
             {view.snapshot.session.results?.length === 0 ? <p>No cards remain in these results.{scope.canWrite ? ' Start a new voting session to choose cards.' : ''}</p> : <>
               {view.snapshot.session.results?.every(row => row.total === 0) && <p>No votes were cast.</p>}
-              <ol>{view.snapshot.session.results?.map(row => <li key={row.id} data-voting-row={row.id} tabIndex={-1} aria-label={`Rank ${row.rank}, ${row.label}, ${row.total} ${row.total === 1 ? 'vote' : 'votes'}`} style={{ overflowWrap: 'anywhere' }}>
-                <p>Rank {row.rank} · {row.total} {row.total === 1 ? 'vote' : 'votes'}</p><CardLabel label={row.label} />
-                {row.available ? <button disabled={!localCards.has(row.id)} title={`Locate card: ${row.label}`} aria-label={`Locate card: ${row.label}`} onClick={() => locate(row.id)}><MenuIcon name="fit" /></button> : <p>This card was deleted. Its final vote total is retained.</p>}
+              <ol className="voting-results">{view.snapshot.session.results?.map(row => <li className="voting-result" key={row.id} data-voting-row={row.id} tabIndex={-1} aria-label={`Rank ${row.rank}, ${row.label}, ${row.total} ${row.total === 1 ? 'vote' : 'votes'}`} style={{ overflowWrap: 'anywhere' }}>
+                <div className="voting-result__content"><CardLabel label={row.label} /><p className="voting-result__meta">Rank {row.rank}<span aria-hidden="true"> · </span><strong>{row.total} {row.total === 1 ? 'vote' : 'votes'}</strong></p></div>
+                {row.available ? <button disabled={!localCards.has(row.id)} title={`Locate card: ${row.label}`} aria-label={`Locate card: ${row.label}`} onClick={() => locate(row.id)}><MenuIcon name="fit" /></button> : <p className="voting-result__deleted">This card was deleted. Its final vote total is retained.</p>}
               </li>)}</ol>
             </>}
           </>}
-          {scope.canWrite && <button disabled={view.busy || view.uncertain || !view.connected} onClick={() => {
+          {scope.canWrite && <button className="voting-new-session" disabled={view.busy || view.uncertain || !view.connected} onClick={() => {
             const gfx = canvas(), selected = gfx ? selectedVotingCards(gfx) : { cards: [], excluded: 0 };
             setCards(selected.cards); setExcluded(selected.excluded); setInvites({}); setFilter(''); setKnownPeople(view.participants ?? []); setLocateMessage(''); setDraft(true); void controller.current?.read();
-          }}>New voting session</button>}
+          }}><MenuIcon name="refresh" />New voting session</button>}
         </> : view.snapshot.invitation && scope.canWrite ? view.snapshot.invitation.joined ? <>
           <p aria-live="polite">{view.snapshot.invitation.remaining} of {view.snapshot.invitation.allowance} {view.snapshot.invitation.allowance === 1 ? 'vote' : 'votes'} remaining</p>
           <p className="voting-hint">Your votes stay private until voting ends.</p>

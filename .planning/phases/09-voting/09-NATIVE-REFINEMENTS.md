@@ -85,3 +85,9 @@ Final focused disposition: Firefox's bounded native retry passes in 15.3 seconds
 ### Manage voting polish
 
 User-requested local refinement: compact icon/chevron disclosure, soft-violet End action, lighter danger-colored Cancel action, and an 8px gap with responsive wrapping. Existing labels, permission/pending gates and confirmations are preserved. Production build and type check pass. Live Chromium review at 1280px and 390px passes keyboard expansion, opening each confirmation, Escape dismissal with focus return, and no horizontal overflow. Both renders were visually inspected. [09-MANAGEMENT-POLISH.html](09-MANAGEMENT-POLISH.html) preserves the synthetic visual review. Phase acceptance remains open.
+
+### Voting results polish — 2026-11-10
+
+The user reported further visual issues in the ended-session panel instead of accepting Phase 9. The requested refinement now presents compact ranked rows with card names, violet totals, aligned borderless locate controls and a soft-violet new-session action. The existing success announcement receives compact semantic-success styling; labels, results, ties, deleted-card explanation, permissions and actions are preserved.
+
+Production build/type check pass. Live synthetic Chromium checks at 1280px and 390px verify three result rows and totals, enabled locate actions, keyboard entry into new-session setup, return to results, and no horizontal overflow. Both captures were visually inspected. [09-RESULTS-POLISH.html](09-RESULTS-POLISH.html) preserves the visual evidence. Earlier browser matrices retain their original scope. Human acceptance remains pending after this correction.

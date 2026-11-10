@@ -93,3 +93,16 @@ affine-edgeless-root .widgets-container > .voting-badges { pointer-events: none;
 .voting-panel .voting-management__cancel { background: transparent; color: var(--dali-danger); }
 .voting-panel .voting-management__cancel:hover:not(:disabled) { background: var(--dali-danger-soft); }
 @media (pointer: coarse) { .voting-management > summary, .voting-panel .voting-management__actions button { min-height: 44px; } }
+
+.voting-panel .voting-result { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: center; column-gap: 12px; padding: 12px 0; }
+.voting-result__content { min-width: 0; }
+.voting-result .voting-label { font-size: 13px; font-weight: 500; color: var(--dali-ink); }
+.voting-panel .voting-result__meta { margin: 4px 0 0; font-size: 12px; color: var(--dali-muted); }
+.voting-result__meta strong { color: var(--dali-accent-ink); font-weight: 600; }
+.voting-panel .voting-result > button { display: grid; place-items: center; width: 40px; min-height: 40px; margin: 0; padding: 8px; border: 0; background: transparent; color: var(--dali-muted); }
+.voting-panel .voting-result > button:hover:not(:disabled) { background: var(--dali-accent-soft); color: var(--dali-accent-ink); }
+.voting-panel .voting-result__deleted { grid-column: 1 / -1; margin: 4px 0 0; font-size: 12px; color: var(--dali-muted); }
+.voting-panel .voting-new-session { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 40px; margin-top: 12px; border: 0; background: var(--dali-accent-soft); color: var(--dali-accent-ink); font-size: 13px; font-weight: 500; }
+.voting-panel .voting-result-notice { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; color: var(--dali-success); font-size: 12px; }
+.voting-result-notice svg { width: 16px; height: 16px; flex: 0 0 16px; }
+@media (pointer: coarse) { .voting-panel .voting-result { grid-template-columns: minmax(0, 1fr) 44px; } .voting-panel .voting-result > button { width: 44px; min-height: 44px; } .voting-panel .voting-new-session { min-height: 44px; } }
