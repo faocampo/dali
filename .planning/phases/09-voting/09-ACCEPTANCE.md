@@ -96,3 +96,12 @@ One earlier WebKit functional run failed the strict console cleanup check on a t
 The revised review launcher supports responsive overflow controls. A fresh synthetic review service was prepared and returned HTTP 200; authenticated Owner, Editor and Viewer windows verified three participants, follow controls, Owner ballot, Editor invitation and Viewer observation. A separate recovery tab verifies explicit retry. Operational URLs and manifests remain outside this public repository.
 
 Please review the amended fixed-height header/overflow, invitation and canvas voting feedback, menu layering, N/note Enter, eraser icon and contextual comment access. Existing successful Chrome/macOS outcomes remain recorded; final acceptance of these refinements is pending. Phase 9 remains open at Plan 09-12.
+
+
+## Autonomous resumption — final refinement candidate
+
+On 2026-11-10 the orchestrator rechecked the current checkout and review service. Current candidate is `61128a1`, following `0e445a2`, with the unrelated working-tree inputs preserved. The review origin responds HTTP 200. No new native review result is inferred from readiness.
+
+The final amendments remove the duplicate card-name disclosure and Vote/Edit switch, connect a compact vote capsule beneath cards, and polish Manage voting. Their actual validation is recorded in [09-NATIVE-REFINEMENTS.md](09-NATIVE-REFINEMENTS.md); synthetic renders are in [09-VOTE-CHIP-REVIEW.html](09-VOTE-CHIP-REVIEW.html) and [09-MANAGEMENT-POLISH.html](09-MANAGEMENT-POLISH.html). Earlier full-matrix evidence retains its original revision scope.
+
+The latest user request authorizes autonomous continuation with mandatory human intervention retained. It does not provide a verdict on these final refinements. The orchestrator requested explicit scoped acceptance, retaining earlier Chrome/macOS successes and asking for disposition of native fullscreen Escape and timer/comments coexistence. Phase 9 stays open; Phase 10 has not begun. The previous goal turn made implementation and verification progress; this turn reconciles the final candidate and the remaining human gate.
