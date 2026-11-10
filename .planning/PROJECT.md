@@ -44,6 +44,8 @@ Evidence: [Phase 1 verification](phases/01-editable-canvas-and-image-portability
 
 Evidence: [Phase 6 verification](phases/06-follow-me/06-VERIFICATION.md) (scoped passed verdict with two explicit user-accepted exceptions).
 
+- ✓ VOTE-01–VOTE-04: Selected-card invitations, individual allowances, private bounded ballots and shared aggregate results with continued editing — Phase 9, scoped acceptance on 2026-11-10. Native fullscreen Escape, timer/comments coexistence and unreviewed native browser/touch checks remain backlog 999.17. See [09-VERIFICATION.md](phases/09-voting/09-VERIFICATION.md) (independent scoped verification and accepted override).
+
 ### Active
 
 These are the agreed capabilities to scope into requirements and phases, rather than a commitment to deliver all capabilities in the first development phase.
@@ -53,8 +55,6 @@ These are the agreed capabilities to scope into requirements and phases, rather 
 - [ ] Participants can edit a board together in real time with no product-enforced concurrent-user cap; validate with 20 simultaneous users on one canvas.
 - [x] Users can attach persistent comments to specific canvas entities, using Miro's entity-anchored comments as an interaction reference.
 - [x] Facilitators can run a shared timer. Phase 8 accepted on 2026-11-06; see [08-ACCEPTANCE.md](phases/08-shared-timer/08-ACCEPTANCE.md) (user approval and scoped verification).
-- [ ] Facilitators select eligible cards, invite participants into voting, assign configurable vote allowances per participant, and reveal results after voting.
-- [ ] Teams can continue editing and discussing prioritized ideas after a vote.
 
 #### Canvas and product design
 
@@ -203,3 +203,10 @@ The user resumed autonomous milestone execution. Phase 1 refresh fixes final exp
 ## Phase 7 acceptance — 2026-11-02
 
 COMMENT-01 is accepted after final comments refinements and explicit draft/recovery-rule confirmation. Native review scope: Chrome on macOS. WebKit composer Undo remains deferred under 999.16. See [07-VERIFICATION.md](phases/07-entity-comments/07-VERIFICATION.md) (scoped verification and exceptions). Next: Phase 8 Shared Timer.
+
+
+## Phase 9 acceptance — 2026-11-10
+
+The final reviewed voting candidate is accepted within the recorded Chrome/macOS scope. Canvas-first private voting controls remain available with the voting panel closed as explicitly approved. D-13/D-14 persistence choices remain approved. Remaining native checks are deferred to 999.17; earlier deferrals are preserved. Next: Phase 10 Reusable Product and Roadmap Templates.
+
+*Last updated: 2026-11-10 after scoped Phase 9 closure.*

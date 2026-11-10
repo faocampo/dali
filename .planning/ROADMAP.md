@@ -48,7 +48,7 @@ All 42 v1 requirements and the phase order are approved. The plan is to deliver 
 - [x] **Phase 6: Follow Me** - Follow a presenter's viewport and return to independent navigation. (completed 2026-10-21)
 - [x] **Phase 7: Entity Comments** - Keep persistent discussion attached to specific canvas entities. (completed 2026-11-02)
 - [x] **Phase 8: Shared Timer** - Run a timer that remains consistent across participants, refreshes, and late joins. (completed 2026-11-06)
-- [ ] **Phase 9: Voting** - Invite participants to vote on selected cards with individual allowances and reveal results.
+- [x] **Phase 9: Voting** - Invite participants to vote on selected cards with individual allowances and reveal results. (completed 2026-11-10)
 - [ ] **Phase 10: Reusable Product and Roadmap Templates** - Reuse product exercises and ordinary-object roadmap compositions.
 - [ ] **Phase 11: Editable Mockups** - Compose editable mockup screens alongside reference images and notes.
 - [ ] **Phase 12: Technical Diagram Palettes** - Build product flows, sequence diagrams, swimlanes, and C4-style diagrams with connected objects.
@@ -488,7 +488,7 @@ Browser/build execution is serialized; persisted-format approval precedes the fi
   3. A participant can vote only on eligible cards and cannot spend more than their allowance, including through concurrent attempts or retried requests. (VOTE-03)
   4. Participants can see the results after voting ends and continue editing and discussing the selected cards. (VOTE-04)
 
-**Plans**: 11/12 plans executed
+**Plans**: 12/12 plans complete
 **UI hint**: yes
 
 Plans:
@@ -503,7 +503,7 @@ Plans:
 - [x] 09-09-PLAN.md — Responsive voting controls and tool coexistence
 - [x] 09-10-PLAN.md — Canvas badges, locate and complete UI-state coverage
 - [x] 09-11-PLAN.md — Current-candidate voting verification and visual audit
-- [ ] 09-12-PLAN.md — Prepared native review and scoped voting acceptance
+- [x] 09-12-PLAN.md — Prepared native review and scoped voting acceptance
 
 ### Phase 10: Reusable Product and Roadmap Templates
 
@@ -610,7 +610,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 6. Follow Me | 7/7 | Complete    | 2026-10-21 |
 | 7. Entity Comments | 10/10 | Complete    | 2026-11-02 |
 | 8. Shared Timer | 6/6 | Complete    | 2026-11-06 |
-| 9. Voting | 11/12 | In Progress | - |
+| 9. Voting | 12/12 | Complete    | 2026-11-10 |
 | 10. Reusable Product and Roadmap Templates | 0/TBD | Not started | - |
 | 11. Editable Mockups | 0/TBD | Not started | - |
 | 12. Technical Diagram Palettes | 0/TBD | Not started | - |
@@ -618,14 +618,14 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 
 ## Coverage and Sources
 
-**Coverage:** 42 of 42 approved v1 requirements assigned exactly once; 0 unmapped; 0 duplicated. 21 requirements are accepted across Phases 1–4 and 6–8 within their recorded scope and deferrals; 21 remain pending in Phases 5 and 9–13. Phase allocation is approved.
+**Coverage:** 42 of 42 approved v1 requirements assigned exactly once; 0 unmapped; 0 duplicated. 25 requirements are accepted across Phases 1–4 and 6–9 within their recorded scope and deferrals; 17 remain pending in Phases 5 and 10–13. Phase allocation is approved.
 
 - [PROJECT.md](PROJECT.md) (core value, user workflows, constraints, and execution preferences).
 - [REQUIREMENTS.md](REQUIREMENTS.md) (42 approved v1 requirements, validation expectations, exclusions, and phase traceability).
 - [config.json](config.json) (fine granularity and enabled research, plan-check, and verification settings).
 - [research/SUMMARY.md](research/SUMMARY.md) (research findings and risks, including the final scope update that supersedes the earlier phase proposal).
 
-*Last updated: 2026-11-07 — Seven phases are accepted. Phase 5 remains open with its 20-participant load validation deferred; Phase 9 voting is in final verification (10/12 plans complete). See [Project State](STATE.md) (current execution position and acceptance evidence).*
+*Last updated: 2026-11-10 — Eight phases are accepted within their recorded scope. Phase 9 has 12/12 plans complete; native follow-up remains 999.17. Phase 5 remains verification-deferred. Phase 10 is next. See [Project State](STATE.md) (current position and acceptance evidence).*
 
 ## Backlog
 
@@ -837,6 +837,18 @@ Plans:
 **Evidence:** [07-10 execution record](phases/07-entity-comments/07-10-EXECUTION.md) (failed experiments and current 7/9 focused revalidation). Preserve the original assertions and failed results.
 **Acceptance:** Establish the cause with application/plain-textarea comparisons, verify native editing and Undo/Redo without modifying canvas content or sending drafts, then pass the original cases in both layouts and relevant cross-browser regressions.
 **Scope:** Only these two known Undo failures are deferred. Remaining Phase 7 automated acceptance, visual review and mandatory human judgments remain required. A deferred result does not count as a pass.
+
+Plans:
+- [ ] TBD (promote with $gsd-review-backlog when ready)
+
+### Phase 999.17: Voting native browser and coexistence acceptance (BACKLOG)
+
+**Goal:** Complete the native voting checks excluded from the accepted Phase 9 review.
+**Requirements:** Deferred native-platform sampling for VOTE-01–VOTE-04.
+**Plans:** 0 plans
+**Disposition:** On 2026-11-10 the user explicitly accepted the reviewed Chrome/macOS scope and deferred remaining native checks while authorizing continuation. Native fullscreen Escape, timer/comments coexistence and unreviewed native browser/touch checks remain unverified. Earlier successful native outcomes and automated results retain their recorded revision scope.
+**Evidence:** [09-ACCEPTANCE.md](phases/09-voting/09-ACCEPTANCE.md) (exact response, accepted candidate and deferred scope).
+**Acceptance:** On the then-current candidate, record browser/OS/input device and verify native fullscreen Escape, reachable timer/comment/voting controls, physical interaction and applicable remaining native-browser/touch cases. Preserve original failures and distinguish automation from actual native observations.
 
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)

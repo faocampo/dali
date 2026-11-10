@@ -1,5 +1,7 @@
 # Phase 9 — Rendered voting review
 
+> Current disposition (2026-11-10): the final reviewed Chrome/macOS scope at `c906e77` is explicitly accepted. The closure delta audit at the end of this document supersedes historical pending-acceptance statements. Native fullscreen Escape, timer/comments coexistence and unreviewed native browser/touch checks remain deferred.
+
 > Evidence scope update: the review below describes revision `54f1c73`. Subsequent Chrome/macOS human review requested compact responsive controls, direct canvas voting, invitation notifications and canvas input repairs. Those amendments are tracked in [09-NATIVE-REFINEMENTS.md](09-NATIVE-REFINEMENTS.md) (authorized changes and verification obligations). The amendments are implemented and verified in their own record, including 87 distinct passing browser cases and a final 54/54 UI run with all 150 obligations. Their rendered export is [09-NATIVE-VISUAL-REVIEW.html](09-NATIVE-VISUAL-REVIEW.html) (six embedded synthetic captures). The historical scores and gates below remain scoped to their original candidate. Revised human acceptance remains open.
 
 **Disposition: current automated and rendered evidence ready.** The corrected candidate passes the full voting browser suite and strict UI matrix. Three P2 UI contract findings are corrected and verified below. The earlier intermittent runtime failure is retained with unknown cause; the current full gate passes. Independent rereview and Plan 09-12 human acceptance remain pending.
@@ -76,3 +78,21 @@ Native Escape exited fullscreen in Firefox and WebKit. Chromium harness Escape r
 Native browser zoom, physical touch/mouse/keyboard interactions and the explicit final visual verdict remain Plan 09-12 work. Existing assistive-technology backlog 999.3 remains unchanged. Independent rereview is pending. Plan 09-11 completion records automated/rendered evidence only; Plan 09-12 retains native and human acceptance.
 
 Recommended next step: independent rereview of the corrected candidate, then the bounded Plan 09-12 native/product walkthrough. The requested clarification corrections and bounded visual confirmation are complete; further cosmetic changes are not proposed.
+
+## Final six-pillar delta audit — 2026-11-10
+
+**Verdict: PASS within the accepted review scope; 18/24.** This is an inline bounded audit following the final vote-chip, management and results amendments (`0e445a2`, `61128a1`, `c906e77`). The original 16/20 rubric above remains historical. The six-pillar score below is a separate rubric and should not be compared arithmetically with that score.
+
+Reviewed current control/badge/stepper source and styles, the approved UI contract amendments, and saved synthetic PNGs extracted directly from [09-VOTE-CHIP-REVIEW.html](09-VOTE-CHIP-REVIEW.html) (desktop invitation and narrow chip views), [09-MANAGEMENT-POLISH.html](09-MANAGEMENT-POLISH.html) (narrow management controls), and [09-RESULTS-POLISH.html](09-RESULTS-POLISH.html) (desktop and narrow ranked results). Five saved captures were independently viewed. This audit captured no new browser session. The recorded live checks belong to their originating refinement runs in [09-NATIVE-REFINEMENTS.md](09-NATIVE-REFINEMENTS.md) (actual checks and retained failures).
+
+| Pillar | Score | Observed evidence and limitation |
+|---|---:|---|
+| Copywriting | 3/4 | Invitation retains explicit Join, allowance/card count and privacy explanation. Gesture guidance matches click/drag/double-click behavior. Result ranks and singular/plural vote totals remain clear. Spoken assistive use remains deferred. |
+| Visuals | 3/4 | Shared vector chip, compact management actions and ranked result rows follow the approved system. Saved narrow panel and captured native-menu layering remain legible. Physical touch coverage remains deferred. |
+| Color | 3/4 | Semantic violet vote/action hierarchy, muted secondary text and danger cancellation remain token-based. This audit retains earlier contrast samples without claiming a new exhaustive contrast measurement. |
+| Typography | 3/4 | Single wrapping labels replace duplicate disclosure. Rank and total metadata remain subordinate to card name; long-label checks are in the final affected three-engine run. Native zoom scope is only the recorded Chrome/macOS user review. |
+| Spacing | 3/4 | Compact result grid aligns locate actions; management actions wrap with an 8px gap. Coarse-pointer rules retain 44px controls. Saved 390px views remain readable; no new viewport measurement was made by this audit. |
+| Experience Design | 3/4 | Explicit join, server-confirmed personal counts, pending gates, end/cancel confirmation, results and continued editing remain wired. Current user acceptance is scoped; remaining native fullscreen Escape and timer/comments coexistence remain deferred. |
+| **Total** | **18/24** | **No new blocking visual finding in the final delta.** |
+
+The final affected browser record is 9/9 across Chromium, Firefox and WebKit. Earlier 54/54 and 150/150 matrix evidence stays attached to its recorded source, with all prior failures/interrupted attempts preserved. [09-ACCEPTANCE.md](09-ACCEPTANCE.md) (exact 2026-11-10 scoped response) supersedes prior requests for a final human verdict. Backlog 999.17 tracks the remaining Phase 9 native checks; prior deferrals remain intact. These UI findings do not determine the current server-regression or phase-advancement verdict.

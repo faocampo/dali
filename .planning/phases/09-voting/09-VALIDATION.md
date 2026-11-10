@@ -1,7 +1,7 @@
 ---
 phase: "09"
 slug: voting
-status: awaiting_human_review
+status: validated
 nyquist_compliant: false
 wave_0_complete: true
 created: "2026-11-06"
@@ -93,3 +93,30 @@ Native browser zoom, physical input, assistive interaction and final visual acce
 - [x] Human-only scope recorded accurately.
 
 **Approval:** planned strategy; product/UI approval is recorded separately in [09-UI-SPEC.md](09-UI-SPEC.md) (approved voting surfaces and states). The current full automated gate passes. Rendered review verifies all three P2 corrections and retains historical failed evidence. Final rendered/native acceptance remains pending; D-13/D-14 storage approval is settled.
+
+## Closure validation audit — 2026-11-10
+
+This section supersedes the earlier pending-human disposition. [09-ACCEPTANCE.md](09-ACCEPTANCE.md) (final scoped user response) records acceptance at `c906e77`; [09-12-SUMMARY.md](09-12-SUMMARY.md) (completed preparation and human disposition) completes tasks 09-12-01 and 09-12-02. Earlier task-map results remain tied to their original runs. The standalone `@09-07` smoke is recorded after the sharing refinement; it was not rerun separately by this audit.
+
+| Requirement | Closure coverage classification | Evidence |
+|---|---|---|
+| VOTE-01 | COVERED within accepted scope | Setup/join/role tests already mapped above; native invitation/start outcomes retained; final chip journey covers deliberate join and observer behavior. |
+| VOTE-02 | COVERED within accepted scope | Integer and fixed-allowance tests retained; final three-engine singular allowance and private-ballot checks recorded in the acceptance amendment. |
+| VOTE-03 | COVERED within accepted scope | Controller/storage/concurrency/recovery families remain present; final chip add/remove and editing isolation evidence retained. |
+| VOTE-04 | COVERED within accepted scope | Results/deletion/portability families remain present; final results UI and three-engine aggregate/read-revocation checks retained. |
+
+No missing automated test family was identified in the bounded final delta. New tests or duplicate broad browser runs were not required by this audit. The final source delta comprises the shared vote stepper, badge projection, control markup and styles, plus adjusted existing browser assertions. The recorded final affected gate is 9/9 across three engines; the preceding strict matrix remains 54/54 cases and 150/150 obligations at its recorded earlier revision. See [09-NATIVE-REFINEMENTS.md](09-NATIVE-REFINEMENTS.md) (revision-scoped checks and preserved failed/interrupted attempts).
+
+Fresh closure client regression reported by the executing orchestrator: 43 files, 476 tests passed in 15.58 seconds. Its serialized server regression and static checks are separate closure obligations; at this audit's preparation the server run had reported failures and diagnosis was pending. No fresh server pass is inferred here. Independent final verification must reconcile those results before advancing the phase.
+
+Manual-only scope is explicitly accepted with deferrals: native fullscreen Escape, native timer/comments coexistence, and remaining unreviewed native browser/touch behavior. Existing spoken assistive-technology and prior-phase deferrals remain unchanged. `nyquist_compliant: false` is retained because this audit does not certify an entirely automated/native acceptance matrix or a green unresolved closure regression. `status: validated` describes the completed coverage audit.
+
+Closure handoff: both static checks passed. The first restricted server run finished 117 passed / 576 failed in 81.88 seconds with `listen EPERM` and secondary teardown failures. The orchestrator owns the authorized-loopback rerun; [09-CLOSURE.md](09-CLOSURE.md) (current regression evidence ledger) records its final disposition. Backlog 999.17 and ledger item 38 track the accepted native deferrals.
+
+## Validation Audit 2026-11-10
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |

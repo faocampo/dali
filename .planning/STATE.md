@@ -1,30 +1,30 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 9 — Voting
-current_plan: 12
-status: executing
-stopped_at: 09-12 final voting UI committed; scoped human acceptance requested
-last_updated: "2026-11-10"
+current_phase: 10 — Reusable Product and Roadmap Templates
+current_plan: 0
+status: ready_to_plan
+stopped_at: Phase 9 scoped complete, ready to discuss Phase 10
+last_updated: "2026-11-10T04:58:38.518Z"
 last_activity: 2026-11-10
-last_activity_desc: Autonomous resumption verified final review readiness; human acceptance pending
-state_head: 61128a1
+last_activity_desc: Phase 9 scoped complete, transitioned to Phase 10 by user authorization
+state_head: c906e7781a3348d95758a4c85688686af0755492
 progress:
   total_phases: 13
-  completed_phases: 7
+  completed_phases: 8
   total_plans: 87
-  completed_plans: 75
-  percent: 54
-current_phase_name: Voting
+  completed_plans: 86
+  percent: 62
+current_phase_name: Reusable Product and Roadmap Templates
 ---
 
 # Project State
 
 ## Project Reference
 
-See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-10-21).
+See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-11-10).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 9 Voting: all product, UI and storage decisions approved; twelve plans independently checked; Plans 09-01 through 09-11 complete. Plan 09-12 native review is running and awaiting explicit acceptance, preserving all earlier approved deferrals, including Phase 5 and 999.16.
+**Current focus:** Phase 10 Reusable Product and Roadmap Templates: ready for discussion and research. Phase 9 scoped acceptance and independent verification passed; all prior deferrals, including Phase 5 and backlogs 999.16–999.17, remain preserved.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -38,15 +38,15 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 12
-Total Plans in Phase: 12
+Current Plan: Not started
+Total Plans in Phase: TBD
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
-Current phase: 9 — Voting
-Status: executing
-Progress: 7/13 phases accepted ([█████░░░░░] 54%); Phase 9 has eleven of twelve checked plans complete. Independent verification is human_needed; native/product acceptance remains pending. Phase 5 acceptance remains deferred.
+Current phase: 10 — Reusable Product and Roadmap Templates
+Status: Ready to plan
+Progress: 8/13 phases accepted ([██████░░░░] 62%); Phase 9 has 12/12 plans complete within explicit scoped acceptance. Phase 5 acceptance remains deferred.
 
 ## Historical prerequisite verification
 
@@ -72,6 +72,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | 6 | 7 | - | - |
 | 7 | 10 | - | - |
 | 8 | 6 | - | - |
+| 9 | 12 | - | - |
 
 **Recent Trend:**
 
@@ -212,12 +213,12 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ## Session Continuity
 
-**Resume file:** phases/09-voting/09-ACCEPTANCE.md
+**Resume file:** None
 
-Last session: 2026-10-25T20:51:15.519Z
-Stopped at: 09-12 native review reported UI/input issues; authorized refinements implementing with regression checks
+Last session: 2026-11-10
+Stopped at: Phase 9 scoped complete, ready to discuss Phase 10
 Handoff file: [HANDOFF.md](../HANDOFF.md)
-Next action: Record the explicit scoped Phase 9 native review response in 09-ACCEPTANCE.md; address reported issues before closure. Preserve historical failures and prior-phase deferrals.
+Next action: Discuss Phase 10 Reusable Product and Roadmap Templates, then research and plan. Preserve all recorded verification deferrals.
 
 ## Phase 1 verification outcome
 
@@ -229,7 +230,7 @@ Complete: nine plans, four requirements (MIND-01 through MIND-04), five accepted
 
 ### Quick Tasks Completed
 
-Last activity: 2026-11-06 — Phase 8 complete, transitioned to Phase 5
+Last activity: 2026-11-10 — Phase 9 scoped complete, transitioned to Phase 10 by user authorization
 
 | # | Description | Date | Commit | Status | Directory |
 | --- | ------------- | ------ | -------- | -------- | ----------- |
@@ -386,3 +387,8 @@ The user deferred the two known WebKit comment-composer Undo failures to backlog
 ## Phase 9 native refinements ready
 
 The Chrome/macOS review issues are implemented and verified. Final evidence: 476 client tests; both static checks; 87 distinct affected browser cases across retained runs; final strict UI 54/54 and 150/150 state/browser obligations. One prior WebKit timer cleanup console error is retained with unknown cause and a passing bounded retry. Fresh authenticated synthetic review windows are ready. See [09-NATIVE-REFINEMENTS.md](phases/09-voting/09-NATIVE-REFINEMENTS.md) (changes and evidence) and [09-NATIVE-VISUAL-REVIEW.html](phases/09-voting/09-NATIVE-VISUAL-REVIEW.html) (rendered review). Plan 09-12 and Phase 9 remain open for revised human acceptance.
+
+
+## Phase 9 scoped completion — 2026-11-10
+
+User accepted the reviewed voting scope and explicitly deferred remaining native checks. Independent verification passed 42/42 with one approved canvas-control override. Fresh client 476/476, serialized server 693/693 and both static checks passed; affected browser follow-up passed 9/9. See [09-CLOSURE.md](phases/09-voting/09-CLOSURE.md) (checks, retained failure and workflow disposition). Native follow-up remains backlog 999.17. The completion helper selected older deferred Phase 5; this route is superseded by the existing Phase 5 deferral and explicit authorization to continue to Phase 10. Full milestone acceptance remains open.

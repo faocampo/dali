@@ -47,10 +47,10 @@ Initial release includes the capabilities below. Delivery proceeds through small
 - [x] **FOLLOW-01**: Participants can follow a presenter's viewport and leave following to navigate independently.
 - [x] **COMMENT-01**: Authorized participants can add and read persistent user comments attached to a specific canvas entity, following the entity-anchored interaction described by the user with Miro as a reference.
 - [x] **TIMER-01**: A facilitator can run a shared timer whose remaining time stays consistent for participants, including those who refresh or join late.
-- [ ] **VOTE-01**: A facilitator can choose eligible cards and invite participants to a voting session.
-- [ ] **VOTE-02**: A facilitator can assign a vote allowance to each participant.
-- [ ] **VOTE-03**: Participants can cast votes on eligible cards within their individual allowance.
-- [ ] **VOTE-04**: Participants can see the results after voting ends and continue editing and discussing the selected cards.
+- [x] **VOTE-01**: A facilitator can choose eligible cards and invite participants to a voting session.
+- [x] **VOTE-02**: A facilitator can assign a vote allowance to each participant.
+- [x] **VOTE-03**: Participants can cast votes on eligible cards within their individual allowance.
+- [x] **VOTE-04**: Participants can see the results after voting ends and continue editing and discussing the selected cards.
 
 ### Templates, mockups, and technical diagrams
 
@@ -151,10 +151,10 @@ The phase allocation below is approved in [ROADMAP.md](ROADMAP.md) (sequential M
 | FOLLOW-01 | Phase 6 | Complete |
 | COMMENT-01 | Phase 7 | Complete; Undo deferred 999.16 |
 | TIMER-01 | Phase 8 | Complete |
-| VOTE-01 | Phase 9 | Pending |
-| VOTE-02 | Phase 9 | Pending |
-| VOTE-03 | Phase 9 | Pending |
-| VOTE-04 | Phase 9 | Pending |
+| VOTE-01 | Phase 9 | Complete |
+| VOTE-02 | Phase 9 | Complete |
+| VOTE-03 | Phase 9 | Complete |
+| VOTE-04 | Phase 9 | Complete |
 | TPL-01 | Phase 10 | Pending |
 | TPL-02 | Phase 10 | Pending |
 | DESIGN-01 | Phase 11 | Pending |

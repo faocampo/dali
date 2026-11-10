@@ -1,4 +1,6 @@
-# Voting native review — acceptance pending
+# Voting native review — scoped acceptance recorded
+
+Current disposition: the final reviewed candidate was explicitly accepted on 2026-11-10; see **Final scoped human acceptance** below. Earlier pending statements and unchecked original checklist items are historical records. Deferred native checks remain tracked in backlog 999.17.
 
 Plan 09-12 task 01 is prepared. Task 02 requires an explicit human response. Human verdict, review date, reviewer scope and issue disposition remain **pending**. Preparation and automated readiness do not advance phase acceptance.
 
@@ -105,3 +107,14 @@ On 2026-11-10 the orchestrator rechecked the current checkout and review service
 The final amendments remove the duplicate card-name disclosure and Vote/Edit switch, connect a compact vote capsule beneath cards, and polish Manage voting. Their actual validation is recorded in [09-NATIVE-REFINEMENTS.md](09-NATIVE-REFINEMENTS.md); synthetic renders are in [09-VOTE-CHIP-REVIEW.html](09-VOTE-CHIP-REVIEW.html) and [09-MANAGEMENT-POLISH.html](09-MANAGEMENT-POLISH.html). Earlier full-matrix evidence retains its original revision scope.
 
 The latest user request authorizes autonomous continuation with mandatory human intervention retained. It does not provide a verdict on these final refinements. The orchestrator requested explicit scoped acceptance, retaining earlier Chrome/macOS successes and asking for disposition of native fullscreen Escape and timer/comments coexistence. Phase 9 stays open; Phase 10 has not begun. The previous goal turn made implementation and verification progress; this turn reconciles the final candidate and the remaining human gate.
+
+
+## Final scoped human acceptance — 2026-11-10
+
+Exact response to the final-candidate question: **“Accept the reviewed scope; defer remaining native checks and continue.”** The question explicitly covered the latest results styling and earlier voting refinements, retained previous Chrome/macOS passes, and requested disposition of native fullscreen Escape and timer/comments coexistence.
+
+Disposition: accepted within the reviewed Chrome/macOS scope at candidate `c906e77`, with the preserved working-tree baseline. Remaining native fullscreen Escape, timer/comments coexistence and any native browser/touch checks outside the recorded review are explicitly deferred, not passed. Prior phase and backlog deferrals remain unchanged. D-13/D-14 remain approved.
+
+Fresh affected regression on the same source: **9/9 passed** across Chromium, Firefox and WebKit in 1.4 minutes. It covers long/unbroken labels at 320px, private ballots through final aggregate results and read revocation, singular allowance, and nested confirmation focus. The earlier interrupted setup run had no completed test results; it is not counted. Earlier full matrices retain their recorded revision scope. Current visual artifacts include `09-RESULTS-POLISH.html`, `09-MANAGEMENT-POLISH.html` and `09-VOTE-CHIP-REVIEW.html`.
+
+Plan 09-12 human checkpoint is satisfied by this scoped acceptance. Independent final verification must complete before marking Phase 9 closed and transitioning to Phase 10.

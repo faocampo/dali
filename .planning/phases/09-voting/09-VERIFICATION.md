@@ -1,37 +1,223 @@
 ---
 phase: 09-voting
-verified: 2026-11-07T05:55:07Z
-status: human_needed
-score: 40/42 must-haves verified
-covered_files: [".planning/phases/09-voting/09-01-PLAN.md",".planning/phases/09-voting/09-01-SUMMARY.md",".planning/phases/09-voting/09-02-PLAN.md",".planning/phases/09-voting/09-02-SUMMARY.md",".planning/phases/09-voting/09-03-PLAN.md",".planning/phases/09-voting/09-03-SUMMARY.md",".planning/phases/09-voting/09-04-PLAN.md",".planning/phases/09-voting/09-04-SUMMARY.md",".planning/phases/09-voting/09-05-PLAN.md",".planning/phases/09-voting/09-05-SUMMARY.md",".planning/phases/09-voting/09-06-PLAN.md",".planning/phases/09-voting/09-06-SUMMARY.md",".planning/phases/09-voting/09-07-PLAN.md",".planning/phases/09-voting/09-07-SUMMARY.md",".planning/phases/09-voting/09-08-PLAN.md",".planning/phases/09-voting/09-08-SUMMARY.md",".planning/phases/09-voting/09-09-PLAN.md",".planning/phases/09-voting/09-09-SUMMARY.md",".planning/phases/09-voting/09-10-PLAN.md",".planning/phases/09-voting/09-10-SUMMARY.md",".planning/phases/09-voting/09-11-PLAN.md",".planning/phases/09-voting/09-11-SUMMARY.md",".planning/phases/09-voting/09-12-PLAN.md",".planning/phases/09-voting/09-EXECUTION.md",".planning/phases/09-voting/09-UI-REVIEW.md",".planning/phases/09-voting/09-VALIDATION.md",".planning/phases/09-voting/09-VISUAL-REVIEW.html","USER_GUIDE.md","docs/COLLABORATION.md","server/boards/collaboration.ts","server/boards/documents.ts","server/boards/imports.ts","server/boards/presentation-response.test.ts","server/boards/recovery-forks.ts","server/boards/routes.ts","server/boards/voting-access.test.ts","server/boards/voting-concurrency.test.ts","server/boards/voting-deletion.test.ts","server/boards/voting-eligibility.ts","server/boards/voting-portability.test.ts","server/boards/voting-privacy.test.ts","server/boards/voting-receipts.test.ts","server/boards/voting-results.test.ts","server/boards/voting.test.ts","server/boards/voting.ts","server/storage/backup-validation.ts","server/storage/backup.test.ts","server/storage/restore.test.ts","server/storage/restore.ts","src/canvas/BlockSuiteCanvas.tsx","src/canvas/account/live-source.ts","src/canvas/account/presentation.ts","src/canvas/account/voting.test.ts","src/canvas/account/voting.ts","src/canvas/comments/CommentsPanel.tsx","src/canvas/recovery-archive.ts","src/canvas/voting/VotingBadges.tsx","src/canvas/voting/anchors.ts","src/canvas/voting/eligibility.test.ts","src/canvas/voting/observe.test.ts","src/canvas/voting/observe.ts","src/canvas/voting/storage.test.ts","src/canvas/voting/storage.ts","src/header/Header.tsx","src/header/MenuIcon.tsx","src/header/TimerControls.tsx","src/header/VotingControls.tsx","src/header/timer.css","src/header/voting.css","tests/voting-access.spec.ts","tests/voting-accessible-names.ts","tests/voting-deletion.spec.ts","tests/voting-portability.spec.ts","tests/voting-recovery.spec.ts","tests/voting-ui-matrix-reporter.ts","tests/voting-ui-matrix-support.ts","tests/voting-ui.spec.ts","tests/voting.spec.ts"]
-covered_digest: "v4:sha256:6ffead8cae6be33cdb0df8d2d6998bd23c62788ee4786596979dbd35e5765eb8"
+verified: 2026-11-10T04:55:09Z
+status: passed
+score: 42/42 must-haves verified
+covered_files: [".planning/phases/09-voting/09-01-PLAN.md",".planning/phases/09-voting/09-01-SUMMARY.md",".planning/phases/09-voting/09-02-PLAN.md",".planning/phases/09-voting/09-02-SUMMARY.md",".planning/phases/09-voting/09-03-PLAN.md",".planning/phases/09-voting/09-03-SUMMARY.md",".planning/phases/09-voting/09-04-PLAN.md",".planning/phases/09-voting/09-04-SUMMARY.md",".planning/phases/09-voting/09-05-PLAN.md",".planning/phases/09-voting/09-05-SUMMARY.md",".planning/phases/09-voting/09-06-PLAN.md",".planning/phases/09-voting/09-06-SUMMARY.md",".planning/phases/09-voting/09-07-PLAN.md",".planning/phases/09-voting/09-07-SUMMARY.md",".planning/phases/09-voting/09-08-PLAN.md",".planning/phases/09-voting/09-08-SUMMARY.md",".planning/phases/09-voting/09-09-PLAN.md",".planning/phases/09-voting/09-09-SUMMARY.md",".planning/phases/09-voting/09-10-PLAN.md",".planning/phases/09-voting/09-10-SUMMARY.md",".planning/phases/09-voting/09-11-PLAN.md",".planning/phases/09-voting/09-11-SUMMARY.md",".planning/phases/09-voting/09-12-PLAN.md",".planning/phases/09-voting/09-12-SUMMARY.md",".planning/phases/09-voting/09-ACCEPTANCE.md",".planning/phases/09-voting/09-CLOSURE.md",".planning/phases/09-voting/09-NATIVE-REFINEMENTS.md",".planning/phases/09-voting/09-REVIEW-DISPOSITION.md",".planning/phases/09-voting/09-REVIEW.md",".planning/phases/09-voting/09-SECURITY.md",".planning/phases/09-voting/09-UI-REVIEW.md",".planning/phases/09-voting/09-UI-SPEC.md",".planning/phases/09-voting/09-VALIDATION.md","USER_GUIDE.md","docs/COLLABORATION.md","scripts/open-native-review.mjs","scripts/prepare-voting-review.mjs","server/boards/collaboration.test.ts","server/boards/collaboration.ts","server/boards/documents.ts","server/boards/imports.ts","server/boards/presentation-response.test.ts","server/boards/recovery-forks.ts","server/boards/routes.ts","server/boards/voting-access.test.ts","server/boards/voting-concurrency.test.ts","server/boards/voting-deletion.test.ts","server/boards/voting-eligibility.ts","server/boards/voting-portability.test.ts","server/boards/voting-privacy.test.ts","server/boards/voting-receipts.test.ts","server/boards/voting-results.test.ts","server/boards/voting.test.ts","server/boards/voting.ts","server/storage/backup-validation.ts","server/storage/backup.test.ts","server/storage/restore.test.ts","server/storage/restore.ts","src/boards/ShareBoardDialog.tsx","src/boards/operations.ts","src/canvas/BlockSuiteCanvas.tsx","src/canvas/DrawingPalette.tsx","src/canvas/StickyNoteTool.tsx","src/canvas/Tooltips.tsx","src/canvas/account/live-source.test.ts","src/canvas/account/live-source.ts","src/canvas/account/mutation-guard.test.ts","src/canvas/account/mutation-guard.ts","src/canvas/account/note-focus-lease.test.ts","src/canvas/account/note-focus-lease.ts","src/canvas/account/presentation.ts","src/canvas/account/reservations.ts","src/canvas/account/voting.test.ts","src/canvas/account/voting.ts","src/canvas/arrangement.ts","src/canvas/comments/CommentsPanel.tsx","src/canvas/recovery-archive.ts","src/canvas/runtime.ts","src/canvas/sticky.test.ts","src/canvas/sticky.ts","src/canvas/voting/VoteStepper.tsx","src/canvas/voting/VotingBadges.tsx","src/canvas/voting/anchors.ts","src/canvas/voting/click.test.ts","src/canvas/voting/click.ts","src/canvas/voting/eligibility.test.ts","src/canvas/voting/observe.test.ts","src/canvas/voting/observe.ts","src/canvas/voting/storage.test.ts","src/canvas/voting/storage.ts","src/header/Header.tsx","src/header/MenuIcon.tsx","src/header/TimerControls.tsx","src/header/VotingControls.tsx","src/header/header-responsive.css","src/header/timer.css","src/header/voting.css","src/index.css","tests/board-sharing.spec.ts","tests/canvas-native-refinement.spec.ts","tests/follow-me-fixtures.ts","tests/header-native-refinement.spec.ts","tests/menu-sharing-refinement.spec.ts","tests/voting-access.spec.ts","tests/voting-accessible-names.ts","tests/voting-deletion.spec.ts","tests/voting-native-refinement.spec.ts","tests/voting-portability.spec.ts","tests/voting-recovery.spec.ts","tests/voting-ui-matrix-reporter.ts","tests/voting-ui-matrix-support.ts","tests/voting-ui.spec.ts","tests/voting.spec.ts"]
+covered_digest: "v4:sha256:c37075d73e86cb8b14e57887a36db2c793ff0afeac9ae78996a15d32cc231ed2"
 behavior_unverified: 0
-overrides_applied: 0
+overrides_applied: 1
+overrides:
+  - must_have: "Open panels show only own active counts or aggregate completed totals; closed panels hide badges locally."
+    reason: "User-requested canvas-first voting supersedes panel-closed badge hiding. Connected vote capsules remain reachable with the panel closed, preserving private confirmed counts, explicit Join and editing gestures. The final amended candidate was explicitly accepted within recorded scope."
+    accepted_by: "user"
+    accepted_at: "2026-11-10"
 re_verification:
-  previous_status: gaps_found
-  previous_score: 38/42
+  previous_status: human_needed
+  previous_score: 40/42
   gaps_closed:
-    - "Current clean-runtime gate: complete three-engine voting run passes 78/78; prior intermittent failure remains historical with unknown cause."
-    - "E8 failed/loading status, E3 invitation count/privacy copy and E4 confirmed-count accessible names corrected and exercised."
+    - "Plan 09-12 exact-candidate preparation and explicit scoped user acceptance are recorded."
   gaps_remaining: []
   regressions: []
-  pending_human:
-    - "Former prepared-review gap is now the remaining Plan 09-12 human checkpoint; no phase acceptance or native pass inferred."
 decision_coverage:
   honored: null
   total: null
   not_honored: []
-human_verification:
-  - test: "Prepare and review the exact synthetic candidate at native 200% zoom using physical pointer/touch/keyboard, narrow/fullscreen layouts and dialog focus."
-    expected: "Readable and reachable controls, correct focus containment/restoration, preserved drafts and timer/comments coexistence."
-    why_human: "Automated viewport and keyboard fixtures do not establish physical interaction or native browser zoom."
-  - test: "Exercise Chromium native Escape while fullscreen on the prepared candidate."
-    expected: "Fullscreen exits while confirmed voting state remains intact."
-    why_human: "Harness Escape retained fullscreen; separate API exit passed. Native behavior remains unverified."
-  - test: "Complete setup, invitation, join, add/remove, end/cancel, result review and continued editing/discussion; record explicit scoped product/visual acceptance."
-    expected: "User disposition records the exact reviewed candidate and limits; phase requirements stay open until that response."
-    why_human: "Plan 09-12 has not started and no explicit acceptance exists."
+human_verification: []
+deferred:
+  - truth: "Native fullscreen Escape, native timer/comments coexistence and remaining unreviewed native browser/touch checks."
+    addressed_in: "Phase 999.17"
+    evidence: "Final scoped human acceptance on 2026-11-10 explicitly defers these checks; ROADMAP backlog 999.17 owns their later verification. No native pass is asserted."
 ---
+
+# Phase 9: Voting Verification Report
+
+**Status: passed within the explicitly accepted scope. Score: 42/42 (41 VERIFIED, one PASSED by accepted override).** The voting goal is achieved for VOTE-01–VOTE-04. The two previously pending human-checkpoint truths now have explicit acceptance evidence. Native fullscreen Escape, native timer/comments coexistence and remaining unreviewed native browser/touch checks remain **unverified and deferred to 999.17**.
+
+**Phase goal:** As a board Owner or Editor, I want to run a voting session on selected cards with invited writers and individual allowances, so that participants can prioritize ideas privately and review shared aggregate results before continuing collaboration.
+
+**Verified:** 2026-11-10T04:55:09Z. **Candidate:** `c906e7781a3348d95758a4c85688686af0755492` with the preserved working-tree baseline. **Mode:** MVP; the canonical user-story validator returned true. **Re-verification:** after the 2026-11-07 `human_needed`, 40/42 checkpoint.
+
+## User Flow Coverage
+
+| Step | Expected user outcome | Evidence | Status |
+|---|---|---|---|
+| Select and invite | Writer explicitly chooses native cards and admitted writers | Native selection adapter → controls → strict authenticated start transaction; setup tests and accepted invitation/start observations | VERIFIED |
+| Assign allowances | Each invited writer receives a fixed individual allowance | Default 5, validated integer 1–99, immutable SQL participant allowance; fresh boundary tests | VERIFIED |
+| Join and prioritize privately | Deliberate Join; repeated add/remove within allowance, confirmed own counts only | Actor-filtered projection, private revision/receipt transactions, controller journal and direct canvas chip/list controls; race/privacy tests and scoped human outcomes | VERIFIED |
+| Recover or change cards | Unknown requests retain exact ownership; committed deletion refunds and Undo requires recast | Durable journal/fence, native document transaction, generation checks; fresh controller/server and retained browser evidence | VERIFIED |
+| End and review | Writer confirms End; readers receive ranked aggregate results | Transactional aggregate freeze/ballot cleanup → live delivery → results list and badges; fresh server and final affected three-engine checks | VERIFIED |
+| Continue collaboration | Cards remain editable and discussion remains available | Retained end/results/edit/comment journey, revised native editing tests and accepted Chrome/macOS editing outcomes | VERIFIED |
+| Accept reviewed experience | Explicit final-candidate response with limits | [09-ACCEPTANCE.md](09-ACCEPTANCE.md) (exact final response, candidate and native deferrals) | VERIFIED |
+
+## Evidence Integrity and Scope
+
+This independent rereview inspected implementation, real data queries, registration/call sites, test assertions, fresh raw client/server logs and the final acceptance record. The summaries supply navigation and history; their completion declarations are not implementation proof. No source edit, new test run, service startup or commit was performed by this verifier. The orchestrator explicitly supplied the completed serialized regression lane, so duplicate broad runs were avoided.
+
+The fresh raw logs independently show **476/476 client tests in 43 files (15.58 seconds)** and **693/693 server tests in 38 files (208.98 seconds)**. The first restricted server attempt remains **117 passed / 576 failed (81.88 seconds)** with `listen EPERM` and secondary teardown failures. The authorized local-listener rerun is the passing current server gate; the failed invocation remains historical evidence.
+
+The final affected browser gate is **9/9 across Chromium, Firefox and WebKit (1.4 minutes)**, reported by the executing orchestrator and recorded in the final acceptance amendment. This verifier inspected the corresponding assertions; it did not independently launch or recapture that run. Both static checks passed in the orchestrator closure lane. [09-CLOSURE.md](09-CLOSURE.md) (fresh regression ledger) supersedes the audit reports' earlier pending-server snapshots.
+
+The original **78/78 voting browser**, **54/54 UI**, **150/150 state obligations**, timer and presentation results retain their recorded revisions. Later refinement evidence supplements them, including its own complete UI matrix and bounded gesture/results follow-ups. They are not described as fresh full runs on today's candidate. The original 77/78 WebKit timer-console failure and later intermittent cleanup failure retain their unknown cause. Interrupted/zero-completion attempts receive no pass credit.
+
+The canonical fingerprint covers current implementation/test inputs and stable phase evidence. The tool automatically included all twelve PLAN/SUMMARY pairs. Mutable requirement, roadmap and general project-state bookkeeping is excluded, so the orchestrator may update requirement dispositions after this verdict. Existing unrelated dirty files were preserved; a file's inclusion as a composed verification input does not attribute all its changes to this phase.
+
+## Observable Truths
+
+All four roadmap success criteria and 38 unique additional plan truths are retained. The original wording is preserved below; row 34 records an explicit accepted change. Evidence mentioning earlier browser/matrix results carries the revision limits above.
+
+| # | Truth | Status | Evidence |
+|---|---|---|---|
+| 1 | A facilitator can choose eligible cards and invite participants into a voting session on those cards. (VOTE-01) | VERIFIED | Header.tsx:204 mounts VotingControls; selectedVotingCards supplies exact native IDs; voting.ts:278 revalidates cards and writer roster inside the start transaction. Setup/browser evidence retained; fresh server/client gates pass. |
+| 2 | A facilitator can assign each participant an individual vote allowance. (VOTE-02) | VERIFIED | VotingControls.tsx:316 defaults checked invitees to 5; invalidAllowance rejects nonintegers/outside 1–99; voting.ts validStart and schema enforce immutable allowances. Fresh server/client suites exercise boundary cases. |
+| 3 | A participant can vote only on eligible cards and cannot spend more than their allowance, including through concurrent attempts or retried requests. (VOTE-03) | VERIFIED | voting.ts:238–262 checks own revision, joined status, exact generation/native availability and remaining allowance transactionally. voting-concurrency.test.ts:87 asserts persisted last-vote races and :101 exact replay; fresh full server gate passes. |
+| 4 | Participants can see the results after voting ends and continue editing and discussing the selected cards. (VOTE-04) | VERIFIED | voting.ts:225–236 freezes aggregates and deletes ballots; VotingControls.tsx:214–235 renders ranks/totals/locate and fresh setup. Retained @09-07 edit/comment journey, accepted Chrome/macOS editing and final affected 9/9 support continuity. |
+| 5 | A writer can start exactly one active durable session on a selected native card and see its invitation after refresh. (09-01) | VERIFIED | Unique partial voting_one_active index, start transaction, durable board pointer and authenticated GET remain wired; retained @09-01 refresh journey and fresh server gate. |
+| 6 | Viewers can observe but cannot start; creating a session does not implicitly join its creator. (09-01) | VERIFIED | Current write-capability checks precede and follow commit barrier; participants default joined=0. Active role tests run in the passing server suite. |
+| 7 | Voting migration preserves supported legacy backups and validates new backups from the start. (09-01) | VERIFIED | backup-validation.ts:130–163 independently checks exact schema, relational/terminal invariants; restore.ts:28 normalizes all seven relations. Fresh full server gate includes backup and restore. |
+| 8 | D-08 privacy and D-12 scope fencing hold across every reachable slice; pending values never appear confirmed. (09-01) | VERIFIED | Actor-filtered SQL, strict decodeVoting, lifetime fencing and confirmed snapshots remain in production; privacy/access/receipt/controller behavioral families pass in fresh suites. |
+| 9 | Approved UI states are obligations, never silent omissions; earlier backlog deferrals remain unchanged. (09-01) | VERIFIED | Original 150/150 state obligations retain recorded revision; final affected 9/9 and accepted UI amendments cover changed labels/results/confirmation surfaces. Existing deferrals remain recorded. |
+| 10 | Sticky notes, text-bearing shapes and individual topics can be selected explicitly; groups do not silently expand. (09-02) | VERIFIED | anchors.ts:60 uses exact selectedElements IDs and shared votingCards classifier; no group expansion. Native parity cases are in fresh client gate; retained mixed-native browser journey. |
+| 11 | Each checked writer has an immutable integer allowance from 1 through 99, default 5. (09-02) | VERIFIED | UI default 5 and exact safe integer 1–99 checks match server validation and stored allowance constraint; no update action exists. Fresh boundary tests. |
+| 12 | Draft selection survives local panel close, while account/board change clears it; start revalidates current cards and invitees. (09-02) | VERIFIED | Closing changes open only; scope effect resets cards/invites and disposes controller; server revalidates native cards/current writers at Start. Retained browser draft coverage and fresh stale-start tests. |
+| 13 | Creation never joins; invited writers join deliberately and resume joined state after refresh. (09-03) | VERIFIED | Schema creation leaves joined=0; explicit join increments only own revision; refresh reads joined state. Retained browser journey and fresh server tests. |
+| 14 | Joined users can repeatedly add to a card or remove their own vote while remaining allowance updates atomically. (09-03) | VERIFIED | Own revision, remaining derived from SQL ballots and same-transaction add/remove enforce atomic allowance. voting-concurrency.test.ts:122–145 checks refund and competing mutations; fresh server pass. |
+| 15 | An observer, Viewer or facilitator sees no other person's ballot, spending or participation state; same-account races cannot overspend. (09-03) | VERIFIED | votingSnapshot binds participant/count queries to current session actor; private mutations leave public revision unchanged. Whole-response privacy and race assertions pass in fresh server suite. |
+| 16 | Only committed deletion refunds votes; rejected writes and receipt replays cause no refund. (09-04) | VERIFIED | documents.ts:115–148 computes before/after native identities and invokes commitVotingAvailability inside accepted SQL transaction; replay/admission paths precede it. Fresh deletion rollback/replay suite. |
+| 17 | Undo restores exact card eligibility with a new generation and zero votes. (09-04) | VERIFIED | commitVotingAvailability increments generation on availability change and removes ballots on committed deletion; current add validates generation. Fresh deletion suite and retained real Undo journey. |
+| 18 | Cards remain editable and movable, and local collapse/offscreen state does not refund votes. (09-04) | VERIFIED | Native existence classifier preserves frozen identity through text/geometry changes; local anchor visibility never writes ballots. Retained edit/move/local-reveal browser assertions and fresh server deletion tests. |
+| 19 | Pending immutable intent is persisted before any mutation transport; a persistence failure prevents sending. (09-05) | VERIFIED | command awaits storage.claim before action fetch; storage resolves only on strict transaction completion. Fresh controller/storage tests assert zero transport on abort/failure. |
+| 20 | Unknown requests stay blocked through refresh until exact terminal acknowledgment or rejection fencing. (09-05) | VERIFIED | Unknown receipt calls exact reconcile fence; pending is released only after validated terminal response and storage.resolve. Fresh held-original receipt and controller tests; retained refresh/cross-tab browser coverage. |
+| 21 | Reconnect, account switches and stale callbacks cannot cast a new vote or disclose an old scope. (09-05) | VERIFIED | Current lifetime/scope guards, serial ownership and abort cleanup fence callbacks; online calls check, not a new ballot command. Fresh controller/access suites and retained recovery/browser transitions. |
+| 22 | Another participant's join/cast/remove cannot change an observer's voting payload, cursor, response metadata or trigger a ballot-driven delivery. (09-06) | VERIFIED | Private join/add/remove advances only own private_revision; live poll compares actor projection. voting-privacy.test.ts:103 compares full body/headers and :118 holds observer poll; fresh server gate. |
+| 23 | Poll delivery rechecks current account, board access, role, connection and recovery epoch. (09-06) | VERIFIED | collaboration.ts:256 rechecks read capability, connection/session/epoch before delivery; actor snapshot created inside poll. Fresh access-barrier/held-poll suite. |
+| 24 | Read access loss clears protected labels/counts/overlays; write loss permits only authorized observation. (09-06) | VERIFIED | VotingControls scope effect clears state and controller; VotingBadges uses accessScopeCurrent; write guards remove mutations. Fresh access tests and final affected read-revocation browser case. |
+| 25 | Any current Owner/Editor can confirm end or cancel regardless of invitation; Viewers cannot. (09-07) | VERIFIED | Terminal commands require current writer independent of invitation; UI explicit confirmation and server post-barrier capability check remain. Fresh end/cancel access tests. |
+| 26 | End freezes available eligible cards including zeros, assigns competition ranks, deletes personal ballots and reveals aggregates only. (09-07) | VERIFIED | Zero-inclusive aggregate INSERT, ballot DELETE and competition-rank projection remain wired; voting-results.test.ts:94 asserts exact 4/4/1/0 totals and ranks plus empty ballot rows; fresh server pass. |
+| 27 | Cancel stores no results and deletes ballots; exact receipts remain minimal; completed data survives refresh/restore with only the latest session shown. (09-07) | VERIFIED | Cancel creates no results, terminal DTO has no invitation, receipt contains minimal acknowledgment, latest pointer governs display. Fresh result/receipt/backup/restore suites. |
+| 28 | Ordinary duplicate, editable archive import/export and recovery fork do not transfer voting sessions, invites, ballots, receipts or totals. (09-08) | VERIFIED | Transfer paths retain canvas-only allowlists and fresh identities; portability tests assert all seven destination tables empty plus archive bytes. Fresh server portability suite; retained browser transfers. |
+| 29 | Source voting remains unchanged after transfer; destination native canvas is editable and otherwise preserved. (09-08) | VERIFIED | Server portability assertions compare source rows/native bytes; retained native destination edit/reopen journeys remain evidence. No new transfer implementation change. |
+| 30 | Backup/restore is explicitly distinguished from canvas transfer in public guidance. (09-08) | VERIFIED | USER_GUIDE.md and docs/COLLABORATION.md retain explicit distinction between canvas transfer and full point-in-time operator backup, including historical backup retention. |
+| 31 | Exactly one Voting trigger/store works in normal and fullscreen UI without live totals in the header. (09-09) | VERIFIED | Header mounts one control; existing shared fullscreen portal moves that component; current header contains no vote totals. Retained fullscreen tests plus refined header evidence. |
+| 32 | Desktop remains nonmodal; below 600px a viewport-aware modal sheet contains focus and preserves drafts. (09-09) | VERIFIED | VotingPanel uses visualViewport, show/showModal below 600px, native focus containment and retained scope draft; final long-label/nested-focus browser cases pass. Recorded native zoom accepted. |
+| 33 | Opening Voting closes competing tool popovers and safely yields comments' visible slot without losing drafts. (09-09) | VERIFIED | useBoardToolSlot/announceBoardTool coordinates scoped visibility while drafts remain mounted. Retained automated coexistence evidence applies; remaining native coexistence is explicitly deferred to 999.17. |
+| 34 | Open panels show only own active counts or aggregate completed totals; closed panels hide badges locally. (09-10) | PASSED (override) | Original panel-closed hiding is superseded by approved canvas-first UI. VotingControls.tsx:106–118 projects current view while closed; VoteStepper/Badges keep own active counts and aggregate-only results. User accepted final scoped amendment on 2026-11-10; see override. |
+| 35 | Badges follow actual visible native bounds without overlapping comments/handles; list provides an accessible alternative. (09-10) | VERIFIED | Native elementBound/toViewCoord and gesture yielding still position scoped chips; approved amendment centers connected capsules below cards. Keyboard list alternative and native editing/drag regression remain; final scoped UI acceptance recorded. |
+| 36 | Locate reveals the exact card locally, respects follow restrictions, and all 50 approved state/element pairs are tested. (09-10) | VERIFIED | locateVotingCard explicitly checks follow/presentation and uses reversible local reveal; retained no-shared-write/cleanup tests and 150-state matrix remain revision-scoped evidence. |
+| 37 | Every voting requirement, race, access/receipt/portability boundary and all UI states have current candidate evidence. (09-11) | VERIFIED | Fresh full client/server plus both static gates, final affected 9/9 and retained complete browser/UI matrices reconcile source changes. Broader earlier matrices were not rerun today; scope is explicit. |
+| 38 | Visual review uses actual authenticated rendered voting states and an exported standalone artifact. (09-11) | VERIFIED | Actual rendered standalone visual exports remain present; native-refinement, vote-chip, management and results exports supplement original 26-current/2-historical capture artifact. Final scoped visual acceptance recorded. |
+| 39 | Earlier deferred work stays deferred and no synthetic/local result is called production or native-human acceptance. (09-11) | VERIFIED | Closure and acceptance retain original failures, native 999.17, prior backlog and open Phase 5. Local synthetic results remain bounded to recorded candidate/run. |
+| 40 | The reviewer sees the exact verified synthetic candidate, visual artifact and bounded native scenarios. (09-12) | VERIFIED | Acceptance record gives prepared synthetic Owner/Editor/Viewer boards, exact final c906e77 candidate and current visual exports; explicit user final-candidate response records review scope. |
+| 41 | User acceptance is recorded only after an explicit response, with limitations preserved. (09-12) | VERIFIED | 09-ACCEPTANCE.md:112–122 records exact response: Accept the reviewed scope; defer remaining native checks and continue. Candidate and deferred native checks are explicit. |
+| 42 | D-13/D-14 are already approved and are not asked again. (09-12) | VERIFIED | CONTEXT D-13/D-14 approval remains unchanged; acceptance explicitly preserves both storage contracts. |
+
+**Score: 42/42**, including one accepted override. No in-scope behavior-dependent truth relies on symbol presence alone: current client/server behavioral suites and retained revision-scoped browser evidence support the implementation; the final human disposition closes the bounded product review. Deferred native observations are excluded from passing evidence.
+
+## Required Artifacts and Key Links
+
+The canonical artifact checker passed **34/34 declared artifact entries across all twelve plans** (including repeated paths). All are substantive; current production wiring and data flow were traced manually. The generic key-link query returned `Target not referenced in source` for the 27 indirect/extensionless/documentation links. Those heuristic misses were resolved by inspecting actual calls, imports, endpoint paths, test invocation and evidence references:
+
+| Plan(s) | From → to / actual connection | Status |
+|---|---|---|
+| 01 | Header.tsx:4,204 imports/mounts VotingControls; routes.ts:4,135 imports/calls registerVotingRoutes | WIRED |
+| 01,07 | Voting schema/terminal invariants → independent backup validator → restore seven-table count normalization | WIRED |
+| 02 | anchors.ts:2 imports shared voting-eligibility; selected IDs/controlled allowances reach controller start → server actions; roster comes from authorized participants endpoint | WIRED |
+| 03,05,07 | VotingControls installs/subscribes/disposes one controller; Join/Add/Remove/End/Cancel call its actions; controller awaits strict storage claim before actual fetch and resolves exact receipts | WIRED |
+| 04 | documents.ts:148 invokes commitVotingAvailability inside native commit; local anchors only gate availability, server acknowledgment governs counts/refunds | WIRED |
+| 05 | Real receipt tests call registered action/receipt/reconcile routes with held-original barriers and inspect persisted state | WIRED |
+| 06 | collaboration.ts:269 builds actor votingSnapshot; :273 compares public/own cursors; live-source.ts:261–264 decodes and delivers scoped projection | WIRED |
+| 08 | Independent duplicate/import/fork allowlists omit voting sidecars; portability tests inspect destination tables/source invariance and exported archive bytes | WIRED |
+| 09 | Controls imports MenuIcon and TimerControls slot/portal functions; CommentsPanel shares scoped visibility coordination and retains draft state | WIRED |
+| 10 | BlockSuiteCanvas.tsx:199 mounts VotingBadges; controls publish existing recipient view; badge/stepper callbacks invoke same controller | WIRED |
+| 10 | Browser state assertions → observed matrix annotations → strict reporter via declared Playwright reporter command | WIRED |
+| 11–12 | Actual rendered exports and execution/validation records → prepared candidate → exact final response in acceptance record | WIRED |
+
+## Data-Flow Trace
+
+| Rendered value | Authoritative source and transport | Result |
+|---|---|---|
+| Selected IDs and labels | Native Yjs document → shared classifier → explicit selection; start revalidates stored native bytes | FLOWING |
+| Participant roster and allowances | Current admitted writer SQL query → authenticated participants response; validated setup → immutable participant rows | FLOWING |
+| Own counts and remaining | Actor-filtered ballot SQL + own allowance → strict recipient DTO/controller → shared stepper/list/canvas chip | FLOWING |
+| Results and ranks | Frozen results SQL ordered by total and original position → competition rank → aggregate list and badge | FLOWING |
+| Refund and recast state | Accepted native identity diff → SQL ballot deletion/generation update → authorized read/live snapshot | FLOWING |
+| Loading, pending and recovery feedback | Scoped controller transitions, strict IndexedDB completion and exact receipt response | FLOWING |
+
+Zero/empty terminal results and initial loading arrays have substantive population/transition paths. No disconnected hardcoded placeholder was found.
+
+## Behavioral Checks and Test Quality
+
+| Gate | Command / evidence | Result |
+|---|---|---|
+| Fresh client | `npm test`; independently inspected closure log | 476/476, 43 files, 15.58s — PASS |
+| Restricted server attempt | `npm run test:server -- --maxWorkers=1 --no-file-parallelism`; retained raw log | 117 passed / 576 failed, 81.88s — FAILED environmental attempt |
+| Fresh authorized server | Same command with authorized local listeners; independently inspected raw log | 693/693, 38 files, 208.98s — PASS |
+| Static checks | `npm run typecheck`; `npm run typecheck:server`; orchestrator closure evidence | PASS |
+| Final affected browser | Existing long-label/private-result/read-revocation/singular/nested-focus cases in three engines; execution record and parent handoff | 9/9, 1.4m — PASS within reported scope |
+| Historical named verifier check | Failed read → held retry → confirmed recovery test, preserved below | 1/1, 246ms; historical independent behavioral check |
+| Probe discovery | Phase plans declare Vitest/Playwright gates; no phase shell probe found | Not applicable; no probe result substituted |
+
+The server runner includes `server/**/*.test.ts`; the client runner includes `src/**/*.test.ts`, so the fresh broad passes include the inspected voting behavioral families. Parent instruction required no redundant reruns; none were performed.
+
+| Test family | Requirements | Assertion quality | Audit result |
+|---|---|---|---|
+| voting.test / eligibility tests | VOTE-01,02,03 | Exact native identity, authority and allowance values | Active, meaningful |
+| voting-concurrency.test | VOTE-02,03 | Controlled competing requests; persisted ballot sums; exact replay and rollback | Active, behavioral |
+| voting-privacy / access tests | VOTE-01,03,04 | Complete response/body/header equality; held polls and access barriers | Active, behavioral |
+| voting-receipts / controller / storage | VOTE-03,04 | Held original fencing, zero forbidden transport, exact pending identity and ownership | Active, behavioral |
+| voting-results / deletion / backup / restore | VOTE-03,04 | Exact ranks/totals, ballot deletion, generation/rollback and restored data | Active, behavioral |
+| portability + existing browser journeys | VOTE-04 | All seven destination tables, archive-byte absence, source preservation and actual native editing | Active, behavioral |
+| voting-native-refinement / voting-ui | VOTE-01–04 | Real canvas gesture isolation, server-confirmed counts, roles, ranked results and focus | Active; recorded revision scope retained |
+
+No disabled voting requirement test or circular generated expectation was found. Hardcoded expected rank/count values independently assert the required outcome; snapshots read before an operation are used to prove invariance. No claim of external-system parity is involved.
+
+## Requirements and Decision Coverage
+
+| ID | Plans | Requirement | Disposition |
+|---|---|---|---|
+| VOTE-01 | 01–03,06,09–12 | Choose eligible cards and invite participants | SATISFIED within accepted scope; real native setup and explicit join wired |
+| VOTE-02 | 01–03,09,11–12 | Assign each participant an allowance | SATISFIED; default, bounds, fixed storage and current validation agree |
+| VOTE-03 | 03–07,09–12 | Vote on eligible cards within individual allowance | SATISFIED; native eligibility, own revision/allowance, exact recovery and privacy enforced |
+| VOTE-04 | 04–12 | Review results and continue editing/discussion | SATISFIED within accepted scope; terminal aggregate workflow and continued collaboration evidenced |
+
+All four phase-mapped IDs appear in plan requirements; no orphaned requirement was found. Requirement checkboxes remain for the orchestrator to update after this independent verdict.
+
+**Decision coverage warning:** the canonical query again reports `could-not-parse` for plain D-01 formatting in the context. Its automatic coverage count is unevaluated, not a successful zero-decision check. Manual mapping of D-01–D-14 to setup, explicit joining, private ballots, terminal behavior, deletion/recovery, transfer and backup paths remains complete. No prohibition/backstop-tagged must-haves are declared.
+
+## Anti-Patterns and Adversarial Checks
+
+No unresolved `TBD`, `FIXME` or `XXX` debt marker was found in inspected voting and integration source. No new missing/stub/orphaned artifact, disconnected dynamic data or confirmed regression was found.
+
+Three potential failure modes were checked against source and behavioral assertions: last-vote races, another participant's activity leaking through live delivery, and result actions exposing stale personal state. They have transaction/cursor/projection enforcement and behavioral coverage. The deliberately incomplete portion is native-platform sampling, explicitly deferred. Automated fullscreen API cleanup proves only that API lifecycle; it does not prove the outstanding native Escape action. The original native obligation is therefore preserved below, rather than inferred from an unrelated passing test.
+
+### Advisory (New Scope, Unevidenced)
+
+None. The existing unexplained historical timer-console failure retains its evidence and subsequent bounded/current passing runs; no new causal explanation is asserted.
+
+## Accepted Overrides and Deferred Items
+
+**Override — original row 34 panel-closed hiding:** the user requested canvas-first voting and later the connected below-card vote capsule with automatic click/drag/double-click behavior. [09-UI-SPEC.md](09-UI-SPEC.md) (approved native amendment and control simplification) and [09-NATIVE-REFINEMENTS.md](09-NATIVE-REFINEMENTS.md) (implementation and actual regression chronology) record this replacement. Current controls intentionally keep the recipient projection available while the panel is closed. The final explicit response accepts that amended scope; the old literal hiding rule is marked PASSED (override), never mislabeled as implemented.
+
+| Deferred item | Owner | Evidence / status |
+|---|---|---|
+| Native fullscreen Escape | Backlog 999.17 | Explicit 2026-11-10 deferral; unverified |
+| Native timer/comments coexistence | Backlog 999.17 | Explicit 2026-11-10 deferral; automated evidence retained separately; native unverified |
+| Unreviewed native browser/touch checks | Backlog 999.17 | Explicit 2026-11-10 deferral; unverified |
+
+## Human Verification Required
+
+No unresolved human checkpoint remains **within the accepted Phase 9 scope**. The exact response is: **“Accept the reviewed scope; defer remaining native checks and continue.”** The deferred observations above remain open in their backlog phase and contribute no native pass credit.
+
+[09-SECURITY.md](09-SECURITY.md) (34 mitigations, zero open findings), [09-UI-REVIEW.md](09-UI-REVIEW.md) (scoped 18/24 visual audit), [09-REVIEW.md](09-REVIEW.md) (clean final code delta), and [09-VALIDATION.md](09-VALIDATION.md) (coverage audit retaining `nyquist_compliant: false`) retain their distinct evidence limits. This verdict does not certify Nyquist completeness.
+
+Phase 9 can proceed to the next approved phase. Phase 5 remains verification-deferred; prior provider, accessibility, storage/load and native deferrals remain unchanged. Full milestone acceptance remains open.
+
+## Historical Verification — 2026-11-07 (Preserved)
+
+The following original report is retained verbatim as the prior **human_needed, 40/42** checkpoint. Its “current,” “pending,” candidate hashes, scores and test counts refer to that earlier date and are superseded only by the dated disposition above.
+
+<details>
+<summary>Original 2026-11-07 independent verification body and failed-run history</summary>
 
 # Phase 9: Voting Verification Report
 
@@ -247,3 +433,5 @@ Evidence: [09-11-SUMMARY.md](09-11-SUMMARY.md) (plan-level deliverables and scop
 
 ---
 _Verifier: independent gsd-verifier. Report-only rereview; no source edits, phase acceptance, deployment or commit._
+
+</details>
