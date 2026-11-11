@@ -9,11 +9,13 @@ import type { TemplateEnvelope } from '../../src/templates/types.js';
 import { requireRecoveryEpoch } from '../storage/recovery-state.js';
 import { requireDurableWriteAdmission } from '../storage/write-admission.js';
 import { migrateTemplates, TEMPLATE_LIMITS, publishTemplate, readTemplateReceipt, templateIntentDigest, validateTemplateIntent, validateTemplateEnvelope, writeTemplateReceipt, type TemplateRow, type TemplateIntent } from './repository.js';
+import { expireTemplateStages, registerTemplateReceiptRoutes } from './receipts.js';
 
 export function templateActor(database: AccountDatabase, request: FastifyRequest, reply: FastifyReply, now: () => number) {
   reply.header('Cache-Control', 'no-store');
   const member = currentSession(database, request, now);
   if (!requireExpectedMember(request, reply, member)) return;
+  expireTemplateStages(database, now());
   return member!;
 }
 export function templateSource(database: AccountDatabase, request: FastifyRequest, reply: FastifyReply, intent: TemplateIntent, now: () => number) {
@@ -25,6 +27,7 @@ export function templateSource(database: AccountDatabase, request: FastifyReques
 }
 export function registerTemplateRoutes(app: FastifyInstance, config: AuthConfig, database: AccountDatabase, now: () => number, beforeCommit?: BeforeCommit) {
   migrateTemplates(database);
+  registerTemplateReceiptRoutes(app, config, database, now);
   app.get('/api/templates', async (request, reply) => {
     const member = templateActor(database, request, reply, now); if (!member) return;
     return database.prepare('SELECT id,name,revision,updated_at AS updatedAt FROM templates WHERE member_id=? ORDER BY updated_at DESC,id').all(member.accountId);
@@ -99,7 +102,11 @@ export function registerTemplateRoutes(app: FastifyInstance, config: AuthConfig,
     return database.transaction(() => {
       const latest = templateActor(database, request, reply, now); if (!latest || latest.accountId !== member.accountId) return;
       const stage = stageFor(member.accountId, request.params.operationId);
-      if (!stage) return reply.code(404).send({ code: 'TEMPLATE_STAGE_UNAVAILABLE' });
+      if (!stage) {
+        const receipt = readTemplateReceipt(database, member.accountId, request.params.operationId);
+        if (receipt && receipt.status !== 'staging') return JSON.parse(receipt.result_json);
+        return reply.code(404).send({ code: 'TEMPLATE_STAGE_UNAVAILABLE' });
+      }
       if (now() >= stage.expires_at) return reply.code(409).send({ code: 'TEMPLATE_STAGE_EXPIRED' });
       const intent = validateTemplateIntent(JSON.parse(stage.intent_json), true).intent;
       if (!templateSource(database, request, reply, intent, now) || !requireDurableWriteAdmission(database, request, reply)) return;

@@ -8,6 +8,11 @@ import type { FastifyInstance } from 'fastify';
 import { syntheticCanaries } from '../../tests/access-fixtures.js';
 import { imageHash } from '../boards/blobs.js';
 import { templateIntentDigest, validateTemplateIntent } from './repository.js';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { publishBackup } from '../storage/backup.js';
+import { expireTemplateStages } from './receipts.js';
 
 let database: AccountDatabase, app: FastifyInstance;
 let provider: Awaited<ReturnType<typeof createOidcProvider>>;
@@ -27,7 +32,7 @@ beforeEach(async () => {
   const client = { clientId: 'synthetic-templates', clientSecret: randomBytes(32).toString('hex'), redirectUri: origin + '/auth/callback' };
   provider = await createOidcProvider({ port: 0, clients: [client] }); database = openDatabase(':memory:');
   app = await buildApp({ now: () => now, database, storagePolicy: { kind: 'fixture' }, beforeCommit: () => barrier(), config: {
-    DALI_ORIGIN: origin, DALI_DATABASE_PATH: ':memory:', DALI_SESSION_SECRET: randomBytes(32).toString('hex'), DALI_SESSION_TTL_MS: '172800000',
+    DALI_ORIGIN: origin, DALI_DATABASE_PATH: ':memory:', DALI_SESSION_SECRET: randomBytes(32).toString('hex'), DALI_SESSION_TTL_MS: '259200000',
     DALI_OIDC_ISSUER: provider.issuer, DALI_OIDC_CLIENT_ID: client.clientId, DALI_OIDC_CLIENT_SECRET: client.clientSecret, DALI_OIDC_CALLBACK_URL: client.redirectUri,
     DALI_INTERNAL_CLAIM: 'membership', DALI_INTERNAL_VALUES_JSON: '["internal"]', DALI_INTERNAL_EMAIL_DOMAINS_JSON: '["example.org"]',
   } });
@@ -153,6 +158,25 @@ it('@10-03 expiry defeats a held original commit and never erases committed outc
     expect(database.prepare('SELECT * FROM templates').all()).toEqual([]);
   } finally { release(); await sending; }
   barrier = async () => {};
-  const fresh = intent(), saved = await create(fresh); expect(saved.statusCode).toBe(201);
-  now += 1000; expect((await check(scope(fresh))).json()).toEqual({ status: 'committed', result: saved.json() });
+  const fresh = intent();
+  expect((await app.inject({ method: 'POST', url: '/api/templates/stages', headers: headers(), payload: fresh })).statusCode).toBe(201);
+  const saved = await app.inject({ method: 'POST', url: `/api/templates/stages/${fresh.operationId}/commit`, headers: headers(), payload: {} }); expect(saved.statusCode).toBe(201);
+  now += 86400000; expireTemplateStages(database, now);
+  expect((await check(scope(fresh))).json()).toEqual({ status: 'committed', result: saved.json() });
+});
+
+it('@10-03 verified backups retain only minimal rejection and expiry tombstones', async () => {
+  const rejected = scope(intent()); expect((await reconcile(rejected)).json().status).toBe('rejected');
+  const expired = intent(); expect((await app.inject({ method: 'POST', url: '/api/templates/stages', headers: headers(), payload: expired })).statusCode).toBe(201);
+  now += 86400000; expireTemplateStages(database, now);
+  const directory = await mkdtemp(join(tmpdir(), 'dali-template-receipt-backup-'));
+  try {
+    const backup = () => publishBackup({ database, destination: { directory, independentStorage: true }, applicationVersion: '0.1.0' });
+    const result = await backup(); expect(result.manifest.counts.template_receipts).toBe(2); expect(result.manifest.counts.template_stages).toBe(0);
+    const terminal = database.prepare('SELECT status,result_json FROM template_receipts ORDER BY operation_id').all() as { status: string; result_json: string }[];
+    expect(terminal.map(row => row.status).sort()).toEqual(['expired','rejected']);
+    expect(terminal.every(row => Object.keys(JSON.parse(row.result_json)).sort().join(',') === 'acknowledged,code,operationId')).toBe(true);
+    database.prepare('UPDATE template_receipts SET result_json=? WHERE operation_id=?').run(JSON.stringify({ acknowledged: false, operationId: expired.operationId, code: 'TEMPLATE_STAGE_EXPIRED', name: 'Terminal private name' }), expired.operationId);
+    await expect(backup()).rejects.toThrow();
+  } finally { await rm(directory, { recursive: true, force: true }); }
 });
