@@ -518,7 +518,7 @@ Plans:
   3. A user can assemble a roadmap from ordinary canvas shapes, text, icons, arrows, and colors to communicate releases, goals, features, and status. (ROAD-01)
   4. A user can start from a roadmap template and edit its ordinary canvas objects using the established canvas controls. (ROAD-02)
 
-**Plans**: 4/12 plans executed across 10 waves; independent plan checker passed.
+**Plans**: 5/12 plans executed across 10 waves; independent plan checker passed.
 **UI hint**: yes
 
 Plans:
@@ -533,7 +533,7 @@ Plans:
 - [x] 10-04-PLAN.md — Exact mutation and insertion recovery
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 10-05-PLAN.md — Capture dialog and durable client intent
+- [x] 10-05-PLAN.md — Capture dialog and durable client intent
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 10-06-PLAN.md — Complete built-in catalog and shared gallery insertion
@@ -644,7 +644,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 7. Entity Comments | 10/10 | Complete    | 2026-11-02 |
 | 8. Shared Timer | 6/6 | Complete    | 2026-11-06 |
 | 9. Voting | 12/12 | Complete    | 2026-11-10 |
-| 10. Reusable Product and Roadmap Templates | 4/12 | In Progress | - |
+| 10. Reusable Product and Roadmap Templates | 5/12 | In Progress | - |
 | 11. Editable Mockups | 0/TBD | Not started | - |
 | 12. Technical Diagram Palettes | 0/TBD | Not started | - |
 | 13. Manual Gantt Widget | 0/TBD | Not started | - |
