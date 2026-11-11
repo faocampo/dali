@@ -1,4 +1,7 @@
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
+const session = vi.hoisted(() => ({ phase: 'authenticated', revision: 1, member: { accountId: 'actor', expiresAt: Number.MAX_SAFE_INTEGER } }));
+vi.mock('../auth/session', () => ({ getSessionState: () => session }));
+beforeEach(() => { session.phase = 'authenticated'; session.revision = 1; session.member.accountId = 'actor'; });
 import { prepareTemplateCreate, TemplateOperation } from './api';
 import { createHash } from 'node:crypto';
 import type { PendingStore, TemplatePending } from './pending';
@@ -59,4 +62,23 @@ it('@10-05 native undefined properties are omitted from both wire body and recei
   expect(Object.hasOwn(prepared.body.envelope.objects[0]!.props,'text')).toBe(false);
   const canonical=(value:unknown):string => Array.isArray(value) ? '['+value.map(canonical).join(',')+']' : value && typeof value==='object' ? '{'+Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([key,item])=>JSON.stringify(key)+':'+canonical(item)).join(',')+'}' : JSON.stringify(value);
   expect(prepared.pending.digest).toBe(createHash('sha256').update(canonical(JSON.parse(JSON.stringify(prepared.body)))).digest('hex'));
+});
+it('@10-09 direct operation rejects a late receipt after same-account session generation changes', async () => {
+  const journal = store();
+  const send = vi.fn(async () => {
+    session.revision++;
+    return new Response(JSON.stringify({ acknowledged:true, operationId:'original', templateId:'saved', revision:1 }));
+  });
+  const operation = new TemplateOperation(intent(), journal, send);
+  await expect(operation.submit({})).rejects.toThrow('access changed');
+  expect(operation.result).toBeUndefined();
+  expect(await journal.read('actor','create','board')).toBeDefined();
+});
+it('@10-09 direct status refuses another account before reading protected outcomes', async () => {
+  const journal = store(); await journal.claim(intent());
+  const send = vi.fn(); const operation = new TemplateOperation(intent(), journal, send);
+  session.member.accountId = 'other';
+  await expect(operation.check()).rejects.toThrow('access changed');
+  expect(send).not.toHaveBeenCalled();
+  expect(await journal.read('actor','create','board')).toBeDefined();
 });
