@@ -38,7 +38,7 @@ export async function templateFidelity(page: Page) {
     const blocks = [...host.store.doc.yBlocks.values()];
     const surface = blocks.find(block => block.get('sys:flavour') === 'affine:surface')!;
     const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<Y.Map<unknown>>;
-    const shapes = [...elements.values()].filter(value => value.get('type') === 'shape').map(value => ({ id: value.get('id'), delta: (value.get('text') as Y.Text).toDelta() }));
+    const shapes = [...elements.values()].filter(value => value.get('type') === 'shape' && value.get('text')).map(value => ({ id: value.get('id'), delta: (value.get('text') as Y.Text).toDelta() }));
     const map = [...elements.values()].find(value => value.get('type') === 'mindmap')!;
     const connector = [...elements.values()].find(value => value.get('type') === 'connector')!;
     const frame = blocks.find(block => block.get('sys:flavour') === 'affine:frame')!;
