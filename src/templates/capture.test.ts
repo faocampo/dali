@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
 import { captureTemplateSnapshot, type CaptureBlock } from './capture';
+import { captureTemplateAssets } from './assets';
+import { templatePreview } from './preview';
 
 const shape = (id: string, x = 0) => ({ id, type: 'shape', xywh: `[${x},0,40,40]`, text: { 'affine:surface:text': true, delta: [{ insert: id, attributes: { bold: true } }] } });
 const board = (elements: Record<string, unknown>, blocks: CaptureBlock[] = []): CaptureBlock => ({ id: 'page', flavour: 'affine:page', props: {}, children: [{ id: 'surface', flavour: 'affine:surface', props: { elements }, children: blocks }] });
@@ -46,4 +48,27 @@ it.each([
 it('rejects stale selections and genuinely empty content', () => {
   expect(() => captureTemplateSnapshot(board({}), ['gone'])).toThrow('reference');
   expect(() => captureTemplateSnapshot(board({}), [])).toThrow('no canvas content');
+});
+
+it('copies original and processed image bytes independently and rejects missing required pixels', async () => {
+  const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1]);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  const key = btoa(String.fromCharCode(...digest)).replaceAll('+', '-').replaceAll('/', '_');
+  const capture = captureTemplateSnapshot(board({}, [{ id: 'image', flavour: 'affine:image', props: { xywh: '[10,20,30,40]', sourceId: key }, children: [] }, { id: 'edit', flavour: 'djai:image-visual-edit', props: { imageId: 'image', sourceId: key, processedSourceId: key, cropLeft: 0.25, baseX: 10, baseY: 20, baseWidth: 40, baseHeight: 40 }, children: [] }]), ['image']);
+  const assets = await captureTemplateAssets(capture, async () => new Blob([bytes], { type: 'image/png' }), async () => {});
+  expect(assets.length).toBe(1);
+  expect(assets[0]!.bytes).toEqual(bytes);
+  const exposed = assets[0]!.bytes; exposed[0] = 0;
+  expect(assets[0]!.bytes[0]).toBe(137);
+  expect(capture.objects.find(object => object.kind === 'djai:image-visual-edit')?.props.cropLeft).toBe(0.25);
+  await expect(captureTemplateAssets(capture, async () => null)).rejects.toThrow('missing');
+});
+
+it('provides a frozen content summary even when thumbnail rendering fails', async () => {
+  const capture = captureTemplateSnapshot(board({ a: shape('a') }), []);
+  const result = await templatePreview(capture, async () => { throw new Error('Raster unavailable'); });
+  expect(result.summary.length).toBeGreaterThan(0);
+  expect(result.summary).toContain('1 shape');
+  expect(result.status).toBe('unavailable');
+  expect(result.envelope).toBe(capture);
 });
