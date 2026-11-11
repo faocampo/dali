@@ -2,11 +2,11 @@
 gsd_state_version: "1.0"
 current_phase: 10 — Reusable Product and Roadmap Templates
 current_plan: 9
-status: executing
-stopped_at: Plan 10-08 complete; continue Plan 10-09 authority and recovery
+status: needs_human
+stopped_at: Plan 10-09 checkpoint; strict denied-response browser verification needs disposition
 last_updated: "2026-11-11"
 last_activity: 2026-11-11
-last_activity_desc: Plan 10-08 verified with 11 browser cases, 42 server cases, 35 client tests and static checks
+last_activity_desc: Plan 10-09 candidate reaches 7/9 browser cases; two denied-response fixture failures remain
 state_head: c906e7781a3348d95758a4c85688686af0755492
 progress:
   total_phases: 13
@@ -38,14 +38,14 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 10-09 ready; personal-template management is complete
+Current Plan: 10-09 checkpoint; authority candidate uncommitted and recovery matrix unstarted
 Total Plans in Phase: 12
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Current phase: 10 — Reusable Product and Roadmap Templates
-Status: Executing
+Status: Awaiting blocker disposition
 Progress: 8/13 phases accepted ([██████░░░░] 62%); Phase 9 has 12/12 plans complete within explicit scoped acceptance. Phase 5 acceptance remains deferred.
 
 ## Historical prerequisite verification
@@ -410,3 +410,7 @@ Independent private boards from reviewed built-in and personal templates are imp
 ## Plan 10-08 complete
 
 Revision-bound rename, reviewed replacement and deliberate deletion are implemented in `a4886c6` and `38a1c7d`. Final combined browser 11/11, affected server 42/42, client 35/35 and static checks passed. Native desktop/narrow screenshots were inspected. Earlier failed browser evidence remains preserved; the unnecessary deleted-thumbnail request was repaired with original assertions intact. See [10-08-SUMMARY.md](phases/10-reusable-product-and-roadmap-templates/10-08-SUMMARY.md) (implementation, privacy-preserving RED evidence classification and verification). Eight of twelve Phase 10 plans are complete; continue Plan 10-09. Whole-phase acceptance remains open.
+
+## Plan 10-09 execution checkpoint
+
+The final bounded authority browser run passed 7/9. Source revocation timed out reading an aborted poll response; sign-out made its denied response body unavailable after navigation. Original downgrade tracer, direct authority 10/10, client 37/37, server 23/23 and both static checks pass within their scope. Two RED commits (`e3da535`, `a537a53`) are recorded; implementation remains uncommitted and frozen. No test processes remain active. See [10-09-EXECUTION.md](phases/10-reusable-product-and-roadmap-templates/10-09-EXECUTION.md) (candidate inventory, evidence and proposed response-barrier diagnosis). Task 1 is incomplete; Task 2 has not started. Eight of twelve Phase 10 plans remain complete. Autonomous blocker handling requires user disposition after exhausted executor repairs; no deferral or advancement is inferred.
