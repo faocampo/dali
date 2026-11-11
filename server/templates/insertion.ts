@@ -1,0 +1,168 @@
+import { createHash } from 'node:crypto';
+import * as Y from 'yjs';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { AuthConfig } from '../app.js';
+import type { AccountDatabase } from '../storage/database.js';
+import type { CollaborationBroker } from '../boards/collaboration.js';
+import { commitDocumentUpdate, documentBytes, type BeforeCommit } from '../boards/documents.js';
+import { applyNativeUpdate, nativeObjectIds } from '../boards/change-footprint.js';
+import { requireBoardCapability } from '../boards/routes.js';
+import { requireMutation } from '../auth/session-store.js';
+import { requireRecoveryEpoch } from '../storage/recovery-state.js';
+import { requireDurableWriteAdmission } from '../storage/write-admission.js';
+import { IMAGE_LIMITS, validateStoredImage } from '../boards/blobs.js';
+import { templateActor } from './routes.js';
+import { templateIdentity, type TemplateRow } from './repository.js';
+import { proofSource, PROOF_SOURCE_ID } from '../../src/templates/proof-source.js';
+import type { TemplateEnvelope } from '../../src/templates/types.js';
+
+type Intent = { operationId: string; boardId: string; docId: string; epoch: string; templateId: string; templateRevision: number;
+  baseline: string; sourceDigest: string; delta: string; ids: string[]; connectionId: string; reservation: string };
+const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
+function baselineDigest(bytes: Buffer) {
+  const doc = new Y.Doc();
+  try { Y.applyUpdate(doc,bytes); return hash(Buffer.from(Y.encodeStateAsUpdate(doc))); }
+  finally { doc.destroy(); }
+}
+function validate(value: unknown): Intent {
+  const v = value as Intent;
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).sort().join(',') !== 'baseline,boardId,connectionId,delta,docId,epoch,ids,operationId,reservation,sourceDigest,templateId,templateRevision' ||
+    ![v.operationId,v.boardId,v.docId,v.templateId,v.connectionId,v.reservation].every(templateIdentity) || !/^[0-9a-f-]{36}$/.test(v.epoch) ||
+    !Number.isSafeInteger(v.templateRevision) || v.templateRevision < 1 || !/^[a-f0-9]{64}$/.test(v.baseline) || !/^[a-f0-9]{64}$/.test(v.sourceDigest) ||
+    typeof v.delta !== 'string' || v.delta.length > 12 * 1024 * 1024 || Buffer.from(v.delta, 'base64').toString('base64') !== v.delta ||
+    !Array.isArray(v.ids) || !v.ids.length || v.ids.length > 10000 || !v.ids.every(templateIdentity) || new Set(v.ids).size !== v.ids.length) throw new Error('Invalid insertion');
+  Y.decodeUpdate(Buffer.from(v.delta, 'base64')); return v;
+}
+function identity(v: Intent) {
+  return JSON.stringify(['template-insert', v.boardId, v.docId, v.epoch, v.templateId, v.templateRevision,
+    hash(JSON.stringify([v.baseline,v.sourceDigest,v.delta,v.ids,v.connectionId,v.reservation]))]);
+}
+type Receipt = { kind: string; result: string };
+const read = (db: AccountDatabase, account: string, id: string) => db.prepare('SELECT kind,result FROM operations WHERE member_id=? AND operation_id=?').get(account,id) as Receipt | undefined;
+const rollback = Symbol('rollback');
+type RecoveryIdentity = { operationId: string; identity: [string,string,string,string,string,number,string] };
+function recoveryIdentity(body: unknown): RecoveryIdentity {
+  const value = body as RecoveryIdentity;
+  if (!value || typeof value !== 'object' || Object.keys(value).sort().join(',') !== 'identity,operationId' || !templateIdentity(value.operationId) ||
+    !Array.isArray(value.identity) || value.identity.length !== 7 || value.identity[0] !== 'template-insert' || ![value.identity[1],value.identity[2],value.identity[4]].every(templateIdentity) ||
+    typeof value.identity[3] !== 'string' || !/^[0-9a-f-]{36}$/.test(value.identity[3]) || !Number.isSafeInteger(value.identity[5]) || value.identity[5] < 1 || typeof value.identity[6] !== 'string' || !/^[a-f0-9]{64}$/.test(value.identity[6])) throw new Error();
+  return value;
+}
+function checkSource(doc: Y.Doc, source: TemplateEnvelope, ids: string[]) {
+  const blocks = doc.getMap<Y.Map<unknown>>('blocks');
+  const surface = [...blocks.values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+  const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<Y.Map<unknown>>;
+  const remap = new Map(source.objects.map((object,index) => [object.id,ids[index]!]));
+  const plain = (value: unknown): unknown => {
+    if (value instanceof Y.Text) return value.toDelta();
+    if (value instanceof Y.Map) return Object.fromEntries([...value].map(([key,child]) => [key,plain(child)]));
+    if (value instanceof Y.Array) return value.toArray().map(plain);
+    return value;
+  };
+  const canonical = (value: unknown) => JSON.stringify(value,(_key,v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a],[b]) => a.localeCompare(b))) : v);
+  let offset: number[] | undefined;
+  for (const [index,object] of source.objects.entries()) {
+    const block = object.kind.includes(':'); const model = block ? blocks.get(ids[index]!) : elements.get(ids[index]!);
+    if (!model || model.get(block ? 'sys:flavour' : 'type') !== object.kind) throw new Error('Source kind mismatch');
+    for (const [key,raw] of Object.entries(object.props)) {
+      const actual = plain(model.get(block ? `prop:${key}` : key)); let expected = raw;
+      if (key === 'xywh') {
+        // Native containers and connectors derive bounds from their members/endpoints.
+        if (['group','mindmap','connector'].includes(object.kind)) continue;
+        const a = JSON.parse(String(actual)) as number[], e = JSON.parse(String(raw)) as number[];
+        offset ??= [a[0]! - e[0]!, a[1]! - e[1]!];
+        if (a[0] !== e[0]! + offset[0]! || a[1] !== e[1]! + offset[1]! || a[2] !== e[2] || a[3] !== e[3]) throw new Error('Source geometry mismatch');
+        continue;
+      }
+      if (key === 'index') continue;
+      if (key === 'children') expected = Object.fromEntries(Object.entries(raw as Record<string, unknown>).map(([id,value]) => [remap.get(id),value && typeof value === 'object' && 'parent' in value ? {...value,parent:remap.get(String(value.parent))} : value]));
+      if (key === 'childElementIds') expected = Object.fromEntries(Object.keys(raw as object).map(id => [remap.get(id),true]));
+      if (['source','target'].includes(key) && object.kind === 'connector') expected = {...raw as object,id:remap.get((raw as {id:string}).id)};
+      if (key === 'imageId') expected = remap.get(String(raw));
+      if (key === 'baseX') expected = Number(raw) + (offset?.[0] ?? 0);
+      if (key === 'baseY') expected = Number(raw) + (offset?.[1] ?? 0);
+      if (key === 'title' && typeof expected === 'string' && Array.isArray(actual)) expected = [{insert:expected}];
+      if (canonical(actual) !== canonical(expected)) throw new Error(`Source property mismatch: ${key}`);
+    }
+  }
+}
+
+export function registerInsertionRoutes(app: FastifyInstance, config: AuthConfig, database: AccountDatabase, now: () => number, beforeCommit?: BeforeCommit, collaboration?: CollaborationBroker) {
+  app.post('/api/templates/insertions', { bodyLimit: 12 * 1024 * 1024 }, async (request, reply) => {
+    if (!requireMutation(request,reply,config)) return;
+    const member = templateActor(database,request,reply,now); if (!member) return;
+    let intent: Intent; try { intent = validate(request.body); } catch { return reply.code(400).send({ code: 'INVALID_TEMPLATE_INSERTION' }); }
+    const kind = identity(intent);
+    await beforeCommit?.();
+    let expanded = false;
+    try { return database.transaction(() => {
+      const latest = templateActor(database,request,reply,now); if (!latest || latest.accountId !== member.accountId) return;
+      const board = requireBoardCapability(database,request,reply,intent.boardId,'write',now); if (!board) return;
+      if (intent.epoch !== requireRecoveryEpoch(database,request,reply)) { if (!reply.sent) reply.code(409).send({ code: 'RECOVERY_EPOCH_MISMATCH' }); return; }
+      if (!requireDurableWriteAdmission(database,request,reply)) return;
+      const prior = read(database,member.accountId,intent.operationId);
+      if (prior) { if (prior.kind !== kind) return reply.code(409).send({ code: 'TEMPLATE_INTENT_MISMATCH' }); return JSON.parse(prior.result); }
+      const builtin = intent.templateId === PROOF_SOURCE_ID ? proofSource() : undefined;
+      const template = builtin ? { id: PROOF_SOURCE_ID, revision: 1, content_json: JSON.stringify({ ...builtin, assets: builtin.assets.map(({key,mime,bytes}) => ({key,mime,size:bytes.length})) }) } : database.prepare('SELECT * FROM templates WHERE id=? AND member_id=?').get(intent.templateId,member.accountId) as TemplateRow | undefined;
+      if (!template) return reply.code(404).send({ code: 'TEMPLATE_UNAVAILABLE' });
+      if (!collaboration?.find(intent.connectionId,board.id,member.accountId)) return reply.code(409).send({code:'LIVE_CONNECTION_REQUIRED'});
+      if (template.revision !== intent.templateRevision) return reply.code(409).send({ code: 'TEMPLATE_REVISION_CONFLICT' });
+      if (hash(template.content_json) !== intent.sourceDigest) return reply.code(409).send({ code: 'TEMPLATE_SOURCE_CHANGED' });
+      const stored = documentBytes(database,board,intent.docId);
+      if (intent.docId !== board.content_doc_id || !stored || baselineDigest(stored) !== intent.baseline) return reply.code(409).send({ code: 'TEMPLATE_BASELINE_CHANGED' });
+      const delta = Buffer.from(intent.delta,'base64');
+      const before = new Y.Doc(), after = new Y.Doc();
+      try {
+        Y.applyUpdate(before,stored); Y.applyUpdate(after,stored);
+        const effects = applyNativeUpdate(before,after,delta); const existing = nativeObjectIds(before);
+        const created = [...nativeObjectIds(after)].filter(id => !existing.has(id));
+        if (!effects) throw new Error('Source footprint unsupported');
+        if (effects.objectIds.some(id => existing.has(id) || id === '$dali:metadata')) throw new Error('Source changes existing content');
+        if (created.length !== intent.ids.length || created.some(id => !intent.ids.includes(id))) throw new Error('Source identity membership mismatch');
+        if (JSON.parse(template.content_json).objects.length !== created.length) throw new Error('Source object count mismatch');
+        checkSource(after,JSON.parse(template.content_json),intent.ids);
+      } catch (error) { return reply.code(409).send({ code: 'TEMPLATE_DELTA_MISMATCH', ...(error instanceof Error && error.message.startsWith('Source ') ? {reason:error.message} : {}) }); }
+      finally { before.destroy(); after.destroy(); }
+      const assets = builtin ? builtin.assets.map(asset => ({blob_key:asset.key,mime:asset.mime,bytes:Buffer.from(asset.bytes),hash:asset.key})) : database.prepare('SELECT blob_key,mime,bytes,hash FROM template_blobs WHERE template_id=?').all(template.id) as { blob_key: string; mime: string; bytes: Buffer; hash: string }[];
+      let total = (database.prepare('SELECT coalesce(sum(length(bytes)),0) AS n FROM board_blobs WHERE board_id=?').get(board.id) as { n: number }).n;
+      for (const asset of assets) {
+        validateStoredImage(asset.bytes,asset.mime,asset.blob_key,asset.hash);
+        if (!database.prepare('SELECT 1 FROM board_blobs WHERE board_id=? AND blob_key=?').get(board.id,asset.blob_key)) total += asset.bytes.length;
+        if (total > IMAGE_LIMITS.boardBytes) { reply.code(413).send({ code: 'PAYLOAD_REJECTED' }); throw rollback; }
+        database.prepare('INSERT INTO board_blobs(board_id,blob_key,bytes,mime,hash) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING').run(board.id,asset.blob_key,asset.bytes,asset.mime,asset.hash);
+      }
+      const nativeRequest = Object.assign(Object.create(request), { params: { boardId: board.id, docId: intent.docId }, body: delta,
+        headers: { ...request.headers, 'x-dali-connection': intent.connectionId, 'x-dali-operation': intent.operationId, 'x-dali-reservation': intent.reservation } }) as FastifyRequest<{ Params: { boardId: string; docId: string }; Body: Buffer }>;
+      const admitted = commitDocumentUpdate(database,nativeRequest,reply,now,collaboration);
+      if (reply.sent || !admitted || !('acknowledged' in admitted)) throw rollback;
+      expanded = true;
+      const result = { ...admitted, operationId: intent.operationId, ids: intent.ids };
+      database.prepare("INSERT INTO operations(member_id,operation_id,kind,status,board_id,result) VALUES(?,?,?,'completed',?,?)").run(member.accountId,intent.operationId,kind,board.id,JSON.stringify(result));
+      reply.code(201); return result;
+    })(); } catch (error) {
+      if (expanded) {
+        const connection = collaboration?.find(intent.connectionId,intent.boardId,member.accountId);
+        if (connection) collaboration!.releaseObjects(connection,intent.reservation,intent.ids);
+      }
+      if (error === rollback) return reply; throw error;
+    }
+  });
+  for (const action of ['status','reconcile'] as const) app.post(`/api/templates/insertions/${action}`, async (request,reply) => {
+    if (!requireMutation(request,reply,config)) return;
+    const member = templateActor(database,request,reply,now); if (!member) return;
+    let input: RecoveryIdentity; try { input = recoveryIdentity(request.body); } catch { return reply.code(400).send({ code: 'INVALID_TEMPLATE_INSERTION' }); }
+    const [,,docId,epoch] = input.identity; const boardId = input.identity[1];
+    return database.transaction(() => {
+      const board = requireBoardCapability(database,request,reply,boardId,'read',now); if (!board) return;
+      if (docId !== board.content_doc_id) return reply.code(409).send({ code:'TEMPLATE_INTENT_MISMATCH' });
+      if (epoch !== requireRecoveryEpoch(database,request,reply)) { if (!reply.sent) reply.code(409).send({ code: 'RECOVERY_EPOCH_MISMATCH' }); return; }
+      const kind = JSON.stringify(input.identity); const prior = read(database,member.accountId,input.operationId);
+      if (prior) { if (prior.kind !== kind) return reply.code(409).send({ code: 'TEMPLATE_INTENT_MISMATCH' }); return JSON.parse(prior.result); }
+      if (action === 'status') return { status: 'unknown' };
+      if (!requireDurableWriteAdmission(database,request,reply)) return;
+      const result = { acknowledged: false, operationId: input.operationId, code: 'TEMPLATE_NOT_APPLIED' };
+      database.prepare("INSERT INTO operations(member_id,operation_id,kind,status,board_id,result) VALUES(?,?,?,'completed',?,?)").run(member.accountId,input.operationId,kind,boardId,JSON.stringify(result));
+      return result;
+    })();
+  });
+}

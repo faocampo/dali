@@ -356,7 +356,14 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
         // A duplicate receipt records its source board separately from the destination descriptor.
         if (!bounded(value.summary?.id, 256) || !bounded(value.rootDocId, 256) || !bounded(value.contentDocId, 256) || value.rootDocId === value.contentDocId) throw new Error('Invalid duplicate receipt');
       }
-      else { const kind = json(row.kind); if (!Array.isArray(kind) || kind[0] !== 'grant') throw new Error('Unknown receipt'); }
+      else {
+        const kind = json(row.kind);
+        if (Array.isArray(kind) && kind[0] === 'template-insert') {
+          if (kind.length !== 7 || kind[1] !== row.board_id || !bounded(kind[2],128) || !/^[0-9a-f-]{36}$/.test(kind[3]) || !bounded(kind[4],128) ||
+            !Number.isSafeInteger(kind[5]) || kind[5] < 1 || !/^[a-f0-9]{64}$/.test(kind[6]) || row.status !== 'completed' || value.operationId !== row.operation_id ||
+            !(value.acknowledged === false && value.code === 'TEMPLATE_NOT_APPLIED' || value.acknowledged === true && Array.isArray(value.ids) && value.ids.length > 0 && value.ids.length <= 10000 && new Set(value.ids).size === value.ids.length && value.ids.every((id: unknown) => bounded(id,128)) && Number.isSafeInteger(value.previousRevision) && value.previousRevision >= 1 && value.revision === value.previousRevision + 1)) throw new Error('Invalid insertion receipt');
+        } else if (!Array.isArray(kind) || kind[0] !== 'grant') throw new Error('Unknown receipt');
+      }
       // Receipts can outlive deleted boards; their member and recorded resource binding remain checked.
     }
     for (const stage of database.prepare('SELECT * FROM import_staging').iterate() as Iterable<{ member_id: string; operation_id: string; source_id: string | null; descriptor: string; manifest: string; root: Buffer | null; content: Buffer | null }>) {

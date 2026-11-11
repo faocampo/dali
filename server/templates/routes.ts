@@ -10,6 +10,8 @@ import { requireRecoveryEpoch } from '../storage/recovery-state.js';
 import { requireDurableWriteAdmission } from '../storage/write-admission.js';
 import { migrateTemplates, TEMPLATE_LIMITS, publishTemplate, readTemplateReceipt, templateIntentDigest, validateTemplateIntent, validateTemplateEnvelope, writeTemplateReceipt, type TemplateRow, type TemplateIntent } from './repository.js';
 import { expireTemplateStages, registerTemplateReceiptRoutes } from './receipts.js';
+import { registerInsertionRoutes } from './insertion.js';
+import type { CollaborationBroker } from '../boards/collaboration.js';
 
 export function templateActor(database: AccountDatabase, request: FastifyRequest, reply: FastifyReply, now: () => number) {
   reply.header('Cache-Control', 'no-store');
@@ -25,9 +27,10 @@ export function templateSource(database: AccountDatabase, request: FastifyReques
   if (board.revision !== intent.sourceRevision) { reply.code(409).send({ code: 'SOURCE_REVISION_CONFLICT' }); return false; }
   return true;
 }
-export function registerTemplateRoutes(app: FastifyInstance, config: AuthConfig, database: AccountDatabase, now: () => number, beforeCommit?: BeforeCommit) {
+export function registerTemplateRoutes(app: FastifyInstance, config: AuthConfig, database: AccountDatabase, now: () => number, beforeCommit?: BeforeCommit, collaboration?: CollaborationBroker) {
   migrateTemplates(database);
   registerTemplateReceiptRoutes(app, config, database, now);
+  registerInsertionRoutes(app, config, database, now, beforeCommit, collaboration);
   app.get('/api/templates', async (request, reply) => {
     const member = templateActor(database, request, reply, now); if (!member) return;
     return database.prepare('SELECT id,name,revision,updated_at AS updatedAt FROM templates WHERE member_id=? ORDER BY updated_at DESC,id').all(member.accountId);

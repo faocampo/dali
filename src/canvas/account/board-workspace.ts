@@ -16,6 +16,7 @@ import { BoardBlobSource, type BlobSourceOptions } from './blob-source';
 import { BoardDoc } from './board-doc';
 import { BoardMeta } from './board-meta';
 import type { RecoveryCandidate } from './outbox';
+import type { DocumentRevisionReceipt } from './title-intent';
 
 export type AccountWorkspaceOptions = Omit<SourceOptions, 'boardId' | 'rootDocId' | 'contentDocId' | 'readonly'> & Pick<BlobSourceOptions, 'onPendingBlob' | 'onFetchedBlob'> & {
   descriptor: BoardDescriptor;
@@ -49,6 +50,20 @@ export class BoardWorkspace implements Workspace {
   readonly live?: BoardLiveSource;
   private readonly source: BoardDocSource;
   private readonly blobs: BoardBlobSource;
+  private liveInsertionQueue?: (() => void)[];
+  async withInsertionEchoHeld<T>(operation: () => Promise<T>): Promise<T> {
+    this.assertCurrent();
+    if (this.liveInsertionQueue) throw new Error('An insertion is already pending.');
+    const queue: (() => void)[] = []; this.liveInsertionQueue = queue;
+    try { return await operation(); }
+    finally {
+      this.liveInsertionQueue = undefined;
+      if (!this.disposed) for (const receive of queue) receive();
+    }
+  }
+  acknowledgeInsertion(docId: string, delta: Uint8Array, receipt: DocumentRevisionReceipt) {
+    this.assertCurrent(); this.source.acknowledgeInsertion(docId,delta,receipt);
+  }
   get id() { return this.doc.guid; }
   get docs() { this.assertCurrent(); return new Map(this.collections); }
   constructor(readonly options: AccountWorkspaceOptions, private mode: 'account' | 'staging' = 'account') {
@@ -170,8 +185,11 @@ export class BoardWorkspace implements Workspace {
         this.assertCurrent();
         const target = id === this.doc.guid ? this.doc : id === content.guid ? content : undefined;
         if (!target) throw new Error('Unexpected live document');
-        Y.applyUpdate(target, bytes, this.source.name);
-        this.options.onDocumentOutcome?.(id, bytes, 'loaded', crypto.randomUUID());
+        const receive = () => {
+          this.assertCurrent(); Y.applyUpdate(target, bytes, this.source.name);
+          this.options.onDocumentOutcome?.(id, bytes, 'loaded', crypto.randomUUID());
+        };
+        if (this.liveInsertionQueue) this.liveInsertionQueue.push(receive); else receive();
       }, () => { this.docSync.forceStop(); });
       if (!this.readonly && !this.options.deferSync) { this.docSync.start(); if (!baseline) await this.waitForSynced(); }
       this.assertCurrent();

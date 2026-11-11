@@ -72,6 +72,7 @@ export function operationReceipt(database: AccountDatabase, request: FastifyRequ
   const boardId = ['import', 'duplicate'].includes(operation.kind) || isRecoveryForkKind(operation.kind) ? stored.summary?.id : operation.board_id;
   const grant = operation.kind.startsWith('["grant",');
   const board = requireBoardCapability(database, request, reply, boardId, grant ? 'grants' : 'read', now); if (!board) return;
+  if (operation.kind.startsWith('["template-insert",')) return { status: operation.status, result: stored };
   if (grant) return { status: operation.status, result: grantState(database, boardId) };
   const current = descriptor(database, board, member!.accountId);
   // Preserve receipt ordering for exact idempotent acknowledgments, while the current role
@@ -134,7 +135,7 @@ export function registerBoardRoutes(app: FastifyInstance, config: AuthConfig, da
   registerActionRoutes(app, config, database, now, beforeCommit, collaboration);
   registerTimerRoutes(app, config, database, now, beforeCommit, collaboration);
   registerVotingRoutes(app, config, database, now, beforeCommit);
-  registerTemplateRoutes(app, config, database, now, beforeCommit);
+  registerTemplateRoutes(app, config, database, now, beforeCommit, collaboration);
   app.get<{ Querystring: { filter?: string } }>('/api/boards', async (request, reply) => {
     const member = currentSession(database, request, now); if (!requireExpectedMember(request, reply, member)) return;
     const filter = request.query.filter ?? 'all';

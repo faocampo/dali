@@ -54,6 +54,11 @@ class DocumentTransportError extends Error {}
 /** One board/account/generation; callers explicitly pull on each reopen. */
 export class BoardDocSource implements DocSource {
   readonly name = 'account-board-documents';
+  private acknowledgedInsertion?: { docId: string; data: Uint8Array; receipt: DocumentRevisionReceipt };
+  acknowledgeInsertion(docId: string, data: Uint8Array, receipt: DocumentRevisionReceipt) {
+    this.assertCurrent(docId, true);
+    this.acknowledgedInsertion = { docId, data: new Uint8Array(data), receipt };
+  }
   constructor(private options: SourceOptions) {}
   private assertCurrent(docId: string, write = false) {
     if (this.options.signal?.aborted || this.options.isCurrent?.(this.options.generation) === false) throw new Error('Account source is stale');
@@ -89,6 +94,14 @@ export class BoardDocSource implements DocSource {
       const epoch = sourceRecoveryEpoch(this.options);
       const metadata = this.options.live ? { tabId: this.options.live.transportTabId, operationId: attempt, digest: await recoveryDigest(copy) } : undefined;
       const token = await this.options.onPendingDocument?.(docId, copy, metadata, this.options.live?.actionId);
+      const insertion = this.acknowledgedInsertion;
+      if (insertion && insertion.docId === docId && insertion.data.length === copy.length && insertion.data.every((byte,index) => byte === copy[index])) {
+        this.acknowledgedInsertion = undefined;
+        await this.options.onDocumentCommit?.(insertion.receipt, { docId, data: copy });
+        await this.options.onAcknowledged?.(token);
+        this.assertCurrent(docId,true); this.options.onDocumentOutcome?.(docId,copy,'acknowledged',attempt);
+        return;
+      }
       let replayOutcome: 'acknowledged' | void;
       try { replayOutcome = await this.options.beforeDocumentWrite?.(docId, copy, !!this.options.live); }
       catch (error) { if (error instanceof SourceAccessError) this.options.onAuthorizationLost?.(error); throw error; }

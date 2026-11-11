@@ -1,6 +1,5 @@
 import * as Y from 'yjs';
 import { Text, type Store } from '@blocksuite/affine/store';
-import { LayoutType, MindmapStyle } from '@blocksuite/affine/model';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { Bound } from '@blocksuite/global/gfx';
@@ -14,6 +13,38 @@ import { templatePlacement } from './placement';
 import { selectionBounds, validRect } from '../canvas/measurement-geometry';
 import { canvasModelVisible } from '../canvas/selection-summary';
 import { beforeManualCanvasNavigation } from '../canvas/account/follow';
+import { proofSource, PROOF_SOURCE_ID } from './proof-source';
+import { validDocumentRevisionReceipt } from '../canvas/account/title-intent';
+const proofEnvelopes = new WeakSet<TemplateEnvelope>();
+export type TemplateInsertionSource = { templateId: string; templateRevision: number; sourceDigest: string };
+const digest = async (bytes: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))].map(byte => byte.toString(16).padStart(2,'0')).join('');
+const pendingKey = (runtime: CanvasRuntime) => `dali-template-insertion:${runtime.scope.accountId}:${runtime.scope.boardId}`;
+function canonicalBaseline(bytes: Uint8Array) {
+  // Personal Undo retains deleted struct payloads; fresh documents normalize those
+  // payloads while preserving visible content, causal clocks and deletion sets.
+  const doc = new Y.Doc();
+  try { Y.applyUpdate(doc,bytes); return Y.encodeStateAsUpdate(doc); }
+  finally { doc.destroy(); }
+}
+
+/** Explicit recovery checks the original operation and fences an uncommitted request. */
+export async function checkPendingTemplateInsertion(runtime: CanvasRuntime, fence = true) {
+  if (!(runtime.workspace instanceof BoardWorkspace)) throw new Error('Account workspace is unavailable.');
+  const workspace = runtime.workspace; workspace.assertCurrent();
+  const saved = sessionStorage.getItem(pendingKey(runtime)); if (!saved) return;
+  const input = JSON.parse(saved) as { operationId: string; identity: unknown[] };
+  const epoch = workspace.options.getRecoveryEpoch?.() ?? workspace.options.descriptor.recoveryEpoch;
+  if (input.identity?.[1] !== runtime.scope.boardId || input.identity?.[2] !== workspace.options.descriptor.contentDocId || input.identity?.[3] !== epoch) throw new Error('The board recovery state changed. Check the original insertion in its original scope.');
+  const response = await fetch(`/api/templates/insertions/${fence ? 'reconcile' : 'status'}`, {method:'POST',credentials:'same-origin',cache:'no-store',signal:workspace.options.signal,
+    headers:{'Content-Type':'application/json','X-Dali-Request':'1','X-Dali-Account':runtime.scope.accountId,'X-Dali-Recovery-Epoch':epoch},body:JSON.stringify(input)});
+  const result: unknown = await response.json(); workspace.assertCurrent();
+  if (!response.ok) throw new Error('The original template insertion could not be checked.');
+  const value = result as { operationId?: string; acknowledged?: boolean; code?: string; ids?: unknown[] };
+  const known = value.operationId === input.operationId && (value.acknowledged === false && value.code === 'TEMPLATE_NOT_APPLIED' ||
+    value.acknowledged === true && validDocumentRevisionReceipt(value) && Array.isArray(value.ids) && value.ids.length > 0 && value.ids.every(id => typeof id === 'string'));
+  if (fence && known) sessionStorage.removeItem(pendingKey(runtime));
+  return result;
+}
 
 function assertCurrent(host: EditorHost, runtime: CanvasRuntime) {
   const scope = getActiveAccessScope();
@@ -34,6 +65,7 @@ export type PreparedTemplateInsertion = {
   runtime: CanvasRuntime; host: EditorHost; baseline: Uint8Array; delta: Uint8Array;
   ids: string[]; assets: { key: string; blob: Blob }[]; committed: boolean;
   placement: ReturnType<typeof templatePlacement>;
+  source?: TemplateInsertionSource; operationId: string;
 };
 
 /** Shared native conversion for detached insertion and isolated previews. */
@@ -95,9 +127,10 @@ export function materializeTemplateObjects(store: Store, envelope: TemplateEnvel
 }
 
 /** All fallible native conversion happens in an isolated workspace. */
-export async function prepareTemplateInsertion(host: EditorHost, runtime: CanvasRuntime, source: TemplateEnvelope): Promise<PreparedTemplateInsertion> {
+export async function prepareTemplateInsertion(host: EditorHost, runtime: CanvasRuntime, source: TemplateEnvelope, identity?: TemplateInsertionSource): Promise<PreparedTemplateInsertion> {
   assertCurrent(host, runtime);
   const envelope = structuredClone(source);
+  if (proofEnvelopes.has(source)) identity = { templateId: PROOF_SOURCE_ID, templateRevision: 1, sourceDigest: await digest(new TextEncoder().encode(JSON.stringify({ ...source, assets: source.assets.map(({key,mime,bytes}) => ({key,mime,size:bytes.length})) }))) };
   if (envelope.version !== 1 || envelope.serializer !== 'blocksuite-0.22.4' || !envelope.objects.length || envelope.objects.length > 10000)
     throw new Error('This template format is unavailable.');
   const assets = [] as PreparedTemplateInsertion['assets'];
@@ -128,7 +161,7 @@ export async function prepareTemplateInsertion(host: EditorHost, runtime: Canvas
     store.load();
     const ids = materializeTemplateObjects(store, envelope, dx, dy);
     assertCurrent(host, runtime);
-    return { runtime, host, baseline, delta: Y.encodeStateAsUpdate(store.spaceDoc, vector), ids, assets, committed: false, placement };
+    return { runtime, host, baseline, delta: Y.encodeStateAsUpdate(store.spaceDoc, vector), ids, assets, committed: false, placement, source: identity, operationId: crypto.randomUUID() };
   } finally { workspace.dispose(); }
 }
 
@@ -138,12 +171,47 @@ export async function commitPreparedTemplateInsertion(prepared: PreparedTemplate
   if (prepared.committed) throw new Error('This template insertion has already been applied.');
   await finishCanvasEditing(host);
   // Board transport requires image acknowledgement before admitting references.
-  for (const asset of prepared.assets) await runtime.workspace.blobSync.set(asset.key, asset.blob);
-  return withCanvasReservation(host, [], true, () => {
+  if (!prepared.source) for (const asset of prepared.assets) await runtime.workspace.blobSync.set(asset.key, asset.blob);
+  return withCanvasReservation(host, [], true, async () => {
     assertCurrent(host, runtime);
     if (prepared.committed || !sameBytes(prepared.baseline, Y.encodeStateAsUpdate(host.store.spaceDoc))) throw new Error('The board changed. Prepare the template again.');
-    prepared.committed = true;
-    Y.applyUpdate(host.store.spaceDoc, prepared.delta, host.store.spaceDoc.clientID);
+    const apply = () => { prepared.committed = true; Y.applyUpdate(host.store.spaceDoc, prepared.delta, host.store.spaceDoc.clientID); };
+    if (prepared.source) {
+      const workspace = runtime.workspace as BoardWorkspace;
+      await workspace.withInsertionEchoHeld(async () => {
+        const live = workspace.live!; const headers = live.writeHeaders(prepared.operationId);
+        const epoch = workspace.options.getRecoveryEpoch?.() ?? workspace.options.descriptor.recoveryEpoch;
+        const key = pendingKey(runtime);
+        if (sessionStorage.getItem(key)) throw new Error('Check the pending template insertion before inserting again.');
+        const bytes = Array.from(prepared.delta, byte => String.fromCharCode(byte)).join('');
+        const body = { ...prepared.source, operationId: prepared.operationId, boardId: runtime.scope.boardId, docId: host.store.spaceDoc.guid, epoch,
+          baseline: await digest(canonicalBaseline(prepared.baseline)), delta: btoa(bytes), ids: prepared.ids,
+          connectionId: headers['X-Dali-Connection'], reservation: headers['X-Dali-Reservation'] };
+        // Keep only the original identity across refresh; payloads remain in memory.
+        const semanticDigest = await digest(new TextEncoder().encode(JSON.stringify([body.baseline,body.sourceDigest,body.delta,body.ids,body.connectionId,body.reservation])));
+        sessionStorage.setItem(key,JSON.stringify({ operationId: prepared.operationId, identity:['template-insert',body.boardId,body.docId,epoch,body.templateId,body.templateRevision,semanticDigest] }));
+        let result: unknown;
+        try {
+          const response = await fetch('/api/templates/insertions',{method:'POST',credentials:'same-origin',cache:'no-store',signal:workspace.options.signal,
+            headers:{'Content-Type':'application/json','X-Dali-Request':'1','X-Dali-Account':runtime.scope.accountId,'X-Dali-Recovery-Epoch':epoch},body:JSON.stringify(body)});
+          result = await response.json();
+          if (!response.ok) throw new Error('Template insertion was not confirmed. Check its original operation.');
+        } catch (error) {
+          assertCurrent(host,runtime);
+          result = await checkPendingTemplateInsertion(runtime,false);
+          if (!validDocumentRevisionReceipt(result)) throw error;
+        }
+        assertCurrent(host,runtime);
+        if (!validDocumentRevisionReceipt(result) || !(result as {acknowledged?:boolean}).acknowledged ||
+          (result as {operationId?:string}).operationId !== prepared.operationId ||
+          (workspace.options.getRecoveryEpoch?.() ?? workspace.options.descriptor.recoveryEpoch) !== epoch ||
+          JSON.stringify((result as {ids?:string[]}).ids) !== JSON.stringify(prepared.ids)) throw new Error('Template insertion is still unconfirmed.');
+        workspace.acknowledgeInsertion(host.store.spaceDoc.guid,prepared.delta,result);
+        apply();
+        await workspace.waitForSynced();
+        sessionStorage.removeItem(key);
+      });
+    } else apply();
     const gfx = host.std.get(GfxControllerIdentifier);
     gfx.selection.set({ elements: prepared.ids.filter(id => {
       const model = gfx.getElementById(id);
@@ -166,18 +234,9 @@ export async function nativeProofTemplate(): Promise<TemplateEnvelope> {
     const canvas = document.createElement('canvas'); canvas.width = 32; canvas.height = 32;
     const context = canvas.getContext('2d')!; context.fillStyle = color; context.fillRect(0, 0, 32, 32);
     const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Template image unavailable.')), 'image/png'));
+    await validateImage(new File([blob], "template-image", { type: blob.type }));
     const bytes = new Uint8Array(await blob.arrayBuffer()); return { key: await assetKey(bytes), bytes, mime: 'image/png' as const };
   };
-  const original = await image('#7047eb'); const processed = await image('#a37aff');
-  const shape = (id: string, x: number, y: number, text: string) => ({ id, kind: 'shape' as const, props: { xywh: `[${x},${y},160,60]`, shapeType: 'rect', shapeStyle: 'General', filled: true, fillColor: '#eee8ff', strokeColor: '#211830', text: [{ insert: text, attributes: { bold: true } }] } });
-  return { version: 1, serializer: 'blocksuite-0.22.4', assets: [original, processed], objects: [
-    shape('first', 80, 80, 'Explore'), shape('second', 300, 80, 'Learn'),
-    { id: 'group', kind: 'group', props: { children: { first: true, second: true }, title: 'Product exercise', xywh: '[80,80,380,60]' } },
-    shape('root', 80, 240, 'Opportunity'), shape('child', 300, 240, 'Hidden finding'),
-    { id: 'map', kind: 'mindmap', props: { xywh: '[80,240,380,60]', layoutType: LayoutType.RIGHT, style: MindmapStyle.ONE, children: { root: { index: 'a0', collapsed: true }, child: { index: 'a1', parent: 'root' } } } },
-    { id: 'connector', kind: 'connector', props: { xywh: '[240,110,60,0]', source: { id: 'first', position: [1, 0.5] }, target: { id: 'second', position: [0, 0.5] }, mode: 0, stroke: '#211830', strokeWidth: 2 } },
-    { id: 'frame', kind: 'affine:frame', props: { xywh: '[40,40,480,400]', title: [{ insert: 'Discovery', attributes: { bold: true } }], index: 'a0', childElementIds: { group: true, map: true, connector: true, image: true } } },
-    { id: 'image', kind: 'affine:image', props: { xywh: '[80,340,64,64]', sourceId: processed.key, width: 32, height: 32, size: processed.bytes.length, index: 'a1' } },
-    { id: 'edit', kind: 'djai:image-visual-edit', props: { imageId: 'image', sourceId: original.key, processedSourceId: processed.key, brightness: 20, contrast: 0, cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0, baseX: 80, baseY: 340, baseWidth: 64, baseHeight: 64, basePixelWidth: 32, basePixelHeight: 32, baseSize: original.bytes.length } },
-  ] };
+  await image("#7047eb");
+  const source = proofSource(); proofEnvelopes.add(source); return source;
 }

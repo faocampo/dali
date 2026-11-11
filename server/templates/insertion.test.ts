@@ -7,24 +7,43 @@ import { createOidcProvider, IDENTITY_COOKIE } from '../../tests/oidc-provider.j
 import type { FastifyInstance } from 'fastify';
 import * as Y from 'yjs';
 import { createHash } from 'node:crypto';
+import { syntheticCanaries } from '../../tests/access-fixtures.js';
+import { imageHash } from '../boards/blobs.js';
+import { validateBackupDatabase } from '../storage/backup-validation.js';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-async function insertion() {
-  const published = await create(); expect(published.statusCode).toBe(201);
+async function insertion(withImage = false) {
+  const bytes = syntheticCanaries().imageBytes, key = imageHash(bytes);
+  const content = withImage ? { version:1,serializer:'blocksuite-0.22.4',objects:[{id:'image',kind:'affine:image',props:{xywh:'[0,0,32,32]',sourceId:key}}],assets:[{key,mime:'image/png',bytes:bytes.toString('base64')}] } : envelope();
+  const published = await create({...intent(),envelope:content}); expect(published.statusCode).toBe(201);
   const stored = (database.prepare('SELECT update_bytes FROM board_documents WHERE board_id=? AND doc_id=?').get(board.summary.id, board.contentDocId) as { update_bytes: Buffer }).update_bytes;
   const doc = new Y.Doc(); Y.applyUpdate(doc, stored); const vector = Y.encodeStateVector(doc);
   const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
   const wrapper = surface.get('prop:elements') as Y.Map<unknown>;
   const elements = wrapper.get('value') as Y.Map<unknown>;
   const shape = new Y.Map<unknown>(); shape.set('id', 'inserted-card'); shape.set('type', 'shape'); shape.set('xywh', '[0,0,160,80]');
-  elements.set('inserted-card', shape);
+  const text = new Y.Text(); text.applyDelta([{ insert: 'Synthetic idea', attributes: { bold: true } }]); shape.set('text',text);
+  if (withImage) {
+    const image = new Y.Map<unknown>(); image.set('sys:id','inserted-card'); image.set('sys:flavour','affine:image'); image.set('sys:version',1); image.set('sys:children',new Y.Array());
+    image.set('prop:xywh','[0,0,32,32]'); image.set('prop:sourceId',key); doc.getMap('blocks').set('inserted-card',image);
+    (surface.get('sys:children') as Y.Array<string>).push(['inserted-card']);
+  } else elements.set('inserted-card', shape);
   const delta = Buffer.from(Y.encodeStateAsUpdate(doc, vector)).toString('base64'); doc.destroy();
   const connected = (await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/connect`, headers: headers(), payload: { tabId: 'insertion-tab', activate: true } })).json();
   const reserved = (await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/reserve`, headers: headers(), payload: { connectionId: connected.connectionId, objectIds: [`$dali:create:${connected.connectionId}`] } })).json();
-  return { operationId: randomUUID(), templateId: published.json().templateId, templateRevision: 1, epoch: board.recoveryEpoch,
+  expect(typeof reserved.token).toBe('string');
+  const source = database.prepare('SELECT content_json FROM templates WHERE id=?').get(published.json().templateId) as { content_json: string };
+  return { operationId: randomUUID(), templateId: published.json().templateId, templateRevision: 1, sourceDigest: createHash('sha256').update(source.content_json).digest('hex'), epoch: board.recoveryEpoch,
     boardId: board.summary.id, docId: board.contentDocId, baseline: createHash('sha256').update(stored).digest('hex'), delta, ids: ['inserted-card'],
     connectionId: connected.connectionId, reservation: reserved.token };
 }
 const insert = (payload: object) => app.inject({ method: 'POST', url: '/api/templates/insertions', headers: headers(), payload });
+const recovery = (input: Awaited<ReturnType<typeof insertion>>) => ({operationId:input.operationId,identity:['template-insert',input.boardId,input.docId,input.epoch,input.templateId,input.templateRevision,
+  createHash('sha256').update(JSON.stringify([input.baseline,input.sourceDigest,input.delta,input.ids,input.connectionId,input.reservation])).digest('hex')]});
+const check = (input: Awaited<ReturnType<typeof insertion>>, action = 'reconcile', actor = 'owner') => app.inject({method:'POST',url:`/api/templates/insertions/${action}`,headers:headers(actor),payload:recovery(input)});
+const stored = () => (database.prepare('SELECT update_bytes FROM board_documents WHERE board_id=? AND doc_id=?').get(board.summary.id,board.contentDocId) as {update_bytes:Buffer}).update_bytes;
 
 let database: AccountDatabase, app: FastifyInstance;
 let provider: Awaited<ReturnType<typeof createOidcProvider>>;
@@ -70,4 +89,102 @@ it('@10-04 commits one native insertion with its original result identities', as
   expect(response.json().ids).toEqual(['inserted-card']);
   expect((await insert(input)).json()).toEqual(response.json());
   expect((await insert({ ...input, ids: ['other'] })).statusCode).toBe(409);
+});
+
+it('@10-04 copies destination assets and survives source deletion with one receipt', async () => {
+  const input = await insertion(true); const response = await insert(input); expect(response.statusCode).toBe(201);
+  expect(database.prepare('SELECT count(*) AS n FROM board_blobs WHERE board_id=?').get(board.summary.id)).toEqual({n:1});
+  database.prepare('DELETE FROM templates WHERE id=?').run(input.templateId);
+  expect((await check(input,'status')).json()).toEqual(response.json());
+  expect((await insert(input)).json()).toEqual(response.json());
+  expect(database.prepare('SELECT count(*) AS n FROM document_receipts WHERE operation_id=?').get(input.operationId)).toEqual({n:1});
+});
+
+it('@10-04 rolls back destination assets, document, history and receipt on commit failure', async () => {
+  const input = await insertion(true); const before = stored();
+  database.exec("CREATE TRIGGER fail_insertion BEFORE INSERT ON operations WHEN NEW.kind LIKE '%template-insert%' BEGIN SELECT RAISE(ABORT,'synthetic rollback'); END");
+  expect((await insert(input)).statusCode).toBe(500);
+  expect(stored()).toEqual(before);
+  for (const table of ['board_blobs','document_receipts','document_action_properties']) expect((database.prepare(`SELECT count(*) AS n FROM ${table} WHERE board_id=?`).get(board.summary.id) as {n:number}).n).toBe(0);
+  expect((await check(input,'status')).json()).toEqual({status:'unknown'});
+  database.exec('DROP TRIGGER fail_insertion'); expect((await insert(input)).statusCode).toBe(201);
+});
+
+it('@10-04 rejects stale source, destination, epoch and reservation identities', async () => {
+  const input = await insertion(); const before = stored();
+  for (const patch of [{templateRevision:2},{sourceDigest:'0'.repeat(64)},{baseline:'0'.repeat(64)},{epoch:randomUUID()},{reservation:randomUUID()},{docId:randomUUID()}]) {
+    expect((await insert({...input,...patch})).statusCode).toBe(409); expect(stored()).toEqual(before);
+  }
+  expect((await app.inject({method:'POST',url:'/api/templates/insertions',headers:headers('viewer'),payload:input})).statusCode).toBe(403);
+  expect((await app.inject({method:'POST',url:'/api/templates/insertions',headers:headers('editor'),payload:input})).statusCode).toBe(404);
+});
+
+it('@10-04 refuses a changed source property and leaves existing content unchanged', async () => {
+  const input = await insertion(); const doc = new Y.Doc(); Y.applyUpdate(doc,stored()); Y.applyUpdate(doc,Buffer.from(input.delta,'base64'));
+  const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(value => value.get('sys:flavour') === 'affine:surface')!;
+  const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<Y.Map<unknown>>;
+  (elements.get('inserted-card')!.get('text') as Y.Text).insert(0,'Tampered ');
+  const before = stored(); const delta = Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64'); doc.destroy();
+  expect((await insert({...input,delta})).statusCode).toBe(409); expect(stored()).toEqual(before);
+});
+
+it('@10-04 deliberate reconciliation fences a held original while lookup remains unknown', async () => {
+  const input = await insertion(); const before = stored();
+  expect((await check(input,'status')).json()).toEqual({status:'unknown'});
+  let release!: () => void, arrived!: () => void;
+  const entered = new Promise<void>(resolve => {arrived=resolve;}); const gate = new Promise<void>(resolve => {release=resolve;});
+  barrier = async () => {arrived(); await gate;};
+  const sending = insert(input).then(response => response);
+  try {
+    await entered; const fenced = await check(input); expect(fenced.json().code).toBe('TEMPLATE_NOT_APPLIED');
+    release(); expect((await sending).json()).toEqual(fenced.json()); expect(stored()).toEqual(before);
+  } finally {release(); await sending;}
+});
+
+it('@10-04 hides outcomes after access loss and preserves uncertainty in a restored epoch', async () => {
+  const input = await insertion(); expect((await insert(input)).statusCode).toBe(201);
+  expect((await check(input,'status','editor')).json()).toEqual({status:'unknown'});
+  database.prepare('UPDATE recovery_state SET epoch=?').run(randomUUID());
+  expect((await check(input)).statusCode).toBe(409);
+});
+
+it('@10-04 verifies insertion receipts in backups and rejects corrupted result identities', async () => {
+  const input = await insertion(true); expect((await insert(input)).statusCode).toBe(201);
+  const directory = await mkdtemp(join(tmpdir(),'dali-insertion-'));
+  try {
+    const path = join(directory,'valid.sqlite'); await database.backup(path);
+    expect(validateBackupDatabase(path).databaseVersion).toBe(15);
+    database.prepare("UPDATE operations SET result=? WHERE operation_id=?").run(JSON.stringify({acknowledged:true,operationId:input.operationId,ids:[],previousRevision:1,revision:2}),input.operationId);
+    const corrupt = join(directory,'corrupt.sqlite'); await database.backup(corrupt);
+    expect(() => validateBackupDatabase(corrupt)).toThrow('Backup database validation failed');
+  } finally { await rm(directory,{recursive:true,force:true}); }
+});
+
+it('@10-04 validates durable connector endpoints while native bounds remain local', async () => {
+  const input = await insertion(); const doc = new Y.Doc(); Y.applyUpdate(doc,stored()); const vector = Y.encodeStateVector(doc);
+  Y.applyUpdate(doc,Buffer.from(input.delta,'base64'));
+  const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(value => value.get('sys:flavour') === 'affine:surface')!;
+  const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<Y.Map<unknown>>;
+  const other = new Y.Map<unknown>(); other.set('id','second-card'); other.set('type','shape'); other.set('xywh','[200,0,160,80]'); elements.set('second-card',other);
+  const connector = new Y.Map<unknown>(); connector.set('id','link'); connector.set('type','connector');
+  connector.set('source',{id:'inserted-card',position:[1,0.5]}); connector.set('target',{id:'second-card',position:[0,0.5]}); elements.set('link',connector);
+  const content = {...envelope(),objects:[...envelope().objects,{id:'second',kind:'shape',props:{xywh:'[200,0,160,80]'}},
+    {id:'connector',kind:'connector',props:{xywh:'[160,40,40,0]',source:{id:'card',position:[1,0.5]},target:{id:'second',position:[0,0.5]}}}]};
+  const json = JSON.stringify(content); database.prepare('UPDATE templates SET content_json=? WHERE id=?').run(json,input.templateId);
+  input.sourceDigest = createHash('sha256').update(json).digest('hex'); input.ids.push('second-card','link'); input.delta = Buffer.from(Y.encodeStateAsUpdate(doc,vector)).toString('base64'); doc.destroy();
+  expect((await insert(input)).statusCode).toBe(201);
+});
+
+it('@10-04 matches exact causal baselines despite private Undo retaining deleted values', async () => {
+  const doc = new Y.Doc(); Y.applyUpdate(doc,stored());
+  const page = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(value => value.get('sys:flavour') === 'affine:page')!;
+  const manager = new Y.UndoManager(page);
+  page.set('prop:title',new Y.Text('First title')); manager.stopCapturing(); page.set('prop:title',new Y.Text('Second title'));
+  const raw = Buffer.from(Y.encodeStateAsUpdate(doc));
+  database.prepare('UPDATE board_documents SET update_bytes=? WHERE board_id=? AND doc_id=?').run(raw,board.summary.id,board.contentDocId);
+  const canonical = new Y.Doc(); Y.applyUpdate(canonical,raw); const normalized = Buffer.from(Y.encodeStateAsUpdate(canonical));
+  expect(normalized.equals(raw)).toBe(false);
+  const input = await insertion(); input.baseline = createHash('sha256').update(normalized).digest('hex');
+  expect((await insert(input)).statusCode).toBe(201);
+  manager.destroy(); doc.destroy(); canonical.destroy();
 });

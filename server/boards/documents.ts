@@ -86,6 +86,14 @@ export function registerDocumentRoutes(app: FastifyInstance, config: AuthConfig,
       Y.decodeUpdate(request.body);
     } catch { return reply.code(400).send({ code: 'INVALID_DOCUMENT' }); }
     await beforeCommit?.();
+    return commitDocumentUpdate(database, request, reply, now, collaboration);
+  });
+}
+
+
+/** Shared synchronous native admission; callers may wrap it in an asset transaction. */
+export function commitDocumentUpdate(database: AccountDatabase, request: FastifyRequest<{ Params: { boardId: string; docId: string }; Body: Buffer }>, reply: FastifyReply, now: () => number, collaboration?: CollaborationBroker) {
+  const { boardId, docId } = request.params;
     let expansion: { connection: LiveConnection; token: string; ids: string[] } | undefined;
     const commit = database.transaction(() => {
       const latest = requireBoardCapability(database, request, reply, boardId, 'write', now); if (!latest) return;
@@ -161,5 +169,4 @@ export function registerDocumentRoutes(app: FastifyInstance, config: AuthConfig,
       if (expansion) collaboration!.releaseObjects(expansion.connection, expansion.token, expansion.ids);
       throw error;
     }
-  });
 }

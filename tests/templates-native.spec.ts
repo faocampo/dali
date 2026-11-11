@@ -37,8 +37,9 @@ test('@10-01 inserts a complete native composition through the authenticated Tem
     Y.applyUpdate(admitted, row.update_bytes);
     const admittedGraphs: unknown[] = [];
     owner.on('response', response => {
-      if (response.ok() && response.url().endsWith(`/docs/${before.docId}/push`)) {
-        const bytes = response.request().postDataBuffer();
+      const insertion = response.url().endsWith('/api/templates/insertions');
+      if (response.ok() && (insertion || response.url().endsWith(`/docs/${before.docId}/push`))) {
+        const bytes = insertion ? Buffer.from(response.request().postDataJSON().delta, 'base64') : response.request().postDataBuffer();
         if (bytes) { Y.applyUpdate(admitted, bytes); admittedGraphs.push(admitted.getMap('blocks').toJSON()); }
       }
     });
