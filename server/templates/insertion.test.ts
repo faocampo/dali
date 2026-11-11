@@ -13,6 +13,18 @@ import { validateBackupDatabase } from '../storage/backup-validation.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { builtinEnvelope, templateWireContent } from '../../src/templates/catalog.js';
+
+it('@10-06 admits only server-known built-in identities, exact revisions and content', async () => {
+  const input = await insertion();
+  expect((await insert({ ...input, templateId: 'invented-builtin' })).statusCode).toBe(404);
+  const source = builtinEnvelope('roadmap')!;
+  const builtin = { ...input, templateId: 'roadmap', sourceDigest: createHash('sha256').update(JSON.stringify(templateWireContent(source))).digest('hex') };
+  expect((await insert({ ...builtin, templateRevision: 2 })).json().code).toBe('TEMPLATE_REVISION_CONFLICT');
+  expect((await insert({ ...builtin, sourceDigest: '0'.repeat(64) })).json().code).toBe('TEMPLATE_SOURCE_CHANGED');
+  expect((await insert(builtin)).json().code).toBe('TEMPLATE_DELTA_MISMATCH');
+  expect(database.prepare('SELECT count(*) AS n FROM document_receipts WHERE operation_id=?').get(input.operationId)).toEqual({ n: 0 });
+});
 
 async function insertion(withImage = false) {
   const bytes = syntheticCanaries().imageBytes, key = imageHash(bytes);

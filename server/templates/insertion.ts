@@ -13,6 +13,7 @@ import { requireDurableWriteAdmission } from '../storage/write-admission.js';
 import { IMAGE_LIMITS, validateStoredImage } from '../boards/blobs.js';
 import { templateActor } from './routes.js';
 import { templateIdentity, type TemplateRow } from './repository.js';
+import { builtinEnvelope, templateWireContent } from "../../src/templates/catalog.js";
 import { proofSource, PROOF_SOURCE_ID } from '../../src/templates/proof-source.js';
 import type { TemplateEnvelope } from '../../src/templates/types.js';
 
@@ -102,8 +103,8 @@ export function registerInsertionRoutes(app: FastifyInstance, config: AuthConfig
       if (!requireDurableWriteAdmission(database,request,reply)) return;
       const prior = read(database,member.accountId,intent.operationId);
       if (prior) { if (prior.kind !== kind) return reply.code(409).send({ code: 'TEMPLATE_INTENT_MISMATCH' }); return JSON.parse(prior.result); }
-      const builtin = intent.templateId === PROOF_SOURCE_ID ? proofSource() : undefined;
-      const template = builtin ? { id: PROOF_SOURCE_ID, revision: 1, content_json: JSON.stringify({ ...builtin, assets: builtin.assets.map(({key,mime,bytes}) => ({key,mime,size:bytes.length})) }) } : database.prepare('SELECT * FROM templates WHERE id=? AND member_id=?').get(intent.templateId,member.accountId) as TemplateRow | undefined;
+      const builtin = intent.templateId === PROOF_SOURCE_ID ? proofSource() : builtinEnvelope(intent.templateId);
+      const template = builtin ? { id: intent.templateId, revision: 1, content_json: JSON.stringify(templateWireContent(builtin)) } : database.prepare('SELECT * FROM templates WHERE id=? AND member_id=?').get(intent.templateId,member.accountId) as TemplateRow | undefined;
       if (!template) return reply.code(404).send({ code: 'TEMPLATE_UNAVAILABLE' });
       if (!collaboration?.find(intent.connectionId,board.id,member.accountId)) return reply.code(409).send({code:'LIVE_CONNECTION_REQUIRED'});
       if (template.revision !== intent.templateRevision) return reply.code(409).send({ code: 'TEMPLATE_REVISION_CONFLICT' });
