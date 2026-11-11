@@ -53,7 +53,7 @@ last_updated: 2026-11-11T20:13:10.640492+00:00
 | 36 | 07 | deviation | server/storage/backup-validation.ts |  | Plan 07-03 wired the existing commit barrier and extended exact cancellation receipt validation; all 71 receipt, backup and restore cases passed. | fixed |  | 2026-10-24T02:09:59.776Z | 2026-10-24T02:10:06.720Z |
 | 37 | 07 | deviation | server/storage/backup-validation.ts |  | Plan 07-04 extended exact lifecycle receipt validation, preserved reply drafts after edits, and gated publication on browser offline state; final 84 server, 18 client and 5 native cases passed. | fixed |  | 2026-10-24T02:40:02.941Z | 2026-10-24T02:40:03.469Z |
 | 38 | 09 | unrun-verify | .planning/phases/09-voting/09-ACCEPTANCE.md |  | Native fullscreen Escape, timer/comments coexistence and remaining native browser/touch checks are user-deferred to backlog 999.17 on 2026-11-10. | waived | User explicitly accepted scoped Phase 9 and deferred these checks on 2026-11-10; retained as unverified follow-up in backlog 999.17. | 2026-11-10T04:47:56.028Z | 2026-11-10T04:48:01.716Z |
-| 39 | 10 | stub | src/canvas/BlockSuiteCanvas.tsx |  | Plan 10-05 typed Open My templates handoff awaits the gallery consumer and replacement of the source-less proof entry in Plan 10-06; full template acceptance remains open. | open |  | 2026-11-11T20:13:10.640492+00:00 |  |
+| 39 | 10 | stub | src/canvas/BlockSuiteCanvas.tsx |  | Plan 10-05 typed Open My templates handoff awaits the gallery consumer and replacement of the source-less proof entry in Plan 10-06; full template acceptance remains open. | fixed | Implemented in 87ed5ee; saved-capture gallery handoff and source-bound insertion verified in final 16/16 browser regression. | 2026-11-11T20:13:10.640492+00:00 |   2026-11-11T21:42:43.173890+00:00 |
 
 ````json
 [
@@ -548,10 +548,10 @@ last_updated: 2026-11-11T20:13:10.640492+00:00
     "file": "src/canvas/BlockSuiteCanvas.tsx",
     "line": null,
     "description": "Plan 10-05 typed Open My templates handoff awaits the gallery consumer and replacement of the source-less proof entry in Plan 10-06; full template acceptance remains open.",
-    "status": "open",
-    "reason": "",
+    "status": "fixed",
+    "reason": "Implemented in 87ed5ee; saved-capture gallery handoff and source-bound insertion verified in final 16/16 browser regression.",
     "recorded_at": "2026-11-11T20:13:10.640492+00:00",
-    "resolved_at": null,
+    "resolved_at": "2026-11-11T21:42:43.173890+00:00",
     "milestone": null
   }
 ]
