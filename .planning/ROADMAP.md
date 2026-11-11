@@ -523,7 +523,7 @@ Plans:
 
 Plans:
 **Wave 1**
-- [ ] 10-01-PLAN.md — Native atomic insertion proof
+- [x] 10-01-PLAN.md — Native atomic insertion proof
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 10-02-PLAN.md — Frozen supported capture and faithful native content
