@@ -26,6 +26,7 @@ import { StickyNoteTool } from './StickyNoteTool';
 import { TextBoxTool } from './text';
 import { insertMindmap } from './mindmap';
 import { withCanvasReservation, finishCanvasEditing } from './account/reservations';
+import { nativeProofTemplate, prepareTemplateInsertion, commitPreparedTemplateInsertion } from '../templates/native';
 import { installMindmapCompatibility } from './mindmap-compatibility';
 import { installMindmapShortcuts } from './mindmap-keyboard';
 import { MindMapInspector } from './MindMapInspector';
@@ -183,7 +184,7 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
     <div ref={ref} data-presentation-root style={{ position: 'absolute', inset: 0, background: 'white' }}>
       {host && <PresentationControls fullscreen />}
       {!host && <p role="status" className="mindmap-opening">Opening board…</p>}
-      {host && (writable ? <BoardControls host={host} onOpenLayers={() => setLayersOpen(true)} /> : <ViewportControls host={host} />)}
+      {host && (writable ? <BoardControls host={host} runtime={runtime} onOpenLayers={() => setLayersOpen(true)} /> : <ViewportControls host={host} />)}
       {host && <AccountImagesAndPreview host={host} runtime={runtime} />}
       {host && <Tooltips />}
       {host && writable && <ConnectorQuickAdd host={host} />}
@@ -257,7 +258,7 @@ function AccountImagesAndPreview({ host, runtime }: { host: EditorHost; runtime:
 }
 
 /** Accessible left rail backed by native drawing tools and board actions. */
-function BoardControls({ host, onOpenLayers }: { host: EditorHost; onOpenLayers: () => void }) {
+function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runtime: CanvasRuntime; onOpenLayers: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const archiveDialog = useRef<HTMLDialogElement>(null);
@@ -406,6 +407,13 @@ function BoardControls({ host, onOpenLayers }: { host: EditorHost; onOpenLayers:
       </ControlButton>
 
       <StickyNoteTool host={host} />
+
+      <ControlButton label="Templates" disabled={store.readonly} onClick={() => {
+        void nativeProofTemplate().then(template => prepareTemplateInsertion(host, runtime, template)).then(commitPreparedTemplateInsertion)
+          .then(() => setActionError(null)).catch((cause: Error) => setActionError(cause.message));
+      }}>
+        <path d="M3 3h8v8H3zM14 3h7v8h-7zM3 14h8v7H3zM14 14h7v7h-7z" stroke="currentColor" strokeWidth="1.6" />
+      </ControlButton>
 
       <ControlButton
         label="Add text"
