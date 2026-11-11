@@ -45,7 +45,7 @@ Use a versioned native-content envelope, a strict capture/prepare adapter, creat
 
 Pinned BlockSuite provides native model serialization, block snapshots, dependency ordering, connector/group/mind-map ID remapping and image asset transformers. Its paste command performs asynchronous writes and skips failed records. Wrap the native representations in strict preparation and fail-closed validation; do not call the clipboard command directly against the live destination and infer atomicity from one Undo entry. [VERIFIED: node_modules/@blocksuite/affine-block-root/src/edgeless/utils/clone-utils.ts:27-67,95-217; node_modules/@blocksuite/affine-block-root/src/edgeless/clipboard/command.ts:51-169]
 
-**Primary recommendation:** plan capture/catalog/insertion work now; put a concrete storage-contract checkpoint before personal-template persistence, mutation recovery, cleanup and backup implementation. The accepted UI explicitly separates those decisions: “Durable receipt retention, asset cleanup and operator backup policy belong to technical research and any required approval gate; this UI draft does not authorize those choices.” [VERIFIED: .planning/phases/10-reusable-product-and-roadmap-templates/10-UI-SPEC.md:139-141]
+**Primary recommendation:** proceed with capture/catalog/insertion and durable personal-template implementation under D10-S1, explicitly approved on 2026-11-11. The original research identified a storage checkpoint; that checkpoint is now satisfied. The accepted UI explicitly separates those decisions: “Durable receipt retention, asset cleanup and operator backup policy belong to technical research and any required approval gate; this UI draft does not authorize those choices.” [VERIFIED: .planning/phases/10-reusable-product-and-roadmap-templates/10-UI-SPEC.md:139-141]
 
 ## Architectural Responsibility Map
 
@@ -56,7 +56,7 @@ Recommended responsibilities follow the existing separation of native workspace,
 | Selection closure, frozen capture, warnings, preview | Browser | Native editor models | Derive one immutable content snapshot and asset manifest before opening submission |
 | Gallery and search | Browser | API | Built-ins bundled; personal list and media creator-scoped |
 | Template mutation and source eligibility | API | Database | Check current account, source write permission, expected revision and recovery epoch inside commit |
-| Content/image lifetime and operation receipts | Database | API | One atomic publication domain; lifetime awaits decision D10-S1 below |
+| Content/image lifetime and operation receipts | Database | API | One atomic publication domain; lifetime governed by approved D10-S1 below |
 | Existing-board insertion | Browser native action | API document admission | Prepare first; reserve creation, apply once, acknowledge through existing transport |
 | New-board creation | Existing staged board service | Browser serializer | Publish complete independent board and assets, then establish baseline history |
 | Backup and restoration | Storage service | API write fence | Versioned schema validation, asset integrity and restored-epoch fencing |
@@ -171,9 +171,9 @@ Bind immutable mutation identity to actor, operation kind, target, expected temp
 
 ## Durable Storage Decision — D10-S1 (mandatory approval gate)
 
-**Status: recommendation, not approved by the product/UI approvals.** The UI explicitly reserves receipt lifetime, asset cleanup and backup decisions for technical approval. The parent must obtain a concrete disposition before dependent implementation. [VERIFIED: .planning/phases/10-reusable-product-and-roadmap-templates/10-UI-SPEC.md:139-141]
+**Status: APPROVED by the user on 2026-11-11: “Approve D10-S1 as proposed.”** This explicit disposition covers all six contract bullets below, including account-lifetime minimal receipts, 24-hour staging if needed, cleanup and backup inclusion. Dependent planning and implementation are authorized. [VERIFIED: .planning/phases/10-reusable-product-and-roadmap-templates/10-UI-SPEC.md:139-141]
 
-### Recommended contract for approval
+### Approved contract
 
 - Store creator-private template metadata, current versioned native content and owned image bytes in the existing SQLite durability/backup domain, with no source-board foreign-key dependency for confirmed captures. Copy image bytes into destination-board ownership when instantiated; content hashes may stay identical, while ownership/lifetime are independent.
 - Keep only current template content in live storage. Replacement atomically publishes new content/assets and removes superseded unreferenced template bytes; deletion removes live metadata/content/media. Previously instantiated boards retain their own objects and bytes. Do not promise historical template rollback or physical secure erasure of database pages/WAL.
@@ -182,13 +182,13 @@ Bind immutable mutation identity to actor, operation kind, target, expected temp
 - If upload staging is necessary, use server-issued expiring stages and retain terminal expiry tombstones; proposed staging lifetime is 24 hours. Expiry means abandoned preparation and is never evidence that a previously committed request did not apply. A deliberate new operation requires definitive fenced non-application. Never recreate an expired stage using the old operation ID.
 - Include new schema, live assets, minimal receipts and any staging in verified backups/restores. Deleted/replaced content may remain in older backup sets until the existing configured retention expires. Preserve the existing cadence, backup-age write fence and restore-epoch rules; do not claim operator deployment acceptance.
 
-All six bullets are **[ASSUMED: proposed retention/storage contract, A4]** and require user approval. In particular, account-lifetime receipts and 24-hour staging are recommendations, not inherited policy.
+All six bullets are **[APPROVED: explicit user disposition, 2026-11-11, A4]**. Account-lifetime receipts and 24-hour staging are now approved phase policy.
 
 ### Concrete alternatives
 
 | Option | Consequence | Recommendation |
 |---|---|---|
-| Existing SQLite + minimal account-lifetime receipts | Atomic content/assets/receipt publication and one backup domain; ongoing small receipt growth | Recommended, subject to explicit approval |
+| Existing SQLite + minimal account-lifetime receipts | Atomic content/assets/receipt publication and one backup domain; ongoing small receipt growth | Approved on 2026-11-11 |
 | Existing SQLite + bounded receipt retention | Lower retained metadata; requires server-issued operation generations/expiry fences and durable anti-replay tombstones or an equivalent monotonic high-watermark | Viable only with an approved exact lifetime and executable proof that an absent/expired receipt never permits duplicate replay |
 | Separate object storage for template pixels | Can move large media growth outside SQLite; introduces a second backup/deletion consistency domain and orphan reconciliation | Defer unless capacity evidence requires it |
 
@@ -356,12 +356,12 @@ Threat-model recommendations: prevent cross-account object access and leaked thu
 | A1 | Proposed module/test decomposition and filenames | Planner may refine routine ownership; preserve behavioral coverage |
 | A2 | Detached preparation can yield a complete synchronous insertion with exact native history semantics | Mandatory real-editor spike/round-trip proof before dependent integration; if it fails, surface a concrete alternative without weakening one-Undo/atomic preparation |
 | A3 | Versioned native envelope and semantic digest design | Validate exact native props and compatibility in implementation; expose no assumed wire constants as existing definitions |
-| A4 | D10-S1 storage, minimal account-lifetime receipts, 24-hour staging, cleanup and backup inclusion | **Consequential user confirmation required before dependent implementation** |
+| A4 | D10-S1 storage, minimal account-lifetime receipts, 24-hour staging, cleanup and backup inclusion | **Approved by user on 2026-11-11; implement and verify** |
 | A5 | Phase threat model | Planner/security review turns hypotheses into executable negative cases |
 
 ## Open Questions
 
-1. **D10-S1 approval:** choose the concrete recommended contract or an explicit alternative; existing product/UI authorization does not answer the retention/lifetime question.
+1. **D10-S1 approval resolved:** the user approved the proposed contract on 2026-11-11; no repeated approval is required.
 2. **Atomic insertion proof:** source confirms reusable components, not detached-to-live integration correctness. Start with a bounded real-editor experiment covering groups, frames, mind maps, rich text and images; record results before claiming support.
 3. **Server payload bounds:** reuse existing image/document ceilings as initial upper compatibility limits, then choose bounded template transport/staging consistent with them. Existing limits are exactly `IMAGE_LIMITS = { bytes: 16 * 1024 * 1024, pixels: 16_000_000, dimension: 8192, boardBytes: 256 * 1024 * 1024 }` and `DOCUMENT_LIMITS = { update: 8 * 1024 * 1024, vector: 64 * 1024, objects: 10000 }`. Reusing these does not establish a measured template account quota. [VERIFIED: server/boards/blobs.ts:13; server/boards/documents.ts:16]
 
@@ -381,7 +381,7 @@ The research-plan seam chose Context7 for all three library questions. The class
 |---|---|---|
 | Existing stack and code seams | MEDIUM | Direct source/registry evidence, no new package install or compatibility guarantee |
 | Capture support target | MEDIUM | Native mechanisms inspected; real-editor matrix is an implementation gate |
-| Durable lifetime contract | LOW until approved | Explicit proposed decision D10-S1 |
+| Durable lifetime contract | Approved; implementation verification pending | Explicit proposed decision D10-S1 |
 | Pitfalls | MEDIUM | Direct counterexamples in native paste, image companions and exact-schema backup validation |
 
 **Research date:** 2026-11-10. **Refresh:** before implementation if pinned dependencies or the inspected integration files change. **Commit:** intentionally not performed under the parent assignment. Research is ready for planning with D10-S1 represented as a mandatory prerequisite to dependent execution.

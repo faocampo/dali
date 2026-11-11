@@ -35,7 +35,7 @@ The following test filenames and tags are **proposed Wave 0 artifacts**, not ver
 | Requirements | Behavior | Test layer | Planned command | Exists? |
 |---|---|---|---|---|
 | TPL-01, ROAD-02 | Catalog layouts, instructions, ordinary editable kinds | Unit | `npm test -- src/boards/template-catalog.test.ts` | Wave 0 |
-| TPL-02 | Closure, formatting, image companion, external omissions, schema rejection | Unit | `npm test -- src/canvas/templates/capture.test.ts` | Wave 0 |
+| TPL-02 | Closure, formatting, image companion, external omissions, schema rejection | Unit | `npm test -- src/templates/capture.test.ts` | Wave 0 |
 | TPL-02 | Creator ACL, source Owner exception, revision conflicts, digest/receipt replay, deletion | Server | `npm run test:server -- server/templates/templates.test.ts --maxWorkers=1` | Wave 0 |
 | TPL-02 | New schema, images, receipts and restored-epoch integrity | Server | `npm run test:server -- server/storage/template-backup.test.ts --maxWorkers=1` | Wave 0 |
 | All four | New board + insert + capture + independent copies | Real editor | `npm run test:browser -- tests/templates.spec.ts --project=prod` | Wave 0 |
@@ -60,7 +60,37 @@ Treat dropped commit responses, browser refresh, multi-tab conflicts, account ch
 
 ## Per-Task Verification Map
 
-Pending checked plans. Each task must map its requirement, threat reference where applicable, test command and Wave 0 dependency. Do not mark this strategy compliant until those mappings and executable checks exist.
+Plans 10-01 through 10-12 contain 25 tasks across 10 waves. The following is planned verification ownership; every new test remains pending until its owning task creates and runs it. Per-task test creation supplies Wave 0 before implementation. Keep compliance false until executable evidence exists.
+
+| Task | Requirements | Wave | Threat Ref | Automated command | Wave 0 dependency/status |
+|---|---|---|---|---|---|
+| 10-01-01 | TPL-02, ROAD-02 | 1 | T-10-01 | `npm run test:browser -- tests/templates-native.spec.ts --project=prod --workers=1 --grep @10-01` | Owning task creates tests first; pending execution |
+| 10-01-02 | TPL-02, ROAD-02 | 1 | T-10-01 | `npm run test:browser -- tests/templates-native.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1 --grep @10-01` | Owning task creates tests first; pending execution |
+| 10-02-01 | TPL-02 | 2 | T-10-03 | `npm test -- src/templates/capture.test.ts` | Owning task creates tests first; pending execution |
+| 10-02-02 | TPL-02 | 2 | T-10-03 | `npm run test:browser -- tests/templates-capture.spec.ts --project=prod --workers=1 --grep @10-02` | Owning task creates tests first; pending execution |
+| 10-03-01 | TPL-02 | 2 | T-10-05 | `npm run test:server -- server/templates/templates.test.ts --maxWorkers=1` | Owning task creates tests first; pending execution |
+| 10-03-02 | TPL-02 | 2 | T-10-05 | `npm run test:server -- server/storage/template-backup.test.ts server/storage/backup.test.ts server/storage/restore.test.ts --maxWorkers=1` | Owning task creates tests first; pending execution |
+| 10-03-03 | TPL-02 | 2 | T-10-07 | `npm run test:server -- server/templates/receipts.test.ts --maxWorkers=1` | Owning task creates tests first; pending execution |
+| 10-04-01 | TPL-02 | 3 | T-10-08 | `npm run test:server -- server/templates/insertion.test.ts --maxWorkers=1` | Owning task creates tests first; pending execution |
+| 10-04-02 | TPL-02 | 3 | T-10-08 | `npm run test:browser -- tests/templates-native.spec.ts tests/templates-recovery.spec.ts --project=prod --workers=1 --grep '@10-01\|@10-04'` | Owning task creates tests first; pending execution |
+| 10-05-01 | TPL-02 | 4 | T-10-10 | `npm test -- src/templates/pending.test.ts src/templates/api.test.ts` | Owning task creates tests first; pending execution |
+| 10-05-02 | TPL-02 | 4 | T-10-10 | `npm run test:browser -- tests/templates.spec.ts --project=prod --workers=1 --grep @10-05` | Owning task creates tests first; pending execution |
+| 10-06-01 | TPL-01, TPL-02, ROAD-01, ROAD-02 | 5 | T-10-12 | `npm test -- src/boards/template-catalog.test.ts` | Owning task creates tests first; pending execution |
+| 10-06-02 | TPL-01, TPL-02, ROAD-01, ROAD-02 | 5 | T-10-12 | `npm run test:browser -- tests/templates-gallery.spec.ts tests/templates-catalog.spec.ts --project=prod --workers=1 --grep @10-06` | Owning task creates tests first; pending execution |
+| 10-07-01 | TPL-01, TPL-02, ROAD-02 | 6 | T-10-14 | `npm run test:browser -- tests/templates-new-board.spec.ts --project=prod --workers=1 --grep @10-07` | Owning task creates tests first; pending execution |
+| 10-07-02 | TPL-01, TPL-02, ROAD-02 | 6 | T-10-14 | `npm run test:server -- server/templates/new-board.test.ts --maxWorkers=1` | Owning task creates tests first; pending execution |
+| 10-08-01 | TPL-02 | 7 | T-10-16 | `npm run test:server -- server/templates/management.test.ts --maxWorkers=1` | Owning task creates tests first; pending execution |
+| 10-08-02 | TPL-02 | 7 | T-10-16 | `npm run test:browser -- tests/templates-management.spec.ts --project=prod --workers=1 --grep @10-08` | Owning task creates tests first; pending execution |
+| 10-09-01 | TPL-02 | 8 | T-10-18 | `npm run test:browser -- tests/templates-access.spec.ts --project=prod --workers=1 --grep @10-09` | Owning task creates tests first; pending execution |
+| 10-09-02 | TPL-02 | 8 | T-10-18 | `npm run test:browser -- tests/templates-recovery.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1 --grep @10-09` | Owning task creates tests first; pending execution |
+| 10-10-01 | TPL-02 | 9 | T-10-20 | `npm run test:browser -- tests/templates-lifetime.spec.ts --project=prod --workers=1 --grep @10-10` | Owning task creates tests first; pending execution |
+| 10-10-02 | TPL-02 | 9 | T-10-20 | `npm run test:server -- server/storage/template-backup.test.ts server/templates/lifetime.test.ts --maxWorkers=1` | Owning task creates tests first; pending execution |
+| 10-11-01 | TPL-01, TPL-02, ROAD-01, ROAD-02 | 9 | T-10-22 | `npm run test:browser -- tests/templates-ui.spec.ts --project=prod --workers=1 --grep @10-11-matrix` | Owning task creates tests first; pending execution |
+| 10-11-02 | TPL-01, TPL-02, ROAD-01, ROAD-02 | 9 | T-10-22 | `npm run test:browser -- tests/templates-interaction.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1 --grep @10-11-interaction` | Owning task creates tests first; pending execution |
+| 10-12-01 | TPL-01, TPL-02, ROAD-01, ROAD-02 | 10 | T-10-24 | `npm run typecheck && npm run typecheck:server` | Owning task creates tests first; pending execution |
+| 10-12-02 | TPL-01, TPL-02, ROAD-01, ROAD-02 | 10 | T-10-24 | `npm run test:browser -- tests/templates-ui.spec.ts tests/templates-interaction.spec.ts --project=prod --workers=1` | Plans 10-11 create these tests; pending execution |
+
+All 42 UI truth IDs are mapped individually in 10-11-PLAN.md (rendered matrix and interaction verification); 10-SOURCE-AUDIT.md (all-source coverage) maps accepted decisions and research constraints. Full current-candidate gates and independent reviews are owned by 10-12-PLAN.md (verification and visual acceptance). Planning checks do not establish runtime support.
 
 ## Manual-Only Verifications
 
@@ -75,4 +105,4 @@ Native fullscreen/physical input and assistive-technology outcomes must be disti
 - [ ] Independent verification and visual audit completed.
 - [ ] nyquist_compliant updated only with supporting evidence.
 
-**Approval:** Product/UI contract approved; execution validation pending. Durable storage contract D10-S1 remains a prerequisite to dependent implementation.
+**Approval:** Product/UI contract approved; execution validation pending. Durable storage contract D10-S1 approved on 2026-11-11.

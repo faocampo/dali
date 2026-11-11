@@ -518,8 +518,41 @@ Plans:
   3. A user can assemble a roadmap from ordinary canvas shapes, text, icons, arrows, and colors to communicate releases, goals, features, and status. (ROAD-01)
   4. A user can start from a roadmap template and edit its ordinary canvas objects using the established canvas controls. (ROAD-02)
 
-**Plans**: TBD
+**Plans**: 12 plans across 10 waves; independent plan checker passed.
 **UI hint**: yes
+
+Plans:
+**Wave 1**
+- [ ] 10-01-PLAN.md — Native atomic insertion proof
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 10-02-PLAN.md — Frozen supported capture and faithful native content
+- [ ] 10-03-PLAN.md — Private template publication and verified backup domain
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 10-04-PLAN.md — Exact mutation and insertion recovery
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 10-05-PLAN.md — Capture dialog and durable client intent
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 10-06-PLAN.md — Complete built-in catalog and shared gallery insertion
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 10-07-PLAN.md — Template creation of independent private boards
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 10-08-PLAN.md — Rename replace and delete personal templates
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 10-09-PLAN.md — Authority transitions and complete uncertain-operation recovery
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 10-10-PLAN.md — Standalone lifetime and restored-template acceptance
+- [ ] 10-11-PLAN.md — Approved UI state matrix and canvas coexistence
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 10-12-PLAN.md — Current-candidate verification and visual acceptance
 
 ### Phase 11: Editable Mockups
 

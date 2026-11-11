@@ -13,23 +13,31 @@ Deliver TPL-01, TPL-02, ROAD-01 and ROAD-02: reusable product exercises and road
 ## Implementation Decisions
 
 ### Creating and using templates
-- Create a new board from a template or insert one into an existing writable board.
-- Save selected objects as a template; offer the whole board when nothing is selected. Show a preview before saving.
-- Insert into an empty visible area where possible, select the inserted objects, and allow one Undo to remove the insertion.
-- Use one compact gallery with Built-in and My templates tabs, previews, names and search.
-- Each inserted copy remains independently editable.
+- **D-01:** Create a new board from a template or insert one into an existing writable board.
+- **D-02:** Save selected objects as a template; offer the whole board when nothing is selected. Show a preview before saving.
+- **D-03:** Insert into an empty visible area where possible, select the inserted objects, and allow one Undo to remove the insertion.
+- **D-04:** Use one compact gallery with Built-in and My templates tabs, previews, names and search.
+- **D-05:** Each inserted copy remains independently editable.
 
 ### Ownership and sharing
-- Saved templates are private to their creator. Sharing reusable templates with others is deferred.
-- Owners and Editors can save templates from boards they can edit. System-wide Viewers cannot create templates; retain the existing Owner exception for their previously created boards. This does not grant permission to create new boards.
-- The creator can rename, replace saved content after preview, or delete a personal template. Changes affect future insertions only.
-- Capture a standalone copy of content and required images. Later source-board edits or deletion do not alter the template. Template deletion does not alter instantiated boards.
+- **D-06:** Saved templates are private to their creator. Sharing reusable templates with others is deferred.
+- **D-07:** Owners and Editors can save templates from boards they can edit. System-wide Viewers cannot create templates; retain the existing Owner exception for their previously created boards. This does not grant permission to create new boards.
+- **D-08:** The creator can rename, replace saved content after preview, or delete a personal template. Changes affect future insertions only.
+- **D-09:** Capture a standalone copy of content and required images. Later source-board edits or deletion do not alter the template. Template deletion does not alter instantiated boards.
 
 ### Content and reliability
-- Provide customer-role, PMF/pains-and-gains, assumptions/findings, design-sprint and roadmap templates, using clearly labeled sections, short instructions and a few editable synthetic examples.
-- Roadmap starts with Now / Next / Later columns and editable cards for goals, features, releases and status, all ordinary canvas objects.
-- Preserve supported canvas objects, text formatting, connections within the captured selection and required images. Exclude comments, drafts, participant/access data, timers and voting state. Show unsupported objects or external connections in the preview before saving.
-- Require connectivity to save or update personal templates. Preserve the capture preview and entered details after failure while the dialog remains open. Reconcile uncertain requests before allowing retry so one action cannot create duplicate templates or insertions. Do not automatically queue submission on reconnection.
+- **D-10:** Provide customer-role, PMF/pains-and-gains, assumptions/findings, design-sprint and roadmap templates, using clearly labeled sections, short instructions and a few editable synthetic examples.
+- **D-11:** Roadmap starts with Now / Next / Later columns and editable cards for goals, features, releases and status, all ordinary canvas objects.
+- **D-12:** Preserve supported canvas objects, text formatting, connections within the captured selection and required images. Exclude comments, drafts, participant/access data, timers and voting state. Show unsupported objects or external connections in the preview before saving.
+- **D-13:** Require connectivity to save or update personal templates. Preserve the capture preview and entered details after failure while the dialog remains open. Reconcile uncertain requests before allowing retry so one action cannot create duplicate templates or insertions. Do not automatically queue submission on reconnection.
+
+### Storage and recovery — approved 2026-11-11 (D10-S1)
+- Use the existing SQLite and verified backup domain for private snapshots and independently owned images.
+- Remove superseded/deleted live template payloads while preserving instantiated boards and existing point-in-time backup retention.
+- Retain minimal operation identities, digests and outcomes for the account lifetime, excluding captured content, names and image bytes from completed receipts.
+- Keep unsent captures in memory and only minimal submitted-operation recovery records locally.
+- If upload staging is required, expire abandoned stages after 24 hours with durable anti-replay fencing.
+- All six detailed D10-S1 bullets in 10-RESEARCH.md are explicitly approved; continue research, planning and implementation without repeating this gate.
 
 ### the agent's Discretion
 - Routine implementation and styling choices within these decisions, established Dali design tokens and existing authorization/recovery invariants.
