@@ -133,7 +133,9 @@ export function validateTemplateEnvelope(input: unknown, staged = false): Templa
       dependencies.push(object.parentId);
     }
     if (object.props.xywh !== undefined) rect(object.props.xywh);
-    if (!['affine:paragraph','djai:image-visual-edit'].includes(object.kind) && object.props.xywh === undefined) throw new Error('Missing template geometry');
+    // Native containers and connectors derive geometry from their validated
+    // children/endpoints and omit xywh from their persisted snapshots.
+    if (!['affine:paragraph','djai:image-visual-edit','group','mindmap','connector'].includes(object.kind) && object.props.xywh === undefined) throw new Error('Missing template geometry');
     for (const field of ['text', 'title']) if (object.props[field] !== undefined && typeof object.props[field] !== 'string') richText(object.props[field]);
     if (object.kind === 'group' || object.kind === 'mindmap') {
       record(object.props.children);

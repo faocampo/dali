@@ -1,0 +1,137 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { EditorHost } from '@blocksuite/affine/std';
+import { accessScopeCurrent } from '../canvas/account/mutation-guard';
+import { finishCanvasEditing } from '../canvas/account/reservations';
+import { getActiveAccessScope, subscribeAccessScope, synchronizeActiveBoard, type CanvasRuntime } from '../canvas/runtime';
+import { validDescriptor, type BoardDescriptor } from '../boards/BoardLibrary';
+import { captureTemplateContent, type TemplateCapture } from './capture';
+import { templatePreview } from './preview';
+import { TemplatePendingStore, subscribeTemplateInvalidation, type TemplatePending } from './pending';
+import { prepareTemplateCreate, TemplateOperation, validTemplateName, type TemplateGalleryHandoff, type TemplateSaved } from './api';
+import './templates.css';
+
+export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGallery}: {
+  host:EditorHost; runtime:CanvasRuntime; selection:readonly string[]; onClose():void; onOpenGallery(value:TemplateGalleryHandoff):void;
+}) {
+  const dialog=useRef<HTMLDialogElement>(null), input=useRef<HTMLInputElement>(null);
+  const alive=useRef(false), flight=useRef(false), generation=useRef(0), previewUrl=useRef<string>();
+  const initialFocus=useRef(false);
+  const operation=useRef<TemplateOperation>(); const journal=useRef(new TemplatePendingStore());
+  const [name,setName]=useState(`${getActiveAccessScope()?.title ?? runtime.descriptor.summary.title} template`);
+  const [capture,setCapture]=useState<TemplateCapture>(), [url,setUrl]=useState<string>(), [summary,setSummary]=useState('');
+  const [busy,setBusy]=useState(true), [unknown,setUnknown]=useState(false), [ack,setAck]=useState(false), [composing,setComposing]=useState(false);
+  const [error,setError]=useState(''), [result,setResult]=useState<TemplateSaved>(), [writable,setWritable]=useState(accessScopeCurrent(runtime.scope,true));
+  useEffect(() => {
+    if(!busy && !initialFocus.current) {initialFocus.current=true;if(unknown)dialog.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();else input.current?.focus();}
+  },[busy,unknown]);
+  const assertRead=() => { if(!alive.current || !host.isConnected || !accessScopeCurrent(runtime.scope)) throw new Error('Template access changed. Reopen the intended board.'); };
+  const assertWrite=() => { assertRead(); if(!accessScopeCurrent(runtime.scope,true) || !runtime.workspace.live?.connected) throw new Error('Reconnect to a writable board before saving this template.'); };
+  const setPreview=(next?:string) => { if(previewUrl.current) URL.revokeObjectURL(previewUrl.current); previewUrl.current=next;setUrl(next); };
+  const makeOperation=(pending:TemplatePending) => {
+    const next=new TemplateOperation(pending,journal.current,fetch,() => {assertRead();if(next.state==='preparing' || next.state==='submitting') assertWrite();});
+    return next;
+  };
+  const reflect=() => {
+    assertRead(); const current=operation.current;
+    setUnknown(current?.state==='unknown'); if(current?.result) setResult(current.result);
+    if(current?.state==='definitivelyRejected') { operation.current=undefined;setError('This template was not saved. Review your capture and save again.'); }
+  };
+  const refresh=async () => {
+    if(flight.current || unknown || result) return;
+    flight.current=true;setBusy(true);setError('');setAck(false);const version=++generation.current;
+    try {
+      assertWrite();await finishCanvasEditing(host);assertWrite();
+      const frozen=await captureTemplateContent(host,selection);assertWrite();
+      if(version!==generation.current) return;setCapture(frozen);
+      const preview=await templatePreview(frozen);assertRead();if(version!==generation.current) return;
+      setSummary(preview.summary);setPreview(preview.thumbnail ? URL.createObjectURL(preview.thumbnail) : undefined);
+    } catch(cause) {
+      if(alive.current && accessScopeCurrent(runtime.scope) && version===generation.current) {
+        setCapture(undefined);setPreview();setSummary('');setError(cause instanceof Error ? cause.message : 'This capture could not be prepared. Your details are kept here. Refresh capture to try again.');
+      }
+    } finally {flight.current=false;if(alive.current && version===generation.current)setBusy(false);}
+  };
+  const check=async (fence:boolean) => {
+    if(flight.current || !operation.current) return;
+    flight.current=true;setBusy(true);setError('');
+    try {await operation.current.check(fence);reflect();}
+    catch(cause) {if(alive.current && accessScopeCurrent(runtime.scope)){setUnknown(true);setError(cause instanceof Error ? cause.message : 'Template status could not be checked.');}}
+    finally {flight.current=false;if(alive.current)setBusy(false);}
+  };
+  useEffect(() => {
+    alive.current=true;const previous=document.activeElement;const panel=dialog.current!;panel.showModal();input.current?.focus();
+    const recover=async () => {
+      try {
+        const pending=await journal.current.read(runtime.scope.accountId,'create',runtime.scope.boardId);assertRead();
+        if(pending) {operation.current=makeOperation(pending);operation.current.state='unknown';setName('');setUnknown(true);setBusy(false);return;}
+        await refresh();if(alive.current)input.current?.focus();
+      } catch(cause) {if(alive.current){setError(cause instanceof Error ? cause.message : 'Template recovery is unavailable.');setBusy(false);}}
+    };
+    void recover();
+    const access=() => {
+      if(!accessScopeCurrent(runtime.scope)){generation.current++;setCapture(undefined);setName('');setPreview();onClose();return;}
+      setWritable(accessScopeCurrent(runtime.scope,true) && !!runtime.workspace.live?.connected);
+    };
+    const reconcile=() => {
+      access();if(!alive.current || !accessScopeCurrent(runtime.scope) || flight.current) return;
+      if(operation.current?.state==='unknown') void check(false);
+      else if(!operation.current) void journal.current.read(runtime.scope.accountId,'create',runtime.scope.boardId).then(pending => {
+        assertRead();if(pending && !flight.current && !operation.current){operation.current=makeOperation(pending);operation.current.state='unknown';setUnknown(true);}
+      }).catch(() => {});
+    };
+    const unsubscribe=subscribeAccessScope(access), connection=runtime.workspace.live?.subscribeConnection(reconcile), notifications=subscribeTemplateInvalidation(reconcile);
+    window.addEventListener('online',reconcile);
+    return () => {alive.current=false;generation.current++;unsubscribe();connection?.();notifications();window.removeEventListener('online',reconcile);if(previewUrl.current)URL.revokeObjectURL(previewUrl.current);panel.close();if(accessScopeCurrent(runtime.scope) && previous instanceof HTMLElement && previous.isConnected)previous.focus();};
+  },[host,runtime]);
+  const save=async () => {
+    if(flight.current || unknown || result || composing || !capture || !validTemplateName(name) || capture.requiresAcknowledgement && !ack) return;
+    flight.current=true;setBusy(true);setError('');
+    try {
+      assertWrite();await synchronizeActiveBoard(runtime.scope.accountId,runtime.scope.boardId);assertWrite();
+      const response=await fetch(`/api/boards/${encodeURIComponent(runtime.scope.boardId)}`,{cache:'no-store',headers:{'X-Dali-Account':runtime.scope.accountId}});
+      assertWrite();if(!response.ok) throw new Error('Board access could not be checked. Refresh capture and try again.');
+      const board=await response.json() as BoardDescriptor;assertWrite();
+      if(!validDescriptor(board,runtime.scope.accountId) || board.summary.id!==runtime.scope.boardId || !['owner','editor'].includes(board.summary.role)) throw new Error('Open a writable board to save this template.');
+      const prepared=await prepareTemplateCreate(runtime.scope.accountId,runtime.scope.boardId,board.revision,board.recoveryEpoch,name,capture);assertWrite();
+      const previous=await journal.current.read(runtime.scope.accountId,'create',runtime.scope.boardId);assertWrite();
+      if(previous){operation.current=makeOperation(previous);operation.current.state='unknown';setUnknown(true);return;}
+      operation.current=makeOperation(prepared.pending);await operation.current.submit(prepared.body,prepared.assets);reflect();
+    } catch(cause) {
+      if(alive.current && accessScopeCurrent(runtime.scope)){setUnknown(operation.current?.state==='unknown');setError(cause instanceof Error ? cause.message : 'The template could not be saved.');}
+    } finally {flight.current=false;if(alive.current)setBusy(false);}
+  };
+  const locked=busy || unknown; const close=() => {if(!locked && !flight.current)onClose();};
+  const nameInvalid=!validTemplateName(name); const title=selection.length ? 'Save selection as template' : 'Save board as template';
+  return createPortal(<dialog ref={dialog} className="template-capture" aria-label={title} aria-busy={busy}
+    onCancel={event => {event.preventDefault();if(!composing)close();}}
+    onKeyDown={event => {event.stopPropagation();if(event.key==='Escape' && (composing || event.nativeEvent.isComposing))event.preventDefault();
+      if(event.key==='Tab'){const items=[...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),[tabindex="0"]')];const first=items[0],last=items.at(-1);if(event.shiftKey && document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}}
+    }} onKeyUp={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}>
+    <header><h2>{title}</h2><span>Private to you</span></header>
+    <div className="template-capture__body">
+      {result ? <div className="template-capture__success" role="status"><h3>Template saved</h3><p>Your saved content is ready for future boards.</p></div> : <>
+        <label className="template-capture__field">Template name<input ref={input} value={name} disabled={locked} aria-invalid={!composing && nameInvalid} aria-describedby={!composing && nameInvalid ? 'template-name-error' : undefined}
+          onChange={event => setName(event.target.value)} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} /></label>
+        {!composing && nameInvalid && !unknown && <p id="template-name-error" className="template-capture__error">Enter a template name from 1 to 120 characters.</p>}
+        {capture && <><p className="template-capture__scope">{selection.length ? 'Selected content' : 'Whole board'}: {capture.objects.length} objects</p>
+          <div className="template-capture__preview">{url ? <img src={url} alt={`Captured template preview: ${summary}`} /> : <span>Preview unavailable</span>}</div>
+          <p className="template-capture__summary">Included: {summary || Object.entries(capture.counts).map(([kind,count]) => `${count} ${kind}`).join(', ')}</p>
+          {capture.findings.length>0 && <section className="template-capture__findings"><h3>Review content that will be left out</h3><ul>{capture.findings.map((finding,index) => <li key={index}>{finding.count} {finding.kind}: {finding.message}</li>)}</ul><label><input type="checkbox" checked={ack} disabled={locked} onChange={event => setAck(event.target.checked)} />Save supported content only</label></section>}
+        </>}
+        <p className="template-capture__note">Comments, drafts, participant and access details, timers, and voting state are excluded.</p>
+        {!writable && <p role="status">Reconnect to a writable board before saving this template.</p>}
+        {unknown && <p role="status">This save is unconfirmed. Check status before changing or closing this template.</p>}
+        {!unknown && <button type="button" disabled={busy || !writable} onClick={() => void refresh()}>Refresh capture</button>}
+      </>}
+      {error && <p className="template-capture__error" role="alert">{error}</p>}
+    </div>
+    <footer><p className="template-capture__note" role="status">{busy ? unknown ? 'Checking template status…' : operation.current ? 'Saving template…' : 'Preparing template content…' : unknown ? 'Closing is unavailable until this save is resolved.' : result ? 'Future copies are independently editable.' : 'Closing discards this unsaved template draft.'}</p>
+      <div className="template-capture__actions"><button type="button" disabled={locked} onClick={close}>{result ? 'Close templates' : 'Discard template draft'}</button>
+        {result ? <button type="button" className="djai-primary" onClick={() => onOpenGallery({tab:'mine',templateId:result.templateId,revision:result.revision})}>Open My templates</button> : unknown ?
+          <button type="button" disabled={busy} onClick={() => void check(true)}>Check status</button> :
+          <button type="button" className="djai-primary" disabled={busy || composing || nameInvalid || !writable || !capture || capture.requiresAcknowledgement && !ack} onClick={() => void save()}>Save template</button>}
+      </div>
+    </footer>
+  </dialog>,document.fullscreenElement ?? document.body);
+}

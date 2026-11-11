@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { TemplateOperation } from './api';
+import { prepareTemplateCreate, TemplateOperation } from './api';
+import { createHash } from 'node:crypto';
 import type { PendingStore, TemplatePending } from './pending';
 const intent = (): TemplatePending => ({version:1, accountId:'actor', operationId:'original', kind:'create', epoch:'epoch', sourceBoardId:'board', sourceRevision:1, digest:'a'.repeat(64)});
 function store(): PendingStore {
@@ -52,4 +53,10 @@ it('@10-05 changed account rejects late result and retains original journal', as
 it('@10-05 uncertain submit never sends a second mutation', async () => {
   const journal = store(); const send = vi.fn(async () => {throw new Error('lost');}); const operation = new TemplateOperation(intent(),journal,send);
   await expect(operation.submit({})).rejects.toThrow('lost'); await expect(operation.submit({})).rejects.toThrow('original'); expect(send).toHaveBeenCalledTimes(1);
+});
+it('@10-05 native undefined properties are omitted from both wire body and receipt digest', async () => {
+  const prepared=await prepareTemplateCreate('actor','board',1,'epoch','Captured shape',{version:1,serializer:'blocksuite-0.22.4',objects:[{id:'shape',kind:'shape',props:{xywh:'[0,0,100,100]',text:undefined}}],assets:[]});
+  expect(Object.hasOwn(prepared.body.envelope.objects[0]!.props,'text')).toBe(false);
+  const canonical=(value:unknown):string => Array.isArray(value) ? '['+value.map(canonical).join(',')+']' : value && typeof value==='object' ? '{'+Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([key,item])=>JSON.stringify(key)+':'+canonical(item)).join(',')+'}' : JSON.stringify(value);
+  expect(prepared.pending.digest).toBe(createHash('sha256').update(canonical(JSON.parse(JSON.stringify(prepared.body)))).digest('hex'));
 });

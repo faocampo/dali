@@ -29,6 +29,8 @@ import { withCanvasReservation, finishCanvasEditing } from './account/reservatio
 import { nativeProofTemplate, prepareTemplateInsertion, commitPreparedTemplateInsertion, hasPendingTemplateInsertion, checkPendingTemplateInsertion } from '../templates/native';
 import { captureTemplateContent } from '../templates/capture';
 import { subscribeTemplateInvalidation } from '../templates/pending';
+import { TemplateCaptureDialog } from '../templates/TemplateCaptureDialog';
+import type { TemplateGalleryHandoff } from '../templates/api';
 import { templatePreview as createTemplatePreview } from '../templates/preview';
 import { installMindmapCompatibility } from './mindmap-compatibility';
 import { installMindmapShortcuts } from './mindmap-keyboard';
@@ -52,6 +54,7 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
   // The mounted host is what the image picker needs; it only exists after a
   // successful mount, so the control is rendered from it rather than always.
   const [host, setHost] = useState<EditorHost | null>(null);
+  const [templateCapture, setTemplateCapture] = useState<{runtime:CanvasRuntime;selection:readonly string[]}>();
   const [layersOpen, setLayersOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentRequest, setCommentRequest] = useState<{ entityId: string; serial: number }>();
@@ -187,7 +190,10 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
     <div ref={ref} data-presentation-root style={{ position: 'absolute', inset: 0, background: 'white' }}>
       {host && <PresentationControls fullscreen />}
       {!host && <p role="status" className="mindmap-opening">Opening board…</p>}
-      {host && (writable ? <BoardControls host={host} runtime={runtime} onOpenLayers={() => setLayersOpen(true)} /> : <ViewportControls host={host} />)}
+      {host && templateCapture?.runtime===runtime && <TemplateCaptureDialog host={host} runtime={runtime} selection={templateCapture.selection} onClose={() => setTemplateCapture(undefined)} onOpenGallery={(handoff:TemplateGalleryHandoff) => {
+        window.dispatchEvent(new CustomEvent<TemplateGalleryHandoff>('dali:open-template-gallery',{detail:handoff}));setTemplateCapture(undefined);
+      }} />}
+      {host && (writable ? <BoardControls host={host} runtime={runtime} onOpenLayers={() => setLayersOpen(true)} onCapture={selection => setTemplateCapture({runtime,selection})} /> : <ViewportControls host={host} />)}
       {host && <AccountImagesAndPreview host={host} runtime={runtime} />}
       {host && <Tooltips />}
       {host && writable && <ConnectorQuickAdd host={host} />}
@@ -261,7 +267,7 @@ function AccountImagesAndPreview({ host, runtime }: { host: EditorHost; runtime:
 }
 
 /** Accessible left rail backed by native drawing tools and board actions. */
-function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runtime: CanvasRuntime; onOpenLayers: () => void }) {
+function BoardControls({ host, runtime, onOpenLayers, onCapture }: { host: EditorHost; runtime: CanvasRuntime; onOpenLayers: () => void; onCapture(selection:readonly string[]):void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const archiveDialog = useRef<HTMLDialogElement>(null);
@@ -426,6 +432,10 @@ function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runt
       </ControlButton>
 
       <StickyNoteTool host={host} />
+
+      <ControlButton label="Save as template" disabled={store.readonly || !accessScopeCurrent(runtime.scope,true)} onClick={() => {
+        onCapture(host.std.get(GfxControllerIdentifier).selection.selectedElements.map(model => model.id));
+      }}><path d="M5 3h12l3 3v15H4V3h1Zm3 0v6h8V3M8 21v-8h8v8" stroke="currentColor" strokeWidth="1.6" /></ControlButton>
 
       <ControlButton label={templatePending ? 'Check template insertion' : 'Templates'} disabled={templateChecking || (!templatePending && store.readonly)} onClick={() => {
         if (templatePending) {

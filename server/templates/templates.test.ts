@@ -8,6 +8,7 @@ import type { FastifyInstance } from 'fastify';
 import { syntheticCanaries } from '../../tests/access-fixtures.js';
 import { imageHash } from '../boards/blobs.js';
 import { validateTemplateEnvelope, templateIntentDigest, validateTemplateIntent } from './repository.js';
+import { proofSource } from '../../src/templates/proof-source.js';
 
 let database: AccountDatabase, app: FastifyInstance;
 let provider: Awaited<ReturnType<typeof createOidcProvider>>;
@@ -57,6 +58,21 @@ it('@10-03 publishes an authenticated creator-private standalone template', asyn
   expect((await app.inject({ url: `/api/templates/${id}`, headers: headers('editor') })).statusCode).toBe(404);
   database.prepare('DELETE FROM boards WHERE id=?').run(board.summary.id);
   expect((await app.inject({ url: `/api/templates/${id}`, headers: headers() })).json().envelope).toEqual(envelope());
+});
+
+it('@10-05 admits native derived container bounds while preserving primitive geometry and references', async () => {
+  const native=proofSource();
+  for(const object of native.objects) if(['group','mindmap','connector'].includes(object.kind)) delete object.props.xywh;
+  const content={...native,assets:native.assets.map(asset=>({...asset,bytes:Buffer.from(asset.bytes).toString('base64')}))};
+  const saved=await create({...intent(),envelope:content});expect(saved.statusCode).toBe(201);
+  const detail=await app.inject({url:'/api/templates/'+saved.json().templateId,headers:headers()});
+  expect(detail.json().envelope.objects.filter((object:{kind:string})=>['group','mindmap','connector'].includes(object.kind))).toEqual(content.objects.filter(object=>['group','mindmap','connector'].includes(object.kind)));
+  const missingBounds=structuredClone(content);delete missingBounds.objects[0]!.props.xywh;
+  expect((await create({...intent(),envelope:missingBounds})).statusCode).toBe(400);
+  const missingEndpoint=structuredClone(content);missingEndpoint.objects.find(object=>object.kind==='connector')!.props.source={id:'missing'};
+  expect((await create({...intent(),envelope:missingEndpoint})).statusCode).toBe(400);
+  const invalidBounds=structuredClone(content);invalidBounds.objects.find(object=>object.kind==='group')!.props.xywh='[0,0,-1,2]';
+  expect((await create({...intent(),envelope:invalidBounds})).statusCode).toBe(400);
 });
 
 it('@10-03 admits editors and retained owners but denies shared viewers', async () => {

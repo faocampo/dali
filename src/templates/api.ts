@@ -11,7 +11,9 @@ function canonical(value: unknown): string {
 export async function prepareTemplateCreate(accountId: string, sourceBoardId: string, sourceRevision: number, epoch: string, name: string, envelope: TemplateEnvelope) {
   if (!validTemplateName(name)) throw new Error('Enter a template name from 1 to 120 characters.');
   const content = {version:envelope.version,serializer:envelope.serializer,objects:envelope.objects,assets:envelope.assets.map(asset => ({key:asset.key,mime:asset.mime,size:asset.bytes.length}))};
-  const intent = {operationId:crypto.randomUUID(),kind:'create' as const,sourceBoardId,sourceRevision,epoch,name:name.trim(),envelope:content};
+  // Native optional properties can exist as undefined. Hash the exact JSON wire
+  // representation, which is also the server's immutable admission input.
+  const intent = JSON.parse(JSON.stringify({operationId:crypto.randomUUID(),kind:'create' as const,sourceBoardId,sourceRevision,epoch,name:name.trim(),envelope:content})) as {operationId:string;kind:'create';sourceBoardId:string;sourceRevision:number;epoch:string;name:string;envelope:typeof content};
   const hash = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonical(intent)));
   const pending: TemplatePending = {version:1,accountId,operationId:intent.operationId,kind:'create',sourceBoardId,sourceRevision,epoch,digest:[...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2,'0')).join('')};
   return {pending,body:intent,assets:envelope.assets};
