@@ -15,13 +15,13 @@ import { canvasModelVisible } from '../canvas/selection-summary';
 import { beforeManualCanvasNavigation } from '../canvas/account/follow';
 import { proofSource, PROOF_SOURCE_ID } from './proof-source';
 import { validDocumentRevisionReceipt } from '../canvas/account/title-intent';
+import { TemplatePendingStore, type TemplatePending } from './pending';
 const proofEnvelopes = new WeakSet<TemplateEnvelope>();
 export type TemplateInsertionSource = { templateId: string; templateRevision: number; sourceDigest: string };
 const digest = async (bytes: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))].map(byte => byte.toString(16).padStart(2,'0')).join('');
-const pendingKey = (runtime: CanvasRuntime) => `dali-template-insertion:${runtime.scope.accountId}:${runtime.scope.boardId}`;
-export function hasPendingTemplateInsertion(runtime: CanvasRuntime) {
-  try { return sessionStorage.getItem(pendingKey(runtime)) !== null; }
-  catch { return false; }
+const insertionStore = new TemplatePendingStore();
+export async function hasPendingTemplateInsertion(runtime: CanvasRuntime) {
+  return !!await insertionStore.read(runtime.scope.accountId,'insert',runtime.scope.boardId);
 }
 function canonicalBaseline(bytes: Uint8Array) {
   // Personal Undo retains deleted struct payloads; fresh documents normalize those
@@ -35,8 +35,8 @@ function canonicalBaseline(bytes: Uint8Array) {
 export async function checkPendingTemplateInsertion(runtime: CanvasRuntime, fence = true) {
   if (!(runtime.workspace instanceof BoardWorkspace)) throw new Error('Account workspace is unavailable.');
   const workspace = runtime.workspace; workspace.assertCurrent();
-  const saved = sessionStorage.getItem(pendingKey(runtime)); if (!saved) return;
-  const input = JSON.parse(saved) as { operationId: string; identity: unknown[] };
+  const saved = await insertionStore.read(runtime.scope.accountId,'insert',runtime.scope.boardId); workspace.assertCurrent(); if (!saved) return;
+  const input = { operationId:saved.operationId, identity:['template-insert',saved.targetId,saved.docId,saved.epoch,saved.sourceBoardId,saved.sourceRevision,saved.digest] };
   const epoch = workspace.options.getRecoveryEpoch?.() ?? workspace.options.descriptor.recoveryEpoch;
   if (input.identity?.[1] !== runtime.scope.boardId || input.identity?.[2] !== workspace.options.descriptor.contentDocId || input.identity?.[3] !== epoch) throw new Error('The board recovery state changed. Check the original insertion in its original scope.');
   const response = await fetch(`/api/templates/insertions/${fence ? 'reconcile' : 'status'}`, {method:'POST',credentials:'same-origin',cache:'no-store',signal:workspace.options.signal,
@@ -46,7 +46,7 @@ export async function checkPendingTemplateInsertion(runtime: CanvasRuntime, fenc
   const value = result as { operationId?: string; acknowledged?: boolean; code?: string; ids?: unknown[] };
   const known = value.operationId === input.operationId && (value.acknowledged === false && value.code === 'TEMPLATE_NOT_APPLIED' ||
     value.acknowledged === true && validDocumentRevisionReceipt(value) && Array.isArray(value.ids) && value.ids.length > 0 && value.ids.every(id => typeof id === 'string'));
-  if (fence && known) sessionStorage.removeItem(pendingKey(runtime));
+  if (fence && known) await insertionStore.resolve(saved);
   return result;
 }
 
@@ -185,15 +185,15 @@ export async function commitPreparedTemplateInsertion(prepared: PreparedTemplate
       await workspace.withInsertionEchoHeld(async () => {
         const live = workspace.live!; const headers = live.writeHeaders(prepared.operationId);
         const epoch = workspace.options.getRecoveryEpoch?.() ?? workspace.options.descriptor.recoveryEpoch;
-        const key = pendingKey(runtime);
-        if (sessionStorage.getItem(key)) throw new Error('Check the pending template insertion before inserting again.');
         const bytes = Array.from(prepared.delta, byte => String.fromCharCode(byte)).join('');
         const body = { ...prepared.source, operationId: prepared.operationId, boardId: runtime.scope.boardId, docId: host.store.spaceDoc.guid, epoch,
           baseline: await digest(canonicalBaseline(prepared.baseline)), delta: btoa(bytes), ids: prepared.ids,
           connectionId: headers['X-Dali-Connection'], reservation: headers['X-Dali-Reservation'] };
         // Keep only the original identity across refresh; payloads remain in memory.
         const semanticDigest = await digest(new TextEncoder().encode(JSON.stringify([body.baseline,body.sourceDigest,body.delta,body.ids,body.connectionId,body.reservation])));
-        sessionStorage.setItem(key,JSON.stringify({ operationId: prepared.operationId, identity:['template-insert',body.boardId,body.docId,epoch,body.templateId,body.templateRevision,semanticDigest] }));
+        const pending: TemplatePending = {version:1,accountId:runtime.scope.accountId,operationId:prepared.operationId,kind:'insert',targetId:body.boardId,docId:body.docId,epoch,sourceBoardId:body.templateId,sourceRevision:body.templateRevision,digest:semanticDigest};
+        if (!await insertionStore.claim(pending)) throw new Error('Check the pending template insertion before inserting again.');
+        assertCurrent(host,runtime);
         let result: unknown;
         try {
           const response = await fetch('/api/templates/insertions',{method:'POST',credentials:'same-origin',cache:'no-store',signal:workspace.options.signal,
@@ -213,7 +213,7 @@ export async function commitPreparedTemplateInsertion(prepared: PreparedTemplate
         workspace.acknowledgeInsertion(host.store.spaceDoc.guid,prepared.delta,result);
         apply();
         await workspace.waitForSynced();
-        sessionStorage.removeItem(key);
+        await insertionStore.resolve(pending);
       });
     } else apply();
     const gfx = host.std.get(GfxControllerIdentifier);

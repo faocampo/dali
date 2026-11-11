@@ -20,9 +20,36 @@ it('@10-05 storage abort prevents transport', async () => {
 });
 it('@10-05 status refresh preserves unknown journal without submitting', async () => {
   const journal = store(); await journal.claim(intent());
-  const send = vi.fn(async () => new Response(JSON.stringify({status:'unknown'})));
+  const send = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({status:'unknown'})));
   const operation = new TemplateOperation(intent(),journal,send);
   await operation.check();
-  expect(send).toHaveBeenCalledTimes(1); expect(send.mock.calls[0]?.length).toBeGreaterThan(0);
+  expect(send).toHaveBeenCalledTimes(1); expect(send.mock.calls[0]?.[1]?.method).toBeUndefined();
   expect(operation.state).toBe('unknown'); expect(await journal.read('actor','create','board')).toEqual(intent());
+});
+it('@10-05 only an exact terminal receipt releases ownership', async () => {
+  const journal = store(); await journal.claim(intent());
+  const send = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({status:'committed',result:{acknowledged:true,operationId:'other',templateId:'saved',revision:1}})))
+    .mockResolvedValueOnce(new Response(JSON.stringify({status:'committed',result:{acknowledged:true,operationId:'original',templateId:'saved',revision:1}})));
+  const operation = new TemplateOperation(intent(),journal,send);
+  await operation.check(); expect(operation.state).toBe('unknown'); expect(await journal.read('actor','create','board')).toBeDefined();
+  await operation.check(); expect(operation.result?.templateId).toBe('saved'); expect(await journal.read('actor','create','board')).toBeUndefined();
+});
+it('@10-05 deliberate check sends only minimal exact identity and accepts durable rejection', async () => {
+  const journal = store(); await journal.claim(intent());
+  const send = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({status:'rejected',result:{acknowledged:false,operationId:'original',code:'TEMPLATE_NOT_APPLIED'}})));
+  const operation = new TemplateOperation(intent(),journal,send); await operation.check(true);
+  expect(send.mock.calls[0]?.[0]).toBe('/api/templates/reconcile');
+  expect(JSON.parse(send.mock.calls[0]?.[1]?.body as string)).toEqual({operationId:'original',kind:'create',epoch:'epoch',sourceBoardId:'board',sourceRevision:1,digest:'a'.repeat(64)});
+  expect(operation.state).toBe('definitivelyRejected'); expect(await journal.read('actor','create','board')).toBeUndefined();
+});
+it('@10-05 changed account rejects late result and retains original journal', async () => {
+  const journal = store(); let active = true;
+  const send = vi.fn(async () => { active = false; return new Response(JSON.stringify({acknowledged:true,operationId:'original',templateId:'saved',revision:1})); });
+  const operation = new TemplateOperation(intent(),journal,send,() => { if (!active) throw new Error('account changed'); });
+  await expect(operation.submit({})).rejects.toThrow('account changed'); expect(operation.result).toBeUndefined();
+  expect(await journal.read('actor','create','board')).toBeDefined();
+});
+it('@10-05 uncertain submit never sends a second mutation', async () => {
+  const journal = store(); const send = vi.fn(async () => {throw new Error('lost');}); const operation = new TemplateOperation(intent(),journal,send);
+  await expect(operation.submit({})).rejects.toThrow('lost'); await expect(operation.submit({})).rejects.toThrow('original'); expect(send).toHaveBeenCalledTimes(1);
 });

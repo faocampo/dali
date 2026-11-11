@@ -28,6 +28,7 @@ import { insertMindmap } from './mindmap';
 import { withCanvasReservation, finishCanvasEditing } from './account/reservations';
 import { nativeProofTemplate, prepareTemplateInsertion, commitPreparedTemplateInsertion, hasPendingTemplateInsertion, checkPendingTemplateInsertion } from '../templates/native';
 import { captureTemplateContent } from '../templates/capture';
+import { subscribeTemplateInvalidation } from '../templates/pending';
 import { templatePreview as createTemplatePreview } from '../templates/preview';
 import { installMindmapCompatibility } from './mindmap-compatibility';
 import { installMindmapShortcuts } from './mindmap-keyboard';
@@ -290,12 +291,17 @@ function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runt
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [templateStatus, setTemplateStatus] = useState('');
-  const [templatePending, setTemplatePending] = useState(() => hasPendingTemplateInsertion(runtime));
+  const [templatePending, setTemplatePending] = useState(false);
   const [templateChecking, setTemplateChecking] = useState(false);
   const [templatePreview, setTemplatePreview] = useState<{ url: string; summary: string } | null>(null);
   useEffect(() => {
-    setTemplatePending(hasPendingTemplateInsertion(runtime)); setTemplateChecking(false);
+    let active = true;
+    const refresh = () => { void hasPendingTemplateInsertion(runtime).then(value => { if (active) setTemplatePending(value); }).catch(() => { if (active) setActionError('Template recovery storage is unavailable.'); }); };
+    refresh(); setTemplateChecking(false);
     setTemplateStatus(''); setTemplatePreview(null); setActionError(null);
+    const unsubscribe = subscribeTemplateInvalidation(refresh);
+    window.addEventListener('online',refresh);
+    return () => { active = false; unsubscribe(); window.removeEventListener('online',refresh); };
   }, [runtime]);
   useEffect(() => () => { if (templatePreview) URL.revokeObjectURL(templatePreview.url); }, [templatePreview]);
   const [imageError, setImageError] = useState<string | null>(null);
@@ -424,9 +430,10 @@ function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runt
       <ControlButton label={templatePending ? 'Check template insertion' : 'Templates'} disabled={templateChecking || (!templatePending && store.readonly)} onClick={() => {
         if (templatePending) {
           setTemplateChecking(true);
-          void checkPendingTemplateInsertion(runtime).then(result => {
+          void checkPendingTemplateInsertion(runtime).then(async result => {
             if (!host.isConnected || !accessScopeCurrent(runtime.scope)) return;
-            if (hasPendingTemplateInsertion(runtime)) throw new Error('This insertion is still unconfirmed. Check its status again.');
+            if (await hasPendingTemplateInsertion(runtime)) throw new Error('This insertion is still unconfirmed. Check its status again.');
+            if (!host.isConnected || !accessScopeCurrent(runtime.scope)) return;
             setTemplatePending(false); setActionError(null);
             setTemplateStatus((result as {acknowledged?:boolean} | undefined)?.acknowledged ? 'Template insertion confirmed.' : 'Template insertion was not applied.');
           }).catch((cause: Error) => {
@@ -446,9 +453,11 @@ function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runt
             if (!host.isConnected || !accessScopeCurrent(runtime.scope)) return;
             setActionError(null); setTemplateStatus(result.fallback ? 'Template placed beside existing content.' : 'Template inserted.');
           })
-          .catch((cause: Error) => {
+          .catch(async (cause: Error) => {
             if (!host.isConnected || !accessScopeCurrent(runtime.scope)) return;
-            const pending = hasPendingTemplateInsertion(runtime); setTemplatePending(pending);
+            const pending = await hasPendingTemplateInsertion(runtime).catch(() => true);
+            if (!host.isConnected || !accessScopeCurrent(runtime.scope)) return;
+            setTemplatePending(pending);
             setActionError(pending ? 'This template insertion is unconfirmed. Check its status before inserting again.' : cause.message);
           });
       }}>

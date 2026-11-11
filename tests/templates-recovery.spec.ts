@@ -18,9 +18,12 @@ for (const committed of [true,false]) test(`@10-04 refresh deliberately resolves
     await page.getByRole('button',{name:'Templates',exact:true}).click();
     await expect(page.getByRole('alert')).toBeVisible();
     expect(input).toBeDefined();
-    const pending = await page.evaluate(() => Object.entries(sessionStorage).filter(([key]) => key.startsWith('dali-template-insertion:')).map(([,value]) => JSON.parse(value)));
-    expect(pending).toHaveLength(1); expect(pending[0].operationId).toBe(input!.operationId);
-    expect(Object.keys(pending[0]).sort()).toEqual(['identity','operationId']);
+    const pending = await page.evaluate(() => new Promise<Array<Record<string,unknown>>>((resolve,reject) => {
+      const open = indexedDB.open('dali-templates',1); open.onerror = () => reject(open.error);
+      open.onsuccess = () => { const db = open.result; const tx = db.transaction('pending'); const request = tx.objectStore('pending').getAll(); tx.oncomplete = () => {db.close();resolve(request.result.map(row => row.pending));}; tx.onabort = () => reject(tx.error); };
+    }));
+    expect(pending).toHaveLength(1); expect(pending[0]!.operationId).toBe(input!.operationId);
+    expect(Object.keys(pending[0]!).sort()).toEqual(['accountId','digest','docId','epoch','kind','operationId','sourceBoardId','sourceRevision','targetId','version']);
     await page.reload();
     await expect(page.locator('affine-edgeless-root')).toBeVisible();
     await moveNativeShape(h.pages.editor,h.shapeIds[0]!,25);

@@ -18,3 +18,32 @@ it('@10-05 durable claim waits for strict transaction completion', async () => {
   request.onsuccess(); await Promise.resolve(); expect(settled).toBe(false);
   tx.oncomplete(); expect(await claim).toBe(true); expect(add).toHaveBeenCalledTimes(1);
 });
+it('@10-05 transaction abort and quota never acknowledge ownership', async () => {
+  let tx:any, request:any;
+  vi.stubGlobal('indexedDB',{open:() => {const open:any = {result:{close(){},transaction:() => {
+    tx = {abort:() => queueMicrotask(() => tx.onabort()),objectStore:() => ({get:() => {request={result:undefined};return request;},add:() => {throw new DOMException('quota','QuotaExceededError');}})}; return tx;
+  }}};queueMicrotask(() => open.onsuccess());return open;}});
+  const claim = new TemplatePendingStore().claim(pending()); const assertion = expect(claim).rejects.toThrow('could not be saved');
+  await vi.waitFor(() => expect(request).toBeDefined()); expect(() => request.onsuccess()).not.toThrow(); await assertion;
+});
+it('@10-05 pending record rejects content fields before opening storage', async () => {
+  const open = vi.fn(); vi.stubGlobal('indexedDB',{open});
+  await expect(new TemplatePendingStore().claim({...pending(),name:'private draft'} as TemplatePending)).rejects.toThrow('could not be saved'); expect(open).not.toHaveBeenCalled();
+});
+it('@10-05 two durable claimants share ownership and resolution is exact', async () => {
+  const rows = new Map<string,unknown>(); let tail = Promise.resolve();
+  vi.stubGlobal('BroadcastChannel',undefined);
+  vi.stubGlobal('indexedDB',{open:() => {const opened:any = {result:{close(){},transaction:() => {
+    let aborted = false; let release!:()=>void; const turn=tail; tail=new Promise<void>(resolve => {release=resolve;});
+    const tx:any = {abort:() => {aborted=true;queueMicrotask(() => {tx.onabort();release();});},objectStore:() => ({
+      get:(id:string) => {const request:any={};void turn.then(() => {request.result=structuredClone(rows.get(id));request.onsuccess();if(!aborted){tx.oncomplete();release();}});return request;},
+      add:(row:{id:string}) => rows.set(row.id,structuredClone(row)),delete:(id:string) => rows.delete(id),
+    })};return tx;
+  }}};queueMicrotask(() => opened.onsuccess());return opened;}});
+  const first=new TemplatePendingStore(),second=new TemplatePendingStore();
+  expect(await Promise.all([first.claim(pending()),second.claim({...pending(),operationId:'second'})])).toEqual([true,false]);
+  expect(await second.read('different-account','create','board')).toBeUndefined();
+  await expect(second.resolve({...pending(),operationId:'second'})).rejects.toThrow();
+  expect(await first.read('actor','create','board')).toEqual(pending());
+  await first.resolve(pending()); expect(await second.read('actor','create','board')).toBeUndefined();
+});
