@@ -213,6 +213,7 @@ it('@04-12-01 future-dated selected backup cannot publish an unverifiable restor
 });
 
 for (const version of [8, 9, 10, 11, 12, 13]) it(`@07-02-02 restores version ${version} with zero comment aggregates and upgrades on startup`, async () => {
+  database.exec('DROP TABLE template_stage_blobs; DROP TABLE template_stages; DROP TABLE template_receipts; DROP TABLE template_blobs; DROP TABLE templates; DELETE FROM schema_migrations WHERE version=15');
   database.exec('DROP TABLE voting_receipts; DROP TABLE voting_results; DROP TABLE voting_ballots; DROP TABLE voting_participants; DROP TABLE voting_cards; DROP TABLE voting_board_state; DROP TABLE voting_sessions; DELETE FROM schema_migrations WHERE version=14');
   if (version < 13) database.exec('DROP TABLE board_timer_receipts; DROP TABLE board_timers; DELETE FROM schema_migrations WHERE version=13');
   if (version < 12) database.exec('DROP TABLE comment_import_staging; DROP TABLE comment_receipts; DROP TABLE comment_messages; DROP TABLE comment_threads; DROP TABLE comment_revisions; DELETE FROM schema_migrations WHERE version=12');
@@ -226,7 +227,7 @@ for (const version of [8, 9, 10, 11, 12, 13]) it(`@07-02-02 restores version ${v
   expect(await verifyRestore(input.destination)).toEqual(report);
   database = openDatabase(join(input.destination, 'database.sqlite'));
   app = await buildApp({ database, config, storagePolicy: { kind: 'fixture' } });
-  expect(database.prepare('SELECT max(version) AS n FROM schema_migrations').get()).toEqual({ n: 14 });
+  expect(database.prepare('SELECT max(version) AS n FROM schema_migrations').get()).toEqual({ n: 15 });
   expect(database.prepare('SELECT * FROM board_documents ORDER BY doc_id').all()).toEqual(documents);
   expect(database.prepare('SELECT count(*) AS n FROM comment_messages').get()).toEqual({ n: 0 });
   actors.owner = await signIn(app, 'owner');

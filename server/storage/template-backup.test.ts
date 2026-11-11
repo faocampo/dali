@@ -77,14 +77,18 @@ it('@10-03 restores independent template bytes and fences the previous epoch', a
 it('@10-03 rejects corrupt content, assets, receipts, ownership and count manifests', async () => {
   const created = await create(); const published = await publishBackup(options());
   const original = database.prepare('SELECT content_json FROM templates').get() as { content_json: string };
+  const originalReceipt = database.prepare('SELECT result_json FROM template_receipts').get() as { result_json: string };
   const corruptions = [
     () => database.prepare('UPDATE templates SET content_json=?').run('{"version":2}'),
     () => database.prepare('UPDATE template_blobs SET hash=?').run('a'.repeat(43) + '='),
     () => database.prepare('UPDATE template_receipts SET result_json=?').run(JSON.stringify({ acknowledged: true, operationId: created.operationId, templateId: created.templateId, revision: 1, name: 'Private terminal content' })),
   ];
   for (const corrupt of corruptions) {
-    database.exec('SAVEPOINT corrupt_template'); corrupt();
-    await expect(publishBackup(options())).rejects.toThrow('Backup publication failed'); database.exec('ROLLBACK TO corrupt_template; RELEASE corrupt_template');
+    corrupt();
+    await expect(publishBackup(options())).rejects.toThrow('Backup publication failed');
+    database.prepare('UPDATE templates SET content_json=?').run(original.content_json);
+    database.prepare('UPDATE template_blobs SET hash=?').run(key);
+    database.prepare('UPDATE template_receipts SET result_json=?').run(originalReceipt.result_json);
   }
   expect((database.prepare('SELECT content_json FROM templates').get() as { content_json: string }).content_json).toBe(original.content_json);
   database.pragma('foreign_keys=OFF'); database.prepare('UPDATE templates SET member_id=?').run('missing-member');
@@ -105,4 +109,16 @@ it('@10-03 upgrades a populated previous schema and normalizes restored template
   const current = await app.inject({ url: `/api/boards/${board.summary.id}`, headers: headers() }); expect(current.statusCode).toBe(200); board = current.json();
   await create(); expect((await publishBackup(options())).manifest.counts.templates).toBe(1);
   expect(validateBackupDatabase(join(destination, old.id, 'database.sqlite')).databaseVersion).toBe(14);
+});
+
+it('@10-03 verifies incomplete stages and rejects changed manifests and staged pixels', async () => {
+  const payload = input();
+  const intent = { ...payload, envelope: { ...payload.envelope, assets: [{ key, mime: 'image/png', size: bytes.length }] } };
+  const begin = await app.inject({ method: 'POST', url: '/api/templates/stages', headers: headers(), payload: intent }); expect(begin.statusCode).toBe(201);
+  const partial = await publishBackup(options()); expect(partial.manifest.counts.template_stages).toBe(1); expect(partial.manifest.counts.template_stage_blobs).toBe(0);
+  const uploaded = await app.inject({ method: 'PUT', url: `/api/templates/stages/${intent.operationId}/media/${encodeURIComponent(key)}`, headers: { ...headers(), 'content-type': 'image/png' }, payload: bytes }); expect(uploaded.statusCode).toBe(200);
+  expect((await publishBackup(options())).manifest.counts.template_stage_blobs).toBe(1);
+  database.prepare('UPDATE template_stage_blobs SET bytes=?').run(Buffer.from([1,2,3])); await expect(publishBackup(options())).rejects.toThrow();
+  database.prepare('UPDATE template_stage_blobs SET bytes=?').run(bytes);
+  database.prepare('UPDATE template_stages SET intent_json=?').run(JSON.stringify({ ...intent, name: 'Changed stage' })); await expect(publishBackup(options())).rejects.toThrow();
 });

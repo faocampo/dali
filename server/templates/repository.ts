@@ -240,3 +240,46 @@ export function publishTemplate(database: AccountDatabase, member: string, inten
   } else writeTemplateReceipt(database, member, intent, 'committed', result);
   return result;
 }
+
+export const templateTables = ['templates','template_blobs','template_receipts','template_stages','template_stage_blobs'];
+/** Validate a completed copy without migrating or mutating any durable records. */
+export function validateTemplateStorage(database: AccountDatabase) {
+  for (const row of database.prepare('SELECT * FROM templates').iterate() as Iterable<TemplateRow>) {
+    if (!templateIdentity(row.id) || !templateIdentity(row.member_id) || templateName(row.name) !== row.name || !Number.isSafeInteger(row.revision) || row.revision < 1 ||
+        !Number.isSafeInteger(row.created_at) || row.created_at < 0 || !Number.isSafeInteger(row.updated_at) || row.updated_at < row.created_at || Buffer.byteLength(row.content_json) > TEMPLATE_LIMITS.request) throw new Error('Invalid saved template');
+    const content = validateTemplateEnvelope(JSON.parse(row.content_json), true) as TemplateContent;
+    const assets = database.prepare('SELECT blob_key AS key,mime,bytes,hash FROM template_blobs WHERE template_id=? ORDER BY blob_key').all(row.id) as { key: string; mime: string; bytes: Buffer; hash: string }[];
+    for (const asset of assets) {
+      validateStoredImage(asset.bytes, asset.mime, asset.key, asset.hash);
+      const expected = content.assets.find(value => value.key === asset.key);
+      if (!expected || expected.mime !== asset.mime || expected.size !== asset.bytes.length) throw new Error('Template manifest mismatch');
+    }
+    validateTemplateEnvelope({ ...content, assets: assets.map(({ key, mime, bytes }) => ({ key, mime, bytes })) });
+  }
+  for (const receipt of database.prepare('SELECT * FROM template_receipts').iterate() as Iterable<TemplateReceipt>) {
+    if (![receipt.member_id, receipt.operation_id].every(templateIdentity) || !['create','rename','replace','delete'].includes(receipt.kind) || !/^[a-f0-9]{64}$/.test(receipt.digest) || !/^[0-9a-f-]{36}$/.test(receipt.epoch) || receipt.result_json.length > 1024) throw new Error('Invalid template receipt');
+    const capture = receipt.kind === 'create' || receipt.kind === 'replace';
+    if (capture ? !templateIdentity(receipt.source_id) || !Number.isSafeInteger(receipt.source_revision) || receipt.source_revision! < 1 : receipt.source_id !== null || receipt.source_revision !== null) throw new Error('Invalid receipt source');
+    if (receipt.kind === 'create' ? receipt.target_id !== null || receipt.expected_revision !== null : !templateIdentity(receipt.target_id) || !Number.isSafeInteger(receipt.expected_revision) || receipt.expected_revision! < 1) throw new Error('Invalid receipt target');
+    const result = JSON.parse(receipt.result_json); record(result);
+    if (result.operationId !== receipt.operation_id) throw new Error('Invalid receipt operation');
+    if (receipt.status === 'committed') {
+      if (Object.keys(result).sort().join(',') !== 'acknowledged,operationId,revision,templateId' || result.acknowledged !== true || !templateIdentity(result.templateId) || !Number.isSafeInteger(result.revision) || Number(result.revision) < 1 || (receipt.target_id !== null && result.templateId !== receipt.target_id)) throw new Error('Invalid committed template receipt');
+    } else if (receipt.status === 'staging') {
+      if (Object.keys(result).join(',') !== 'operationId' || !capture) throw new Error('Invalid staging receipt');
+    } else if (receipt.status === 'rejected' || receipt.status === 'expired') {
+      if (Object.keys(result).sort().join(',') !== 'acknowledged,code,operationId' || result.acknowledged !== false || result.code !== (receipt.status === 'expired' ? 'TEMPLATE_STAGE_EXPIRED' : 'TEMPLATE_NOT_APPLIED')) throw new Error('Invalid rejected template receipt');
+    } else throw new Error('Invalid receipt state');
+    const stage = database.prepare('SELECT * FROM template_stages WHERE member_id=? AND operation_id=?').get(receipt.member_id, receipt.operation_id) as { intent_json: string; issued_at: number; expires_at: number } | undefined;
+    if ((receipt.status === 'staging') !== !!stage) throw new Error('Invalid stage lifetime');
+    if (!stage) continue;
+    if (!Number.isSafeInteger(stage.issued_at) || stage.issued_at < 0 || !Number.isSafeInteger(stage.expires_at) || stage.expires_at !== stage.issued_at + TEMPLATE_LIMITS.stageMs || Buffer.byteLength(stage.intent_json) > TEMPLATE_LIMITS.request) throw new Error('Invalid stage expiry');
+    const intent = validateTemplateIntent(JSON.parse(stage.intent_json), true).intent;
+    if (intent.operationId !== receipt.operation_id || intent.kind !== receipt.kind || intent.epoch !== receipt.epoch || (intent.targetId ?? null) !== receipt.target_id || (intent.expectedRevision ?? null) !== receipt.expected_revision || (intent.sourceBoardId ?? null) !== receipt.source_id || (intent.sourceRevision ?? null) !== receipt.source_revision || templateIntentDigest(intent) !== receipt.digest) throw new Error('Invalid immutable stage');
+    for (const image of database.prepare('SELECT * FROM template_stage_blobs WHERE member_id=? AND operation_id=?').iterate(receipt.member_id, receipt.operation_id) as Iterable<{ blob_key: string; mime: string; bytes: Buffer; hash: string }>) {
+      validateStoredImage(image.bytes, image.mime, image.blob_key, image.hash);
+      const expected = intent.envelope!.assets.find(asset => asset.key === image.blob_key);
+      if (!expected || expected.mime !== image.mime || expected.size !== image.bytes.length) throw new Error('Invalid staged template image');
+    }
+  }
+}

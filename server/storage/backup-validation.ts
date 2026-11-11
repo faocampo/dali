@@ -7,8 +7,9 @@ import { readRecoveryEpoch } from './recovery-state.js';
 import { createHash } from 'node:crypto';
 import * as Y from 'yjs';
 import { validateRecoveredComments } from '../boards/comments.js';
+import { validateTemplateStorage, templateTables } from '../templates/repository.js';
 
-export const BACKUP_DATABASE_VERSION = 14;
+export const BACKUP_DATABASE_VERSION = 15;
 const tables = ['schema_migrations', 'members', 'sessions', 'login_transactions', 'boards', 'board_grants', 'pending_grants', 'board_documents', 'operations', 'board_thumbnails', 'board_blobs', 'import_staging', 'import_staging_blobs', 'recovery_state'];
 // Version 12 is an immutable backup contract, independent of runtime migrations.
 const commentSchemaV12 = `
@@ -108,6 +109,38 @@ CREATE TABLE voting_receipts (
  FOREIGN KEY(board_id,doc_id) REFERENCES board_documents(board_id,doc_id)
 );
 `;
+// Frozen version 15 contract, independent of later runtime migrations.
+const templateBackupSchemaV15 = `
+CREATE TABLE templates (
+ id TEXT PRIMARY KEY, member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+ name TEXT NOT NULL, revision INTEGER NOT NULL CHECK(typeof(revision)='integer' AND revision>0),
+ content_json TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE TABLE template_blobs (
+ template_id TEXT NOT NULL REFERENCES templates(id) ON DELETE CASCADE, blob_key TEXT NOT NULL,
+ mime TEXT NOT NULL CHECK(mime IN ('image/png','image/jpeg')), bytes BLOB NOT NULL, hash TEXT NOT NULL,
+ PRIMARY KEY(template_id,blob_key)
+);
+CREATE TABLE template_receipts (
+ member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE, operation_id TEXT NOT NULL,
+ kind TEXT NOT NULL CHECK(kind IN ('create','rename','replace','delete')), target_id TEXT,
+ source_id TEXT, source_revision INTEGER, expected_revision INTEGER, epoch TEXT NOT NULL, digest TEXT NOT NULL,
+ status TEXT NOT NULL CHECK(status IN ('staging','committed','rejected','expired')), result_json TEXT NOT NULL,
+ PRIMARY KEY(member_id,operation_id)
+);
+CREATE TABLE template_stages (
+ member_id TEXT NOT NULL, operation_id TEXT NOT NULL, intent_json TEXT NOT NULL,
+ issued_at INTEGER NOT NULL, expires_at INTEGER NOT NULL CHECK(expires_at=issued_at+86400000),
+ PRIMARY KEY(member_id,operation_id),
+ FOREIGN KEY(member_id,operation_id) REFERENCES template_receipts(member_id,operation_id) ON DELETE CASCADE
+);
+CREATE TABLE template_stage_blobs (
+ member_id TEXT NOT NULL, operation_id TEXT NOT NULL, blob_key TEXT NOT NULL,
+ mime TEXT NOT NULL CHECK(mime IN ('image/png','image/jpeg')), bytes BLOB NOT NULL, hash TEXT NOT NULL,
+ PRIMARY KEY(member_id,operation_id,blob_key),
+ FOREIGN KEY(member_id,operation_id) REFERENCES template_stages(member_id,operation_id) ON DELETE CASCADE
+);
+`;
 const normalizedSql = (sql: string) => sql.replace(/\s+/g, '').replace(/;$/, '').toLowerCase();
 const bounded = (value: unknown, maximum = 4000): value is string => typeof value === 'string' && value.length > 0 && value.length <= maximum;
 function json(value: string): any {
@@ -124,12 +157,20 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
 
     const migrations = (database.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]).map(row => row.version);
     const databaseVersion = migrations.at(-1)!;
-    if (![8, 9, 10, 11, 12, 13, BACKUP_DATABASE_VERSION].includes(databaseVersion) || JSON.stringify(migrations) !== JSON.stringify(Array.from({ length: databaseVersion }, (_, index) => index + 1))) throw new Error('Unsupported database version');
+    if (![8, 9, 10, 11, 12, 13, 14, BACKUP_DATABASE_VERSION].includes(databaseVersion) || JSON.stringify(migrations) !== JSON.stringify(Array.from({ length: databaseVersion }, (_, index) => index + 1))) throw new Error('Unsupported database version');
     const commentTables = ['comment_threads', 'comment_messages', 'comment_receipts', 'comment_revisions', 'comment_import_staging'];
     const timerTables = ['board_timers', 'board_timer_receipts'];
     const votingTables = ["voting_sessions","voting_board_state","voting_cards","voting_participants","voting_ballots","voting_results","voting_receipts"];
-    const expectedTables = [...tables, ...(databaseVersion >= 10 ? ['document_receipts'] : []), ...(databaseVersion >= 11 ? ['document_action_properties'] : []), ...(databaseVersion >= 12 ? commentTables : []), ...(databaseVersion >= 13 ? timerTables : []), ...(databaseVersion >= 14 ? votingTables : [])];
+    const expectedTables = [...tables, ...(databaseVersion >= 10 ? ['document_receipts'] : []), ...(databaseVersion >= 11 ? ['document_action_properties'] : []), ...(databaseVersion >= 12 ? commentTables : []), ...(databaseVersion >= 13 ? timerTables : []), ...(databaseVersion >= 14 ? votingTables : []), ...(databaseVersion >= 15 ? templateTables : [])];
     if (JSON.stringify(schema) !== JSON.stringify([...expectedTables].sort())) throw new Error('Unsupported schema');
+    if (databaseVersion >= 15) {
+      for (const definition of templateBackupSchemaV15.split(';').filter(sql => sql.trim())) {
+        const name = /CREATE TABLE (\w+)/.exec(definition)![1]!;
+        const stored = database.prepare("SELECT sql FROM sqlite_schema WHERE type='table' AND name=?").get(name) as { sql: string } | undefined;
+        if (!stored || normalizedSql(stored.sql) !== normalizedSql(definition)) throw new Error('Unsupported template schema');
+      }
+      validateTemplateStorage(database);
+    }
     if (databaseVersion >= 14) {
       for (const definition of votingSchemaV14.split(';').filter(sql => sql.trim())) {
         const match = /CREATE (TABLE|UNIQUE INDEX) (\w+)/.exec(definition)!;
@@ -331,7 +372,7 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
     }
     const count = (table: string) => (database!.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
     if (count('board_documents') !== documents) throw new Error('Unbound document');
-    return { databaseVersion, epoch, counts: { boards: count('boards'), documents, images: count('board_blobs'), grants: count('board_grants'), pendingGrants: count('pending_grants'), members: count('members'), receipts: count('operations'), stagedImports: count('import_staging'), stagedImages: count('import_staging_blobs'), thumbnails: count('board_thumbnails'), ...(databaseVersion >= 10 ? { documentReceipts: count('document_receipts') } : {}), ...(databaseVersion >= 11 ? { historyProperties: count('document_action_properties') } : {}), ...(databaseVersion >= 12 ? Object.fromEntries(commentTables.map(table => [table, count(table)])) : {}), ...(databaseVersion >= 13 ? Object.fromEntries(timerTables.map(table => [table, count(table)])) : {}), ...(databaseVersion >= 14 ? Object.fromEntries(votingTables.map(table => [table, count(table)])) : {}) } };
+    return { databaseVersion, epoch, counts: { boards: count('boards'), documents, images: count('board_blobs'), grants: count('board_grants'), pendingGrants: count('pending_grants'), members: count('members'), receipts: count('operations'), stagedImports: count('import_staging'), stagedImages: count('import_staging_blobs'), thumbnails: count('board_thumbnails'), ...(databaseVersion >= 10 ? { documentReceipts: count('document_receipts') } : {}), ...(databaseVersion >= 11 ? { historyProperties: count('document_action_properties') } : {}), ...(databaseVersion >= 12 ? Object.fromEntries(commentTables.map(table => [table, count(table)])) : {}), ...(databaseVersion >= 13 ? Object.fromEntries(timerTables.map(table => [table, count(table)])) : {}), ...(databaseVersion >= 14 ? Object.fromEntries(votingTables.map(table => [table, count(table)])) : {}), ...(databaseVersion >= 15 ? Object.fromEntries(templateTables.map(table => [table, count(table)])) : {}) } };
   } catch { throw new Error('Backup database validation failed'); }
   finally { database?.close(); }
 }

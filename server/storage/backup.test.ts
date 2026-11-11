@@ -86,7 +86,7 @@ it('@04-10-01 online backup during writes publishes a complete independently reo
     return 16;
   } });
   expect(writes).toBeGreaterThan(0);
-  expect(result.manifest).toMatchObject({ schemaVersion: 1, databaseVersion: 14, epoch: board.recoveryEpoch, counts: { boards: 1, documents: 2, images: 1, grants: 2, members: 4, receipts: 1, comment_threads: 0, comment_messages: 0 } });
+  expect(result.manifest).toMatchObject({ schemaVersion: 1, databaseVersion: 15, epoch: board.recoveryEpoch, counts: { boards: 1, documents: 2, images: 1, grants: 2, members: 4, receipts: 1, comment_threads: 0, comment_messages: 0 } });
   expect(result.manifest.recoveryPointAt).toBeGreaterThanOrEqual(start); expect(result.manifest.completedAt).toBeGreaterThanOrEqual(result.manifest.recoveryPointAt);
   const target = join(destination, result.id); const bytes = await readFile(join(target, 'database.sqlite'));
   expect(result.manifest.byteLength).toBe(bytes.length); expect(result.manifest.sha256).toBe(createHash('sha256').update(bytes).digest('hex'));
@@ -219,6 +219,7 @@ for (const version of [8, 9, 10, 11, 12, 13]) it(`@05-04-02 upgrades a version $
   const path = join(directory, `prior-${version}.sqlite`);
   await database.backup(path);
   const prior = new Database(path);
+  prior.exec('DROP TABLE template_stage_blobs; DROP TABLE template_stages; DROP TABLE template_receipts; DROP TABLE template_blobs; DROP TABLE templates; DELETE FROM schema_migrations WHERE version=15');
   prior.exec('DROP TABLE voting_receipts; DROP TABLE voting_results; DROP TABLE voting_ballots; DROP TABLE voting_participants; DROP TABLE voting_cards; DROP TABLE voting_board_state; DROP TABLE voting_sessions; DELETE FROM schema_migrations WHERE version=14');
   if (version < 13) prior.exec('DROP TABLE board_timer_receipts; DROP TABLE board_timers; DELETE FROM schema_migrations WHERE version=13');
   if (version < 12) prior.exec('DROP TABLE comment_import_staging; DROP TABLE comment_receipts; DROP TABLE comment_messages; DROP TABLE comment_threads; DROP TABLE comment_revisions; DELETE FROM schema_migrations WHERE version=12');
@@ -235,14 +236,14 @@ for (const version of [8, 9, 10, 11, 12, 13]) it(`@05-04-02 upgrades a version $
   const second = await buildApp({ storagePolicy: { kind: 'fixture' }, database: migrated, config });
   expect(migrated.prepare('SELECT update_bytes FROM board_documents WHERE doc_id=?').get(board.contentDocId)).toEqual(content);
   expect(migrated.prepare('SELECT * FROM board_grants ORDER BY member_id').all()).toEqual(grants);
-  expect(validateBackupDatabase(path).databaseVersion).toBe(14);
+  expect(validateBackupDatabase(path).databaseVersion).toBe(15);
   await second.close(); migrated.close();
 });
 
 it('@09-01 backup includes the voting schema and rejects schema tampering', async () => {
   expect(database.prepare("SELECT name FROM sqlite_schema WHERE name='voting_sessions'").get()).toEqual({ name: 'voting_sessions' });
   const result = await publishBackup(options());
-  expect(result.manifest.databaseVersion).toBe(14);
+  expect(result.manifest.databaseVersion).toBe(15);
   expect(result.manifest.counts).toMatchObject({ voting_sessions: 0, voting_ballots: 0, voting_receipts: 0 });
   const path = join(directory, 'voting-schema.sqlite');
   await copyFile(join(destination, result.id, 'database.sqlite'), path);
@@ -341,7 +342,7 @@ for (const defect of ['receipt-document', 'receipt-anchor', 'receipt-message', '
 it('@07-02-01 failed additive migration rolls back schema, data and ledger together', () => {
   const before = database.prepare('SELECT * FROM schema_migrations ORDER BY version').all();
   const original = database.prepare('SELECT title FROM boards WHERE id=?').get(board.summary.id);
-  expect(() => runMigrations(database, [{ version: 15, sql: `CREATE TABLE synthetic_migration_probe(id TEXT); UPDATE boards SET title='Uncommitted'; INSERT INTO missing_migration_table VALUES(1);` }])).toThrow();
+  expect(() => runMigrations(database, [{ version: 16, sql: `CREATE TABLE synthetic_migration_probe(id TEXT); UPDATE boards SET title='Uncommitted'; INSERT INTO missing_migration_table VALUES(1);` }])).toThrow();
   expect(database.prepare("SELECT name FROM sqlite_schema WHERE name='synthetic_migration_probe'").get()).toBeUndefined();
   expect(database.prepare('SELECT * FROM schema_migrations ORDER BY version').all()).toEqual(before);
   expect(database.prepare('SELECT title FROM boards WHERE id=?').get(board.summary.id)).toEqual(original);
