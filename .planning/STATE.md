@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 10 — Reusable Product and Roadmap Templates
-current_plan: 7
+current_plan: 8
 status: executing
-stopped_at: Plan 10-06 complete; continue Plan 10-07 new-board creation
+stopped_at: Plan 10-07 complete; continue Plan 10-08 personal-template management
 last_updated: "2026-11-11"
 last_activity: 2026-11-11
-last_activity_desc: Plan 10-06 verified with 16 browser cases, two clean repeats and both static checks
+last_activity_desc: Plan 10-07 verified with five final browser cases, 24 affected server cases and both static checks
 state_head: c906e7781a3348d95758a4c85688686af0755492
 progress:
   total_phases: 13
   completed_phases: 8
   total_plans: 99
-  completed_plans: 88
+  completed_plans: 89
   percent: 62
 current_phase_name: Reusable Product and Roadmap Templates
 ---
@@ -24,7 +24,7 @@ current_phase_name: Reusable Product and Roadmap Templates
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-11-10).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 10 Reusable Product and Roadmap Templates: all twelve decisions and UI/state contract approved; native insertion, frozen capture, private storage and exact insertion recovery plans are complete. Plan 10-06 catalog and gallery are complete; continue approved Plan 10-07 new-board creation. D10-S1 storage and retention contract approved on 2026-11-11; planning and implementation authorized. Phase 9 scoped acceptance and independent verification passed; all prior deferrals, including Phase 5 and backlogs 999.16–999.17, remain preserved.
+**Current focus:** Phase 10 Reusable Product and Roadmap Templates: all twelve decisions and UI/state contract approved; native insertion, frozen capture, private storage and exact insertion recovery plans are complete. Plans 10-06 and 10-07 catalog, gallery and new-board creation are complete; continue approved Plan 10-08 personal-template management. D10-S1 storage and retention contract approved on 2026-11-11; planning and implementation authorized. Phase 9 scoped acceptance and independent verification passed; all prior deferrals, including Phase 5 and backlogs 999.16–999.17, remain preserved.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -38,7 +38,7 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 10-07 ready; catalog and reviewed gallery are complete
+Current Plan: 10-08 ready; independent template-board creation is complete
 Total Plans in Phase: 12
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
@@ -402,3 +402,7 @@ The executor reached its bounded repair checkpoint. Autonomous blocker handling 
 ## Plan 10-06 checkpoint resolved
 
 The user approved Fix and retry. Native menu dismissal and gesture sequencing corrections preserve all original behavior assertions; no production mutation-guard change remains. Final browser regression passes 16/16, clean roadmap repeats 2/2, affected server 21/21, client 35/35 and both static checks. Task 2 is committed as `87ed5ee`. Earlier failures remain in the execution record. Six of twelve Phase 10 plans are complete; continue Plan 10-07. Full template requirements and final phase acceptance remain open.
+
+## Plan 10-07 complete
+
+Independent private boards from reviewed built-in and personal templates are implemented in `7afa485` and `7c981a4`. Final browser 5/5, final affected server 24/24, broader serialized server 111/111, client 35/35 and both static checks passed. Initial native text fitting now occurs in staging to preserve baseline history; invalid-name focus waits for enabled input. Exact source/capability publication, minimal recovery receipts and backup validation are covered. See [10-07-SUMMARY.md](phases/10-reusable-product-and-roadmap-templates/10-07-SUMMARY.md) (implementation and retained verification evidence). Seven of twelve Phase 10 plans are complete; continue Plan 10-08. Whole-phase acceptance remains open.
