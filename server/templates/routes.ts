@@ -33,6 +33,18 @@ export function registerTemplateRoutes(app: FastifyInstance, config: AuthConfig,
   registerTemplateBoardRecovery(app, config, database, now);
   registerTemplateReceiptRoutes(app, config, database, now);
   registerInsertionRoutes(app, config, database, now, beforeCommit, collaboration);
+  const target = (member: string, intent: TemplateIntent, reply: FastifyReply) => {
+    if (intent.kind === 'create') return true;
+    const row = database.prepare('SELECT revision FROM templates WHERE id=? AND member_id=?').get(intent.targetId!, member) as { revision: number } | undefined;
+    if (!row) { reply.code(404).send({ code: 'TEMPLATE_UNAVAILABLE' }); return false; }
+    if (row.revision !== intent.expectedRevision) { reply.code(409).send({ code: 'TEMPLATE_REVISION_CONFLICT' }); return false; }
+    return true;
+  };
+  const authority = (request: FastifyRequest, reply: FastifyReply, intent: TemplateIntent) => {
+    if (intent.kind === 'create' || intent.kind === 'replace') return templateSource(database, request, reply, intent, now);
+    if (intent.epoch !== requireRecoveryEpoch(database, request, reply)) { if (!reply.sent) reply.code(409).send({ code: 'RECOVERY_EPOCH_MISMATCH' }); return false; }
+    return true;
+  };
   app.get('/api/templates', async (request, reply) => {
     const member = templateActor(database, request, reply, now); if (!member) return;
     return database.prepare('SELECT id,name,revision,updated_at AS updatedAt FROM templates WHERE member_id=? ORDER BY updated_at DESC,id').all(member.accountId);
@@ -53,21 +65,22 @@ export function registerTemplateRoutes(app: FastifyInstance, config: AuthConfig,
     if (!requireMutation(request, reply, config)) return;
     const member = templateActor(database, request, reply, now); if (!member) return;
     let prepared: ReturnType<typeof validateTemplateIntent>;
-    try { prepared = validateTemplateIntent(request.body); if (prepared.intent.kind !== 'create') throw new Error(); }
+    try { prepared = validateTemplateIntent(request.body); }
     catch { return reply.code(400).send({ code: 'INVALID_TEMPLATE' }); }
     const { intent, envelope } = prepared; const digest = templateIntentDigest(intent);
-    if (!templateSource(database, request, reply, intent, now)) return;
+    if (!authority(request, reply, intent)) return;
     await beforeCommit?.();
     return database.transaction(() => {
       const latest = templateActor(database, request, reply, now); if (!latest || latest.accountId !== member.accountId) return;
-      if (!templateSource(database, request, reply, intent, now) || !requireDurableWriteAdmission(database, request, reply)) return;
+      if (!authority(request, reply, intent) || !requireDurableWriteAdmission(database, request, reply)) return;
       if (digest !== templateIntentDigest(intent)) return reply.code(409).send({ code: 'TEMPLATE_INTENT_MISMATCH' });
       const previous = readTemplateReceipt(database, latest.accountId, intent.operationId);
       if (previous) {
         if (previous.digest !== digest) return reply.code(409).send({ code: 'TEMPLATE_INTENT_MISMATCH' });
         return JSON.parse(previous.result_json);
       }
-      const result = publishTemplate(database, latest.accountId, intent, envelope!, now()); reply.code(201); return result;
+      if (!target(latest.accountId, intent, reply)) return;
+      const result = publishTemplate(database, latest.accountId, intent, envelope, now()); reply.code(intent.kind === 'create' ? 201 : 200); return result;
     })();
   });
   type Stage = { intent_json: string; issued_at: number; expires_at: number };
@@ -76,7 +89,7 @@ export function registerTemplateRoutes(app: FastifyInstance, config: AuthConfig,
     if (!requireMutation(request, reply, config)) return;
     const member = templateActor(database, request, reply, now); if (!member) return;
     let intent: TemplateIntent;
-    try { intent = validateTemplateIntent(request.body, true).intent; if (intent.kind !== 'create') throw new Error(); }
+    try { intent = validateTemplateIntent(request.body, true).intent; if (!['create','replace'].includes(intent.kind)) throw new Error(); }
     catch { return reply.code(400).send({ code: 'INVALID_TEMPLATE' }); }
     if (!templateSource(database, request, reply, intent, now)) return;
     await beforeCommit?.();
@@ -91,6 +104,7 @@ export function registerTemplateRoutes(app: FastifyInstance, config: AuthConfig,
         return { status: 'staging', operationId: intent.operationId, issuedAt: stage.issued_at, expiresAt: stage.expires_at, digest: prior.digest };
       }
       const issued = now();
+      if (!target(member.accountId, intent, reply)) return;
       if (!Number.isSafeInteger(issued) || issued < 0 || !Number.isSafeInteger(issued + TEMPLATE_LIMITS.stageMs)) throw new Error('Invalid stage clock');
       writeTemplateReceipt(database, member.accountId, intent, 'staging', { operationId: intent.operationId });
       database.prepare('INSERT INTO template_stages(member_id,operation_id,intent_json,issued_at,expires_at) VALUES(?,?,?,?,?)').run(member.accountId, intent.operationId, JSON.stringify(intent), issued, issued + TEMPLATE_LIMITS.stageMs);
@@ -133,7 +147,7 @@ export function registerTemplateRoutes(app: FastifyInstance, config: AuthConfig,
       if (!stage) return reply.code(404).send({ code: 'TEMPLATE_STAGE_UNAVAILABLE' });
       if (now() >= stage.expires_at) return reply.code(409).send({ code: 'TEMPLATE_STAGE_EXPIRED' });
       const intent = validateTemplateIntent(JSON.parse(stage.intent_json), true).intent;
-      if (!templateSource(database, request, reply, intent, now)) return;
+      if (!templateSource(database, request, reply, intent, now) || !target(member.accountId, intent, reply)) return;
       const assets = database.prepare('SELECT blob_key AS key,mime,bytes FROM template_stage_blobs WHERE member_id=? AND operation_id=? ORDER BY blob_key').all(member.accountId, intent.operationId);
       let envelope: TemplateEnvelope;
       try { envelope = validateTemplateEnvelope({ ...intent.envelope, assets }) as TemplateEnvelope; }

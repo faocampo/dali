@@ -227,13 +227,24 @@ export function writeTemplateReceipt(database: AccountDatabase, member: string, 
   database.prepare(`INSERT INTO template_receipts(member_id,operation_id,kind,target_id,source_id,source_revision,expected_revision,epoch,digest,status,result_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
     .run(member, intent.operationId, intent.kind, intent.targetId ?? null, intent.sourceBoardId ?? null, intent.sourceRevision ?? null, intent.expectedRevision ?? null, intent.epoch, templateIntentDigest(intent), status, JSON.stringify(result));
 }
-export function publishTemplate(database: AccountDatabase, member: string, intent: TemplateIntent, envelope: TemplateEnvelope, now: number) {
+export function publishTemplate(database: AccountDatabase, member: string, intent: TemplateIntent, envelope: TemplateEnvelope | undefined, now: number) {
   if (!database.inTransaction) throw new Error('Template publication requires transaction');
-  validateTemplateEnvelope(envelope);
-  const id = randomUUID();
-  database.prepare('INSERT INTO templates(id,member_id,name,revision,content_json,created_at,updated_at) VALUES(?,?,?,1,?,?,?)').run(id, member, intent.name!, JSON.stringify(templateContent(envelope)), now, now);
-  for (const asset of envelope.assets) database.prepare('INSERT INTO template_blobs(template_id,blob_key,mime,bytes,hash) VALUES(?,?,?,?,?)').run(id, asset.key, asset.mime, Buffer.from(asset.bytes), asset.key);
-  const result = { acknowledged: true, operationId: intent.operationId, templateId: id, revision: 1 };
+  if (intent.kind === 'create' || intent.kind === 'replace') validateTemplateEnvelope(envelope);
+  const id = intent.kind === 'create' ? randomUUID() : intent.targetId!;
+  const revision = intent.kind === 'create' ? 1 : intent.expectedRevision! + 1;
+  if (intent.kind === 'create') database.prepare('INSERT INTO templates(id,member_id,name,revision,content_json,created_at,updated_at) VALUES(?,?,?,1,?,?,?)').run(id, member, intent.name!, JSON.stringify(templateContent(envelope!)), now, now);
+  else {
+    const current = database.prepare('SELECT revision FROM templates WHERE id=? AND member_id=?').get(id, member) as { revision: number } | undefined;
+    if (current?.revision !== intent.expectedRevision) throw new Error('Template revision changed');
+    if (intent.kind === 'delete') database.prepare('DELETE FROM templates WHERE id=? AND member_id=?').run(id, member);
+    else if (intent.kind === 'rename') database.prepare('UPDATE templates SET name=?,revision=?,updated_at=? WHERE id=? AND member_id=?').run(templateName(intent.name), revision, now, id, member);
+    else {
+      database.prepare('UPDATE templates SET content_json=?,revision=?,updated_at=? WHERE id=? AND member_id=?').run(JSON.stringify(templateContent(envelope!)), revision, now, id, member);
+      database.prepare('DELETE FROM template_blobs WHERE template_id=?').run(id);
+    }
+  }
+  if (intent.kind === 'create' || intent.kind === 'replace') for (const asset of envelope!.assets) database.prepare('INSERT INTO template_blobs(template_id,blob_key,mime,bytes,hash) VALUES(?,?,?,?,?)').run(id, asset.key, asset.mime, Buffer.from(asset.bytes), asset.key);
+  const result = { acknowledged: true, operationId: intent.operationId, templateId: id, revision };
   const prior = readTemplateReceipt(database, member, intent.operationId);
   if (prior) {
     if (prior.status !== 'staging' || prior.digest !== templateIntentDigest(intent)) throw new Error('Template stage changed');
