@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react';
+import type { TemplateEnvelope } from './types';
+import { BUILTIN_TEMPLATES, builtinEnvelope, templateContentDigest } from './catalog';
+import { templatePreview } from './preview';
+
+export type GalleryTemplate = { id: string; name: string; description: string; revision: number; kind: 'builtin' | 'mine' };
+export type ReviewedTemplate = GalleryTemplate & { envelope: TemplateEnvelope; digest: string };
+export class TemplateUnavailable extends Error {}
+
+export async function readGalleryTemplate(item: GalleryTemplate, accountId: string, signal: AbortSignal, assertCurrent: () => void): Promise<ReviewedTemplate> {
+  assertCurrent();
+  if (item.kind === 'builtin') {
+    const envelope = builtinEnvelope(item.id);
+    const definition = BUILTIN_TEMPLATES.find(value => value.id === item.id);
+    if (!envelope || !definition) throw new TemplateUnavailable('This template is unavailable. Choose another template.');
+    return { ...item, name: definition.name, description: definition.description, revision: 1, envelope, digest: await templateContentDigest(envelope) };
+  }
+  const request = async (path: string, image = false) => {
+    assertCurrent();
+    const response = await fetch(path, { signal, credentials: 'same-origin', cache: 'no-store', headers: { 'X-Dali-Account': accountId } });
+    assertCurrent();
+    if (response.status === 404 && image) throw new Error('A required template image is missing. Retry loading.');
+    if (response.status === 404) throw new TemplateUnavailable('This template was removed. Choose another template.');
+    if (!response.ok) throw new Error('This template could not be loaded. Retry loading when connected.');
+    return response;
+  };
+  const raw = await (await request(`/api/templates/${encodeURIComponent(item.id)}`)).json() as { id: string; name: string; revision: number; envelope: Omit<TemplateEnvelope, 'assets'> & { assets: { key: string; mime: 'image/png' | 'image/jpeg'; size: number }[] } };
+  assertCurrent();
+  if (raw.id !== item.id || typeof raw.name !== 'string' || !Number.isSafeInteger(raw.revision) || raw.revision < 1 || raw.envelope?.version !== 1 || raw.envelope.serializer !== 'blocksuite-0.22.4' || !Array.isArray(raw.envelope.objects) || !raw.envelope.objects.length || !Array.isArray(raw.envelope.assets)) throw new Error('Template content is unavailable. Choose another template.');
+  const assets: TemplateEnvelope['assets'] = [];
+  for (const asset of raw.envelope.assets) {
+    const response = await request(`/api/templates/${encodeURIComponent(item.id)}/media/${encodeURIComponent(asset.key)}`, true);
+    const bytes = new Uint8Array(await response.arrayBuffer()); assertCurrent();
+    if (bytes.length !== asset.size) throw new Error('A required template image is incomplete. Retry loading.');
+    assets.push({ key: asset.key, mime: asset.mime, bytes });
+  }
+  const envelope: TemplateEnvelope = { ...raw.envelope, assets };
+  const digest = await templateContentDigest(envelope); assertCurrent();
+  return { ...item, name: raw.name, revision: raw.revision, envelope, digest };
+}
+
+// Native preview rendering owns temporary documents and styles; serialize those
+// isolated renders while allowing account-scoped content requests in parallel.
+let previewQueue: Promise<unknown> = Promise.resolve();
+export function TemplateThumbnail({ item, accountId, assertCurrent, onReady }: { item: GalleryTemplate; accountId: string; assertCurrent(): void; onReady?(value: ReviewedTemplate): void }) {
+  const [url, setUrl] = useState<string>(), [summary, setSummary] = useState(''), [error, setError] = useState('');
+  const [loading, setLoading] = useState(true), [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true, ownedUrl: string | undefined;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    setLoading(true); setError(''); setUrl(undefined); setSummary('');
+    const current = () => { if (!active) throw new Error('Preview closed.'); assertCurrent(); };
+    void Promise.resolve().then(() => readGalleryTemplate(item, accountId, controller.signal, current)).then(value => {
+      clearTimeout(timeout);
+      const render = previewQueue.then(async () => {
+        current(); const preview = await templatePreview(value.envelope); current();
+        setSummary(preview.summary);
+        if (preview.thumbnail) { ownedUrl = URL.createObjectURL(preview.thumbnail); setUrl(ownedUrl); }
+        onReady?.(value);
+      });
+      previewQueue = render.catch(() => {});
+      return render;
+    }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Preview unavailable'); })
+      .finally(() => { clearTimeout(timeout); if (active) setLoading(false); });
+    return () => { active = false; controller.abort(); clearTimeout(timeout); if (ownedUrl) URL.revokeObjectURL(ownedUrl); };
+  }, [item.id, item.kind, item.revision, accountId, attempt]);
+  return <>
+    <div className="template-gallery__preview" aria-busy={loading}>{url ? <img src={url} alt={`Template preview: ${item.name}${summary ? `: ${summary}` : ''}`} /> : <span>{loading ? 'Preparing preview…' : 'Preview unavailable'}</span>}</div>
+    {onReady && <><p className="template-gallery__summary">{summary ? `Included: ${summary}` : 'Content is being checked before use.'}</p>
+      {error && <p role="alert">{error}</p>}
+      {!loading && !url && <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry preview</button>}
+    </>}
+  </>;
+}
+
+export function TemplateDetail({ item, accountId, destination, assertCurrent, onReady }: { item: GalleryTemplate; accountId: string; destination: string; assertCurrent(): void; onReady(value: ReviewedTemplate): void }) {
+  return <div className="template-gallery__body template-gallery__detail">
+    <p>{item.description || 'Reusable canvas content. Each inserted copy can be edited independently.'}</p>
+    <TemplateThumbnail key={`${item.id}:${item.revision}`} item={item} accountId={accountId} assertCurrent={assertCurrent} onReady={onReady} />
+    <p className="template-gallery__summary">Destination: {destination}</p>
+    {item.kind === 'mine' && <p className="template-gallery__summary">Private to you</p>}
+  </div>;
+}

@@ -1,11 +1,12 @@
 import { test, expect } from './fixtures';
-import { setupTemplateRecovery, templateGraph } from './templates-fixtures';
+import { setupTemplateRecovery, templateGraph, publishProofTemplate, insertPersonalTemplate } from './templates-fixtures';
 import { moveNativeShape, shapeBounds } from './collaboration-fixtures';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
 
 for (const committed of [true,false]) test(`@10-04 refresh deliberately resolves the original ${committed ? 'committed' : 'unapplied'} insertion`, async ({browser,baseURL}) => {
   const h = await setupTemplateRecovery(browser,baseURL!);
   try {
+    await publishProofTemplate(h.pages.owner,h.boardId);
     const page = h.pages.owner; const before = await templateGraph(page);
     let input: {operationId:string;ids:string[]} | undefined, posts = 0;
     page.on('request',request => {if (request.url().endsWith('/api/templates/insertions')) posts++;});
@@ -15,7 +16,7 @@ for (const committed of [true,false]) test(`@10-04 refresh deliberately resolves
       await route.fulfill({status:200,contentType:'application/json',body:'{'});
     },{times:1});
     await page.route('**/api/templates/insertions/status',route => route.fulfill({status:200,contentType:'application/json',body:'{'}),{times:1});
-    await page.getByRole('button',{name:'Templates',exact:true}).click();
+    await insertPersonalTemplate(page);
     await expect(page.getByRole('alert')).toBeVisible();
     expect(input).toBeDefined();
     const pending = await page.evaluate(() => new Promise<Array<Record<string,unknown>>>((resolve,reject) => {
@@ -50,6 +51,7 @@ test('@10-04 a held response and late echo preserve one history action and peer 
   const h = await setupTemplateRecovery(browser,baseURL!);
   let release = () => {};
   try {
+    await publishProofTemplate(h.pages.owner,h.boardId);
     const page = h.pages.owner, peer = h.pages.editor; const before = await templateGraph(page);
     let arrived!: () => void; const entered = new Promise<void>(resolve => {arrived=resolve;}); const gate = new Promise<void>(resolve => {release=resolve;});
     let input: {operationId:string;ids:string[]} | undefined, posts = 0;
@@ -58,7 +60,7 @@ test('@10-04 a held response and late echo preserve one history action and peer 
       input = route.request().postDataJSON(); const response = await route.fetch(); expect(response.status()).toBe(201);
       arrived(); await gate; await route.fulfill({status:200,contentType:'application/json',body:'{'});
     },{times:1});
-    await page.getByRole('button',{name:'Templates',exact:true}).click(); await entered;
+    await insertPersonalTemplate(page); await entered;
     await expect.poll(async () => Object.keys((await templateGraph(peer)).blocks).length).toBe(Object.keys(before.blocks).length+3);
     expect((await templateGraph(page)).blocks).toEqual(before.blocks);
     await moveNativeShape(peer,h.shapeIds[0]!,30); const position = await shapeBounds(peer,h.shapeIds[0]!);
@@ -77,12 +79,13 @@ test('@10-04 a callback after navigation cannot populate the replacement scope',
   const h = await setupTemplateRecovery(browser,baseURL!);
   let release = () => {};
   try {
+    await publishProofTemplate(h.pages.owner,h.boardId);
     const page = h.pages.owner; const before = await templateGraph(page);
     let arrived!: () => void; const entered = new Promise<void>(resolve => {arrived=resolve;}); const gate = new Promise<void>(resolve => {release=resolve;});
     await page.route('**/api/templates/insertions',async route => {
       const response = await route.fetch(); expect(response.status()).toBe(201); arrived(); await gate; await route.fulfill({response});
     },{times:1});
-    await page.getByRole('button',{name:'Templates',exact:true}).click(); await entered;
+    await insertPersonalTemplate(page); await entered;
     await page.goto('/'); await expect(page.getByRole('heading',{name:'Your boards',exact:true})).toBeVisible();
     release(); await page.unrouteAll({behavior:'wait'});
     await expect(page.locator('editor-host')).toHaveCount(0);

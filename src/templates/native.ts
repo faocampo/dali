@@ -13,10 +13,8 @@ import { templatePlacement } from './placement';
 import { selectionBounds, validRect } from '../canvas/measurement-geometry';
 import { canvasModelVisible } from '../canvas/selection-summary';
 import { beforeManualCanvasNavigation } from '../canvas/account/follow';
-import { proofSource, PROOF_SOURCE_ID } from './proof-source';
 import { validDocumentRevisionReceipt } from '../canvas/account/title-intent';
 import { TemplatePendingStore, type TemplatePending } from './pending';
-const proofEnvelopes = new WeakSet<TemplateEnvelope>();
 export type TemplateInsertionSource = { templateId: string; templateRevision: number; sourceDigest: string };
 const digest = async (bytes: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))].map(byte => byte.toString(16).padStart(2,'0')).join('');
 const insertionStore = new TemplatePendingStore();
@@ -69,7 +67,7 @@ export type PreparedTemplateInsertion = {
   runtime: CanvasRuntime; host: EditorHost; baseline: Uint8Array; delta: Uint8Array;
   ids: string[]; assets: { key: string; blob: Blob }[]; committed: boolean;
   placement: ReturnType<typeof templatePlacement>;
-  source?: TemplateInsertionSource; operationId: string;
+  source: TemplateInsertionSource; operationId: string;
 };
 
 /** Shared native conversion for detached insertion and isolated previews. */
@@ -90,6 +88,12 @@ export function materializeTemplateObjects(store: Store, envelope: TemplateEnvel
       const bounds: unknown = JSON.parse(String(props.xywh));
       if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(Number.isFinite) || bounds[2] < 0 || bounds[3] < 0) throw new Error('Template geometry is invalid.');
       props.xywh = JSON.stringify([bounds[0] + dx, bounds[1] + dy, bounds[2], bounds[3]]);
+    }
+    if (object.kind === 'brush') {
+      // Native snapshots store relative points; creation converts absolute
+      // points back to relative coordinates and derives the stroke bounds.
+      const [x, y] = JSON.parse(String(props.xywh)) as [number, number];
+      props.points = (props.points as number[][]).map(([px, py, ...pressure]) => [px! + x, py! + y, ...pressure]);
     }
     if (Array.isArray(props.text)) props.text = object.kind.includes(':') ? new Text(props.text) : new Text(props.text).yText;
     if (object.kind === 'group' && Array.isArray(props.title)) props.title = new Text(props.title).yText;
@@ -131,10 +135,9 @@ export function materializeTemplateObjects(store: Store, envelope: TemplateEnvel
 }
 
 /** All fallible native conversion happens in an isolated workspace. */
-export async function prepareTemplateInsertion(host: EditorHost, runtime: CanvasRuntime, source: TemplateEnvelope, identity?: TemplateInsertionSource): Promise<PreparedTemplateInsertion> {
+export async function prepareTemplateInsertion(host: EditorHost, runtime: CanvasRuntime, source: TemplateEnvelope, identity: TemplateInsertionSource): Promise<PreparedTemplateInsertion> {
   assertCurrent(host, runtime);
   const envelope = structuredClone(source);
-  if (proofEnvelopes.has(source)) identity = { templateId: PROOF_SOURCE_ID, templateRevision: 1, sourceDigest: await digest(new TextEncoder().encode(JSON.stringify({ ...source, assets: source.assets.map(({key,mime,bytes}) => ({key,mime,size:bytes.length})) }))) };
   if (envelope.version !== 1 || envelope.serializer !== 'blocksuite-0.22.4' || !envelope.objects.length || envelope.objects.length > 10000)
     throw new Error('This template format is unavailable.');
   const assets = [] as PreparedTemplateInsertion['assets'];
@@ -174,13 +177,11 @@ export async function commitPreparedTemplateInsertion(prepared: PreparedTemplate
   assertCurrent(host, runtime);
   if (prepared.committed) throw new Error('This template insertion has already been applied.');
   await finishCanvasEditing(host);
-  // Board transport requires image acknowledgement before admitting references.
-  if (!prepared.source) for (const asset of prepared.assets) await runtime.workspace.blobSync.set(asset.key, asset.blob);
   return withCanvasReservation(host, [], true, async () => {
     assertCurrent(host, runtime);
     if (prepared.committed || !sameBytes(prepared.baseline, Y.encodeStateAsUpdate(host.store.spaceDoc))) throw new Error('The board changed. Prepare the template again.');
     const apply = () => { prepared.committed = true; Y.applyUpdate(host.store.spaceDoc, prepared.delta, host.store.spaceDoc.clientID); };
-    if (prepared.source) {
+    {
       const workspace = runtime.workspace as BoardWorkspace;
       await workspace.withInsertionEchoHeld(async () => {
         const live = workspace.live!; const headers = live.writeHeaders(prepared.operationId);
@@ -215,7 +216,7 @@ export async function commitPreparedTemplateInsertion(prepared: PreparedTemplate
         await workspace.waitForSynced();
         await insertionStore.resolve(pending);
       });
-    } else apply();
+    }
     const gfx = host.std.get(GfxControllerIdentifier);
     gfx.selection.set({ elements: prepared.ids.filter(id => {
       const model = gfx.getElementById(id);
@@ -230,17 +231,4 @@ export async function commitPreparedTemplateInsertion(prepared: PreparedTemplate
     host.focus();
     return { ids: prepared.ids, fallback: prepared.placement.fallback };
   });
-}
-
-/** Synthetic native composition used by the bounded insertion proof. */
-export async function nativeProofTemplate(): Promise<TemplateEnvelope> {
-  const image = async (color: string) => {
-    const canvas = document.createElement('canvas'); canvas.width = 32; canvas.height = 32;
-    const context = canvas.getContext('2d')!; context.fillStyle = color; context.fillRect(0, 0, 32, 32);
-    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Template image unavailable.')), 'image/png'));
-    await validateImage(new File([blob], "template-image", { type: blob.type }));
-    const bytes = new Uint8Array(await blob.arrayBuffer()); return { key: await assetKey(bytes), bytes, mime: 'image/png' as const };
-  };
-  await image("#7047eb");
-  const source = proofSource(); proofEnvelopes.add(source); return source;
 }

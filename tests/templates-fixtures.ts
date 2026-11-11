@@ -3,6 +3,57 @@ import type { EditorHost } from '@blocksuite/affine/std';
 import type * as Y from 'yjs';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { setupFollowBoard } from './follow-me-fixtures';
+import { randomUUID } from 'node:crypto';
+import { expect } from './fixtures';
+import { proofSource } from '../src/templates/proof-source';
+
+export const PROOF_TEMPLATE_NAME = 'Synthetic native composition';
+
+/** Publish through the same private API used by reviewed captures. */
+export async function publishProofTemplate(page: Page, boardId: string, name = PROOF_TEMPLATE_NAME) {
+  const request = page.context().request;
+  const sessionResponse = await request.get('/api/session');
+  expect(sessionResponse.status()).toBe(200);
+  const session = await sessionResponse.json();
+  const descriptorResponse = await request.get(`/api/boards/${boardId}`, { headers: { 'X-Dali-Account': session.accountId } });
+  expect(descriptorResponse.status()).toBe(200);
+  const descriptor = await descriptorResponse.json();
+  const envelope = proofSource();
+  const response = await request.post('/api/templates', {
+    headers: { Origin: new URL(page.url()).origin, 'X-Dali-Request': '1', 'X-Dali-Account': session.accountId, 'X-Dali-Recovery-Epoch': descriptor.recoveryEpoch },
+    data: { operationId: randomUUID(), kind: 'create', sourceBoardId: boardId, sourceRevision: descriptor.revision, epoch: descriptor.recoveryEpoch, name,
+      envelope: { ...envelope, assets: envelope.assets.map(asset => ({ ...asset, bytes: Buffer.from(asset.bytes).toString('base64') })) } },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  return await response.json() as { templateId: string; revision: number };
+}
+
+export async function previewPersonalTemplate(page: Page, name = PROOF_TEMPLATE_NAME) {
+  await page.getByRole('button', { name: 'Templates', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Templates', exact: true });
+  await dialog.getByRole('tab', { name: 'My templates', exact: true }).click();
+  await dialog.getByRole('button', { name: `Preview ${name}`, exact: true }).click();
+  return page.getByRole('dialog', { name: `${name} template`, exact: true });
+}
+
+export async function insertPersonalTemplate(page: Page, name = PROOF_TEMPLATE_NAME) {
+  const dialog = await previewPersonalTemplate(page, name);
+  await dialog.getByRole('button', { name: 'Insert template', exact: true }).click();
+}
+
+export async function saveSelectedTemplate(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Save as template', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Save selection as template', exact: true });
+  await dialog.getByLabel('Template name', { exact: true }).fill(name);
+  await dialog.getByRole('button', { name: 'Save template', exact: true }).click();
+  await expect(dialog.getByText('Template saved', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Open My templates', exact: true }).click();
+  const gallery = page.getByRole('dialog', { name: 'Templates', exact: true });
+  const savedPreview = gallery.getByRole('button', { name: `Preview ${name}`, exact: true });
+  await expect(savedPreview).toBeFocused();
+  await savedPreview.click();
+  return page.getByRole('dialog', { name: `${name} template`, exact: true });
+}
 
 export async function setupTemplateRecovery(browser: Browser, baseURL: string) {
   const fixture = await setupFollowBoard(browser,baseURL,['owner','editor']);

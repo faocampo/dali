@@ -1,6 +1,6 @@
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
-import { setupTemplateRecovery, templateGraph } from './templates-fixtures';
+import { setupTemplateRecovery, templateGraph, publishProofTemplate, insertPersonalTemplate } from './templates-fixtures';
 
 test('@10-05 saves reviewed whole-board content with a frozen preview and private identity', async ({browser,baseURL}) => {
   const h = await setupTemplateRecovery(browser,baseURL!);
@@ -33,7 +33,7 @@ test('@10-05 requires omission review and keeps invalid and composing names edit
   const h=await setupTemplateRecovery(browser,baseURL!);
   try {
     const page=h.pages.owner;
-    await page.getByRole('button',{name:'Templates',exact:true}).click();
+    await publishProofTemplate(page,h.boardId);await insertPersonalTemplate(page);
     await expect(page.getByRole('status').filter({hasText:/Template (inserted|placed)/})).toBeVisible();
     await page.locator('affine-edgeless-root').evaluate(element => {
       const gfx=(element as HTMLElement & {gfx:GfxController}).gfx;
@@ -112,15 +112,16 @@ test('@10-05 saves independently owned required images through immutable staging
   const h=await setupTemplateRecovery(browser,baseURL!);
   try {
     const page=h.pages.owner;
-    await page.getByRole('button',{name:'Templates',exact:true}).click();await expect(page.getByRole('status').filter({hasText:/Template (inserted|placed)/})).toBeVisible();
+    await publishProofTemplate(page,h.boardId);await insertPersonalTemplate(page);await expect(page.getByRole('status').filter({hasText:/Template (inserted|placed)/})).toBeVisible();
     await page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & {gfx:GfxController}).gfx.selection.set({elements:[],editing:false}));
     const before=await templateGraph(page);await page.getByRole('button',{name:'Save as template',exact:true}).click();
     const dialog=page.getByRole('dialog',{name:'Save board as template'});await expect(dialog.getByRole('button',{name:'Save template',exact:true})).toBeEnabled();
+    await dialog.getByLabel('Template name',{exact:true}).fill('Synthetic independently owned capture');
     const staged=page.waitForResponse(response => response.url().endsWith('/api/templates/stages') && response.request().method()==='POST');
     await dialog.getByRole('button',{name:'Save template',exact:true}).click();expect((await staged).status()).toBe(201);
     await expect(dialog.getByText('Template saved',{exact:true})).toBeVisible();
     expect((await templateGraph(page)).blocks).toEqual(before.blocks);
-    const assets=h.service.database.prepare('SELECT blob_key,hash,length(bytes) AS size FROM template_blobs').all() as {blob_key:string;hash:string;size:number}[];
+    const assets=h.service.database.prepare('SELECT blob_key,hash,length(bytes) AS size FROM template_blobs WHERE template_id=(SELECT id FROM templates WHERE name=?)').all('Synthetic independently owned capture') as {blob_key:string;hash:string;size:number}[];
     expect(assets).toHaveLength(2);expect(assets.every(asset => asset.size>0 && asset.blob_key===asset.hash)).toBe(true);
     expect((h.service.database.prepare('SELECT count(*) AS n FROM template_stages').get() as {n:number}).n).toBe(0);
   } finally {await h.close();}

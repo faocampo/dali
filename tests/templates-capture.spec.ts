@@ -5,11 +5,12 @@ import type { Text } from '@blocksuite/affine/store';
 import { test, expect } from './fixtures';
 import { acceptanceService, createIdentityContexts } from './access-fixtures';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
-import { templateGraph } from './templates-fixtures';
+import { templateGraph, publishProofTemplate, previewPersonalTemplate, insertPersonalTemplate, saveSelectedTemplate } from './templates-fixtures';
 
 test('@10-02 captures a real native selection with hidden map descendants, notes, freehand and formatting', async ({ browser, baseURL }) => {
   const service = await acceptanceService(baseURL!);
   const identities = await createIdentityContexts(browser, service.origin);
+  let failure: unknown;
   try {
     const context = identities.contexts.owner;
     const account = (await (await context.request.get('/api/session')).json()).accountId;
@@ -17,6 +18,12 @@ test('@10-02 captures a real native selection with hidden map descendants, notes
     expect(response.status()).toBe(201);
     const board = (await response.json()).summary.id as string;
     const page = context.pages()[0]!;
+    page.on('response', async response => {
+      if (!response.ok() && new URL(response.url()).pathname.startsWith('/api/templates')) {
+        console.log('Synthetic capture rejection', JSON.stringify({ path: new URL(response.url()).pathname, status: response.status(),
+          response: await response.text().catch(() => 'Response unavailable') }));
+      }
+    });
     await page.goto(`/?board=${board}`);
     await expect(page.locator('affine-edgeless-root')).toBeVisible();
     const primitives = await page.locator('affine-edgeless-root').evaluate(element => {
@@ -36,9 +43,11 @@ test('@10-02 captures a real native selection with hidden map descendants, notes
     service.database.prepare('UPDATE boards SET live_enabled=1 WHERE id=?').run(board);
     await page.goto(`/?board=${board}`);
     await expect(page.locator('affine-edgeless-root')).toBeVisible();
-    await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await publishProofTemplate(page, board);
+    const proofDetail = await previewPersonalTemplate(page);
+    await expect(proofDetail.getByRole('img', { name: /^Template preview:/ })).toBeVisible();
+    await proofDetail.getByRole('button', { name: 'Insert template', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: /Template (inserted|placed)/ })).toBeVisible();
-    await expect(page.getByRole('img', { name: /^Template preview:/ })).toBeVisible();
     const selected = await page.locator('affine-edgeless-root').evaluate((element, primitives) => {
       const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
       const containers = gfx.gfxElements.filter(model => 'type' in model && ['group', 'mindmap'].includes(String(model.type))).map(model => model.id);
@@ -48,7 +57,9 @@ test('@10-02 captures a real native selection with hidden map descendants, notes
       return ids;
     }, primitives);
     const before = await templateGraph(page);
-    await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    const captureDetail = await saveSelectedTemplate(page, 'Synthetic selected native content');
+    await expect(captureDetail.getByRole('img', { name: /Template preview:.*note/ })).toBeVisible();
+    await captureDetail.getByRole('button', { name: 'Insert template', exact: true }).click();
     await expect.poll(async () => {
       expect(await page.getByRole('alert').allTextContents()).toEqual([]);
       return Object.keys((await templateGraph(page)).blocks).length;
@@ -62,19 +73,36 @@ test('@10-02 captures a real native selection with hidden map descendants, notes
     for (const text of ['Hidden finding', 'Nested note', 'Formatted text']) expect(encoded.split(text).length - 1, `${text} survives actual capture and materialization`).toBe(2);
     expect(encoded).toContain('"italic":true');
     expect(encoded.split('"type":"brush"').length - 1).toBe(2);
+    const brushPoints: unknown[] = [];
+    const collectBrushPoints = (value: unknown): void => {
+      if (!value || typeof value !== 'object') return;
+      const record = value as Record<string, unknown>;
+      if (record.type === 'brush') brushPoints.push(record.points);
+      for (const child of Object.values(record)) collectBrushPoints(child);
+    };
+    collectBrushPoints(result);
+    expect(brushPoints, 'original and copied serialized strokes preserve relative coordinates and pressure').toEqual([
+      [[2.5, 2.5, 0.5], [42.5, 42.5, 1]],
+      [[2.5, 2.5, 0.5], [42.5, 42.5, 1]],
+    ]);
     expect(encoded.split('"type":"mindmap"').length - 1).toBe(2);
     expect(encoded.split('"collapsed":true').length - 1).toBeGreaterThanOrEqual(2);
     expect(encoded.split('"flavour":"affine:image"').length - 1, 'unselected image is outside capture').toBe(1);
     expect(encoded.split('"flavour":"affine:frame"').length - 1, 'unselected frame is outside capture').toBe(1);
     const afterIds = await page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedElements.map(model => model.id));
     expect(afterIds.every(id => !selected.includes(id))).toBe(true);
-    await expect(page.getByRole('img', { name: /Template preview:.*note/ })).toBeVisible();
-  } finally { await identities.close(); await service.close(); }
+  } catch (error) { failure = error; throw error; }
+  finally {
+    try { await identities.close(); }
+    catch (error) { if (!failure) throw error; console.error('Capture cleanup also failed', error); }
+    finally { await service.close(); }
+  }
 });
 
 test('@10-02 captures a native frame and cropped image companions with independent bytes after source deletion and reload', async ({ browser, baseURL }) => {
   const service = await acceptanceService(baseURL!);
   const identities = await createIdentityContexts(browser, service.origin);
+  let failure: unknown;
   try {
     const context = identities.contexts.owner;
     const account = (await (await context.request.get('/api/session')).json()).accountId;
@@ -83,9 +111,16 @@ test('@10-02 captures a native frame and cropped image companions with independe
     const board = (await response.json()).summary.id as string;
     service.database.prepare('UPDATE boards SET live_enabled=1 WHERE id=?').run(board);
     const page = context.pages()[0]!;
+    page.on('response', async response => {
+      if (!response.ok() && new URL(response.url()).pathname.startsWith('/api/templates')) {
+        console.log('Synthetic capture rejection', JSON.stringify({ path: new URL(response.url()).pathname, status: response.status(),
+          response: await response.text().catch(() => 'Response unavailable') }));
+      }
+    });
     await page.goto(`/?board=${board}`);
     await expect(page.locator('affine-edgeless-root')).toBeVisible();
-    await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await publishProofTemplate(page, board);
+    await insertPersonalTemplate(page);
     await expect(page.locator('affine-edgeless-image')).toHaveCount(1);
     await page.locator('affine-edgeless-root').evaluate(element => {
       const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
@@ -112,10 +147,8 @@ test('@10-02 captures a native frame and cropped image companions with independe
       const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
       gfx.selection.set({ elements: [gfx.doc.getBlocksByFlavour('affine:frame')[0]!.model.id], editing: false });
     });
-    await page.getByRole('button', { name: 'Templates', exact: true }).click();
-    await expect.poll(async () => { expect(await page.getByRole('alert').allTextContents()).toEqual([]); return (await read()).images.length; }).toBe(2);
-    const copied = await read();
-    const thumbnail = page.getByRole('img', { name: /^Template preview:/ });
+    const captureDetail = await saveSelectedTemplate(page, 'Synthetic cropped frame');
+    const thumbnail = captureDetail.getByRole('img', { name: /^Template preview:/ });
     await expect(thumbnail).toBeVisible();
     expect(await thumbnail.evaluate(async element => {
       const image = element as HTMLImageElement; await image.decode();
@@ -124,6 +157,9 @@ test('@10-02 captures a native frame and cropped image companions with independe
       const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       return { nonempty: pixels.some((value, index) => index % 4 === 3 && value > 0), transparent: pixels.some((value, index) => index % 4 === 3 && value === 0) };
     })).toEqual({ nonempty: true, transparent: true });
+    await captureDetail.getByRole('button', { name: 'Insert template', exact: true }).click();
+    await expect.poll(async () => { expect(await page.getByRole('alert').allTextContents()).toEqual([]); return (await read()).images.length; }).toBe(2);
+    const copied = await read();
     expect(copied.frames).toBe(2);
     const image = copied.images.find(image => image.id !== source.images[0]!.id)!;
     const edit = copied.edits.find(edit => edit.props.imageId === image.id)!;
@@ -152,5 +188,10 @@ test('@10-02 captures a native frame and cropped image companions with independe
     await expect.poll(async () => (await read()).images[0]!.props.sourceId).toBe(source.edits[0]!.props.sourceId);
     await page.getByRole('button', { name: 'Restore original size', exact: true }).click();
     await expect.poll(async () => JSON.parse(String((await read()).images[0]!.props.xywh))[2]).toBe(32);
-  } finally { await identities.close(); await service.close(); }
+  } catch (error) { failure = error; throw error; }
+  finally {
+    try { await identities.close(); }
+    catch (error) { if (!failure) throw error; console.error('Capture cleanup also failed', error); }
+    finally { await service.close(); }
+  }
 });

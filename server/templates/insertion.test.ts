@@ -18,6 +18,7 @@ import { builtinEnvelope, templateWireContent } from '../../src/templates/catalo
 it('@10-06 admits only server-known built-in identities, exact revisions and content', async () => {
   const input = await insertion();
   expect((await insert({ ...input, templateId: 'invented-builtin' })).statusCode).toBe(404);
+  expect((await insert({ ...input, templateId: 'builtin-native-proof-v1' })).statusCode).toBe(404);
   const source = builtinEnvelope('roadmap')!;
   const builtin = { ...input, templateId: 'roadmap', sourceDigest: createHash('sha256').update(JSON.stringify(templateWireContent(source))).digest('hex') };
   expect((await insert({ ...builtin, templateRevision: 2 })).json().code).toBe('TEMPLATE_REVISION_CONFLICT');

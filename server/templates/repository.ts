@@ -101,7 +101,7 @@ function nativeProperties(props: Record<string, unknown>) {
     const value = props[field];
     if (!Array.isArray(value) || value.length !== (field === 'padding' ? 2 : 4) || !value.every(Number.isFinite)) throw new Error('Invalid native tuple');
   }
-  if (props.points !== undefined && (!Array.isArray(props.points) || !props.points.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)))) throw new Error('Invalid brush points');
+  if (props.points !== undefined && (!Array.isArray(props.points) || !props.points.every(point => Array.isArray(point) && (point.length === 2 || point.length === 3 && point[2] >= 0 && point[2] <= 1) && point.every(Number.isFinite)))) throw new Error('Invalid brush points');
   const shapes: Record<string, string> = { shadow: 'blur offsetX offsetY color', labelOffset: 'distance anchor', labelConstraints: 'hasMaxWidth maxWidth', labelStyle: 'color fontFamily fontSize fontStyle fontWeight textAlign' };
   for (const [field, allowed] of Object.entries(shapes)) if (props[field] !== undefined && props[field] !== null) {
     const value = props[field]; record(value); keys(value, allowed);

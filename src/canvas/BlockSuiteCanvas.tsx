@@ -26,12 +26,11 @@ import { StickyNoteTool } from './StickyNoteTool';
 import { TextBoxTool } from './text';
 import { insertMindmap } from './mindmap';
 import { withCanvasReservation, finishCanvasEditing } from './account/reservations';
-import { nativeProofTemplate, prepareTemplateInsertion, commitPreparedTemplateInsertion, hasPendingTemplateInsertion, checkPendingTemplateInsertion } from '../templates/native';
-import { captureTemplateContent } from '../templates/capture';
+import { hasPendingTemplateInsertion, checkPendingTemplateInsertion } from '../templates/native';
 import { subscribeTemplateInvalidation } from '../templates/pending';
 import { TemplateCaptureDialog } from '../templates/TemplateCaptureDialog';
 import type { TemplateGalleryHandoff } from '../templates/api';
-import { templatePreview as createTemplatePreview } from '../templates/preview';
+import { TemplateGallery } from '../templates/TemplateGallery';
 import { installMindmapCompatibility } from './mindmap-compatibility';
 import { installMindmapShortcuts } from './mindmap-keyboard';
 import { MindMapInspector } from './MindMapInspector';
@@ -55,6 +54,13 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
   // successful mount, so the control is rendered from it rather than always.
   const [host, setHost] = useState<EditorHost | null>(null);
   const [templateCapture, setTemplateCapture] = useState<{runtime:CanvasRuntime;selection:readonly string[]}>();
+  const [gallery, setGallery] = useState<{ runtime: CanvasRuntime; handoff?: TemplateGalleryHandoff }>();
+  const [galleryNotice, setGalleryNotice] = useState('');
+  useEffect(() => {
+    const open = (event: Event) => { if (accessScopeCurrent(runtime.scope)) { setGalleryNotice(''); setGallery({ runtime, handoff: (event as CustomEvent<TemplateGalleryHandoff>).detail }); } };
+    window.addEventListener('dali:open-template-gallery', open);
+    return () => window.removeEventListener('dali:open-template-gallery', open);
+  }, [runtime]);
   const [layersOpen, setLayersOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentRequest, setCommentRequest] = useState<{ entityId: string; serial: number }>();
@@ -190,10 +196,12 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
     <div ref={ref} data-presentation-root style={{ position: 'absolute', inset: 0, background: 'white' }}>
       {host && <PresentationControls fullscreen />}
       {!host && <p role="status" className="mindmap-opening">Opening board…</p>}
+      {host && gallery?.runtime === runtime && <TemplateGallery host={host} runtime={runtime} handoff={gallery.handoff} onClose={() => setGallery(undefined)} onInserted={setGalleryNotice} />}
+      {galleryNotice && <div className="canvas-feedback" role="status">{galleryNotice}</div>}
       {host && templateCapture?.runtime===runtime && <TemplateCaptureDialog host={host} runtime={runtime} selection={templateCapture.selection} onClose={() => setTemplateCapture(undefined)} onOpenGallery={(handoff:TemplateGalleryHandoff) => {
         window.dispatchEvent(new CustomEvent<TemplateGalleryHandoff>('dali:open-template-gallery',{detail:handoff}));setTemplateCapture(undefined);
       }} />}
-      {host && (writable ? <BoardControls host={host} runtime={runtime} onOpenLayers={() => setLayersOpen(true)} onCapture={selection => setTemplateCapture({runtime,selection})} /> : <ViewportControls host={host} />)}
+      {host && (writable ? <BoardControls host={host} runtime={runtime} onOpenLayers={() => setLayersOpen(true)} onOpenGallery={() => { setGalleryNotice(''); setGallery({runtime}); }} onCapture={selection => setTemplateCapture({runtime,selection})} /> : <ViewportControls host={host} />)}
       {host && <AccountImagesAndPreview host={host} runtime={runtime} />}
       {host && <Tooltips />}
       {host && writable && <ConnectorQuickAdd host={host} />}
@@ -267,7 +275,7 @@ function AccountImagesAndPreview({ host, runtime }: { host: EditorHost; runtime:
 }
 
 /** Accessible left rail backed by native drawing tools and board actions. */
-function BoardControls({ host, runtime, onOpenLayers, onCapture }: { host: EditorHost; runtime: CanvasRuntime; onOpenLayers: () => void; onCapture(selection:readonly string[]):void }) {
+function BoardControls({ host, runtime, onOpenLayers, onCapture, onOpenGallery }: { host: EditorHost; runtime: CanvasRuntime; onOpenLayers: () => void; onOpenGallery(): void; onCapture(selection:readonly string[]):void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const archiveDialog = useRef<HTMLDialogElement>(null);
@@ -299,17 +307,15 @@ function BoardControls({ host, runtime, onOpenLayers, onCapture }: { host: Edito
   const [templateStatus, setTemplateStatus] = useState('');
   const [templatePending, setTemplatePending] = useState(false);
   const [templateChecking, setTemplateChecking] = useState(false);
-  const [templatePreview, setTemplatePreview] = useState<{ url: string; summary: string } | null>(null);
   useEffect(() => {
     let active = true;
     const refresh = () => { void hasPendingTemplateInsertion(runtime).then(value => { if (active) setTemplatePending(value); }).catch(() => { if (active) setActionError('Template recovery storage is unavailable.'); }); };
     refresh(); setTemplateChecking(false);
-    setTemplateStatus(''); setTemplatePreview(null); setActionError(null);
+    setTemplateStatus(''); setActionError(null);
     const unsubscribe = subscribeTemplateInvalidation(refresh);
     window.addEventListener('online',refresh);
     return () => { active = false; unsubscribe(); window.removeEventListener('online',refresh); };
   }, [runtime]);
-  useEffect(() => () => { if (templatePreview) URL.revokeObjectURL(templatePreview.url); }, [templatePreview]);
   const [imageError, setImageError] = useState<string | null>(null);
   const alive = useRef(true);
   const imageQueue = useRef(Promise.resolve());
@@ -389,7 +395,6 @@ function BoardControls({ host, runtime, onOpenLayers, onCapture }: { host: Edito
       <button disabled={importBusy || importUnknown} onClick={closeImport}>Close import</button>
     </dialog>}
     {templateStatus && <div className="canvas-feedback" role="status">{templateStatus}</div>}
-    {templatePreview && <img src={templatePreview.url} alt={`Template preview: ${templatePreview.summary}`} width={160} height={90} style={{ objectFit: 'contain', position: 'absolute', left: 64, bottom: 48, pointerEvents: 'none' }} />}
     {(imageError || actionError) && <div className="canvas-feedback" role="alert" data-testid={imageError ? 'image-import-error' : undefined}>
       <p>{imageError || actionError}</p>
       <div>{imageError && <button type="button" onClick={() => inputRef.current?.click()}>Choose another image</button>}
@@ -451,25 +456,7 @@ function BoardControls({ host, runtime, onOpenLayers, onCapture }: { host: Edito
           }).finally(() => { if (host.isConnected && accessScopeCurrent(runtime.scope)) setTemplateChecking(false); });
           return;
         }
-        const selection = host.std.get(GfxControllerIdentifier).selection.selectedElements.map(model => model.id);
-        void (selection.length ? captureTemplateContent(host, selection) : nativeProofTemplate()).then(async template => {
-          if ('requiresAcknowledgement' in template && template.requiresAcknowledgement) throw new Error('Review omitted content before using this template.');
-          const preview = await createTemplatePreview(template);
-          if (!host.isConnected || !accessScopeCurrent(runtime.scope, true)) throw new Error('Template capture access changed.');
-          setTemplatePreview(preview.thumbnail ? { url: URL.createObjectURL(preview.thumbnail), summary: preview.summary } : null);
-          return prepareTemplateInsertion(host, runtime, template);
-        }).then(commitPreparedTemplateInsertion)
-          .then(result => {
-            if (!host.isConnected || !accessScopeCurrent(runtime.scope)) return;
-            setActionError(null); setTemplateStatus(result.fallback ? 'Template placed beside existing content.' : 'Template inserted.');
-          })
-          .catch(async (cause: Error) => {
-            if (!host.isConnected || !accessScopeCurrent(runtime.scope)) return;
-            const pending = await hasPendingTemplateInsertion(runtime).catch(() => true);
-            if (!host.isConnected || !accessScopeCurrent(runtime.scope)) return;
-            setTemplatePending(pending);
-            setActionError(pending ? 'This template insertion is unconfirmed. Check its status before inserting again.' : cause.message);
-          });
+        onOpenGallery();
       }}>
         <path d="M3 3h8v8H3zM14 3h7v8h-7zM3 14h8v7H3zM14 14h7v7h-7z" stroke="currentColor" strokeWidth="1.6" />
       </ControlButton>

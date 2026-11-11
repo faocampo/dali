@@ -175,7 +175,7 @@ export function builtinEnvelope(id: string): TemplateEnvelope | undefined {
       lines.slice(1).forEach((line, index) => objects.push({ id: `card-${column}-${index}`, kind: 'shape', props: { ...note.props, xywh: JSON.stringify([80 + column * 320, 570 + index * 110, 280, 90]), text: [{ insert: line }] } }));
       objects.push({ id: `icon-${column}`, kind: 'shape', props: { xywh: JSON.stringify([320 + column * 320, 240, 24, 24]), shapeType: 'ellipse', shapeStyle: 'General', filled: true, fillColor: '#6840e8', strokeColor: '#4e2aa5' } });
     }
-    for (let column = 0; column < 2; column++) objects.push({ id: `arrow-${column}`, kind: 'connector', props: { source: { id: `object-${2 + column * 3}`, position: [1, 0.5] }, target: { id: `object-${5 + column * 3}`, position: [0, 0.5] }, mode: 0, stroke: '#6b6179', strokeWidth: 2, targetStyle: 'Arrow' } });
+    for (let column = 0; column < 2; column++) objects.push({ id: `arrow-${column}`, kind: 'connector', props: { source: { id: `object-${2 + column * 3}`, position: [1, 0.5] }, target: { id: `object-${5 + column * 3}`, position: [0, 0.5] }, mode: 0, stroke: '#6b6179', strokeWidth: 2, rearEndpointStyle: 'Arrow' } });
   }
   return { version: 1, serializer: 'blocksuite-0.22.4', objects, assets: [] };
 }

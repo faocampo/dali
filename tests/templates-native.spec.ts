@@ -4,7 +4,7 @@ import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
 import { acceptanceService, createIdentityContexts } from './access-fixtures';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
-import { templateGraph, observeTemplateGraph, templateEmissions, templateEmissionDetails, templateFidelity } from './templates-fixtures';
+import { templateGraph, observeTemplateGraph, templateEmissions, templateEmissionDetails, templateFidelity, publishProofTemplate, previewPersonalTemplate, insertPersonalTemplate } from './templates-fixtures';
 import { seedCollaborationShapes, moveNativeShape, shapeBounds } from './collaboration-fixtures';
 
 test('@10-01 inserts a complete native composition through the authenticated Templates action', async ({ browser, baseURL }) => {
@@ -43,27 +43,18 @@ test('@10-01 inserts a complete native composition through the authenticated Tem
         if (bytes) { Y.applyUpdate(admitted, bytes); admittedGraphs.push(admitted.getMap('blocks').toJSON()); }
       }
     });
-    const insert = owner.getByRole('button', { name: 'Templates', exact: true });
-    await expect(insert, 'writable canvas exposes the native template insertion action').toBeEnabled();
-    await owner.evaluate(() => {
-      const original = HTMLCanvasElement.prototype.toBlob;
-      (window as Window & { restoreTemplateRaster?: () => void }).restoreTemplateRaster = () => { HTMLCanvasElement.prototype.toBlob = original; };
-      HTMLCanvasElement.prototype.toBlob = function(callback, ...args) {
-        if (this.width === 32 && this.height === 32) callback(new Blob([new Uint8Array([0, 1, 2])], { type: 'image/png' }));
-        else original.call(this, callback, ...args);
-      };
-    });
-    await insert.click();
-    await expect(owner.getByRole('alert').filter({ hasText: 'Choose a valid PNG or JPEG image' })).toBeVisible();
+    const savedTemplate = await publishProofTemplate(owner, board);
+    const media = `**/api/templates/${savedTemplate.templateId}/media/**`;
+    await owner.route(media, route => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from([0,1,2]) }));
+    const invalidDetail = await previewPersonalTemplate(owner);
+    await expect(invalidDetail.getByRole('alert')).toBeVisible();
+    await expect(invalidDetail.getByRole('button', { name: 'Insert template', exact: true })).toBeDisabled();
     expect(await templateGraph(owner), 'failed preparation preserves document and personal history').toEqual(before);
     expect(service.database.prepare('SELECT count(*) AS count FROM board_blobs WHERE board_id=?').get(board)).toEqual({ count: 0 });
     expect(await templateEmissions(owner), 'failed preparation emits no document update').toEqual([]);
-    await owner.evaluate(() => {
-      const state = window as Window & { restoreTemplateRaster?: () => void };
-      state.restoreTemplateRaster!(); delete state.restoreTemplateRaster;
-    });
-    await owner.getByRole('button', { name: 'Dismiss error', exact: true }).click();
-    await insert.click();
+    await invalidDetail.getByRole('button', { name: 'Close templates', exact: true }).click();
+    await owner.unroute(media);
+    await insertPersonalTemplate(owner);
     await expect.poll(async () => {
       const alerts = await owner.getByRole('alert').allTextContents();
       expect(alerts, 'native preparation and commit feedback').toEqual([]);
@@ -136,7 +127,8 @@ test('@10-01 places a template beside occupied content and preserves peer work t
       gfx.viewport.setViewport(2, [80, 60]);
       gfx.selection.set({ elements: [], editing: false });
     });
-    await owner.getByRole('button', { name: 'Templates', exact: true }).click();
+    await publishProofTemplate(owner, board);
+    await insertPersonalTemplate(owner);
     await expect.poll(async () => (await templateGraph(owner)).undo).toBe(2);
     await expect(owner.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
     const inserted = await templateGraph(owner);

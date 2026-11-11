@@ -10,6 +10,17 @@ import { imageHash } from '../boards/blobs.js';
 import { validateTemplateEnvelope, templateIntentDigest, validateTemplateIntent } from './repository.js';
 import { proofSource } from '../../src/templates/proof-source.js';
 
+it('@10-06 preserves optional native brush pressure and rejects malformed points', async () => {
+  for (const points of [[[0, 0], [10, 10]], [[0, 0, 0], [10, 10, 1]]]) {
+    const value = { ...envelope(), objects: [{ id: 'brush', kind: 'brush', props: { xywh: '[0,0,20,20]', points, color: '#123456', lineWidth: 2 } }] };
+    expect((await create({ ...intent(), envelope: value })).statusCode).toBe(201);
+  }
+  for (const points of [[[0]], [[0, 0, 0, 0]], [[0, 0, -0.1]], [[0, 0, 1.1]], [[0, 0, null]], [[0, 'bad']]]) {
+    const value = { ...envelope(), objects: [{ id: 'brush', kind: 'brush', props: { xywh: '[0,0,20,20]', points, color: '#123456', lineWidth: 2 } }] };
+    expect((await create({ ...intent(), envelope: value })).statusCode).toBe(400);
+  }
+});
+
 let database: AccountDatabase, app: FastifyInstance;
 let provider: Awaited<ReturnType<typeof createOidcProvider>>;
 let actors: Record<string, { cookie: string; accountId: string }>;

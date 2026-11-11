@@ -14,7 +14,6 @@ import { IMAGE_LIMITS, validateStoredImage } from '../boards/blobs.js';
 import { templateActor } from './routes.js';
 import { templateIdentity, type TemplateRow } from './repository.js';
 import { builtinEnvelope, templateWireContent } from "../../src/templates/catalog.js";
-import { proofSource, PROOF_SOURCE_ID } from '../../src/templates/proof-source.js';
 import type { TemplateEnvelope } from '../../src/templates/types.js';
 
 type Intent = { operationId: string; boardId: string; docId: string; epoch: string; templateId: string; templateRevision: number;
@@ -103,7 +102,7 @@ export function registerInsertionRoutes(app: FastifyInstance, config: AuthConfig
       if (!requireDurableWriteAdmission(database,request,reply)) return;
       const prior = read(database,member.accountId,intent.operationId);
       if (prior) { if (prior.kind !== kind) return reply.code(409).send({ code: 'TEMPLATE_INTENT_MISMATCH' }); return JSON.parse(prior.result); }
-      const builtin = intent.templateId === PROOF_SOURCE_ID ? proofSource() : builtinEnvelope(intent.templateId);
+      const builtin = builtinEnvelope(intent.templateId);
       const template = builtin ? { id: intent.templateId, revision: 1, content_json: JSON.stringify(templateWireContent(builtin)) } : database.prepare('SELECT * FROM templates WHERE id=? AND member_id=?').get(intent.templateId,member.accountId) as TemplateRow | undefined;
       if (!template) return reply.code(404).send({ code: 'TEMPLATE_UNAVAILABLE' });
       if (!collaboration?.find(intent.connectionId,board.id,member.accountId)) return reply.code(409).send({code:'LIVE_CONNECTION_REQUIRED'});
