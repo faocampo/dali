@@ -201,8 +201,7 @@ function revision(host: EditorHost): string {
   return JSON.stringify([host.store.id, host.store.spaceDoc.toJSON(), host.std.get(GfxControllerIdentifier).selection.selectedElements.map(m => m.id)]);
 }
 
-export function boardExportPlan(options: ExportOptions): ExportPlan {
-  const host = editorHost();
+export function boardExportPlan(options: ExportOptions, host: EditorHost = editorHost()): ExportPlan {
   try {
     const { models, bound, snapshots, edgeBounds } = visibleScope(host, options.scope);
     // Native elementBound already includes rotated corners and connector labels.
@@ -240,14 +239,14 @@ type NativeDomRaster = {
   }): Promise<HTMLCanvasElement>;
 };
 
-export async function renderBoardPresentation(options: PresentationRenderOptions): Promise<PresentationRender> {
+export async function renderBoardPresentation(options: PresentationRenderOptions, isolatedHost?: EditorHost): Promise<PresentationRender> {
   const startedAt = performance.now();
-  const host = editorHost();
+  const host = isolatedHost ?? editorHost();
   const gfx = host.std.get(GfxControllerIdentifier);
-  const plan = options.plan ?? boardExportPlan({ ...DEFAULT_EXPORT_OPTIONS, scope: options.scope, scale: options.scale ?? 1, background: options.transparent ? 'transparent' : 'white' });
+  const plan = options.plan ?? boardExportPlan({ ...DEFAULT_EXPORT_OPTIONS, scope: options.scope, scale: options.scale ?? 1, background: options.transparent ? 'transparent' : 'white' }, host);
   if (!plan.valid) throw new Error(plan.error!);
   const assertCurrent = () => {
-    if (!host.isConnected || editorHost() !== host || revision(host) !== plan.revision)
+    if (!host.isConnected || (!isolatedHost && editorHost() !== host) || revision(host) !== plan.revision)
       throw new Error('The board or selection changed. Refresh the preview and retry.');
   };
   assertCurrent();

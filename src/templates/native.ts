@@ -1,5 +1,5 @@
 import * as Y from 'yjs';
-import { Text } from '@blocksuite/affine/store';
+import { Text, type Store } from '@blocksuite/affine/store';
 import { LayoutType, MindmapStyle } from '@blocksuite/affine/model';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
@@ -36,6 +36,64 @@ export type PreparedTemplateInsertion = {
   placement: ReturnType<typeof templatePlacement>;
 };
 
+/** Shared native conversion for detached insertion and isolated previews. */
+export function materializeTemplateObjects(store: Store, envelope: TemplateEnvelope, dx = 0, dy = 0): string[] {
+  const surface = store.getBlocksByFlavour('affine:surface')[0]?.model as unknown as { addElement(props: Record<string, unknown>): string };
+  const surfaceId = store.getBlocksByFlavour('affine:surface')[0]?.model.id;
+  if (!surface || !surfaceId || !store.root) throw new Error('Canvas structure is unavailable.');
+  const identities = new Map<string, string>();
+  const ids: string[] = [];
+  const remap = (id: unknown) => {
+    if (typeof id !== 'string' || !identities.has(id)) throw new Error('Template has an unresolved object reference.');
+    return identities.get(id)!;
+  };
+  for (const object of envelope.objects) {
+    if (!object.id || identities.has(object.id)) throw new Error('Template object identities are invalid.');
+    const props = { ...object.props };
+    if (props.xywh !== undefined) {
+      const bounds: unknown = JSON.parse(String(props.xywh));
+      if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(Number.isFinite) || bounds[2] < 0 || bounds[3] < 0) throw new Error('Template geometry is invalid.');
+      props.xywh = JSON.stringify([bounds[0] + dx, bounds[1] + dy, bounds[2], bounds[3]]);
+    }
+    if (Array.isArray(props.text)) props.text = object.kind.includes(':') ? new Text(props.text) : new Text(props.text).yText;
+    if (object.kind === 'group' && Array.isArray(props.title)) props.title = new Text(props.title).yText;
+    if (object.kind === 'group' || object.kind === 'mindmap') {
+      const children = new Y.Map();
+      for (const [id, detail] of Object.entries(props.children as Record<string, { parent?: string }>)) {
+        children.set(remap(id), detail.parent ? { ...detail, parent: remap(detail.parent) } : detail);
+      }
+      props.children = children;
+    }
+    if (object.kind === 'connector') for (const endpoint of ['source', 'target']) {
+      const point = props[endpoint] as { id: string };
+      props[endpoint] = { ...point, id: remap(point.id) };
+    }
+    if (object.kind === 'djai:image-visual-edit') {
+      props.imageId = remap(props.imageId);
+      props.baseX = Number(props.baseX) + dx; props.baseY = Number(props.baseY) + dy;
+    }
+    if (object.kind === 'affine:image' || object.kind === 'djai:image-visual-edit') {
+      if (!envelope.assets.some(asset => asset.key === props.sourceId)) throw new Error('A required template image is missing.');
+    }
+    let id: string;
+    if (object.kind.includes(':')) {
+      if (Array.isArray(props.title)) props.title = new Text(props.title);
+      id = store.addBlock(object.kind, props, object.parentId ? remap(object.parentId) : ['djai:image-visual-edit', 'affine:note'].includes(object.kind) ? store.root.id : surfaceId);
+    } else id = surface.addElement({ ...props, type: object.kind });
+    identities.set(object.id, id); ids.push(id);
+  }
+  // FrameManager associates arriving blocks on the live host. Resolve this
+  // native relationship in the detached document before any graph is visible.
+  for (const object of envelope.objects.filter(object => object.kind === 'affine:frame')) {
+    const children = object.props.childElementIds as Record<string, boolean> | undefined;
+    const frame = store.getModelById(remap(object.id));
+    if (!frame) throw new Error('Template frame is unavailable.');
+    store.updateBlock(frame, { childElementIds: Object.fromEntries(Object.keys(children ?? {}).map(id => [remap(id), true])) });
+  }
+  validateMindmapDocument(store);
+  return ids;
+}
+
 /** All fallible native conversion happens in an isolated workspace. */
 export async function prepareTemplateInsertion(host: EditorHost, runtime: CanvasRuntime, source: TemplateEnvelope): Promise<PreparedTemplateInsertion> {
   assertCurrent(host, runtime);
@@ -68,59 +126,7 @@ export async function prepareTemplateInsertion(host: EditorHost, runtime: Canvas
     const store = workspace.createDoc().getStore();
     Y.applyUpdate(store.spaceDoc, baseline);
     store.load();
-    const surface = store.getBlocksByFlavour('affine:surface')[0]?.model as unknown as { addElement(props: Record<string, unknown>): string };
-    const surfaceId = store.getBlocksByFlavour('affine:surface')[0]?.model.id;
-    if (!surface || !surfaceId || !store.root) throw new Error('Canvas structure is unavailable.');
-    const identities = new Map<string, string>();
-    const ids: string[] = [];
-    const remap = (id: unknown) => {
-      if (typeof id !== 'string' || !identities.has(id)) throw new Error('Template has an unresolved object reference.');
-      return identities.get(id)!;
-    };
-    for (const object of envelope.objects) {
-      if (!object.id || identities.has(object.id)) throw new Error('Template object identities are invalid.');
-      const props = { ...object.props };
-      if (props.xywh !== undefined) {
-        const bounds: unknown = JSON.parse(String(props.xywh));
-        if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(Number.isFinite) || bounds[2] < 0 || bounds[3] < 0) throw new Error('Template geometry is invalid.');
-        props.xywh = JSON.stringify([bounds[0] + dx, bounds[1] + dy, bounds[2], bounds[3]]);
-      }
-      if (Array.isArray(props.text)) props.text = object.kind.includes(':') ? new Text(props.text) : new Text(props.text).yText;
-      if (object.kind === 'group' && Array.isArray(props.title)) props.title = new Text(props.title).yText;
-      if (object.kind === 'group' || object.kind === 'mindmap') {
-        const children = new Y.Map();
-        for (const [id, detail] of Object.entries(props.children as Record<string, { parent?: string }>)) {
-          children.set(remap(id), detail.parent ? { ...detail, parent: remap(detail.parent) } : detail);
-        }
-        props.children = children;
-      }
-      if (object.kind === 'connector') for (const endpoint of ['source', 'target']) {
-        const point = props[endpoint] as { id: string };
-        props[endpoint] = { ...point, id: remap(point.id) };
-      }
-      if (object.kind === 'djai:image-visual-edit') {
-        props.imageId = remap(props.imageId);
-        props.baseX = Number(props.baseX) + dx; props.baseY = Number(props.baseY) + dy;
-      }
-      if (object.kind === 'affine:image' || object.kind === 'djai:image-visual-edit') {
-        if (!assets.some(asset => asset.key === props.sourceId)) throw new Error('A required template image is missing.');
-      }
-      let id: string;
-      if (object.kind.includes(':')) {
-        if (Array.isArray(props.title)) props.title = new Text(props.title);
-        id = store.addBlock(object.kind, props, object.parentId ? remap(object.parentId) : ['djai:image-visual-edit', 'affine:note'].includes(object.kind) ? store.root.id : surfaceId);
-      } else id = surface.addElement({ ...props, type: object.kind });
-      identities.set(object.id, id); ids.push(id);
-    }
-    // FrameManager associates arriving blocks on the live host. Resolve this
-    // native relationship in the detached document before any graph is visible.
-    for (const object of envelope.objects.filter(object => object.kind === 'affine:frame')) {
-      const children = object.props.childElementIds as Record<string, boolean> | undefined;
-      const frame = store.getModelById(remap(object.id));
-      if (!frame) throw new Error('Template frame is unavailable.');
-      store.updateBlock(frame, { childElementIds: Object.fromEntries(Object.keys(children ?? {}).map(id => [remap(id), true])) });
-    }
-    validateMindmapDocument(store);
+    const ids = materializeTemplateObjects(store, envelope, dx, dy);
     assertCurrent(host, runtime);
     return { runtime, host, baseline, delta: Y.encodeStateAsUpdate(store.spaceDoc, vector), ids, assets, committed: false, placement };
   } finally { workspace.dispose(); }

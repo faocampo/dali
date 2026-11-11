@@ -1,7 +1,11 @@
-import { expect, it } from 'vitest';
-import { captureTemplateSnapshot, type CaptureBlock } from './capture';
+import { expect, it, vi } from 'vitest';
+import { captureTemplateContent, captureTemplateSnapshot, type CaptureBlock } from './capture';
+import type { EditorHost } from '@blocksuite/affine/std';
 import { captureTemplateAssets } from './assets';
 import { templatePreview } from './preview';
+vi.mock('../canvas/image-input', () => ({ IMAGE_LIMITS: { bytes: 16 * 1024 * 1024 }, validateImage: vi.fn(async () => {}) }));
+const authority = vi.hoisted(() => ({ scope: { accountId: 'synthetic-account', boardId: 'synthetic-board', generation: 1, canWrite: true, phase: 'active' }, runtime: {} as Record<string, unknown> }));
+vi.mock('../canvas/runtime', () => ({ getActiveAccessScope: () => authority.scope, getRecoveryRuntime: () => ({ runtime: authority.runtime }) }));
 
 const shape = (id: string, x = 0) => ({ id, type: 'shape', xywh: `[${x},0,40,40]`, text: { 'affine:surface:text': true, delta: [{ insert: id, attributes: { bold: true } }] } });
 const board = (elements: Record<string, unknown>, blocks: CaptureBlock[] = []): CaptureBlock => ({ id: 'page', flavour: 'affine:page', props: {}, children: [{ id: 'surface', flavour: 'affine:surface', props: { elements }, children: blocks }] });
@@ -55,7 +59,7 @@ it('copies original and processed image bytes independently and rejects missing 
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   const key = btoa(String.fromCharCode(...digest)).replaceAll('+', '-').replaceAll('/', '_');
   const capture = captureTemplateSnapshot(board({}, [{ id: 'image', flavour: 'affine:image', props: { xywh: '[10,20,30,40]', sourceId: key }, children: [] }, { id: 'edit', flavour: 'djai:image-visual-edit', props: { imageId: 'image', sourceId: key, processedSourceId: key, cropLeft: 0.25, baseX: 10, baseY: 20, baseWidth: 40, baseHeight: 40 }, children: [] }]), ['image']);
-  const assets = await captureTemplateAssets(capture, async () => new Blob([bytes], { type: 'image/png' }), async () => {});
+  const assets = await captureTemplateAssets(capture, async () => new Blob([bytes], { type: 'image/png' }));
   expect(assets.length).toBe(1);
   expect(assets[0]!.bytes).toEqual(bytes);
   const exposed = assets[0]!.bytes; exposed[0] = 0;
@@ -71,4 +75,72 @@ it('provides a frozen content summary even when thumbnail rendering fails', asyn
   expect(result.summary).toContain('1 shape');
   expect(result.status).toBe('unavailable');
   expect(result.envelope).toBe(capture);
+});
+
+it('discloses omitted outside connections and unsupported kinds while removing private overlays and metadata', async () => {
+  const a = { ...shape('a'), comments: 'private-comment', participants: ['private-member'], 'meta:createdBy': 'private-member' };
+  const source = board({ a, b: shape('b', 300), connection: { type: 'connector', source: { id: 'a' }, target: { id: 'b' } }, future: { type: 'future-widget', xywh: '[0,0,10,10]', text: 'private-unsupported' } }, [
+    ...['comment', 'draft', 'timer', 'voting', 'participant', 'access'].map(kind => ({ id: kind, flavour: `djai:${kind}`, props: { text: `private-${kind}` }, children: [] })),
+  ]);
+  const capture = captureTemplateSnapshot(source, ['a', 'future', 'comment', 'draft', 'timer', 'voting', 'participant', 'access']);
+  expect(capture.objects.map(object => object.id)).toEqual(['a']);
+  expect(capture.findings).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'connector', count: 1, reason: 'external-connection' }), expect.objectContaining({ kind: 'future-widget', count: 1, reason: 'unsupported' })]));
+  expect(capture.requiresAcknowledgement).toBe(true);
+  let previewInput = '';
+  const preview = await templatePreview(capture, async value => { previewInput = JSON.stringify(value); return new Blob(['synthetic thumbnail'], { type: 'image/png' }); });
+  expect(preview.status).toBe('ready');
+  expect(previewInput).not.toContain('private-');
+  expect(preview.summary).toBe('1 shape');
+  expect(preview.exclusions).toContain('Comments, drafts');
+});
+
+it('blocks unsupported-only content, future serializers, excessive counts, depth and bytes', () => {
+  expect(() => captureTemplateSnapshot(board({ item: { type: 'future-widget' } }), [])).toThrow('no supported');
+  expect(() => captureTemplateSnapshot(board({}, [{ id: 'note', flavour: 'affine:note', version: 2, props: { xywh: '[0,0,40,40]' }, children: [] }]), [])).toThrow('version');
+  expect(() => captureTemplateSnapshot(board(Object.fromEntries(Array.from({ length: 10001 }, (_, i) => [String(i), shape(String(i))]))), [])).toThrow('limit');
+  const nested = board({ a: shape('a') }); let cursor = nested;
+  for (let i = 0; i < 129; i++) { const next = { id: `p${i}`, flavour: 'affine:paragraph', props: {}, children: [] }; cursor.children.push(next); cursor = next; }
+  expect(() => captureTemplateSnapshot(nested, [])).toThrow('limit');
+  expect(() => captureTemplateSnapshot(board({ a: { ...shape('a'), text: 'x'.repeat(8 * 1024 * 1024) } }), [])).toThrow('byte limit');
+});
+
+it('rejects altered bytes, foreign MIME and inconsistent image companions', async () => {
+  const key = 'A'.repeat(43) + '=';
+  const capture = captureTemplateSnapshot(board({}, [{ id: 'image', flavour: 'affine:image', props: { xywh: '[0,0,20,20]', sourceId: key }, children: [] }]), []);
+  await expect(captureTemplateAssets(capture, async () => new Blob(['bad'], { type: 'image/png' }))).rejects.toThrow('integrity');
+  await expect(captureTemplateAssets(capture, async () => new Blob(['bad'], { type: 'text/html' }))).rejects.toThrow('type');
+  const inconsistent = { ...capture, objects: [...capture.objects, { id: 'edit', kind: 'djai:image-visual-edit' as const, props: { imageId: 'image', sourceId: key, processedSourceId: 'B'.repeat(43) + '=' } }] };
+  await expect(captureTemplateAssets(inconsistent, async () => null)).rejects.toThrow('inconsistent');
+});
+
+it.each([false, true])('freezes before async pixel reads and rechecks source access (revoke=%s)', async revoke => {
+  const bytes = new Uint8Array([137, 80, 78, 71]);
+  const key = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))).replaceAll('+', '-').replaceAll('/', '_');
+  const root = board({ a: shape('a') }, [{ id: 'image', flavour: 'affine:image', props: { xywh: '[10,20,30,40]', sourceId: key }, children: [] }]);
+  let release!: (value: Blob) => void;
+  const blob = new Promise<Blob>(resolve => { release = resolve; });
+  const read = vi.fn(() => blob);
+  const store = { readonly: false, getTransformer: () => ({ docToSnapshot: () => ({ blocks: root }), [Symbol.dispose]: () => {} }), blobSync: { get: read } };
+  const host = { isConnected: true, store } as unknown as EditorHost;
+  authority.scope.canWrite = true;
+  authority.runtime = { store, scope: { ...authority.scope }, workspace: { live: { connected: true, canEdit: true } } };
+  const result = captureTemplateContent(host, []);
+  root.children[0]!.props.elements = { a: { ...shape('a'), text: 'Changed after freeze' } };
+  await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+  authority.scope.canWrite = !revoke;
+  release(new Blob([bytes], { type: 'image/png' }));
+  if (revoke) await expect(result).rejects.toThrow('access changed');
+  else {
+    const capture = await result;
+    expect(capture.objects.find(object => object.id === 'a')!.props.text).toEqual([{ insert: 'a', attributes: { bold: true } }]);
+    expect(capture.imageManifest).toEqual([{ key, mime: 'image/png', bytes: 4 }]);
+  }
+  authority.scope.canWrite = true;
+});
+
+it('blocks missing pixels before attempting an optional thumbnail', async () => {
+  const capture = captureTemplateSnapshot(board({}, [{ id: 'image', flavour: 'affine:image', props: { xywh: '[0,0,40,40]', sourceId: 'A'.repeat(43) + '=' }, children: [] }]), []);
+  const render = vi.fn(async () => new Blob(['thumbnail'], { type: 'image/png' }));
+  await expect(templatePreview(capture, render)).rejects.toThrow('missing');
+  expect(render).not.toHaveBeenCalled();
 });

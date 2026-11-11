@@ -1,6 +1,7 @@
 import type { EditorHost } from '@blocksuite/affine/std';
 import type { TemplateEnvelope, TemplateObject } from './types';
 import { validateMindmapState } from '../canvas/mindmap-state';
+import { captureTemplateAssets } from './assets';
 
 export type CaptureBlock = { id: string; flavour: string; version?: number; props: Record<string, unknown>; children: CaptureBlock[] };
 export type CaptureFinding = { kind: string; count: number; reason: 'unsupported' | 'external-connection'; message: string };
@@ -75,6 +76,7 @@ export function captureTemplateSnapshot(root: CaptureBlock, selection: readonly 
     active.add(id);
     if (object.kind === 'group' || object.kind === 'mindmap') for (const child of Object.keys(object.props.children as object)) include(child, depth + 1);
     if (object.kind === 'affine:frame') {
+      for (const child of Object.keys((object.props.childElementIds ?? {}) as object)) include(child, depth + 1);
       const [x, y, w, h] = rect(object.props.xywh) as [number, number, number, number];
       for (const candidate of all.values()) {
         if (candidate.id === id || !candidate.props.xywh) continue;
@@ -105,6 +107,7 @@ export function captureTemplateSnapshot(root: CaptureBlock, selection: readonly 
   }
   for (const object of all.values()) if (object.kind === 'connector') {
     const endpoints = ['source', 'target'].map(key => (object.props[key] as { id?: string })?.id);
+    if (endpoints.some(id => id && !all.has(id))) throw new Error('Template connection has an unresolved object reference.');
     if (endpoints.every(id => id && included.has(id))) included.add(object.id);
     else if (included.has(object.id) || endpoints.some(id => id && included.has(id))) { included.delete(object.id); finding('connector', 'external-connection'); }
   }
@@ -136,10 +139,24 @@ export function captureTemplateSnapshot(root: CaptureBlock, selection: readonly 
   return freeze({ version: 1, serializer: 'blocksuite-0.22.4', objects, assets: [], scope: selection.length ? 'selection' : 'whole-board', counts, findings, requiresAcknowledgement: findings.length > 0 });
 }
 export async function captureTemplateContent(host: EditorHost, selection: readonly string[]) {
+  const store = host.store;
+  if (!host.isConnected || store.readonly) throw new Error('Open an editable board to capture a template.');
   const transformer = host.store.getTransformer();
+  let captured: TemplateCapture;
   try {
     const snapshot = transformer.docToSnapshot(host.store);
     if (!snapshot) throw new Error('Capture unavailable.');
-    return captureTemplateSnapshot(snapshot.blocks, selection);
+    captured = captureTemplateSnapshot(snapshot.blocks, [...selection]);
   } finally { transformer[Symbol.dispose](); }
+  const { getActiveAccessScope, getRecoveryRuntime } = await import('../canvas/runtime');
+  const { runtime } = getRecoveryRuntime();
+  const assertCurrent = () => {
+    const scope = getActiveAccessScope();
+    if (!host.isConnected || host.store !== store || store !== runtime.store || store.readonly || scope?.phase !== 'active' || !scope.canWrite ||
+        scope.accountId !== runtime.scope.accountId || scope.boardId !== runtime.scope.boardId || scope.generation !== runtime.scope.generation || !runtime.workspace.live?.connected || !runtime.workspace.live.canEdit) throw new Error('Template capture access changed. Reopen the intended board.');
+  };
+  assertCurrent();
+  const assets = await captureTemplateAssets(captured, async key => { assertCurrent(); const value = await store.blobSync.get(key); assertCurrent(); return value; });
+  assertCurrent();
+  return Object.freeze({ ...captured, assets, imageManifest: Object.freeze(assets.map(asset => Object.freeze({ key: asset.key, mime: asset.mime, bytes: asset.bytes.length }))) });
 }

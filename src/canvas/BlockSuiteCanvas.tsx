@@ -28,6 +28,7 @@ import { insertMindmap } from './mindmap';
 import { withCanvasReservation, finishCanvasEditing } from './account/reservations';
 import { nativeProofTemplate, prepareTemplateInsertion, commitPreparedTemplateInsertion } from '../templates/native';
 import { captureTemplateContent } from '../templates/capture';
+import { templatePreview as createTemplatePreview } from '../templates/preview';
 import { installMindmapCompatibility } from './mindmap-compatibility';
 import { installMindmapShortcuts } from './mindmap-keyboard';
 import { MindMapInspector } from './MindMapInspector';
@@ -289,6 +290,8 @@ function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runt
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [templateStatus, setTemplateStatus] = useState('');
+  const [templatePreview, setTemplatePreview] = useState<{ url: string; summary: string } | null>(null);
+  useEffect(() => () => { if (templatePreview) URL.revokeObjectURL(templatePreview.url); }, [templatePreview]);
   const [imageError, setImageError] = useState<string | null>(null);
   const alive = useRef(true);
   const imageQueue = useRef(Promise.resolve());
@@ -368,6 +371,7 @@ function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runt
       <button disabled={importBusy || importUnknown} onClick={closeImport}>Close import</button>
     </dialog>}
     {templateStatus && <div className="canvas-feedback" role="status">{templateStatus}</div>}
+    {templatePreview && <img src={templatePreview.url} alt={`Template preview: ${templatePreview.summary}`} width={160} height={90} style={{ objectFit: 'contain', position: 'absolute', left: 64, bottom: 48, pointerEvents: 'none' }} />}
     {(imageError || actionError) && <div className="canvas-feedback" role="alert" data-testid={imageError ? 'image-import-error' : undefined}>
       <p>{imageError || actionError}</p>
       <div>{imageError && <button type="button" onClick={() => inputRef.current?.click()}>Choose another image</button>}
@@ -413,7 +417,13 @@ function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runt
 
       <ControlButton label="Templates" disabled={store.readonly} onClick={() => {
         const selection = host.std.get(GfxControllerIdentifier).selection.selectedElements.map(model => model.id);
-        void (selection.length ? captureTemplateContent(host, selection) : nativeProofTemplate()).then(template => prepareTemplateInsertion(host, runtime, template)).then(commitPreparedTemplateInsertion)
+        void (selection.length ? captureTemplateContent(host, selection) : nativeProofTemplate()).then(async template => {
+          if ('requiresAcknowledgement' in template && template.requiresAcknowledgement) throw new Error('Review omitted content before using this template.');
+          const preview = await createTemplatePreview(template);
+          if (!host.isConnected || !accessScopeCurrent(runtime.scope, true)) throw new Error('Template capture access changed.');
+          setTemplatePreview(preview.thumbnail ? { url: URL.createObjectURL(preview.thumbnail), summary: preview.summary } : null);
+          return prepareTemplateInsertion(host, runtime, template);
+        }).then(commitPreparedTemplateInsertion)
           .then(result => { setActionError(null); setTemplateStatus(result.fallback ? 'Template placed beside existing content.' : 'Template inserted.'); })
           .catch((cause: Error) => setActionError(cause.message));
       }}>

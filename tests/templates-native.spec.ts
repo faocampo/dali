@@ -130,7 +130,11 @@ test('@10-01 places a template beside occupied content and preserves peer work t
     const baseline = await templateGraph(owner);
     expect(baseline.undo).toBe(1);
     const originalSecond = await shapeBounds(owner, second!);
-    await owner.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.viewport.setViewport(2, [80, 60]));
+    await owner.locator('affine-edgeless-root').evaluate(element => {
+      const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+      gfx.viewport.setViewport(2, [80, 60]);
+      gfx.selection.set({ elements: [], editing: false });
+    });
     await owner.getByRole('button', { name: 'Templates', exact: true }).click();
     await expect.poll(async () => (await templateGraph(owner)).undo).toBe(2);
     await expect(owner.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
