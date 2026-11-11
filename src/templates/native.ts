@@ -19,6 +19,10 @@ const proofEnvelopes = new WeakSet<TemplateEnvelope>();
 export type TemplateInsertionSource = { templateId: string; templateRevision: number; sourceDigest: string };
 const digest = async (bytes: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))].map(byte => byte.toString(16).padStart(2,'0')).join('');
 const pendingKey = (runtime: CanvasRuntime) => `dali-template-insertion:${runtime.scope.accountId}:${runtime.scope.boardId}`;
+export function hasPendingTemplateInsertion(runtime: CanvasRuntime) {
+  try { return sessionStorage.getItem(pendingKey(runtime)) !== null; }
+  catch { return false; }
+}
 function canonicalBaseline(bytes: Uint8Array) {
   // Personal Undo retains deleted struct payloads; fresh documents normalize those
   // payloads while preserving visible content, causal clocks and deletion sets.

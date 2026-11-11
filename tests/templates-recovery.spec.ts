@@ -42,3 +42,53 @@ for (const committed of [true,false]) test(`@10-04 refresh deliberately resolves
     expect((h.service.database.prepare('SELECT count(*) AS n FROM board_blobs WHERE board_id=?').get(h.boardId) as {n:number}).n).toBe(committed ? 2 : 0);
   } finally { await h.close(); }
 });
+
+test('@10-04 a held response and late echo preserve one history action and peer content', async ({browser,baseURL}) => {
+  const h = await setupTemplateRecovery(browser,baseURL!);
+  let release = () => {};
+  try {
+    const page = h.pages.owner, peer = h.pages.editor; const before = await templateGraph(page);
+    let arrived!: () => void; const entered = new Promise<void>(resolve => {arrived=resolve;}); const gate = new Promise<void>(resolve => {release=resolve;});
+    let input: {operationId:string;ids:string[]} | undefined, posts = 0;
+    page.on('request',request => {if (request.url().endsWith('/api/templates/insertions')) posts++;});
+    await page.route('**/api/templates/insertions',async route => {
+      input = route.request().postDataJSON(); const response = await route.fetch(); expect(response.status()).toBe(201);
+      arrived(); await gate; await route.fulfill({status:200,contentType:'application/json',body:'{'});
+    },{times:1});
+    await page.getByRole('button',{name:'Templates',exact:true}).click(); await entered;
+    await expect.poll(async () => Object.keys((await templateGraph(peer)).blocks).length).toBe(Object.keys(before.blocks).length+3);
+    expect((await templateGraph(page)).blocks).toEqual(before.blocks);
+    await moveNativeShape(peer,h.shapeIds[0]!,30); const position = await shapeBounds(peer,h.shapeIds[0]!);
+    release();
+    await expect.poll(async () => (await templateGraph(page)).undo).toBe(before.undo+1);
+    await expect.poll(() => shapeBounds(page,h.shapeIds[0]!)).toBe(position);
+    await expect(page.getByRole('button',{name:'Saved, Open save details',exact:true})).toBeVisible();
+    expect(Object.keys((await templateGraph(page)).blocks).length).toBe(Object.keys(before.blocks).length+3);
+    const receipt = h.service.database.prepare('SELECT result FROM operations WHERE operation_id=?').get(input!.operationId) as {result:string};
+    expect(JSON.parse(receipt.result).ids).toEqual(input!.ids); expect(posts).toBe(1);
+    expect((h.service.database.prepare('SELECT count(*) AS n FROM document_receipts WHERE operation_id=?').get(input!.operationId) as {n:number}).n).toBe(1);
+  } finally {release(); await h.pages.owner.unrouteAll({behavior:'wait'}); await h.close();}
+});
+
+test('@10-04 a callback after navigation cannot populate the replacement scope', async ({browser,baseURL}) => {
+  const h = await setupTemplateRecovery(browser,baseURL!);
+  let release = () => {};
+  try {
+    const page = h.pages.owner; const before = await templateGraph(page);
+    let arrived!: () => void; const entered = new Promise<void>(resolve => {arrived=resolve;}); const gate = new Promise<void>(resolve => {release=resolve;});
+    await page.route('**/api/templates/insertions',async route => {
+      const response = await route.fetch(); expect(response.status()).toBe(201); arrived(); await gate; await route.fulfill({response});
+    },{times:1});
+    await page.getByRole('button',{name:'Templates',exact:true}).click(); await entered;
+    await page.goto('/'); await expect(page.getByRole('heading',{name:'Your boards',exact:true})).toBeVisible();
+    release(); await page.unrouteAll({behavior:'wait'});
+    await expect(page.locator('editor-host')).toHaveCount(0);
+    await expect(page.getByText('Template inserted.',{exact:true})).toHaveCount(0);
+    await h.open(page);
+    await expect(page.getByRole('button',{name:'Check template insertion',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Check template insertion',exact:true}).click();
+    await expect(page.getByText('Template insertion confirmed.',{exact:true})).toBeVisible();
+    expect(Object.keys((await templateGraph(page)).blocks).length).toBe(Object.keys(before.blocks).length+3);
+    expect((await templateGraph(page)).undo).toBe(0);
+  } finally {release(); await h.pages.owner.unrouteAll({behavior:'wait'}); await h.close();}
+});

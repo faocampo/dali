@@ -26,7 +26,7 @@ import { StickyNoteTool } from './StickyNoteTool';
 import { TextBoxTool } from './text';
 import { insertMindmap } from './mindmap';
 import { withCanvasReservation, finishCanvasEditing } from './account/reservations';
-import { nativeProofTemplate, prepareTemplateInsertion, commitPreparedTemplateInsertion } from '../templates/native';
+import { nativeProofTemplate, prepareTemplateInsertion, commitPreparedTemplateInsertion, hasPendingTemplateInsertion, checkPendingTemplateInsertion } from '../templates/native';
 import { captureTemplateContent } from '../templates/capture';
 import { templatePreview as createTemplatePreview } from '../templates/preview';
 import { installMindmapCompatibility } from './mindmap-compatibility';
@@ -290,7 +290,13 @@ function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runt
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [templateStatus, setTemplateStatus] = useState('');
+  const [templatePending, setTemplatePending] = useState(() => hasPendingTemplateInsertion(runtime));
+  const [templateChecking, setTemplateChecking] = useState(false);
   const [templatePreview, setTemplatePreview] = useState<{ url: string; summary: string } | null>(null);
+  useEffect(() => {
+    setTemplatePending(hasPendingTemplateInsertion(runtime)); setTemplateChecking(false);
+    setTemplateStatus(''); setTemplatePreview(null); setActionError(null);
+  }, [runtime]);
   useEffect(() => () => { if (templatePreview) URL.revokeObjectURL(templatePreview.url); }, [templatePreview]);
   const [imageError, setImageError] = useState<string | null>(null);
   const alive = useRef(true);
@@ -415,7 +421,19 @@ function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runt
 
       <StickyNoteTool host={host} />
 
-      <ControlButton label="Templates" disabled={store.readonly} onClick={() => {
+      <ControlButton label={templatePending ? 'Check template insertion' : 'Templates'} disabled={templateChecking || (!templatePending && store.readonly)} onClick={() => {
+        if (templatePending) {
+          setTemplateChecking(true);
+          void checkPendingTemplateInsertion(runtime).then(result => {
+            if (!host.isConnected || !accessScopeCurrent(runtime.scope)) return;
+            if (hasPendingTemplateInsertion(runtime)) throw new Error('This insertion is still unconfirmed. Check its status again.');
+            setTemplatePending(false); setActionError(null);
+            setTemplateStatus((result as {acknowledged?:boolean} | undefined)?.acknowledged ? 'Template insertion confirmed.' : 'Template insertion was not applied.');
+          }).catch((cause: Error) => {
+            if (host.isConnected && accessScopeCurrent(runtime.scope)) setActionError(cause.message);
+          }).finally(() => { if (host.isConnected && accessScopeCurrent(runtime.scope)) setTemplateChecking(false); });
+          return;
+        }
         const selection = host.std.get(GfxControllerIdentifier).selection.selectedElements.map(model => model.id);
         void (selection.length ? captureTemplateContent(host, selection) : nativeProofTemplate()).then(async template => {
           if ('requiresAcknowledgement' in template && template.requiresAcknowledgement) throw new Error('Review omitted content before using this template.');
@@ -424,8 +442,15 @@ function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runt
           setTemplatePreview(preview.thumbnail ? { url: URL.createObjectURL(preview.thumbnail), summary: preview.summary } : null);
           return prepareTemplateInsertion(host, runtime, template);
         }).then(commitPreparedTemplateInsertion)
-          .then(result => { setActionError(null); setTemplateStatus(result.fallback ? 'Template placed beside existing content.' : 'Template inserted.'); })
-          .catch((cause: Error) => setActionError(cause.message));
+          .then(result => {
+            if (!host.isConnected || !accessScopeCurrent(runtime.scope)) return;
+            setActionError(null); setTemplateStatus(result.fallback ? 'Template placed beside existing content.' : 'Template inserted.');
+          })
+          .catch((cause: Error) => {
+            if (!host.isConnected || !accessScopeCurrent(runtime.scope)) return;
+            const pending = hasPendingTemplateInsertion(runtime); setTemplatePending(pending);
+            setActionError(pending ? 'This template insertion is unconfirmed. Check its status before inserting again.' : cause.message);
+          });
       }}>
         <path d="M3 3h8v8H3zM14 3h7v8h-7zM3 14h8v7H3zM14 14h7v7h-7z" stroke="currentColor" strokeWidth="1.6" />
       </ControlButton>
