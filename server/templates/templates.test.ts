@@ -5,6 +5,9 @@ import { openDatabase, type AccountDatabase } from '../storage/database.js';
 import { readRecoveryEpoch } from '../storage/recovery-state.js';
 import { createOidcProvider, IDENTITY_COOKIE } from '../../tests/oidc-provider.js';
 import type { FastifyInstance } from 'fastify';
+import { syntheticCanaries } from '../../tests/access-fixtures.js';
+import { imageHash } from '../boards/blobs.js';
+import { validateTemplateEnvelope, templateIntentDigest, validateTemplateIntent } from './repository.js';
 
 let database: AccountDatabase, app: FastifyInstance;
 let provider: Awaited<ReturnType<typeof createOidcProvider>>;
@@ -17,7 +20,7 @@ const headers = (actor = 'owner') => ({ cookie: actors[actor]!.cookie, 'x-dali-a
 const envelope = () => ({ version: 1, serializer: 'blocksuite-0.22.4', objects: [{ id: 'card', kind: 'shape', props: { xywh: '[0,0,160,80]', text: [{ insert: 'Synthetic idea', attributes: { bold: true } }] } }], assets: [] });
 const intent = () => ({ operationId: randomUUID(), kind: 'create', sourceBoardId: board.summary.id, sourceRevision: board.revision,
   epoch: board.recoveryEpoch, name: 'Synthetic exercise', envelope: envelope() });
-const create = (payload = intent(), actor = 'owner') => app.inject({ method: 'POST', url: '/api/templates', headers: headers(actor), payload });
+const create = (payload: object = intent(), actor = 'owner') => app.inject({ method: 'POST', url: '/api/templates', headers: headers(actor), payload });
 beforeEach(async () => {
   barrier = async () => {};
   const client = { clientId: 'synthetic-templates', clientSecret: randomBytes(32).toString('hex'), redirectUri: origin + '/auth/callback' };
@@ -94,8 +97,50 @@ it('@10-03 rejects malformed native content without publishing partial data', as
     { ...envelope(), objects: [{ id: 'bad', kind: 'iframe', props: {} }] },
     { ...envelope(), objects: [{ id: 'bad', kind: 'shape', props: { xywh: '[0,0,-1,2]' } }] },
     { ...envelope(), objects: [{ id: 'bad', kind: 'shape', props: { participants: ['private'] } }] },
+    { ...envelope(), objects: [{ id: 'bad', kind: 'shape', props: { xywh: '[0,0,1,1]', fillColor: { participants: ['private'] } } }] },
     { ...envelope(), objects: [{ id: 'bad', kind: 'connector', props: { source: { id: 'missing' }, target: { id: 'missing' } } }] },
   ];
   for (const value of invalid) expect((await create({ ...intent(), envelope: value as ReturnType<typeof envelope> })).statusCode).toBe(400);
   expect((await app.inject({ url: '/api/templates', headers: headers() })).json()).toEqual([]);
+});
+
+it('@10-03 owns exact independent images and keeps foreign media private', async () => {
+  const bytes = syntheticCanaries().imageBytes, key = imageHash(bytes);
+  const content = { ...envelope(), objects: [{ id: 'image', kind: 'affine:image', props: { xywh: '[0,0,32,32]', sourceId: key } }], assets: [{ key, mime: 'image/png', bytes: bytes.toString('base64') }] };
+  const result = await create({ ...intent(), envelope: content }); expect(result.statusCode).toBe(201);
+  const url = `/api/templates/${result.json().templateId}/media/${encodeURIComponent(key)}`;
+  expect((await app.inject({ url, headers: headers('editor') })).statusCode).toBe(404);
+  database.prepare('DELETE FROM boards WHERE id=?').run(board.summary.id);
+  const image = await app.inject({ url, headers: headers() });
+  expect(image.statusCode).toBe(200); expect(image.rawPayload).toEqual(bytes); expect(image.headers['cache-control']).toBe('no-store');
+});
+
+it('@10-03 stages exact image manifests and publishes only complete content', async () => {
+  const bytes = syntheticCanaries().imageBytes, key = imageHash(bytes);
+  const input = { ...intent(), envelope: { ...envelope(), objects: [{ id: 'image', kind: 'affine:image', props: { xywh: '[0,0,32,32]', sourceId: key } }], assets: [{ key, mime: 'image/png', size: bytes.length }] } };
+  const staged = await app.inject({ method: 'POST', url: '/api/templates/stages', headers: headers(), payload: input });
+  expect(staged.statusCode).toBe(201); expect(staged.json().expiresAt - staged.json().issuedAt).toBe(86400000);
+  const commit = () => app.inject({ method: 'POST', url: `/api/templates/stages/${input.operationId}/commit`, headers: headers(), payload: {} });
+  expect((await commit()).statusCode).toBe(409);
+  const upload = await app.inject({ method: 'PUT', url: `/api/templates/stages/${input.operationId}/media/${encodeURIComponent(key)}`, headers: { ...headers(), 'content-type': 'image/png' }, payload: bytes });
+  expect(upload.statusCode).toBe(200);
+  const result = await commit(); expect(result.statusCode).toBe(201);
+  expect((await commit()).json()).toEqual(result.json());
+  expect(database.prepare('SELECT * FROM template_stages').all()).toEqual([]);
+  expect(database.prepare('SELECT * FROM template_stage_blobs').all()).toEqual([]);
+  const receipt = database.prepare('SELECT result_json FROM template_receipts WHERE operation_id=?').get(input.operationId) as { result_json: string };
+  expect(Object.keys(JSON.parse(receipt.result_json)).sort()).toEqual(['acknowledged','operationId','revision','templateId']);
+  expect(receipt.result_json).not.toContain(input.name);
+});
+
+it('@10-03 pure admission rejects cycles, extra media, invalid text and digest changes', () => {
+  for (const value of [
+    { ...envelope(), objects: [envelope().objects[0], envelope().objects[0]] },
+    { ...envelope(), objects: [{ id: 'loop', kind: 'group', props: { xywh: '[0,0,1,1]', children: { loop: true } } }] },
+    { ...envelope(), objects: [{ id: 'text', kind: 'text', props: { xywh: '[0,0,1,1]', text: [{ insert: { image: 'https://example.org' } }] } }] },
+    { ...envelope(), assets: [{ key: 'unreferenced', mime: 'image/png', bytes: '' }] },
+  ]) expect(() => validateTemplateEnvelope(value)).toThrow();
+  const original = validateTemplateIntent(intent()).intent;
+  expect(templateIntentDigest(original)).toHaveLength(64);
+  expect(templateIntentDigest(original)).not.toBe(templateIntentDigest({ ...original, name: 'Changed' }));
 });

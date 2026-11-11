@@ -2,6 +2,7 @@ import { isRecoveryForkKind } from './recovery-forks.js';
 import { registerCollaborationRoutes } from './collaboration.js';
 import { registerTimerRoutes } from './timer.js';
 import { registerVotingRoutes } from './voting.js';
+import { registerTemplateRoutes } from '../templates/routes.js';
 import { registerRecoveryBaselineRoutes } from './recovery-baseline.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -133,6 +134,7 @@ export function registerBoardRoutes(app: FastifyInstance, config: AuthConfig, da
   registerActionRoutes(app, config, database, now, beforeCommit, collaboration);
   registerTimerRoutes(app, config, database, now, beforeCommit, collaboration);
   registerVotingRoutes(app, config, database, now, beforeCommit);
+  registerTemplateRoutes(app, config, database, now, beforeCommit);
   app.get<{ Querystring: { filter?: string } }>('/api/boards', async (request, reply) => {
     const member = currentSession(database, request, now); if (!requireExpectedMember(request, reply, member)) return;
     const filter = request.query.filter ?? 'all';
