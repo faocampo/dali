@@ -19,20 +19,25 @@ Dali is an open-source collaborative canvas built on DJAI Open Canvas. The proje
 - **Board access:** sign in through configurable OpenID Connect, create private boards, and share boards with internal Editors or Viewers.
 - **Persistence and recovery:** save account boards to the application backend, reopen them across sessions, and use documented backup and restore workflows.
 - **Follow Me, entity comments, and shared timer:** guide participants through a canvas, keep comments attached to canvas objects, and coordinate timed exercises.
+- **Voting:** run private ballots on selected cards, set individual allowances, and reveal aggregate results when a session ends.
 
-These capabilities correspond to Phases 1–4 and 6–8. Their acceptance includes documented scope limits and deferred operator checks; it does not declare an internal pilot or production release.
+These capabilities correspond to Phases 1–4 and 6–9. Their acceptance includes documented scope limits and deferred operator checks; it does not declare an internal pilot or production release.
 
 ### Open: real-time collaboration
 
 Phase 5 remains incomplete. Eight of its nine plans are complete; the remaining acceptance includes cross-browser checks, and the 20-participant load validation is deferred to backlog 999.9. Live editing, presence, personal undo and redo, reconnect and recovery flows, and access changes have implementation and test coverage, while the phase-level acceptance remains open.
 
-### In progress: voting
+### Completed: voting
 
-Phase 9 voting supports private ballots on selected cards, per-person allowances, and aggregate results after a session ends. Ten of twelve plans are complete; final verification and visual acceptance remain. Voting is not yet recorded as phase-accepted.
+Phase 9 voting was accepted on 2026-11-10 after all twelve plans and scoped verification were complete. Native follow-up remains tracked in backlog 999.17.
+
+### In progress: reusable templates and roadmaps
+
+Phase 10 is underway. Five of twelve plans are complete; Plan 10-06 is the current gallery and catalog slice. The phase covers reusable product exercises, roadmap compositions, and independently editable template copies.
 
 ### Planned work
 
-The remaining v1 roadmap covers reusable product and roadmap templates, editable mockups, technical diagram palettes, and a manual task-and-date Gantt widget. Their phase goals and acceptance criteria below define the approved scope.
+The remaining v1 roadmap covers editable mockups, technical diagram palettes, and a manual task-and-date Gantt widget. Their phase goals and acceptance criteria below define the approved scope.
 
 All 42 v1 requirements and the phase order are approved. The plan is to deliver phases sequentially, verifying each capability before moving on.
 
@@ -658,7 +663,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 - [config.json](config.json) (fine granularity and enabled research, plan-check, and verification settings).
 - [research/SUMMARY.md](research/SUMMARY.md) (research findings and risks, including the final scope update that supersedes the earlier phase proposal).
 
-*Last updated: 2026-11-10 — Eight phases are accepted within their recorded scope. Phase 9 has 12/12 plans complete; native follow-up remains 999.17. Phase 5 remains verification-deferred. Phase 10 is next. See [Project State](STATE.md) (current position and acceptance evidence).*
+*Last updated: 2026-11-11 — Eight phases are accepted within their recorded scope. Phase 9 is complete; native follow-up remains 999.17. Phase 5 remains verification-deferred. Phase 10 has 5/12 plans complete and Plan 10-06 is current. See [Project State](STATE.md) (current position and acceptance evidence).*
 
 ## Backlog
 

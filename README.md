@@ -8,7 +8,7 @@ Dali is for people who want to organize ideas, maps, and visual plans on an edit
 
 ## Project status
 
-Canvas editing, mind maps, authenticated board access, durable recovery, Follow Me, entity comments, and a shared timer have been delivered and accepted with documented limits. Phase 9 voting is in final verification. Phase 5 real-time collaboration remains open, with its 20-participant load validation deferred. Reusable templates, editable mockups, technical diagram palettes, and a manual Gantt widget remain planned. See the [roadmap](.planning/ROADMAP.md) for status and acceptance details.
+Canvas editing, mind maps, authenticated board access, durable recovery, Follow Me, entity comments, shared timers, and voting have been accepted with documented limits. Phase 10 is now developing reusable product and roadmap templates; five of its twelve plans are complete. Phase 5 real-time collaboration remains open, with its 20-participant load validation deferred. Editable mockups, technical diagram palettes, and a manual Gantt widget remain planned. See the [roadmap](.planning/ROADMAP.md) for status and acceptance details.
 
 ## Explore and contribute
 
