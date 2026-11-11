@@ -1,6 +1,9 @@
 import { test, expect } from './fixtures';
 import { acceptanceService, createIdentityContexts } from './access-fixtures';
 import { templateGraph } from './templates-fixtures';
+import { publishProofTemplate, templateFidelity } from './templates-fixtures';
+import { randomUUID } from 'node:crypto';
+import { readRecoveryEpoch } from '../server/storage/recovery-state';
 
 test('@10-07 creates a named private board from a reviewed built-in with baseline history', async ({ browser, baseURL }) => {
   const service = await acceptanceService(baseURL!);
@@ -28,5 +31,52 @@ test('@10-07 creates a named private board from a reviewed built-in with baselin
     await expect(page.locator('affine-edgeless-root')).toBeVisible();
     expect((await templateGraph(page)).blocks).toEqual(graph.blocks);
     expect((await templateGraph(page)).undo).toBe(0);
+    await page.getByRole('button', { name: 'Add mind map', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await templateGraph(page)).undo).toBe(1);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(graph.blocks);
+  } finally { await identities.close(); await service.close(); }
+});
+
+test('@10-07 reconciles a lost personal-template creation response after refresh without another board', async ({ browser, baseURL }) => {
+  const service = await acceptanceService(baseURL!);
+  const identities = await createIdentityContexts(browser, service.origin);
+  try {
+    const context = identities.contexts.owner, page = context.pages()[0]!;
+    const account = (await (await context.request.get('/api/session')).json()).accountId;
+    const headers = { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': account, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(service.database) };
+    const created = await context.request.post('/api/boards', { headers, data: { operationId: randomUUID(), title: 'Synthetic capture source' } });
+    expect(created.status()).toBe(201); const source = (await created.json()).summary.id;
+    const template = await publishProofTemplate(page, source);
+    await page.goto('/?library=1');
+    await page.getByRole('button', { name: 'Create from template', exact: true }).click();
+    await page.getByRole('tab', { name: 'My templates', exact: true }).click();
+    await page.getByRole('button', { name: 'Preview Synthetic native composition', exact: true }).click();
+    await page.getByRole('dialog').getByLabel('Board name', { exact: true }).fill('Synthetic recovered copy');
+    let commits = 0;
+    await page.route('**/api/imports/*/commit', async route => { commits++; await route.fetch(); await route.abort('failed'); });
+    await page.getByRole('button', { name: 'Create board', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Check status', exact: true })).toBeVisible();
+    expect(commits).toBe(1);
+    await page.reload();
+    await page.getByRole('button', { name: 'Create from template', exact: true }).click();
+    await page.getByRole('button', { name: 'Check status', exact: true }).click();
+    await expect(page.locator('affine-edgeless-root')).toBeVisible();
+    const board = new URL(page.url()).searchParams.get('board')!;
+    expect(service.database.prepare('SELECT count(*) AS n FROM boards WHERE title=?').get('Synthetic recovered copy')).toEqual({ n: 1 });
+    expect(commits).toBe(1);
+    const fidelity = await templateFidelity(page);
+    expect(fidelity.brightness).toBe(20);
+    const before = await templateGraph(page);
+    service.database.prepare('DELETE FROM templates WHERE id=?').run(template.templateId);
+    service.database.prepare('DELETE FROM boards WHERE id=?').run(source);
+    for (const key of [fidelity.original, fidelity.processed]) expect((await context.request.get(`/api/boards/${board}/blobs/${encodeURIComponent(key)}`, { headers })).status()).toBe(200);
+    await page.reload(); await expect(page.locator('affine-edgeless-root')).toBeVisible();
+    expect((await templateGraph(page)).blocks).toEqual(before.blocks);
+    expect(await templateFidelity(page)).toEqual(fidelity);
+    const expected = 'owner: Failed to load resource: net::ERR_FAILED';
+    expect(identities.runtimeErrors.filter(error => error === expected)).toHaveLength(1);
+    identities.runtimeErrors.splice(identities.runtimeErrors.indexOf(expected), 1);
   } finally { await identities.close(); await service.close(); }
 });

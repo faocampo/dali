@@ -1,6 +1,6 @@
 export type TemplatePending = {
   version: 1; accountId: string; operationId: string;
-  kind: 'create' | 'rename' | 'replace' | 'delete' | 'insert';
+  kind: 'create' | 'rename' | 'replace' | 'delete' | 'insert' | 'new-board';
   epoch: string; digest: string; sourceBoardId?: string; sourceRevision?: number;
   targetId?: string; expectedRevision?: number; docId?: string;
 };
@@ -16,7 +16,7 @@ const ownerKey = (value: TemplatePending) => key(value.accountId, value.kind, de
 const fields = ['version','accountId','operationId','kind','epoch','digest','sourceBoardId','sourceRevision','targetId','expectedRevision','docId'];
 function validate(value: TemplatePending) {
   if (!value || value.version !== 1 || Object.keys(value).some(field => !fields.includes(field)) ||
-      !['create','rename','replace','delete','insert'].includes(value.kind) ||
+      !['create','rename','replace','delete','insert','new-board'].includes(value.kind) ||
       ![value.accountId,value.operationId,value.epoch,destination(value)].every(item => typeof item === 'string' && item.length > 0 && item.length <= 128) ||
       !/^[a-f0-9]{64}$/.test(value.digest) ||
       [value.sourceRevision,value.expectedRevision].some(revision => revision !== undefined && (!Number.isSafeInteger(revision) || revision < 1))) throw new Error(message);

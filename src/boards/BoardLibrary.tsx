@@ -1,3 +1,4 @@
+import { TemplateGallery } from '../templates/TemplateGallery';
 import { MenuIcon } from '../header/MenuIcon';
 import { useEffect, useRef, useState } from 'react';
 import type { SessionDescriptor } from '../auth/AuthBoundary';
@@ -49,6 +50,7 @@ export function BoardLibrary({ member, signOut }: { member: SessionDescriptor; s
   return <AccountBoardLibrary key={member.accountId} member={member} signOut={signOut} />;
 }
 function AccountBoardLibrary({ member, signOut }: { member: SessionDescriptor; signOut: () => Promise<void> }) {
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [action, setAction] = useState<{ board: BoardSummary; kind: 'rename' | 'duplicate' | 'delete' }>();
   const [notice, setNotice] = useState('');
@@ -155,6 +157,7 @@ function AccountBoardLibrary({ member, signOut }: { member: SessionDescriptor; s
       <a className="djai-brand" href="/" aria-label="Dalí"><img src={logo} alt="" height={34} /></a>
       <nav className="board-library__header-actions" aria-label="Library controls">
         {member.systemRole !== 'viewer' && <button type="button" className="board-library__import" onClick={event => { event.currentTarget.focus(); setImportOpen(true); }}><MenuIcon name="import" />Import</button>}
+        {member.systemRole !== 'viewer' && <button type="button" onClick={() => setTemplatesOpen(true)}>Create from template</button>}
         <AccountMenu member={member} signOut={signOut} />
       </nav>
     </header>
@@ -191,6 +194,7 @@ function AccountBoardLibrary({ member, signOut }: { member: SessionDescriptor; s
         {hasPending(board.id) && <div className="board-card__pending" id={'pending-' + board.id}><span aria-hidden="true">◷</span><div><span>Changes waiting to save</span><p>Open this board in this browser to recover changes that have not reached the server.</p></div></div>}
       </article>)}
     </div>}
+    {templatesOpen && <TemplateGallery accountId={member.accountId} onClose={() => setTemplatesOpen(false)} onInserted={setNotice} />}
     {importOpen && <BoardImportDialog key={member.accountId} member={member} onClose={() => setImportOpen(false)} onImported={() => { setFilter('all'); setRefresh(value => value + 1); }} />}
     {action && <BoardActionDialog board={action.board} kind={action.kind} onClose={() => setAction(undefined)} onComplete={result => {
       const remaining = boards.filter(row => row.id !== action.board.id);

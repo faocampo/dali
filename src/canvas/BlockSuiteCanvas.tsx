@@ -46,6 +46,7 @@ import { renderBoardPresentation } from './presentation-export';
 export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { runtime: CanvasRuntime; onReady?: () => void | Promise<void>; onMountError?: (error: unknown) => void }) {
   const callbacks = useRef({ onReady, onMountError }); callbacks.current = { onReady, onMountError };
   const ref = useRef<HTMLDivElement>(null);
+  const canvasHeading = useRef<HTMLHeadingElement>(null);
   const scope = useSyncExternalStore(subscribeAccessScope, getActiveAccessScope);
   const presentation = useSyncExternalStore(subscribePresentation, getPresentation);
   const writable = scope?.canWrite && scope.phase === 'active' && !presentation?.suspended;
@@ -53,6 +54,12 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
   // The mounted host is what the image picker needs; it only exists after a
   // successful mount, so the control is rendered from it rather than always.
   const [host, setHost] = useState<EditorHost | null>(null);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!host || !url.searchParams.has('focusCanvas')) return;
+    canvasHeading.current?.focus();
+    url.searchParams.delete('focusCanvas'); window.history.replaceState(null, '', url);
+  }, [host]);
   const [templateCapture, setTemplateCapture] = useState<{runtime:CanvasRuntime;selection:readonly string[]}>();
   const [gallery, setGallery] = useState<{ runtime: CanvasRuntime; handoff?: TemplateGalleryHandoff }>();
   const [galleryNotice, setGalleryNotice] = useState('');
@@ -194,6 +201,7 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
 
   return (
     <div ref={ref} data-presentation-root style={{ position: 'absolute', inset: 0, background: 'white' }}>
+      <h1 ref={canvasHeading} tabIndex={-1} className="share-sr-only">Canvas: {runtime.descriptor.summary.title}</h1>
       {host && <PresentationControls fullscreen />}
       {!host && <p role="status" className="mindmap-opening">Opening board…</p>}
       {host && gallery?.runtime === runtime && <TemplateGallery host={host} runtime={runtime} handoff={gallery.handoff} onClose={() => setGallery(undefined)} onInserted={setGalleryNotice} />}
