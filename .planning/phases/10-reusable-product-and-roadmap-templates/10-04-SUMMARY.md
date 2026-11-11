@@ -24,7 +24,8 @@ key-decisions:
   - Validate a server-known versioned builtin source and creator-private source revision before admitting a prepared native graph.
   - Preserve only scoped operation identity through refresh; deliberate reconciliation fences an unknown original before another insertion.
   - Normalize baseline Yjs bytes through a fresh document to account for Undo-retained deleted values.
-requirements-completed: [TPL-02]
+requirements-addressed: [TPL-02]
+requirements-completed: []
 requirements-scope: TPL-02 insertion and recovery slice only; overall requirement remains open for subsequent plans.
 actuals:
   tokens: 18583
