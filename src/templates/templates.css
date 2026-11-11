@@ -62,5 +62,10 @@
 .template-gallery__empty button { justify-self: center; }
 .template-gallery footer:empty { display: none; }
 .template-gallery footer > button { justify-self: end; }
+.template-management { width: min(440px, calc(100vw - 32px)); }
+.template-capture button.template-management__delete { color: var(--dali-danger); }
+.template-gallery__actions { display: grid; gap: 8px; padding: 8px; border-top: 1px solid var(--dali-line); }
+.template-gallery__actions p { font-size: 12px; color: var(--dali-muted); }
+.template-gallery__card > button[data-template-action] { margin: 0 8px 8px; }
 @media (max-width: 620px) { .template-gallery__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 380px) { .template-gallery__grid { grid-template-columns: minmax(0, 1fr); } .template-gallery header button { flex-shrink: 1; } }

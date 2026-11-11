@@ -7,23 +7,25 @@ import { getActiveAccessScope, subscribeAccessScope, synchronizeActiveBoard, typ
 import { validDescriptor, type BoardDescriptor } from '../boards/BoardLibrary';
 import { captureTemplateContent, type TemplateCapture } from './capture';
 import { templatePreview } from './preview';
-import { TemplatePendingStore, subscribeTemplateInvalidation, type TemplatePending } from './pending';
+import { TemplatePendingStore, subscribeTemplateInvalidation, pendingTemplateManagement, type TemplatePending } from './pending';
 import { prepareTemplateCreate, TemplateOperation, validTemplateName, type TemplateGalleryHandoff, type TemplateSaved } from './api';
 import './templates.css';
 
-export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGallery}: {
+export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGallery,replacement,onReplaced,onReviewLatest}: {
   host:EditorHost; runtime:CanvasRuntime; selection:readonly string[]; onClose():void; onOpenGallery(value:TemplateGalleryHandoff):void;
+  replacement?: { id:string; name:string; revision:number }; onReplaced?(id:string):void; onReviewLatest?(revision:number):void;
 }) {
   const dialog=useRef<HTMLDialogElement>(null), input=useRef<HTMLInputElement>(null);
   const alive=useRef(false), flight=useRef(false), generation=useRef(0), previewUrl=useRef<string>();
   const initialFocus=useRef(false);
   const operation=useRef<TemplateOperation>(); const journal=useRef(new TemplatePendingStore());
-  const [name,setName]=useState(`${getActiveAccessScope()?.title ?? runtime.descriptor.summary.title} template`);
+  const [name,setName]=useState(replacement?.name ?? `${getActiveAccessScope()?.title ?? runtime.descriptor.summary.title} template`);
   const [capture,setCapture]=useState<TemplateCapture>(), [url,setUrl]=useState<string>(), [summary,setSummary]=useState('');
   const [busy,setBusy]=useState(true), [unknown,setUnknown]=useState(false), [ack,setAck]=useState(false), [composing,setComposing]=useState(false);
   const [error,setError]=useState(''), [result,setResult]=useState<TemplateSaved>(), [writable,setWritable]=useState(accessScopeCurrent(runtime.scope,true));
+  const [conflictRevision,setConflictRevision]=useState<number>();
   useEffect(() => {
-    if(!busy && !initialFocus.current) {initialFocus.current=true;if(unknown)dialog.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();else input.current?.focus();}
+    if(!busy && !initialFocus.current) {initialFocus.current=true;if(unknown)dialog.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();else if(replacement)dialog.current?.querySelector<HTMLElement>('h2')?.focus();else input.current?.focus();}
   },[busy,unknown]);
   const assertRead=() => { if(!alive.current || !host.isConnected || !accessScopeCurrent(runtime.scope)) throw new Error('Template access changed. Reopen the intended board.'); };
   const assertWrite=() => { assertRead(); if(!accessScopeCurrent(runtime.scope,true) || !runtime.workspace.live?.connected) throw new Error('Reconnect to a writable board before saving this template.'); };
@@ -34,7 +36,7 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
   };
   const reflect=() => {
     assertRead(); const current=operation.current;
-    setUnknown(current?.state==='unknown'); if(current?.result) setResult(current.result);
+    setUnknown(current?.state==='unknown'); if(current?.result) { if(replacement) onReplaced?.(current.result.templateId); else setResult(current.result); }
     if(current?.state==='definitivelyRejected') { operation.current=undefined;setError('This template was not saved. Review your capture and save again.'); }
   };
   const refresh=async () => {
@@ -63,8 +65,8 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
     alive.current=true;const previous=document.activeElement;const panel=dialog.current!;panel.showModal();input.current?.focus();
     const recover=async () => {
       try {
-        const pending=await journal.current.read(runtime.scope.accountId,'create',runtime.scope.boardId);assertRead();
-        if(pending) {operation.current=makeOperation(pending);operation.current.state='unknown';setName('');setUnknown(true);setBusy(false);return;}
+        const pending=await (replacement ? pendingTemplateManagement(journal.current,runtime.scope.accountId,replacement.id) : journal.current.read(runtime.scope.accountId,'create',runtime.scope.boardId));assertRead();
+        if(pending) {operation.current=makeOperation(pending);operation.current.state='unknown';setName(replacement?.name ?? '');setUnknown(true);setBusy(false);return;}
         await refresh();if(alive.current)input.current?.focus();
       } catch(cause) {if(alive.current){setError(cause instanceof Error ? cause.message : 'Template recovery is unavailable.');setBusy(false);}}
     };
@@ -76,7 +78,7 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
     const reconcile=() => {
       access();if(!alive.current || !accessScopeCurrent(runtime.scope) || flight.current) return;
       if(operation.current?.state==='unknown') void check(false);
-      else if(!operation.current) void journal.current.read(runtime.scope.accountId,'create',runtime.scope.boardId).then(pending => {
+      else if(!operation.current) void (replacement ? pendingTemplateManagement(journal.current,runtime.scope.accountId,replacement.id) : journal.current.read(runtime.scope.accountId,'create',runtime.scope.boardId)).then(pending => {
         assertRead();if(pending && !flight.current && !operation.current){operation.current=makeOperation(pending);operation.current.state='unknown';setUnknown(true);}
       }).catch(() => {});
     };
@@ -93,8 +95,15 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
       assertWrite();if(!response.ok) throw new Error('Board access could not be checked. Refresh capture and try again.');
       const board=await response.json() as BoardDescriptor;assertWrite();
       if(!validDescriptor(board,runtime.scope.accountId) || board.summary.id!==runtime.scope.boardId || !['owner','editor'].includes(board.summary.role)) throw new Error('Open a writable board to save this template.');
-      const prepared=await prepareTemplateCreate(runtime.scope.accountId,runtime.scope.boardId,board.revision,board.recoveryEpoch,name,capture);assertWrite();
-      const previous=await journal.current.read(runtime.scope.accountId,'create',runtime.scope.boardId);assertWrite();
+      if(replacement) {
+        const current=await fetch('/api/templates/'+encodeURIComponent(replacement.id),{cache:'no-store',headers:{'X-Dali-Account':runtime.scope.accountId}});assertWrite();
+        if(current.status===404) throw new Error('This template was already deleted. Choose another template.');
+        if(!current.ok) throw new Error('Template access could not be checked.');
+        const latest=await current.json() as {revision:number};assertWrite();
+        if(latest.revision!==replacement.revision) {setConflictRevision(latest.revision);throw new Error('This template changed. Review the latest preview before continuing.');}
+      }
+      const prepared=await prepareTemplateCreate(runtime.scope.accountId,runtime.scope.boardId,board.revision,board.recoveryEpoch,name,capture,replacement ? {targetId:replacement.id,expectedRevision:replacement.revision} : undefined);assertWrite();
+      const previous=await (replacement ? pendingTemplateManagement(journal.current,runtime.scope.accountId,replacement.id) : journal.current.read(runtime.scope.accountId,'create',runtime.scope.boardId));assertWrite();
       if(previous){operation.current=makeOperation(previous);operation.current.state='unknown';setUnknown(true);return;}
       operation.current=makeOperation(prepared.pending);await operation.current.submit(prepared.body,prepared.assets);reflect();
     } catch(cause) {
@@ -102,17 +111,17 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
     } finally {flight.current=false;if(alive.current)setBusy(false);}
   };
   const locked=busy || unknown; const close=() => {if(!locked && !flight.current)onClose();};
-  const nameInvalid=!validTemplateName(name); const title=selection.length ? 'Save selection as template' : 'Save board as template';
+  const nameInvalid=!validTemplateName(name); const title=replacement ? 'Replace template content' : selection.length ? 'Save selection as template' : 'Save board as template';
   return createPortal(<dialog ref={dialog} className="template-capture" aria-label={title} aria-busy={busy}
-    onCancel={event => {event.preventDefault();if(!composing)close();}}
+    onCancel={event => {event.preventDefault();event.stopPropagation();if(!composing)close();}}
     onKeyDown={event => {event.stopPropagation();if(event.key==='Escape' && (composing || event.nativeEvent.isComposing))event.preventDefault();
       if(event.key==='Tab'){const items=[...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),[tabindex="0"]')];const first=items[0],last=items.at(-1);if(event.shiftKey && document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}}
     }} onKeyUp={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}>
-    <header><h2>{title}</h2><span>Private to you</span></header>
+    <header><h2 tabIndex={-1}>{title}</h2><span>Private to you</span></header>
     <div className="template-capture__body">
       {result ? <div className="template-capture__success" role="status"><h3>Template saved</h3><p>Your saved content is ready for future boards.</p></div> : <>
-        <label className="template-capture__field">Template name<input ref={input} value={name} disabled={locked} aria-invalid={!composing && nameInvalid} aria-describedby={!composing && nameInvalid ? 'template-name-error' : undefined}
-          onChange={event => setName(event.target.value)} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} /></label>
+        {replacement ? <><h3>{replacement.name}</h3><p>Future insertions will use this content. Existing copies stay as they are.</p></> : <label className="template-capture__field">Template name<input ref={input} value={name} disabled={locked} aria-invalid={!composing && nameInvalid} aria-describedby={!composing && nameInvalid ? 'template-name-error' : undefined}
+          onChange={event => setName(event.target.value)} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} /></label>}
         {!composing && nameInvalid && !unknown && <p id="template-name-error" className="template-capture__error">Enter a template name from 1 to 120 characters.</p>}
         {capture && <><p className="template-capture__scope">{selection.length ? 'Selected content' : 'Whole board'}: {capture.objects.length} objects</p>
           <div className="template-capture__preview">{url ? <img src={url} alt={`Captured template preview: ${summary}`} /> : <span>Preview unavailable</span>}</div>
@@ -121,16 +130,17 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
         </>}
         <p className="template-capture__note">Comments, drafts, participant and access details, timers, and voting state are excluded.</p>
         {!writable && <p role="status">Reconnect to a writable board before saving this template.</p>}
-        {unknown && <p role="status">This save is unconfirmed. Check status before changing or closing this template.</p>}
+        {unknown && <p role="status">This action is unconfirmed. Check its status before trying again or closing this dialog.</p>}
         {!unknown && <button type="button" disabled={busy || !writable} onClick={() => void refresh()}>Refresh capture</button>}
       </>}
       {error && <p className="template-capture__error" role="alert">{error}</p>}
+      {conflictRevision && !unknown && <button type="button" disabled={busy} onClick={() => onReviewLatest?.(conflictRevision)}>Review latest preview</button>}
     </div>
-    <footer><p className="template-capture__note" role="status">{busy ? unknown ? 'Checking template status…' : operation.current ? 'Saving template…' : 'Preparing template content…' : unknown ? 'Closing is unavailable until this save is resolved.' : result ? 'Future copies are independently editable.' : 'Closing discards this unsaved template draft.'}</p>
-      <div className="template-capture__actions"><button type="button" disabled={locked} onClick={close}>{result ? 'Close templates' : 'Discard template draft'}</button>
+    <footer><p className="template-capture__note" role="status">{busy ? unknown ? 'Checking template status…' : operation.current ? replacement ? 'Replacing template content…' : 'Saving template…' : 'Preparing template content…' : unknown ? 'Closing is unavailable until this save is resolved.' : result ? 'Future copies are independently editable.' : 'Closing discards this unsaved template draft.'}</p>
+      <div className="template-capture__actions"><button type="button" disabled={locked} onClick={close}>{result ? 'Close templates' : replacement ? 'Keep current content' : 'Discard template draft'}</button>
         {result ? <button type="button" className="djai-primary" onClick={() => onOpenGallery({tab:'mine',templateId:result.templateId,revision:result.revision})}>Open My templates</button> : unknown ?
           <button type="button" disabled={busy} onClick={() => void check(true)}>Check status</button> :
-          <button type="button" className="djai-primary" disabled={busy || composing || nameInvalid || !writable || !capture || capture.requiresAcknowledgement && !ack} onClick={() => void save()}>Save template</button>}
+          <button type="button" className="djai-primary" disabled={busy || composing || nameInvalid || !writable || !capture || !!conflictRevision || capture.requiresAcknowledgement && !ack} onClick={() => void save()}>{replacement ? 'Replace template content' : 'Save template'}</button>}
       </div>
     </footer>
   </dialog>,document.fullscreenElement ?? document.body);

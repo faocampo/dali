@@ -3,11 +3,14 @@ import { getSessionState, subscribeSession } from '../auth/session';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { EditorHost } from '@blocksuite/affine/std';
+import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { accessScopeCurrent } from '../canvas/account/mutation-guard';
 import { subscribeAccessScope, type CanvasRuntime } from '../canvas/runtime';
 import { BUILTIN_TEMPLATES } from './catalog';
 import { checkPendingTemplateInsertion, commitPreparedTemplateInsertion, hasPendingTemplateInsertion, prepareTemplateInsertion } from './native';
-import { subscribeTemplateInvalidation } from './pending';
+import { subscribeTemplateInvalidation, pendingTemplateManagement, TemplatePendingStore } from './pending';
+import { TemplateManagementDialog } from './TemplateManagementDialog';
+import { TemplateCaptureDialog } from './TemplateCaptureDialog';
 import type { TemplateGalleryHandoff } from './api';
 import { readGalleryTemplate, TemplateDetail, TemplateThumbnail, TemplateUnavailable, type GalleryTemplate, type ReviewedTemplate } from './TemplateDetail';
 import './templates.css';
@@ -32,11 +35,17 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
   const [busy, setBusy] = useState(false), [unknown, setUnknown] = useState(false), [error, setError] = useState('');
   useEffect(() => { if (newBoard && !busy && error.startsWith('Use a board name')) boardNameInput.current?.focus(); }, [newBoard, busy, error]);
   const [notice, setNotice] = useState(''), [count, setCount] = useState(''), [menu, setMenu] = useState<string>();
+  const [management, setManagement] = useState<{ action: TemplateManagementAction; item: GalleryTemplate; selection: string[] }>();
+  const managementOpen = useRef(false);
   const [writable, setWritable] = useState(false), [portal, setPortal] = useState<Element>(document.fullscreenElement ?? document.body);
   const read = () => { if (newBoard) { if (!alive.current) throw new Error('Gallery closed.'); assertTemplateBoardAccount(accountId); return; } if (!alive.current || !host?.isConnected || !accessScopeCurrent(runtime!.scope)) throw new Error('Template access changed. Reopen the intended board.'); };
   const write = () => { read(); if (newBoard) { assertTemplateBoardAccount(accountId, true); return; } if (!accessScopeCurrent(runtime!.scope, true) || !runtime!.workspace.live?.connected) throw new Error('Reconnect to a writable board before inserting this template.'); };
   const load = async () => {
-    const version = ++generation.current; setListState('loading');
+    const version = ++generation.current; setListState(value => value === 'ready' ? value : 'loading');
+    const focused = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    const focusedCard = focused?.closest('article');
+    const oldCards = [...(dialog.current?.querySelectorAll<HTMLElement>('[data-template-id]') ?? [])];
+    const oldIndex = oldCards.findIndex(card => card.closest('article') === focusedCard);
     const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 15000);
     try {
       read();
@@ -46,6 +55,11 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
       if (!Array.isArray(rows) || rows.some(item => !item || typeof item.id !== 'string' || typeof item.name !== 'string' || !Number.isSafeInteger(item.revision) || item.revision < 1)) throw new Error('Templates could not be loaded.');
       if (version !== generation.current) return;
       setPersonal(rows.map(item => ({ id: item.id, name: item.name, revision: item.revision, description: '', kind: 'mine' }))); setListState('ready');
+      if (oldIndex >= 0 && !rows.some(row => row.id === oldCards[oldIndex]?.dataset.templateId) && !managementOpen.current) requestAnimationFrame(() => {
+        if (document.activeElement !== focused && document.activeElement !== document.body) return;
+        const cards = [...(dialog.current?.querySelectorAll<HTMLButtonElement>('[data-template-id]') ?? [])];
+        (cards[Math.min(oldIndex, cards.length - 1)] ?? dialog.current?.querySelector<HTMLButtonElement>('[role=tab][aria-selected=true]'))?.focus();
+      });
       if (handoff && !handoffFocused.current) { handoffFocused.current = true; requestAnimationFrame(() => [...(dialog.current?.querySelectorAll<HTMLButtonElement>('[data-template-id]') ?? [])].find(node => node.dataset.templateId === handoff.templateId)?.focus()); }
     } catch { if (alive.current && version === generation.current) setListState('error'); }
     finally { clearTimeout(timeout); }
@@ -69,6 +83,30 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
   const items = (tab === 'builtin' ? builtins : personal).filter(item => `${item.name} ${item.description}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   useEffect(() => { const timer = setTimeout(() => setCount(`${items.length} template${items.length === 1 ? '' : 's'}`), 180); return () => clearTimeout(timer); }, [items.length, query, tab]);
   const locked = busy || unknown;
+  const focusManagementOrigin = (id: string) => requestAnimationFrame(() => {
+    (dialog.current?.querySelector<HTMLButtonElement>(`[data-template-action="${CSS.escape(id)}"]`) ?? dialog.current?.querySelector<HTMLButtonElement>('[role=tab][aria-selected=true]'))?.focus();
+  });
+  const closeManagement = () => { const id = management?.item.id; managementOpen.current = false; setManagement(undefined); if (id) focusManagementOrigin(id); };
+  const completeManagement = async (action: TemplateManagementAction, id: string) => {
+    const old = items.findIndex(item => item.id === id);
+    managementOpen.current = false; setManagement(undefined); setNotice(action === 'delete' ? 'Template deleted' : action === 'rename' ? 'Template renamed' : 'Template content replaced');
+    await load(); if (!alive.current) return;
+    requestAnimationFrame(() => {
+      if (action !== 'delete') { focusManagementOrigin(id); return; }
+      const cards = [...(dialog.current?.querySelectorAll<HTMLButtonElement>('[data-template-id]') ?? [])];
+      (cards[Math.min(Math.max(old, 0), cards.length - 1)] ?? dialog.current?.querySelector<HTMLButtonElement>('[role=tab][aria-selected=true]'))?.focus();
+    });
+  };
+  const manage = async (action: TemplateManagementAction, item: GalleryTemplate) => {
+    if (locked || managementOpen.current) return;
+    try {
+      read(); const pending = await pendingTemplateManagement(new TemplatePendingStore(), accountId, item.id); read();
+      const actual = pending ? pending.kind as TemplateManagementAction : action;
+      setMenu(undefined); managementOpen.current = true;
+      setManagement({ action: actual, item, selection: host ? host.std.get(GfxControllerIdentifier).selection.selectedElements.map(model => model.id) : [] });
+      onManage?.(actual, item);
+    } catch { setError('Template recovery storage is unavailable. Try again before managing this template.'); }
+  };
   const close = () => { if (!locked && !flight.current) onClose(); };
   const back = () => {
     const id = detail?.id; setDetail(undefined); setReviewed(undefined); setError('');
@@ -91,7 +129,7 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
       onInserted(result.fallback ? 'Template placed beside existing content. Board save status is shown separately.' : 'Template inserted. Board save status is shown separately.'); onClose(); requestAnimationFrame(() => host!.focus());
     } catch (cause) {
       if (!alive.current || (!newBoard && !accessScopeCurrent(runtime!.scope))) return;
-      if (cause instanceof TemplateUnavailable) { back(); setNotice(cause.message); void load().then(() => requestAnimationFrame(() => search.current?.focus())); }
+      if (cause instanceof TemplateUnavailable) { setPersonal(rows => rows.filter(item => item.id !== reviewed.id)); back(); setNotice(cause.message); void load().then(() => requestAnimationFrame(() => search.current?.focus())); }
       else { const pending = await (newBoard ? pendingTemplateBoard(accountId).then(Boolean) : hasPendingTemplateInsertion(runtime!)).catch(() => true); if (!alive.current) return; setUnknown(pending); setError(pending ? newBoard ? 'This board creation is unconfirmed. Check status before creating again.' : 'This insertion is unconfirmed. Check status before inserting again.' : cause instanceof Error ? cause.message : 'This template could not be inserted.'); }
     } finally { clearTimeout(timeout); flight.current = false; if (alive.current) { setBusy(false); setNotice(value => /^(Preparing|Inserting) template/.test(value) ? '' : value); } }
   };
@@ -122,7 +160,7 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
           <button type="button" aria-label={`Preview ${item.name}`} data-template-id={item.id} onClick={() => { setBoardName(item.name); setDetail(item); setReviewed(undefined); setNotice(''); setError(''); requestAnimationFrame(() => dialog.current?.querySelector<HTMLButtonElement>('header button')?.focus()); }}>
             <TemplateThumbnail item={item} accountId={accountId} assertCurrent={read} /><strong title={item.name}>{item.name}</strong><span>{item.description || 'Saved canvas content'}</span>
           </button>
-          {item.kind === 'mine' && onManage && <><button type="button" aria-label={`Actions for ${item.name}`} aria-expanded={menu === item.id} onClick={() => setMenu(menu === item.id ? undefined : item.id)}>Actions</button>{menu === item.id && <div>{(['rename', 'replace', 'delete'] as const).map(action => <button key={action} type="button" onClick={() => onManage(action, item)}>{action === 'rename' ? 'Rename template' : action === 'replace' ? 'Replace content' : 'Delete template'}</button>)}</div>}</>}
+          {item.kind === 'mine' && <><button type="button" data-template-action={item.id} disabled={locked} aria-label={`Actions for ${item.name}`} aria-expanded={menu === item.id} onClick={() => setMenu(menu === item.id ? undefined : item.id)}>Actions</button>{menu === item.id && <div className="template-gallery__actions">{(['rename', 'replace', 'delete'] as const).map(action => <button key={action} type="button" disabled={locked || action === 'replace' && (newBoard || !writable)} aria-describedby={action === 'replace' && newBoard ? 'template-replace-guidance' : undefined} onClick={() => void manage(action, item)}>{action === 'rename' ? 'Rename template' : action === 'replace' ? 'Replace content' : 'Delete template'}</button>)}{newBoard && <p id="template-replace-guidance">Open an editable board to replace this template’s content.</p>}</div>}</>}
         </article>)}</div> : <div className="template-gallery__empty"><h3>{query ? 'No templates match your search' : 'No saved templates yet'}</h3><p>{query ? 'Try another name or clear your search.' : 'Save a selection or a whole board as a template to use it again.'}</p></div>}
       </div>
     </>}
@@ -130,5 +168,9 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
     <footer>{notice && <p role="status">{notice}</p>}{error && <p id="template-action-error" className="template-capture__error" role="alert">{error}</p>}{!writable && <p role="status">{newBoard ? 'Reconnect with board creation access to create this board.' : 'Reconnect to a writable board before inserting a template.'}</p>}
       {unknown ? <button type="button" disabled={busy} onClick={() => void check()}>{busy ? 'Checking status…' : 'Check status'}</button> : detail && <button type="button" className="djai-primary" disabled={busy || !reviewed || !writable} onClick={() => void insert()}>{busy ? newBoard ? 'Creating board…' : 'Inserting template…' : newBoard ? 'Create board' : 'Insert template'}</button>}
     </footer>
+    {management && (management.action === 'replace' && host && runtime ? <TemplateCaptureDialog host={host} runtime={runtime} selection={management.selection} replacement={management.item} onClose={closeManagement} onOpenGallery={closeManagement} onReplaced={id => void completeManagement('replace', id)} onReviewLatest={revision => {
+      managementOpen.current = false; setManagement(undefined); setDetail({ ...management.item, revision }); setReviewed(undefined); setNotice('This template changed. Review the latest preview before continuing.'); void load();
+    }} /> :
+      <TemplateManagementDialog item={management.item} kind={management.action} accountId={accountId} onClose={closeManagement} onComplete={(action, id) => void completeManagement(action, id)} />)}
   </dialog>, portal);
 }

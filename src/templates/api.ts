@@ -8,15 +8,23 @@ function canonical(value: unknown): string {
   if (value && typeof value === 'object') return '{' + Object.entries(value).sort(([a],[b]) => a.localeCompare(b)).map(([key,item]) => JSON.stringify(key)+':'+canonical(item)).join(',') + '}';
   return JSON.stringify(value);
 }
-export async function prepareTemplateCreate(accountId: string, sourceBoardId: string, sourceRevision: number, epoch: string, name: string, envelope: TemplateEnvelope) {
+export async function prepareTemplateCreate(accountId: string, sourceBoardId: string, sourceRevision: number, epoch: string, name: string, envelope: TemplateEnvelope, replacement?: { targetId: string; expectedRevision: number }) {
   if (!validTemplateName(name)) throw new Error('Enter a template name from 1 to 120 characters.');
   const content = {version:envelope.version,serializer:envelope.serializer,objects:envelope.objects,assets:envelope.assets.map(asset => ({key:asset.key,mime:asset.mime,size:asset.bytes.length}))};
   // Native optional properties can exist as undefined. Hash the exact JSON wire
   // representation, which is also the server's immutable admission input.
-  const intent = JSON.parse(JSON.stringify({operationId:crypto.randomUUID(),kind:'create' as const,sourceBoardId,sourceRevision,epoch,name:name.trim(),envelope:content})) as {operationId:string;kind:'create';sourceBoardId:string;sourceRevision:number;epoch:string;name:string;envelope:typeof content};
+  const intent = JSON.parse(JSON.stringify({operationId:crypto.randomUUID(),kind:replacement ? 'replace' : 'create',sourceBoardId,sourceRevision,epoch,...(replacement ?? {name:name.trim()}),envelope:content})) as {operationId:string;kind:'create'|'replace';sourceBoardId:string;sourceRevision:number;epoch:string;name?:string;envelope:typeof content};
   const hash = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonical(intent)));
-  const pending: TemplatePending = {version:1,accountId,operationId:intent.operationId,kind:'create',sourceBoardId,sourceRevision,epoch,digest:[...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2,'0')).join('')};
+  const pending: TemplatePending = {version:1,accountId,operationId:intent.operationId,kind:intent.kind,sourceBoardId,sourceRevision,epoch,...replacement,digest:[...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2,'0')).join('')};
   return {pending,body:intent,assets:envelope.assets};
+}
+export async function prepareTemplateManagement(accountId: string, targetId: string, expectedRevision: number, epoch: string, kind: 'rename' | 'delete', name?: string) {
+  if (kind === 'rename' && !validTemplateName(name ?? '')) throw new Error('Enter a template name from 1 to 120 characters.');
+  const body = { operationId: crypto.randomUUID(), kind, targetId, expectedRevision, epoch, ...(kind === 'rename' ? { name: name!.trim() } : {}) };
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(body)));
+  const { name: _name, ...identity } = body;
+  const pending: TemplatePending = { version: 1, accountId, ...identity, digest: [...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2, '0')).join('') };
+  return { body, pending };
 }
 export class TemplateOperation {
   state: 'preparing' | 'submitting' | 'unknown' | 'acknowledged' | 'definitivelyRejected' = 'preparing';
@@ -36,7 +44,8 @@ export class TemplateOperation {
     this.assertCurrent();
     const outer = raw as {status?:string; result?:unknown};
     const result = (outer?.result ?? raw) as Partial<Omit<TemplateSaved,'acknowledged'>> & {acknowledged?:boolean;code?:string};
-    if (result?.operationId === this.pending.operationId && result.acknowledged === true && typeof result.templateId === 'string' && result.templateId.length > 0 && Number.isSafeInteger(result.revision) && result.revision! > 0) {
+    if (result?.operationId === this.pending.operationId && result.acknowledged === true && typeof result.templateId === 'string' && result.templateId.length > 0 && Number.isSafeInteger(result.revision) && result.revision! > 0 &&
+        (!this.pending.targetId || result.templateId === this.pending.targetId && result.revision === this.pending.expectedRevision! + 1)) {
       await this.store.resolve(this.pending); this.assertCurrent(); this.result = result as TemplateSaved; this.state = 'acknowledged'; return this.result;
     }
     if (result?.operationId === this.pending.operationId && (outer?.status === 'rejected' || outer?.status === 'expired') && result.acknowledged === false && ['TEMPLATE_NOT_APPLIED','TEMPLATE_STAGE_EXPIRED'].includes(result.code ?? '')) {

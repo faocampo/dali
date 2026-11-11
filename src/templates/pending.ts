@@ -60,8 +60,12 @@ export class TemplatePendingStore implements PendingStore {
   async claim(pending: TemplatePending) {
     const value = structuredClone(pending); validate(value);
     return transaction<boolean>('readwrite',(store,done,tx) => {
-      const request = store.get(ownerKey(value)); request.onsuccess = () => {
-        try { if (request.result) { done(false); return; } store.add({id:ownerKey(value),pending:value}); done(true); } catch { tx.abort(); }
+      const management = ['rename','replace','delete'].includes(value.kind);
+      const request = management ? store.getAll() : store.get(ownerKey(value)); request.onsuccess = () => {
+        try {
+          const occupied = management ? (request.result as { pending: TemplatePending }[]).some(row => row.pending.accountId === value.accountId && row.pending.targetId === value.targetId && ['rename','replace','delete'].includes(row.pending.kind)) : !!request.result;
+          if (occupied) { done(false); return; } store.add({id:ownerKey(value),pending:value}); done(true);
+        } catch { tx.abort(); }
       };
     });
   }
@@ -76,5 +80,11 @@ export class TemplatePendingStore implements PendingStore {
         } catch { tx.abort(); }
       };
     });
+  }
+}
+export async function pendingTemplateManagement(store: PendingStore, accountId: string, templateId: string) {
+  for (const kind of ['rename','replace','delete'] as const) {
+    const pending = await store.read(accountId, kind, templateId);
+    if (pending) return pending;
   }
 }
