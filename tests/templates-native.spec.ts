@@ -137,6 +137,10 @@ test('@10-01 places a template beside occupied content and preserves peer work t
     const inserted = await templateGraph(owner);
     const frame = Object.values(inserted.blocks).find((block: Record<string, unknown>) => block['sys:flavour'] === 'affine:frame') as Record<string, unknown>;
     expect(JSON.parse(frame['prop:xywh'] as string)[0], 'occupied viewport places the copy at least 32px beside existing content').toBeGreaterThanOrEqual(592);
+    await expect(owner.locator('editor-host'), 'insertion restores canvas focus').toBeFocused();
+    const selected = await owner.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedElements.map(model => model.id));
+    expect(selected.length).toBeGreaterThan(0);
+    expect(selected).not.toContain(first); expect(selected).not.toContain(second);
     expect(await shapeBounds(owner, second!)).toBe(originalSecond);
     await expect(owner.getByRole('status').filter({ hasText: 'Template placed beside existing content' })).toBeVisible();
     await owner.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -182,6 +186,7 @@ test('@10-01 places a template beside occupied content and preserves peer work t
     const restored = Object.values((await templateGraph(owner)).blocks).find((block: Record<string, unknown>) => block['sys:flavour'] === 'affine:image') as Record<string, unknown>;
     expect(restored['prop:sourceId']).toBe(fidelity.original);
     await owner.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(async () => JSON.stringify((await templateGraph(owner)).blocks), 'Undo restores the image-edit companion before inspecting its fields').toContain('djai:image-visual-edit');
     await expect.poll(() => templateFidelity(owner)).toEqual(fidelity);
     await owner.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect.poll(async () => (await templateGraph(owner)).undo).toBe(1);

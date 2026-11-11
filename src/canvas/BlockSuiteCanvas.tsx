@@ -287,6 +287,7 @@ function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runt
 
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const [templateStatus, setTemplateStatus] = useState('');
   const [imageError, setImageError] = useState<string | null>(null);
   const alive = useRef(true);
   const imageQueue = useRef(Promise.resolve());
@@ -365,6 +366,7 @@ function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runt
       }}>{importUnknown ? 'Check import again' : 'Import private copy'}</button>}
       <button disabled={importBusy || importUnknown} onClick={closeImport}>Close import</button>
     </dialog>}
+    {templateStatus && <div className="canvas-feedback" role="status">{templateStatus}</div>}
     {(imageError || actionError) && <div className="canvas-feedback" role="alert" data-testid={imageError ? 'image-import-error' : undefined}>
       <p>{imageError || actionError}</p>
       <div>{imageError && <button type="button" onClick={() => inputRef.current?.click()}>Choose another image</button>}
@@ -410,7 +412,8 @@ function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runt
 
       <ControlButton label="Templates" disabled={store.readonly} onClick={() => {
         void nativeProofTemplate().then(template => prepareTemplateInsertion(host, runtime, template)).then(commitPreparedTemplateInsertion)
-          .then(() => setActionError(null)).catch((cause: Error) => setActionError(cause.message));
+          .then(result => { setActionError(null); setTemplateStatus(result.fallback ? 'Template placed beside existing content.' : 'Template inserted.'); })
+          .catch((cause: Error) => setActionError(cause.message));
       }}>
         <path d="M3 3h8v8H3zM14 3h7v8h-7zM3 14h8v7H3zM14 14h7v7h-7z" stroke="currentColor" strokeWidth="1.6" />
       </ControlButton>

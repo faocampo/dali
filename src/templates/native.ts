@@ -3,12 +3,17 @@ import { Text } from '@blocksuite/affine/store';
 import { LayoutType, MindmapStyle } from '@blocksuite/affine/model';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
+import { Bound } from '@blocksuite/global/gfx';
 import { BoardWorkspace, createStagingWorkspace } from '../canvas/account/board-workspace';
 import { finishCanvasEditing, withCanvasReservation } from '../canvas/account/reservations';
 import { getActiveAccessScope, type CanvasRuntime } from '../canvas/runtime';
 import { validateImage } from '../canvas/image-input';
 import { validateMindmapDocument } from '../canvas/mindmap-compatibility';
 import type { TemplateEnvelope } from './types';
+import { templatePlacement } from './placement';
+import { selectionBounds, validRect } from '../canvas/measurement-geometry';
+import { canvasModelVisible } from '../canvas/selection-summary';
+import { beforeManualCanvasNavigation } from '../canvas/account/follow';
 
 function assertCurrent(host: EditorHost, runtime: CanvasRuntime) {
   const scope = getActiveAccessScope();
@@ -28,6 +33,7 @@ async function assetKey(bytes: Uint8Array) {
 export type PreparedTemplateInsertion = {
   runtime: CanvasRuntime; host: EditorHost; baseline: Uint8Array; delta: Uint8Array;
   ids: string[]; assets: { key: string; blob: Blob }[]; committed: boolean;
+  placement: ReturnType<typeof templatePlacement>;
 };
 
 /** All fallible native conversion happens in an isolated workspace. */
@@ -44,6 +50,16 @@ export async function prepareTemplateInsertion(host: EditorHost, runtime: Canvas
     assets.push({ key: asset.key, blob });
   }
   assertCurrent(host, runtime);
+  const gfx = host.std.get(GfxControllerIdentifier);
+  const bounds = selectionBounds(envelope.objects.filter(object => typeof object.props.xywh === 'string').map(object => {
+    const [x, y, w, h] = JSON.parse(object.props.xywh as string) as number[];
+    return { x: x!, y: y!, w: w!, h: h! };
+  }));
+  if (!bounds) throw new Error('Template geometry is invalid.');
+  const [viewX, viewY] = gfx.viewport.toModelCoord(88, 60);
+  const placement = templatePlacement({ x: viewX, y: viewY, w: Math.max(1, gfx.viewport.width - 112) / gfx.viewport.zoom, h: Math.max(1, gfx.viewport.height - 140) / gfx.viewport.zoom }, bounds,
+    gfx.gfxElements.filter(canvasModelVisible).map(model => model.elementBound).filter(validRect));
+  const dx = placement.rect.x - bounds.x; const dy = placement.rect.y - bounds.y;
   const baseline = Y.encodeStateAsUpdate(host.store.spaceDoc);
   const vector = Y.encodeStateVector(host.store.spaceDoc);
   if (!(runtime.workspace instanceof BoardWorkspace)) throw new Error('Account workspace is unavailable.');
@@ -67,6 +83,7 @@ export async function prepareTemplateInsertion(host: EditorHost, runtime: Canvas
       if (props.xywh !== undefined) {
         const bounds: unknown = JSON.parse(String(props.xywh));
         if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(Number.isFinite) || bounds[2] < 0 || bounds[3] < 0) throw new Error('Template geometry is invalid.');
+        props.xywh = JSON.stringify([bounds[0] + dx, bounds[1] + dy, bounds[2], bounds[3]]);
       }
       if (Array.isArray(props.text)) props.text = new Text(props.text).yText;
       if (object.kind === 'group' || object.kind === 'mindmap') {
@@ -80,7 +97,10 @@ export async function prepareTemplateInsertion(host: EditorHost, runtime: Canvas
         const point = props[endpoint] as { id: string };
         props[endpoint] = { ...point, id: remap(point.id) };
       }
-      if (object.kind === 'djai:image-visual-edit') props.imageId = remap(props.imageId);
+      if (object.kind === 'djai:image-visual-edit') {
+        props.imageId = remap(props.imageId);
+        props.baseX = Number(props.baseX) + dx; props.baseY = Number(props.baseY) + dy;
+      }
       if (object.kind === 'affine:image' || object.kind === 'djai:image-visual-edit') {
         if (!assets.some(asset => asset.key === props.sourceId)) throw new Error('A required template image is missing.');
       }
@@ -101,7 +121,7 @@ export async function prepareTemplateInsertion(host: EditorHost, runtime: Canvas
     }
     validateMindmapDocument(store);
     assertCurrent(host, runtime);
-    return { runtime, host, baseline, delta: Y.encodeStateAsUpdate(store.spaceDoc, vector), ids, assets, committed: false };
+    return { runtime, host, baseline, delta: Y.encodeStateAsUpdate(store.spaceDoc, vector), ids, assets, committed: false, placement };
   } finally { workspace.dispose(); }
 }
 
@@ -122,8 +142,14 @@ export async function commitPreparedTemplateInsertion(prepared: PreparedTemplate
       const model = gfx.getElementById(id);
       return !!model && 'xywh' in model && 'isLocked' in model;
     }), editing: false });
+    if (prepared.placement.fallback && !gfx.viewport.locked) {
+      beforeManualCanvasNavigation();
+      const { x, y, w, h } = prepared.placement.rect;
+      const fit = gfx.viewport.getFitToScreenData(new Bound(x, y, w, h), [80, 40, 80, 100]);
+      gfx.viewport.setViewport(fit.zoom, [fit.centerX, fit.centerY]);
+    }
     host.focus();
-    return prepared.ids;
+    return { ids: prepared.ids, fallback: prepared.placement.fallback };
   });
 }
 
@@ -135,7 +161,7 @@ export async function nativeProofTemplate(): Promise<TemplateEnvelope> {
     const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Template image unavailable.')), 'image/png'));
     const bytes = new Uint8Array(await blob.arrayBuffer()); return { key: await assetKey(bytes), bytes, mime: 'image/png' as const };
   };
-  const original = await image('#7047eb'); const processed = await image('#9067ff');
+  const original = await image('#7047eb'); const processed = await image('#a37aff');
   const shape = (id: string, x: number, y: number, text: string) => ({ id, kind: 'shape' as const, props: { xywh: `[${x},${y},160,60]`, shapeType: 'rect', shapeStyle: 'General', filled: true, fillColor: '#eee8ff', strokeColor: '#211830', text: [{ insert: text, attributes: { bold: true } }] } });
   return { version: 1, serializer: 'blocksuite-0.22.4', assets: [original, processed], objects: [
     shape('first', 80, 80, 'Explore'), shape('second', 300, 80, 'Learn'),
