@@ -85,7 +85,8 @@ export async function prepareTemplateInsertion(host: EditorHost, runtime: Canvas
         if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(Number.isFinite) || bounds[2] < 0 || bounds[3] < 0) throw new Error('Template geometry is invalid.');
         props.xywh = JSON.stringify([bounds[0] + dx, bounds[1] + dy, bounds[2], bounds[3]]);
       }
-      if (Array.isArray(props.text)) props.text = new Text(props.text).yText;
+      if (Array.isArray(props.text)) props.text = object.kind.includes(':') ? new Text(props.text) : new Text(props.text).yText;
+      if (object.kind === 'group' && Array.isArray(props.title)) props.title = new Text(props.title).yText;
       if (object.kind === 'group' || object.kind === 'mindmap') {
         const children = new Y.Map();
         for (const [id, detail] of Object.entries(props.children as Record<string, { parent?: string }>)) {
@@ -107,7 +108,7 @@ export async function prepareTemplateInsertion(host: EditorHost, runtime: Canvas
       let id: string;
       if (object.kind.includes(':')) {
         if (Array.isArray(props.title)) props.title = new Text(props.title);
-        id = store.addBlock(object.kind, props, object.kind === 'djai:image-visual-edit' ? store.root.id : surfaceId);
+        id = store.addBlock(object.kind, props, object.parentId ? remap(object.parentId) : ['djai:image-visual-edit', 'affine:note'].includes(object.kind) ? store.root.id : surfaceId);
       } else id = surface.addElement({ ...props, type: object.kind });
       identities.set(object.id, id); ids.push(id);
     }

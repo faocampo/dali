@@ -27,6 +27,7 @@ import { TextBoxTool } from './text';
 import { insertMindmap } from './mindmap';
 import { withCanvasReservation, finishCanvasEditing } from './account/reservations';
 import { nativeProofTemplate, prepareTemplateInsertion, commitPreparedTemplateInsertion } from '../templates/native';
+import { captureTemplateContent } from '../templates/capture';
 import { installMindmapCompatibility } from './mindmap-compatibility';
 import { installMindmapShortcuts } from './mindmap-keyboard';
 import { MindMapInspector } from './MindMapInspector';
@@ -411,7 +412,8 @@ function BoardControls({ host, runtime, onOpenLayers }: { host: EditorHost; runt
       <StickyNoteTool host={host} />
 
       <ControlButton label="Templates" disabled={store.readonly} onClick={() => {
-        void nativeProofTemplate().then(template => prepareTemplateInsertion(host, runtime, template)).then(commitPreparedTemplateInsertion)
+        const selection = host.std.get(GfxControllerIdentifier).selection.selectedElements.map(model => model.id);
+        void (selection.length ? captureTemplateContent(host, selection) : nativeProofTemplate()).then(template => prepareTemplateInsertion(host, runtime, template)).then(commitPreparedTemplateInsertion)
           .then(result => { setActionError(null); setTemplateStatus(result.fallback ? 'Template placed beside existing content.' : 'Template inserted.'); })
           .catch((cause: Error) => setActionError(cause.message));
       }}>

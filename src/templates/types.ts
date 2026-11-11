@@ -1,6 +1,7 @@
 export type TemplateObject = {
   id: string;
-  kind: 'shape' | 'text' | 'group' | 'mindmap' | 'connector' | 'affine:frame' | 'affine:image' | 'djai:image-visual-edit';
+  kind: 'shape' | 'text' | 'brush' | 'group' | 'mindmap' | 'connector' | 'affine:note' | 'affine:paragraph' | 'affine:frame' | 'affine:image' | 'djai:image-visual-edit';
+  parentId?: string;
   props: Record<string, unknown>;
 };
 
