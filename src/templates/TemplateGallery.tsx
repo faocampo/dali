@@ -22,6 +22,7 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
   const newBoard = !!libraryAccount;
   const accountId = libraryAccount ?? runtime!.scope.accountId;
   const [boardName, setBoardName] = useState('');
+  const boardNameInput = useRef<HTMLInputElement>(null);
   const navigate = (id: string) => { window.location.assign('/?board=' + encodeURIComponent(id) + '&focusCanvas=1'); };
   const dialog = useRef<HTMLDialogElement>(null), search = useRef<HTMLInputElement>(null);
   const alive = useRef(false), flight = useRef(false), generation = useRef(0), handoffFocused = useRef(false);
@@ -29,6 +30,7 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
   const [personal, setPersonal] = useState<GalleryTemplate[]>([]), [listState, setListState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [detail, setDetail] = useState<GalleryTemplate>(), [reviewed, setReviewed] = useState<ReviewedTemplate>();
   const [busy, setBusy] = useState(false), [unknown, setUnknown] = useState(false), [error, setError] = useState('');
+  useEffect(() => { if (newBoard && !busy && error.startsWith('Use a board name')) boardNameInput.current?.focus(); }, [newBoard, busy, error]);
   const [notice, setNotice] = useState(''), [count, setCount] = useState(''), [menu, setMenu] = useState<string>();
   const [writable, setWritable] = useState(false), [portal, setPortal] = useState<Element>(document.fullscreenElement ?? document.body);
   const read = () => { if (newBoard) { if (!alive.current) throw new Error('Gallery closed.'); assertTemplateBoardAccount(accountId); return; } if (!alive.current || !host?.isConnected || !accessScopeCurrent(runtime!.scope)) throw new Error('Template access changed. Reopen the intended board.'); };
@@ -96,7 +98,7 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
   const check = async () => {
     if (flight.current) return; flight.current = true; setBusy(true); setError('');
     try {
-      read(); if (newBoard) { const result = await checkTemplateBoard(accountId); read(); if (result) navigate(result.summary.id); return; } const result = await checkPendingTemplateInsertion(runtime!); read();
+      read(); if (newBoard) { const result = await checkTemplateBoard(accountId); read(); if (result) navigate(result.summary.id); else { setUnknown(false); setNotice('This board was not created. Review the template before trying again.'); } return; } const result = await checkPendingTemplateInsertion(runtime!); read();
       const pending = await (newBoard ? pendingTemplateBoard(accountId).then(Boolean) : hasPendingTemplateInsertion(runtime!)); read(); setUnknown(pending);
       if (pending) throw new Error('This insertion is still unconfirmed. Check status again.');
       setNotice((result as { acknowledged?: boolean } | undefined)?.acknowledged ? 'Template insertion confirmed.' : 'Template insertion was not applied. Review the template before trying again.');
@@ -124,8 +126,8 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
         </article>)}</div> : <div className="template-gallery__empty"><h3>{query ? 'No templates match your search' : 'No saved templates yet'}</h3><p>{query ? 'Try another name or clear your search.' : 'Save a selection or a whole board as a template to use it again.'}</p></div>}
       </div>
     </>}
-    {detail && newBoard && <label className="template-gallery__summary">Board name<input value={boardName} disabled={locked} onChange={event => setBoardName(event.target.value)} /></label>}
-    <footer>{notice && <p role="status">{notice}</p>}{error && <p className="template-capture__error" role="alert">{error}</p>}{!writable && <p role="status">{newBoard ? 'Reconnect with board creation access to create this board.' : 'Reconnect to a writable board before inserting a template.'}</p>}
+    {detail && newBoard && <label className="template-gallery__summary">Board name<input ref={boardNameInput} aria-describedby={error ? 'template-action-error' : undefined} value={boardName} disabled={locked} onChange={event => setBoardName(event.target.value)} /></label>}
+    <footer>{notice && <p role="status">{notice}</p>}{error && <p id="template-action-error" className="template-capture__error" role="alert">{error}</p>}{!writable && <p role="status">{newBoard ? 'Reconnect with board creation access to create this board.' : 'Reconnect to a writable board before inserting a template.'}</p>}
       {unknown ? <button type="button" disabled={busy} onClick={() => void check()}>{busy ? 'Checking status…' : 'Check status'}</button> : detail && <button type="button" className="djai-primary" disabled={busy || !reviewed || !writable} onClick={() => void insert()}>{busy ? newBoard ? 'Creating board…' : 'Inserting template…' : newBoard ? 'Create board' : 'Insert template'}</button>}
     </footer>
   </dialog>, portal);

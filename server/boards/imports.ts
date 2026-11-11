@@ -1,3 +1,6 @@
+import { isTemplateBoardKind, templateBoardKind, templateBoardDigest, templateBoardSource, expireTemplateBoardStages, type TemplateBoardBinding } from '../templates/new-board.js';
+import { checkTemplateSource } from '../templates/insertion.js';
+import { nativeObjectIds } from './change-footprint.js';
 import { isRecoveryForkKind, registerRecoveryForkRoutes, validateForkCommentSource } from './recovery-forks.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { validateRecoveredComments, commitRecoveredComments } from './comments.js';
@@ -28,8 +31,9 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
   const previous = (member: string, id: string) => database.prepare('SELECT kind,status,board_id,result FROM operations WHERE member_id=? AND operation_id=?').get(member, id) as { kind: string; status: string; board_id: string; result: string } | undefined;
   const record = (member: string, id: string, kind: string, boardId: string, result: unknown, status = 'completed') => database.prepare('INSERT INTO operations(member_id,operation_id,kind,status,board_id,result) VALUES(?,?,?,?,?,?)').run(member, id, kind, status, boardId, JSON.stringify(result));
   const repository = new BlobRepository(database);
-  app.post<{ Body: { operationId: string; title: string; manifest: string[] } }>('/api/imports', {
+  app.post<{ Body: { operationId: string; title: string; manifest: string[]; template?: TemplateBoardBinding } }>('/api/imports', {
     schema: { body: { type: 'object', additionalProperties: false, required: ['operationId', 'title', 'manifest'], properties: {
+      template: { type: 'object', additionalProperties: false, required: ['templateId', 'templateRevision', 'sourceDigest', 'digest'], properties: { templateId: operationSchema, templateRevision: { type: 'integer', minimum: 1 }, sourceDigest: { type: 'string', pattern: '^[a-f0-9]{64}$' }, digest: { type: 'string', pattern: '^[a-f0-9]{64}$' } } },
       operationId: operationSchema, title: { type: 'string', maxLength: 4000 },
       manifest: { type: 'array', maxItems: 10000, uniqueItems: true, items: { type: 'string', pattern: '^[A-Za-z0-9_-]{43}=$' } },
     } } },
@@ -40,23 +44,31 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
     return database.transaction(() => {
       const member = currentSession(database, request, now); if (!requireExpectedMember(request, reply, member) || !requireSystemWriter(reply, member)) return;
       if (!requireDurableWriteAdmission(database, request, reply)) return;
-      const { operationId, title, manifest } = request.body;
+      const { operationId, title, manifest, template } = request.body;
+      expireTemplateBoardStages(database, now());
+      const epoch = template ? requireRecoveryEpoch(database, request, reply) : undefined;
+      if (template && (!epoch || template.digest !== templateBoardDigest(title, manifest, epoch, template))) { if (!reply.sent) reply.code(409).send({ code: 'TEMPLATE_INTENT_MISMATCH' }); return; }
+      const kind = template ? templateBoardKind(epoch!, template) : 'import';
       if (![...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(title)].length || [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(title)].length > 200) return reply.code(400).send({ code: 'INVALID_TITLE' });
       const old = previous(member!.accountId, operationId);
-      if (old) return old.kind === 'import' ? { status: old.status, result: JSON.parse(old.result) } : reply.code(409).send({ code: 'OPERATION_CONFLICT' });
-      const result = { liveEnabled: false, liveSupported: false, recoveryEpoch: readRecoveryEpoch(database), summary: { id: randomUUID(), accountId: member!.accountId, title, updatedAt: now(), role: 'owner', access: 'private', pendingCount: 0 }, rootDocId: randomUUID(), contentDocId: randomUUID(), revision: 1, capabilities: ['read', 'write', 'duplicate', 'rename', 'delete', 'grants', 'editable-export', 'image', 'presentation-export'] };
+      if (old) return old.kind === kind ? (template ? operationReceipt(database, request, reply, operationId, now) : { status: old.status, result: JSON.parse(old.result) }) : reply.code(409).send({ code: 'OPERATION_CONFLICT' });
+      if (template) { const source = templateBoardSource(database, member!.accountId, template, reply); if (!source) return; if (JSON.stringify(source.assets.map(asset => asset.key).sort()) !== JSON.stringify([...manifest].sort())) return reply.code(409).send({ code: 'TEMPLATE_MANIFEST_MISMATCH' }); }
+      const result = { ...(template ? { templateBinding: { ...template, issuedAt: now() } } : {}), liveEnabled: false, liveSupported: false, recoveryEpoch: readRecoveryEpoch(database), summary: { id: randomUUID(), accountId: member!.accountId, title, updatedAt: now(), role: 'owner', access: 'private', pendingCount: 0 }, rootDocId: randomUUID(), contentDocId: randomUUID(), revision: 1, capabilities: ['read', 'write', 'duplicate', 'rename', 'delete', 'grants', 'editable-export', 'image', 'presentation-export'] };
       database.prepare('INSERT INTO import_staging(member_id,operation_id,descriptor,manifest) VALUES(?,?,?,?)').run(member!.accountId, operationId, JSON.stringify(result), JSON.stringify(manifest));
-      record(member!.accountId, operationId, 'import', result.summary.id, result, 'staging');
+      record(member!.accountId, operationId, kind, result.summary.id, result, 'staging');
+      if (template) { const { templateBinding: _binding, ...descriptor } = result; return { status: 'staging', result: descriptor }; }
       return { status: 'staging', result };
     })();
   });
-  const stageFor = (member: string, id: string) => database.prepare('SELECT * FROM import_staging WHERE member_id=? AND operation_id=?').get(member, id) as Stage | undefined;
+  const stageFor = (member: string, id: string) => { expireTemplateBoardStages(database, now()); return database.prepare('SELECT * FROM import_staging WHERE member_id=? AND operation_id=?').get(member, id) as Stage | undefined; };
   const canStage = (stage: Stage, request: FastifyRequest, reply: FastifyReply) => {
     const member = currentSession(database, request, now);
     if (!requireExpectedMember(request, reply, member)) return false;
     if (!(stage.source_id ? !!requireBoardCapability(database, request, reply, stage.source_id, 'duplicate', now) : requireSystemWriter(reply, member))) return false;
     const epoch = requireRecoveryEpoch(database, request, reply); if (!epoch) return false;
     if (JSON.parse(stage.descriptor).recoveryEpoch !== epoch) { reply.code(409).send({ code: 'RECOVERY_EPOCH_MISMATCH' }); return false; }
+    const binding = JSON.parse(stage.descriptor).templateBinding as TemplateBoardBinding | undefined;
+    if (binding && !templateBoardSource(database, member!.accountId, binding, reply)) return false;
     if (database.inTransaction && !requireDurableWriteAdmission(database, request, reply)) return false;
     return true;
   };
@@ -68,7 +80,7 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
     }
     return receipt;
   });
-  app.put<{ Params: { operationId: string }; Body: { root: string; content: string; manifest: string[]; commentEnvelope?: CommentRecoveryEnvelope; anchorMap?: Record<string, string>; commentDigest?: string } }>('/api/imports/:operationId/document', {
+  app.put<{ Params: { operationId: string }; Body: { root: string; content: string; manifest: string[]; templateIds?: string[]; commentEnvelope?: CommentRecoveryEnvelope; anchorMap?: Record<string, string>; commentDigest?: string } }>('/api/imports/:operationId/document', {
     bodyLimit: 34 * 1024 * 1024,
     schema: { body: { type: 'object', required: ['root', 'content', 'manifest'], properties: { root: { type: 'string' }, content: { type: 'string' }, manifest: { type: 'array', maxItems: 10000, uniqueItems: true, items: { type: 'string', maxLength: 44 } }, commentEnvelope: { type: 'object' }, anchorMap: { type: 'object' }, commentDigest: { type: 'string' } } } },
   }, async (request, reply) => {
@@ -78,6 +90,7 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
     if (!canStage(stage, request, reply)) return;
     const d = JSON.parse(stage.descriptor); const board = { root_doc_id: d.rootDocId, content_doc_id: d.contentDocId } as BoardRow;
     const root = Buffer.from(request.body.root, 'base64'); const content = Buffer.from(request.body.content, 'base64'); const docs = [new Y.Doc(), new Y.Doc()];
+    const template = d.templateBinding as TemplateBoardBinding | undefined;
     let companion: string | undefined;
     try {
       if (root.length > DOCUMENT_LIMITS.update || content.length > DOCUMENT_LIMITS.update) throw new Error();
@@ -88,6 +101,15 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
         if (box instanceof Y.Map && box.get('value') instanceof Y.Map) objectCount += (box.get('value') as Y.Map<unknown>).size;
       });
       if (objectCount > DOCUMENT_LIMITS.objects) throw new Error();
+      if (template) {
+        if (request.body.commentEnvelope || request.body.anchorMap || request.body.commentDigest) throw new Error();
+        if (docs[1]!.getMap('meta').size || [...docs[0]!.getMap('meta').keys()].some(key => key !== 'pages')) throw new Error();
+        const source = templateBoardSource(database, member!.accountId, template, reply); if (!source) return;
+        const ids = request.body.templateIds;
+        if (!Array.isArray(ids) || ids.length !== source.objects.length || new Set(ids).size !== ids.length || ids.some(id => typeof id !== 'string' || source.objects.some(object => object.id === id))) throw new Error();
+        if (nativeObjectIds(docs[1]!).size !== ids.length) throw new Error();
+        checkTemplateSource(docs[1]!, source, ids, true);
+      }
       if (request.body.commentEnvelope) {
         const { commentDigest, ...payload } = request.body;
         if (commentDigest !== createHash('sha256').update(JSON.stringify(payload)).digest('hex')) throw new Error('INVALID_COMMENTS');
@@ -118,7 +140,11 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
       const operation = previous(member!.accountId, request.params.operationId);
       const retained = database.prepare('SELECT companion_json FROM comment_import_staging WHERE member_id=? AND operation_id=?').get(member!.accountId, request.params.operationId) as { companion_json: string } | undefined;
       if ((retained && retained.companion_json !== companion) || (current.root && companion && (!current.root.equals(root) || !current.content?.equals(content)))) return reply.code(409).send({ code: 'OPERATION_CONFLICT' });
-      if (operation && isRecoveryForkKind(operation.kind) && current.root && (!current.root.equals(root) || !current.content?.equals(content))) return reply.code(409).send({ code: 'OPERATION_CONFLICT' });
+      if (operation && (isRecoveryForkKind(operation.kind) || isTemplateBoardKind(operation.kind)) && current.root && (!current.root.equals(root) || !current.content?.equals(content))) return reply.code(409).send({ code: 'OPERATION_CONFLICT' });
+      if (template) {
+        const updated = JSON.parse(current.descriptor); updated.templateBinding.ids = request.body.templateIds;
+        database.prepare('UPDATE import_staging SET descriptor=? WHERE member_id=? AND operation_id=?').run(JSON.stringify(updated), member!.accountId, request.params.operationId);
+      }
       if (companion) database.prepare('INSERT INTO comment_import_staging(member_id,operation_id,companion_json) VALUES(?,?,?) ON CONFLICT(member_id,operation_id) DO NOTHING').run(member!.accountId, request.params.operationId, companion);
       database.prepare('UPDATE import_staging SET root=?,content=? WHERE member_id=? AND operation_id=?').run(root, content, member!.accountId, request.params.operationId); return { acknowledged: true };
     })();
@@ -149,7 +175,7 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
       const member = currentSession(database, request, now); if (!requireExpectedMember(request, reply, member)) return;
       if (!requireRecoveryEpoch(database, request, reply)) return;
       const old = previous(member!.accountId, request.params.operationId);
-      if (old && !['import', 'duplicate'].includes(old.kind) && !isRecoveryForkKind(old.kind)) return reply.code(409).send({ code: 'OPERATION_CONFLICT' });
+      if (old && !['import', 'duplicate'].includes(old.kind) && !isRecoveryForkKind(old.kind) && !isTemplateBoardKind(old.kind)) return reply.code(409).send({ code: 'OPERATION_CONFLICT' });
       if (old?.status === 'completed') {
         const result = operationReceipt(database, request, reply, request.params.operationId, now, true)?.result;
         return result ? { ...result, ...(JSON.parse(old.result).commentRecovery ? { commentRecovery: JSON.parse(old.result).commentRecovery } : {}) } : result;
@@ -163,6 +189,13 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
       const blobs = database.prepare('SELECT blob_key,mime,bytes FROM import_staging_blobs WHERE member_id=? AND operation_id=?').all(member!.accountId, request.params.operationId) as { blob_key: string; mime: string; bytes: Buffer }[];
       if (!stage.root || !stage.content || JSON.stringify(blobs.map(b => b.blob_key).sort()) !== JSON.stringify((JSON.parse(stage.manifest) as string[]).sort())) return reply.code(409).send({ code: 'IMPORT_INCOMPLETE' });
       const d = JSON.parse(stage.descriptor); const time = now();
+      const template = d.templateBinding as TemplateBoardBinding | undefined;
+      if (template) {
+        const source = templateBoardSource(database, member!.accountId, template, reply); if (!source) return;
+        const doc = new Y.Doc();
+        try { Y.applyUpdate(doc, stage.content); checkTemplateSource(doc, source, template.ids ?? [], true); } catch { return reply.code(409).send({ code: 'TEMPLATE_DOCUMENT_MISMATCH' }); } finally { doc.destroy(); }
+        if (database.prepare('SELECT 1 FROM comment_import_staging WHERE member_id=? AND operation_id=?').get(member!.accountId, request.params.operationId)) return reply.code(409).send({ code: 'INVALID_COMMENTS' });
+      }
       const commentStage = database.prepare('SELECT companion_json FROM comment_import_staging WHERE member_id=? AND operation_id=?').get(member!.accountId, request.params.operationId) as { companion_json: string } | undefined;
       let comments: CommentRecoveryEnvelope | undefined; let authorizedSource: string | undefined;
       if (commentStage) {
@@ -185,7 +218,8 @@ export function registerImportRoutes(app: FastifyInstance, config: AuthConfig, d
         d.commentRecovery = { schemaVersion: 1, coverage: comments.coverage, capturedRevision: comments.capturedRevision, threadIds, acknowledgedCount: comments.threads.reduce((count, thread) => count + thread.messages.length, 0), sourceVerifiedFor: authorizedSource && comments.source.accountId === member!.accountId ? member!.accountId : null };
       }
       d.summary.updatedAt = time;
-      database.prepare("UPDATE operations SET status='completed',result=? WHERE member_id=? AND operation_id=?").run(JSON.stringify(d), member!.accountId, request.params.operationId);
+      delete d.templateBinding;
+      database.prepare("UPDATE operations SET status='completed',result=? WHERE member_id=? AND operation_id=?").run(JSON.stringify(template ? { acknowledged: true, operationId: request.params.operationId, boardId: d.summary.id, epoch: d.recoveryEpoch } : d), member!.accountId, request.params.operationId);
       database.prepare('DELETE FROM import_staging WHERE member_id=? AND operation_id=?').run(member!.accountId, request.params.operationId); return d;
     })();
   });

@@ -34,8 +34,9 @@ async function request(account: string, epoch: string, path: string, init: Reque
 }
 export async function checkTemplateBoard(account: string): Promise<BoardDescriptor | undefined> {
   const saved = await pendingTemplateBoard(account); if (!saved) return;
-  const response = await request(account, saved.epoch, '/api/operations/' + saved.operationId);
-  const result = await response.json() as { status: string; result?: BoardDescriptor };
+  const response = await request(account, saved.epoch, '/api/templates/boards/reconcile', { method: 'POST', body: JSON.stringify({ operationId: saved.operationId, epoch: saved.epoch, templateId: saved.sourceBoardId, templateRevision: saved.sourceRevision, digest: saved.digest }) });
+  const result = await response.json() as { status: string; result?: BoardDescriptor & { acknowledged?: boolean; operationId?: string; code?: string } };
+  if (result.status === 'completed' && result.result?.acknowledged === false && result.result.operationId === saved.operationId && ['TEMPLATE_NOT_APPLIED', 'TEMPLATE_STAGE_EXPIRED'].includes(result.result.code ?? '')) { await pendingStore.resolve(saved); return; }
   assertTemplateBoardAccount(account);
   if (result.status === 'completed' && result.result && validDescriptor(result.result, account) && result.result.recoveryEpoch === saved.epoch) {
     await pendingStore.resolve(saved); return result.result;
@@ -47,10 +48,13 @@ export async function createTemplateBoard(account: string, reviewed: ReviewedTem
   const title = validateBoardTitle(draft, reviewed.name);
   const epoch = await authenticatedRecoveryEpoch(account); assertTemplateBoardAccount(account, true);
   const operationId = crypto.randomUUID();
+  const manifest = reviewed.envelope.assets.map(asset => asset.key);
+  const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([title, manifest, reviewed.id, reviewed.revision, reviewed.digest, epoch]))))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  const template = { templateId: reviewed.id, templateRevision: reviewed.revision, sourceDigest: reviewed.digest, digest };
   const saved: TemplatePending = { version: 1, accountId: account, operationId, kind: 'new-board', targetId: 'library', epoch,
-    sourceBoardId: reviewed.id, sourceRevision: reviewed.revision, digest: reviewed.digest };
+    sourceBoardId: reviewed.id, sourceRevision: reviewed.revision, digest };
   if (!await pendingStore.claim(saved)) throw new Error('Check the original board creation before creating another board.');
-  const reserved = await (await request(account, epoch, '/api/imports', { method: 'POST', body: JSON.stringify({ operationId, title, manifest: reviewed.envelope.assets.map(asset => asset.key) }) })).json() as { status: string; result: BoardDescriptor };
+  const reserved = await (await request(account, epoch, '/api/imports', { method: 'POST', body: JSON.stringify({ operationId, title, manifest, template }) })).json() as { status: string; result: BoardDescriptor };
   if (reserved.status !== 'staging' || !validDescriptor(reserved.result, account) || reserved.result.recoveryEpoch !== epoch) throw new Error('The board reservation could not be confirmed. Check status.');
   const workspace = createStagingWorkspace({ descriptor: reserved.result, accountId: account, generation: 0 });
   try {
@@ -68,7 +72,7 @@ export async function createTemplateBoard(account: string, reviewed: ReviewedTem
     }
     store.resetHistory();
     const root = encode(Y.encodeStateAsUpdate(workspace.doc)), content = encode(Y.encodeStateAsUpdate(store.spaceDoc));
-    await request(account, epoch, `/api/imports/${operationId}/document`, { method: 'PUT', body: JSON.stringify({ root, content, manifest: reviewed.envelope.assets.map(asset => asset.key) }) });
+    await request(account, epoch, `/api/imports/${operationId}/document`, { method: 'PUT', body: JSON.stringify({ root, content, manifest, templateIds: ids }) });
     for (const asset of reviewed.envelope.assets) await request(account, epoch, `/api/imports/${operationId}/blobs/${encodeURIComponent(asset.key)}`, { method: 'PUT', headers: { 'Content-Type': asset.mime }, body: new Blob([new Uint8Array(asset.bytes)], { type: asset.mime }) });
     assertTemplateBoardAccount(account, true);
     const completed = await (await request(account, epoch, `/api/imports/${operationId}/commit`, { method: 'POST', body: '{}' })).json() as BoardDescriptor;

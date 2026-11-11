@@ -1,3 +1,4 @@
+import { isTemplateBoardKind } from '../templates/new-board.js';
 import { isRecoveryForkKind } from '../boards/recovery-forks.js';
 import Database from 'better-sqlite3';
 import { validateStoredDocument } from '../boards/documents.js';
@@ -349,7 +350,7 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
       const value = json(row.result);
       if (!value || typeof value !== 'object') throw new Error('Invalid receipt result');
       const knownBoard = (id: string) => exists('boards', id) || !!database!.prepare("SELECT 1 FROM operations WHERE kind='delete' AND status='completed' AND board_id=?").get(id);
-      if (row.status === 'completed' && row.kind !== 'delete' && !knownBoard((row.kind === 'duplicate' || isRecoveryForkKind(row.kind)) ? value.summary?.id : row.board_id)) throw new Error('Missing receipt resource');
+      if (row.status === 'completed' && row.kind !== 'delete' && !(isTemplateBoardKind(row.kind) && value.acknowledged === false) && !knownBoard((row.kind === 'duplicate' || isRecoveryForkKind(row.kind)) ? value.summary?.id : row.board_id)) throw new Error('Missing receipt resource');
       if (row.kind === 'delete') { if (value.deleted !== true || value.boardId !== row.board_id) throw new Error('Invalid deletion receipt'); }
       else if (['create', 'rename', 'import'].includes(row.kind)) { if (value.summary?.id !== row.board_id) throw new Error('Invalid board receipt'); }
       else if (row.kind === 'duplicate' || isRecoveryForkKind(row.kind)) {
@@ -358,7 +359,12 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
       }
       else {
         const kind = json(row.kind);
-        if (Array.isArray(kind) && kind[0] === 'template-insert') {
+        if (Array.isArray(kind) && kind[0] === 'template-board') {
+          if (kind.length !== 5 || !/^[0-9a-f-]{36}$/.test(kind[1]) || !bounded(kind[2],128) || !Number.isSafeInteger(kind[3]) || kind[3] < 1 || !/^[a-f0-9]{64}$/.test(kind[4])) throw new Error('Invalid template board identity');
+          if (row.status === 'completed') {
+            if (value.operationId !== row.operation_id || !(value.acknowledged === true && value.boardId === row.board_id && value.epoch === kind[1] && Object.keys(value).sort().join(',') === 'acknowledged,boardId,epoch,operationId' || value.acknowledged === false && ['TEMPLATE_NOT_APPLIED','TEMPLATE_STAGE_EXPIRED'].includes(value.code) && Object.keys(value).sort().join(',') === 'acknowledged,code,operationId')) throw new Error('Invalid template board outcome');
+          } else if (value.summary?.id !== row.board_id) throw new Error('Invalid template board stage receipt');
+        } else if (Array.isArray(kind) && kind[0] === 'template-insert') {
           if (kind.length !== 7 || kind[1] !== row.board_id || !bounded(kind[2],128) || !/^[0-9a-f-]{36}$/.test(kind[3]) || !bounded(kind[4],128) ||
             !Number.isSafeInteger(kind[5]) || kind[5] < 1 || !/^[a-f0-9]{64}$/.test(kind[6]) || row.status !== 'completed' || value.operationId !== row.operation_id ||
             !(value.acknowledged === false && value.code === 'TEMPLATE_NOT_APPLIED' || value.acknowledged === true && Array.isArray(value.ids) && value.ids.length > 0 && value.ids.length <= 10000 && new Set(value.ids).size === value.ids.length && value.ids.every((id: unknown) => bounded(id,128)) && Number.isSafeInteger(value.previousRevision) && value.previousRevision >= 1 && value.revision === value.previousRevision + 1)) throw new Error('Invalid insertion receipt');
@@ -370,6 +376,10 @@ export function validateBackupDatabase(path: string): { databaseVersion: number;
       const descriptor = json(stage.descriptor); const manifest = json(stage.manifest);
       const receipt = database.prepare("SELECT kind,board_id FROM operations WHERE member_id=? AND operation_id=? AND status='staging'").get(stage.member_id, stage.operation_id) as { kind: string; board_id: string } | undefined;
       if (!exists('members', stage.member_id) || !receipt || receipt.board_id !== ((receipt.kind === 'duplicate' || isRecoveryForkKind(receipt.kind)) ? stage.source_id : descriptor.summary?.id) || descriptor.summary?.accountId !== stage.member_id || !Array.isArray(manifest) || manifest.length > 10000 || !manifest.every(key => typeof key === 'string' && validBlobKey(key)) || new Set(manifest).size !== manifest.length) throw new Error('Invalid staged references');
+      if (isTemplateBoardKind(receipt.kind)) {
+        const source = descriptor.templateBinding; const kind = json(receipt.kind);
+        if (!source || source.templateId !== kind[2] || source.templateRevision !== kind[3] || source.digest !== kind[4] || descriptor.recoveryEpoch !== kind[1] || !/^[a-f0-9]{64}$/.test(source.sourceDigest) || !Number.isSafeInteger(source.issuedAt) || source.issuedAt < 0 || stage.source_id || (stage.content && (!Array.isArray(source.ids) || new Set(source.ids).size !== source.ids.length || !source.ids.every((id: unknown) => bounded(id,128))))) throw new Error('Invalid template board stage binding');
+      }
       const binding = { root_doc_id: descriptor.rootDocId, content_doc_id: descriptor.contentDocId } as BoardRow;
       if (!bounded(binding.root_doc_id, 256) || !bounded(binding.content_doc_id, 256) || binding.root_doc_id === binding.content_doc_id || (!!stage.root !== !!stage.content)) throw new Error('Invalid staged binding');
       if (stage.root && stage.content) { validateStoredDocument(stage.root, binding, binding.root_doc_id); for (const key of validateStoredDocument(stage.content, binding, binding.content_doc_id)) if (!manifest.includes(key)) throw new Error('Invalid staged image reference'); }

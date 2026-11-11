@@ -1,3 +1,4 @@
+import { isTemplateBoardKind } from '../templates/new-board.js';
 import { isRecoveryForkKind } from './recovery-forks.js';
 import { registerCollaborationRoutes } from './collaboration.js';
 import { registerTimerRoutes } from './timer.js';
@@ -58,14 +59,19 @@ export function operationReceipt(database: AccountDatabase, request: FastifyRequ
   const member = currentSession(database, request, now); if (!requireExpectedMember(request, reply, member)) return;
   const operation = database.prepare('SELECT kind,status,board_id,result FROM operations WHERE member_id=? AND operation_id=?')
     .get(member!.accountId, operationId) as { kind: string; status: string; board_id: string; result: string } | undefined;
-  if (!operation || (importsOnly && !['import', 'duplicate'].includes(operation.kind) && !isRecoveryForkKind(operation.kind))) return { status: 'unknown' };
+  if (!operation || (importsOnly && !['import', 'duplicate'].includes(operation.kind) && !isRecoveryForkKind(operation.kind) && !isTemplateBoardKind(operation.kind))) return { status: 'unknown' };
   // A completed delete has no resource left to authorize and contains only its acknowledgment.
   if (operation.kind === 'delete' && operation.status === 'completed') return { status: operation.status, result: { deleted: true, boardId: operation.board_id } };
   const stored = JSON.parse(operation.result);
+  if (isTemplateBoardKind(operation.kind) && operation.status === 'completed' && stored.acknowledged === false) return { status: 'completed', result: stored };
   if (operation.status === 'staging') {
     const stage = database.prepare('SELECT source_id FROM import_staging WHERE member_id=? AND operation_id=?').get(member!.accountId, operationId) as { source_id: string | null } | undefined;
     if (!stage) return { status: 'unknown' };
     if (stage.source_id && !requireBoardCapability(database, request, reply, stage.source_id, 'duplicate', now)) return;
+    if (isTemplateBoardKind(operation.kind)) {
+      if (!requireSystemWriter(reply, member)) return;
+      const { templateBinding: _binding, ...descriptor } = stored; return { status: operation.status, result: descriptor };
+    }
     return { status: operation.status, result: stored };
   }
   // A finished copy belongs to its destination owner independently of the source's later role.

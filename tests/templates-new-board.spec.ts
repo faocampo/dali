@@ -17,9 +17,15 @@ test('@10-07 creates a named private board from a reviewed built-in with baselin
     await page.getByRole('button', { name: 'Preview Roadmap', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Roadmap template', exact: true });
     await expect(dialog.getByLabel('Board name', { exact: true })).toHaveValue('Roadmap');
+    await dialog.getByLabel('Board name', { exact: true }).fill('x'.repeat(201));
+    await dialog.getByRole('button', { name: 'Create board', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toHaveText('Use a board name of 200 characters or fewer.');
+    await expect(dialog.getByLabel('Board name', { exact: true })).toHaveValue('x'.repeat(201));
+    await expect(dialog.getByLabel('Board name', { exact: true })).toBeFocused();
     await dialog.getByLabel('Board name', { exact: true }).fill('Synthetic independent roadmap');
     await dialog.getByRole('button', { name: 'Create board', exact: true }).click();
     await expect(page.locator('affine-edgeless-root')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Canvas: Synthetic independent roadmap', exact: true })).toBeFocused();
     const graph = await templateGraph(page);
     expect(JSON.stringify(graph.blocks)).toContain('Now');
     expect(graph.undo).toBe(0);
@@ -36,6 +42,34 @@ test('@10-07 creates a named private board from a reviewed built-in with baselin
     await expect.poll(async () => (await templateGraph(page)).undo).toBe(1);
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(graph.blocks);
+  } finally { await identities.close(); await service.close(); }
+});
+
+test('@10-07 checks and fences an uncertain reservation before a fresh deliberate creation', async ({ browser, baseURL }) => {
+  const service = await acceptanceService(baseURL!);
+  const identities = await createIdentityContexts(browser, service.origin);
+  try {
+    const context = identities.contexts.owner, page = context.pages()[0]!;
+    let original: Record<string, unknown> | undefined;
+    await page.route('**/api/imports', async route => { original = route.request().postDataJSON(); await route.abort('failed'); });
+    await page.goto('/?library=1');
+    await page.getByRole('button', { name: 'Create from template', exact: true }).click();
+    await page.getByRole('button', { name: 'Preview Roadmap', exact: true }).click();
+    await page.getByRole('button', { name: 'Create board', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Check status', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Check status', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'This board was not created.' })).toBeVisible();
+    const account = (await (await context.request.get('/api/session')).json()).accountId;
+    const headers = { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': account, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(service.database) };
+    const late = await context.request.post('/api/imports', { headers, data: original });
+    expect(late.status()).toBe(200); expect((await late.json()).result.acknowledged).toBe(false);
+    await page.unroute('**/api/imports');
+    await page.getByRole('button', { name: 'Create board', exact: true }).click();
+    await expect(page.locator('affine-edgeless-root')).toBeVisible();
+    expect(service.database.prepare('SELECT count(*) AS n FROM boards WHERE title=?').get('Roadmap')).toEqual({ n: 1 });
+    const expected = 'owner: Failed to load resource: net::ERR_FAILED';
+    expect(identities.runtimeErrors.filter(error => error === expected)).toHaveLength(1);
+    identities.runtimeErrors.splice(identities.runtimeErrors.indexOf(expected), 1);
   } finally { await identities.close(); await service.close(); }
 });
 

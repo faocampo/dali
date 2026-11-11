@@ -48,11 +48,19 @@ function recoveryIdentity(body: unknown): RecoveryIdentity {
     typeof value.identity[3] !== 'string' || !/^[0-9a-f-]{36}$/.test(value.identity[3]) || !Number.isSafeInteger(value.identity[5]) || value.identity[5] < 1 || typeof value.identity[6] !== 'string' || !/^[a-f0-9]{64}$/.test(value.identity[6])) throw new Error();
   return value;
 }
-function checkSource(doc: Y.Doc, source: TemplateEnvelope, ids: string[]) {
+export function checkTemplateSource(doc: Y.Doc, source: TemplateEnvelope, ids: string[], initialBoard = false) {
   const blocks = doc.getMap<Y.Map<unknown>>('blocks');
   const surface = [...blocks.values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
   const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<Y.Map<unknown>>;
   const remap = new Map(source.objects.map((object,index) => [object.id,ids[index]!]));
+  if (initialBoard) {
+    const page = [...blocks.values()].find(block => block.get('sys:flavour') === 'affine:page')!;
+    for (const object of source.objects.filter(object => object.kind.includes(':'))) {
+      const expected = object.parentId ? remap.get(object.parentId) : ['affine:note', 'djai:image-visual-edit'].includes(object.kind) ? page.get('sys:id') : surface.get('sys:id');
+      const parents = [...blocks.values()].filter(block => (block.get('sys:children') as Y.Array<string>)?.toArray().includes(remap.get(object.id)!));
+      if (parents.length !== 1 || parents[0]!.get('sys:id') !== expected) throw new Error('Source parent mismatch');
+    }
+  }
   const plain = (value: unknown): unknown => {
     if (value instanceof Y.Text) return value.toDelta();
     if (value instanceof Y.Map) return Object.fromEntries([...value].map(([key,child]) => [key,plain(child)]));
@@ -70,6 +78,7 @@ function checkSource(doc: Y.Doc, source: TemplateEnvelope, ids: string[]) {
         // Native containers and connectors derive bounds from their members/endpoints.
         if (['group','mindmap','connector'].includes(object.kind)) continue;
         const a = JSON.parse(String(actual)) as number[], e = JSON.parse(String(raw)) as number[];
+        if (initialBoard && object.kind === 'text') { if (a[0] !== e[0] || a[1] !== e[1] || a[2]! < 0 || a[3]! < 0) throw new Error('Source text geometry mismatch'); continue; }
         offset ??= [a[0]! - e[0]!, a[1]! - e[1]!];
         if (a[0] !== e[0]! + offset[0]! || a[1] !== e[1]! + offset[1]! || a[2] !== e[2] || a[3] !== e[3]) throw new Error('Source geometry mismatch');
         continue;
@@ -120,7 +129,7 @@ export function registerInsertionRoutes(app: FastifyInstance, config: AuthConfig
         if (effects.objectIds.some(id => existing.has(id) || id === '$dali:metadata')) throw new Error('Source changes existing content');
         if (created.length !== intent.ids.length || created.some(id => !intent.ids.includes(id))) throw new Error('Source identity membership mismatch');
         if (JSON.parse(template.content_json).objects.length !== created.length) throw new Error('Source object count mismatch');
-        checkSource(after,JSON.parse(template.content_json),intent.ids);
+        checkTemplateSource(after,JSON.parse(template.content_json),intent.ids);
       } catch (error) { return reply.code(409).send({ code: 'TEMPLATE_DELTA_MISMATCH', ...(error instanceof Error && error.message.startsWith('Source ') ? {reason:error.message} : {}) }); }
       finally { before.destroy(); after.destroy(); }
       const assets = builtin ? builtin.assets.map(asset => ({blob_key:asset.key,mime:asset.mime,bytes:Buffer.from(asset.bytes),hash:asset.key})) : database.prepare('SELECT blob_key,mime,bytes,hash FROM template_blobs WHERE template_id=?').all(template.id) as { blob_key: string; mime: string; bytes: Buffer; hash: string }[];

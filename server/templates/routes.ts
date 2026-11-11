@@ -1,3 +1,4 @@
+import { registerTemplateBoardRecovery } from './new-board.js';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { AuthConfig } from '../app.js';
 import type { AccountDatabase } from '../storage/database.js';
@@ -29,6 +30,7 @@ export function templateSource(database: AccountDatabase, request: FastifyReques
 }
 export function registerTemplateRoutes(app: FastifyInstance, config: AuthConfig, database: AccountDatabase, now: () => number, beforeCommit?: BeforeCommit, collaboration?: CollaborationBroker) {
   migrateTemplates(database);
+  registerTemplateBoardRecovery(app, config, database, now);
   registerTemplateReceiptRoutes(app, config, database, now);
   registerInsertionRoutes(app, config, database, now, beforeCommit, collaboration);
   app.get('/api/templates', async (request, reply) => {
