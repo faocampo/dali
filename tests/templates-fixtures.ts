@@ -1,6 +1,16 @@
-import type { Page } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
 import type { EditorHost } from '@blocksuite/affine/std';
 import type * as Y from 'yjs';
+import type { GfxController } from '@blocksuite/affine/std/gfx';
+import { setupFollowBoard } from './follow-me-fixtures';
+
+export async function setupTemplateRecovery(browser: Browser, baseURL: string) {
+  const fixture = await setupFollowBoard(browser,baseURL,['owner','editor']);
+  await fixture.pages.owner.locator('affine-edgeless-root').evaluate(element => {
+    (element as HTMLElement & {gfx:GfxController}).gfx.selection.set({elements:[],editing:false});
+  });
+  return fixture;
+}
 
 /** Inspect persisted native content, including descendants hidden by collapse. */
 export async function templateGraph(page: Page) {
