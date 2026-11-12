@@ -20,19 +20,20 @@ export async function readGalleryTemplate(item: GalleryTemplate, accountId: stri
     assertCurrent();
     const response = await fetch(path, { signal, credentials: 'same-origin', cache: 'no-store', headers: { 'X-Dali-Account': accountId } });
     assertCurrent();
-    if (response.status === 404 && image) throw new Error('A required template image is missing. Retry loading.');
+    if (!response.ok && image) throw new Error('Required images could not be loaded. Retry loading before using this template.');
     if (response.status === 404) throw new TemplateUnavailable('This template was removed. Choose another template.');
     if (!response.ok) throw new Error('This template could not be loaded. Retry loading when connected.');
     return response;
   };
   const raw = await (await request(`/api/templates/${encodeURIComponent(item.id)}`)).json() as { id: string; name: string; revision: number; envelope: Omit<TemplateEnvelope, 'assets'> & { assets: { key: string; mime: 'image/png' | 'image/jpeg'; size: number }[] } };
   assertCurrent();
-  if (raw.id !== item.id || typeof raw.name !== 'string' || !Number.isSafeInteger(raw.revision) || raw.revision < 1 || raw.envelope?.version !== 1 || raw.envelope.serializer !== 'blocksuite-0.22.4' || !Array.isArray(raw.envelope.objects) || !raw.envelope.objects.length || !Array.isArray(raw.envelope.assets)) throw new Error('Template content is unavailable. Choose another template.');
+  if (raw.envelope?.version !== 1 || raw.envelope.serializer !== 'blocksuite-0.22.4') throw new Error('This template uses unsupported content. Choose another template or check for an application update.');
+  if (raw.id !== item.id || typeof raw.name !== 'string' || !Number.isSafeInteger(raw.revision) || raw.revision < 1 || !Array.isArray(raw.envelope.objects) || !raw.envelope.objects.length || !Array.isArray(raw.envelope.assets)) throw new Error('Template content is unavailable. Choose another template.');
   const assets: TemplateEnvelope['assets'] = [];
   for (const asset of raw.envelope.assets) {
     const response = await request(`/api/templates/${encodeURIComponent(item.id)}/media/${encodeURIComponent(asset.key)}`, true);
     const bytes = new Uint8Array(await response.arrayBuffer()); assertCurrent();
-    if (bytes.length !== asset.size) throw new Error('A required template image is incomplete. Retry loading.');
+    if (bytes.length !== asset.size) throw new Error('Required images could not be loaded. Retry loading before using this template.');
     assets.push({ key: asset.key, mime: asset.mime, bytes });
   }
   const envelope: TemplateEnvelope = { ...raw.envelope, assets };

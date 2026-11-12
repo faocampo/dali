@@ -24,6 +24,7 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
   const [name,setName]=useState(restored.current?.name ?? replacement?.name ?? `${getActiveAccessScope()?.title ?? runtime.descriptor.summary.title} template`);
   const [capture,setCapture]=useState<TemplateCapture | undefined>(restored.current?.capture), [url,setUrl]=useState<string | undefined>(restored.current?.url), [summary,setSummary]=useState(restored.current?.summary ?? '');
   const [busy,setBusy]=useState(true), [unknown,setUnknown]=useState(false), [ack,setAck]=useState(restored.current?.acknowledged ?? false), [composing,setComposing]=useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error,setError]=useState(''), [result,setResult]=useState<TemplateSaved>(), [writable,setWritable]=useState(accessScopeCurrent(runtime.scope,true));
   const [conflictRevision,setConflictRevision]=useState<number>();
   useEffect(() => {
@@ -56,7 +57,8 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
       setSummary(preview.summary);setPreview(preview.thumbnail ? URL.createObjectURL(preview.thumbnail) : undefined);
     } catch(cause) {
       if(alive.current && accessScopeCurrent(runtime.scope) && version===generation.current) {
-        setCapture(undefined);setPreview();setSummary('');setError(cause instanceof Error ? cause.message : 'This capture could not be prepared. Your details are kept here. Refresh capture to try again.');
+        const message = cause instanceof Error ? cause.message : '';
+        setCapture(undefined);setPreview();setSummary('');setError(message === 'There is no canvas content to save.' ? 'There’s no canvas content to save. Add objects, then open Save as template again.' : message === 'This capture has no supported content.' ? 'This capture has no supported content. Choose supported objects and try again.' : message || 'This capture could not be prepared. Your details are kept here. Refresh capture to try again.');
       }
     } finally {flight.current=false;if(alive.current && version===generation.current)setBusy(false);}
   };
@@ -95,7 +97,7 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
   },[host,runtime]);
   const save=async () => {
     if(flight.current || unknown || result || composing || !capture || !validTemplateName(name) || capture.requiresAcknowledgement && !ack) return;
-    flight.current=true;setBusy(true);setError('');
+    flight.current=true;setBusy(true);setSubmitting(true);setError('');
     try {
       assertWrite();await synchronizeActiveBoard(runtime.scope.accountId,runtime.scope.boardId);assertWrite();
       const response=await fetch(`/api/boards/${encodeURIComponent(runtime.scope.boardId)}`,{cache:'no-store',headers:{'X-Dali-Account':runtime.scope.accountId}});
@@ -118,7 +120,7 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
         if(cause instanceof TemplatePendingConflict){operation.current=makeOperation(cause.pending);operation.current.state='unknown';}
         setUnknown(operation.current?.state==='unknown');setError(cause instanceof Error ? cause.message : 'The template could not be saved.');
       }
-    } finally {flight.current=false;if(alive.current)setBusy(false);}
+    } finally {flight.current=false;if(alive.current){setBusy(false);setSubmitting(false);}}
   };
   const locked=busy || unknown; const close=() => {if(!locked && !flight.current){if(draftMemory)clearTemplateDraft(draftMemory);onClose();}};
   const nameInvalid=!validTemplateName(name); const title=replacement ? 'Replace template content' : selection.length ? 'Save selection as template' : 'Save board as template';
@@ -133,7 +135,7 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
         {replacement ? <><h3>{replacement.name}</h3><p>Future insertions will use this content. Existing copies stay as they are.</p></> : <label className="template-capture__field">Template name<input ref={input} value={name} disabled={locked} aria-invalid={!composing && nameInvalid} aria-describedby={!composing && nameInvalid ? 'template-name-error' : undefined}
           onChange={event => setName(event.target.value)} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} /></label>}
         {!composing && nameInvalid && !unknown && <p id="template-name-error" className="template-capture__error">Enter a template name from 1 to 120 characters.</p>}
-        {capture && <><p className="template-capture__scope">{selection.length ? 'Selected content' : 'Whole board'}: {capture.objects.length} objects</p>
+        {capture && <><p className="template-capture__scope">{selection.length ? 'Selected content' : 'Whole board'}: {capture.objects.length} object{capture.objects.length === 1 ? '' : 's'}</p>
           <div className="template-capture__preview">{url ? <img src={url} alt={`Captured template preview: ${summary}`} /> : <span>Preview unavailable</span>}</div>
           <p className="template-capture__summary">Included: {summary || Object.entries(capture.counts).map(([kind,count]) => `${count} ${kind}`).join(', ')}</p>
           {capture.findings.length>0 && <section className="template-capture__findings"><h3>Review content that will be left out</h3><ul>{capture.findings.map((finding,index) => <li key={index}>{finding.count} {finding.kind}: {finding.message}</li>)}</ul><label><input type="checkbox" checked={ack} disabled={locked} onChange={event => setAck(event.target.checked)} />Save supported content only</label></section>}
@@ -146,7 +148,7 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
       {error && <p className="template-capture__error" role="alert">{error}</p>}
       {conflictRevision && !unknown && <button type="button" disabled={busy} onClick={() => onReviewLatest?.(conflictRevision)}>Review latest preview</button>}
     </div>
-    <footer><p className="template-capture__note" role="status">{busy ? unknown ? 'Checking template status…' : operation.current ? replacement ? 'Replacing template content…' : 'Saving template…' : 'Preparing template content…' : unknown ? 'Closing is unavailable until this save is resolved.' : result ? 'Future copies are independently editable.' : 'Closing discards this unsaved template draft.'}</p>
+    <footer><p className="template-capture__note" role="status">{busy ? unknown ? 'Checking template status…' : submitting ? replacement ? 'Replacing template content…' : 'Saving template…' : 'Preparing template content…' : unknown ? 'Closing is unavailable until this save is resolved.' : result ? 'Future copies are independently editable.' : 'Closing discards this unsaved template draft.'}</p>
       <div className="template-capture__actions"><button type="button" disabled={locked} onClick={close}>{result ? 'Close templates' : replacement ? 'Keep current content' : 'Discard template draft'}</button>
         {result ? <button type="button" className="djai-primary" onClick={() => onOpenGallery({tab:'mine',templateId:result.templateId,revision:result.revision})}>Open My templates</button> : unknown ?
           <button key="check-status" type="button" disabled={busy} onClick={() => void check(true)}>Check status</button> :

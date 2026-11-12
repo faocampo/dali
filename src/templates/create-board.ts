@@ -48,6 +48,7 @@ export async function checkTemplateBoard(account: string): Promise<BoardDescript
 }
 export async function createTemplateBoard(account: string, reviewed: ReviewedTemplate, draft: string): Promise<BoardDescriptor> {
   const current = templateAccountAuthority(account); current(); assertTemplateBoardAccount(account, true);
+  if (!draft.trim()) throw new Error('Use a board name from 1 to 200 characters.');
   const title = validateBoardTitle(draft, reviewed.name);
   const epoch = await authenticatedRecoveryEpoch(account); current(); assertTemplateBoardAccount(account, true);
   const operationId = crypto.randomUUID();

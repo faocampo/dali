@@ -84,6 +84,7 @@ async function fitted(page: Page, dialog: Locator, info: TestInfo) {
   await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
   const zoom = await dialog.evaluate(element => ({ width: element.getBoundingClientRect().width, overflow: element.scrollWidth > element.clientWidth, viewport: innerWidth }));
   expect(zoom.overflow).toBe(false); expect(zoom.width).toBeLessThanOrEqual(1440);
+  await info.attach('rendered-css-zoom-200', { body: await page.screenshot(), contentType: 'image/png' });
   await info.attach('responsive-measurements', { body: JSON.stringify({ samples, zoom, zoomMode: 'CSS 200%; native browser zoom review pending' }), contentType: 'application/json' });
   await page.evaluate(() => { document.documentElement.style.zoom = ''; });
 }
@@ -104,7 +105,19 @@ async function contrastAndFocus(dialog: Locator, page: Page, info: TestInfo) {
   const focused = dialog.locator(':focus'); await expect(focused).toHaveCount(1);
   const outline = await focused.evaluate(element => { const style = getComputedStyle(element); return { width: style.outlineWidth, offset: style.outlineOffset, style: style.outlineStyle }; });
   expect(outline).toEqual({ width: '2px', offset: '2px', style: 'solid' });
-  await info.attach('rendered-contrast-focus', { body: JSON.stringify({ contrasts, outline }), contentType: 'application/json' });
+  const card = dialog.getByRole('button', { name: /^Preview / }).first(); await card.focus();
+  const focusRing = await card.evaluate(element => {
+    const rect = element.getBoundingClientRect(), style = getComputedStyle(element), extent = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const clippedBy: string[] = [];
+    for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+      const parentStyle = getComputedStyle(parent), bounds = parent.getBoundingClientRect();
+      if (/hidden|clip/.test(parentStyle.overflowX) && (rect.left - extent < bounds.left || rect.right + extent > bounds.right)) clippedBy.push(parent.className);
+      if (/hidden|clip/.test(parentStyle.overflowY) && (rect.top - extent < bounds.top || rect.bottom + extent > bounds.bottom)) clippedBy.push(parent.className);
+    }
+    return { width: style.outlineWidth, offset: style.outlineOffset, clippedBy };
+  });
+  expect(focusRing).toEqual({ width: '2px', offset: '2px', clippedBy: [] });
+  await info.attach('rendered-contrast-focus', { body: JSON.stringify({ contrasts, outline, focusRing }), contentType: 'application/json' });
 }
 
 async function thumbnailFailure(page: Page) {
