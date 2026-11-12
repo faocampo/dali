@@ -2,8 +2,11 @@ import { test, expect } from './fixtures';
 import { setupTemplateRecovery, templateGraph, publishProofTemplate, insertPersonalTemplate } from './templates-fixtures';
 import { moveNativeShape, shapeBounds } from './collaboration-fixtures';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
-import type { Page } from '@playwright/test';
+import type { APIResponse, Page } from '@playwright/test';
 import type { TemplatePending } from '../src/templates/pending';
+import type { EditorHost } from '@blocksuite/affine/std';
+import type { GfxController } from '@blocksuite/affine/std/gfx';
+import { randomUUID } from 'node:crypto';
 
 const recoveryName = 'Synthetic recovery matrix';
 const mutationKinds = ['create','rename','replace','delete','new-board','insert'] as const;
@@ -15,11 +18,11 @@ async function pendingRows(page: Page) {
     opened.onsuccess = () => { const db = opened.result; const tx = db.transaction('pending'); const request = tx.objectStore('pending').getAll(); tx.oncomplete = () => {db.close();resolve(request.result.map(row => row.pending));}; tx.onabort = () => {db.close();reject(tx.error);}; };
   }));
 }
-async function openMutation(page: Page, kind: MutationKind) {
+async function openMutation(page: Page, kind: MutationKind, ready = true) {
   if (kind === 'create') {
     await page.getByRole('button',{name:'Save as template',exact:true}).click();
     const dialog = page.getByRole('dialog',{name:'Save board as template',exact:true});
-    await expect(dialog.getByRole('button',{name:'Save template',exact:true})).toBeEnabled();
+    if (ready) await expect(dialog.getByRole('button',{name:'Save template',exact:true})).toBeEnabled();
     await dialog.getByLabel('Template name',{exact:true}).fill('Synthetic recovered capture');
     return dialog.getByRole('button',{name:'Save template',exact:true});
   }
@@ -31,13 +34,13 @@ async function openMutation(page: Page, kind: MutationKind) {
     const detail = page.getByRole('dialog',{name:`${recoveryName} template`,exact:true});
     if (kind === 'new-board') await detail.getByLabel('Board name',{exact:true}).fill('Synthetic recovered board');
     const action = detail.getByRole('button',{name:kind === 'new-board' ? 'Create board' : 'Insert template',exact:true});
-    await expect(action).toBeEnabled(); return action;
+    if (ready) await expect(action).toBeEnabled(); return action;
   }
   await page.getByRole('button',{name:`Actions for ${recoveryName}`,exact:true}).click();
   await page.getByRole('button',{name:kind === 'rename' ? 'Rename template' : kind === 'replace' ? 'Replace content' : 'Delete template',exact:true}).click();
   if (kind === 'rename') await page.getByRole('dialog',{name:'Rename template',exact:true}).getByLabel('Template name',{exact:true}).fill('Synthetic renamed matrix');
   const action = page.getByRole('dialog',{name:kind === 'rename' ? 'Rename template' : kind === 'replace' ? 'Replace template content' : 'Delete template?',exact:true}).getByRole('button',{name:kind === 'rename' ? 'Save name' : kind === 'replace' ? 'Replace template content' : 'Delete template',exact:true});
-  await expect(action).toBeEnabled(); return action;
+  if (ready) await expect(action).toBeEnabled(); return action;
 }
 
 for (const kind of mutationKinds) for (const committed of [false,true]) test(`@10-09 ${kind} recovers its original ${committed ? 'committed' : 'unapplied'} operation after refresh`,async ({browser,baseURL}) => {
@@ -47,6 +50,10 @@ for (const kind of mutationKinds) for (const committed of [false,true]) test(`@1
     const saved = await publishProofTemplate(page,h.boardId,recoveryName);
     const before = await templateGraph(page);
     const action = await openMutation(page,kind);
+    await page.evaluate(() => {
+      const messages:unknown[]=[];(window as unknown as {templateSignals:unknown[]}).templateSignals=messages;
+      const channel=new BroadcastChannel('dali-templates-invalidation');channel.onmessage=event=>messages.push(event.data);
+    });
     const pattern = kind === 'insert' ? '**/api/templates/insertions' : kind === 'new-board' ? '**/api/imports/*/commit' : '**/api/templates';
     let writes = 0, originalUrl = '', originalBody: unknown;
     await page.route(pattern,async route => {
@@ -64,7 +71,18 @@ for (const kind of mutationKinds) for (const committed of [false,true]) test(`@1
     expect(pending.kind).toBe(kind); expect(pending.accountId).toBe(h.accounts.owner);
     expect(Object.keys(pending).every(key => ['version','accountId','operationId','kind','epoch','digest','sourceBoardId','sourceRevision','targetId','expectedRevision','docId'].includes(key))).toBe(true);
     expect(JSON.stringify(pending)).not.toContain(recoveryName);
+    await expect.poll(()=>page.evaluate(()=>(window as unknown as {templateSignals:unknown[]}).templateSignals.length)).toBeGreaterThan(0);
+    expect(await page.evaluate(()=>(window as unknown as {templateSignals:unknown[]}).templateSignals)).toEqual(expect.arrayContaining([{type:'changed'}]));
+    expect(await page.evaluate(()=>(window as unknown as {templateSignals:unknown[]}).templateSignals.every(value=>JSON.stringify(value)==='{"type":"changed"}'))).toBe(true);
+    const reconnectStatus = kind === 'create' || kind === 'replace'
+      ? page.waitForResponse(response => response.url().includes('/api/templates/operations/'+pending.operationId))
+      : undefined;
     await page.evaluate(() => { window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online')); });
+    if (reconnectStatus) {
+      const response = await reconnectStatus;
+      expect(await response.finished()).toBeNull();
+      await expect(page.getByRole('button',{name:'Check status',exact:true})).toBeEnabled();
+    }
     await expect.poll(() => pendingRows(page)).toEqual([pending]); expect(writes).toBe(1);
     await page.reload();
     if (kind === 'insert') {
@@ -81,6 +99,7 @@ for (const kind of mutationKinds) for (const committed of [false,true]) test(`@1
         await page.getByRole('button',{name:`Check pending template ${kind === 'delete' ? 'deletion' : kind === 'replace' ? 'replacement' : 'rename'}`,exact:true}).click();
       }
     }
+    if(kind==='new-board' && committed){await page.waitForURL(url=>!!url.searchParams.get('board'));await expect(page.locator('affine-edgeless-root')).toBeVisible();}
     await expect.poll(() => pendingRows(page)).toEqual([]); expect(writes).toBe(1);
     const headers = {Origin:h.service.origin,'X-Dali-Request':'1','X-Dali-Account':h.accounts.owner,'X-Dali-Recovery-Epoch':pending.epoch};
     const replay = await h.contexts.owner.request.post(originalUrl,{headers,data:originalBody});
@@ -130,6 +149,7 @@ for (const kind of mutationKinds) test(`@10-09 ${kind} tab race retains one orig
     release();
     for (const page of pages) await expect(page.getByRole('button',{name:'Check status',exact:true})).toBeVisible();
     await pages[0]!.getByRole('button',{name:'Check status',exact:true}).click();
+    if(kind==='new-board'){await pages[0]!.waitForURL(url=>!!url.searchParams.get('board'));await expect(pages[0]!.locator('affine-edgeless-root')).toBeVisible();}
     await expect.poll(() => pendingRows(pages[0]!)).toEqual([]);
     expect(writes).toBe(1);
   } finally {release();for (const page of h.contexts.owner.pages()) await page.unrouteAll({behavior:'wait'});await h.close();}
@@ -160,8 +180,115 @@ for (const kind of mutationKinds) test(`@10-09 ${kind} storage quota and transac
     }
     await action.click();
     await expect.poll(() => writes).toBe(1);
+    if(kind==='new-board'){await page.waitForURL(url=>!!url.searchParams.get('board'));await expect(page.locator('affine-edgeless-root')).toBeVisible();}
     await expect.poll(() => pendingRows(page)).toEqual([]);
   } finally {await h.close();}
+});
+
+for (const kind of ['rename','replace','delete','new-board','insert'] as const) test(`@10-09 ${kind} requires fresh review after a template version conflict`,async ({browser,baseURL}) => {
+  const h = await setupTemplateRecovery(browser,baseURL!);
+  try {
+    const page = h.pages.owner; const saved = await publishProofTemplate(page,h.boardId,recoveryName);
+    const action = await openMutation(page,kind); let writes=0;
+    page.on('request',request => {if(request.method() === 'POST' && ['/api/templates','/api/templates/stages','/api/templates/insertions','/api/imports'].some(path => request.url().endsWith(path)))writes++;});
+    h.service.database.prepare('UPDATE templates SET revision=2,name=? WHERE id=?').run('Synthetic revised content',saved.templateId);
+    await action.click();
+    await expect(page.getByText(/This template changed\./).first()).toBeVisible();
+    expect(writes).toBe(0); expect(await pendingRows(page)).toEqual([]);
+    expect(h.service.database.prepare('SELECT revision,name FROM templates WHERE id=?').get(saved.templateId)).toEqual({revision:2,name:'Synthetic revised content'});
+  } finally {await h.close();}
+});
+
+for (const kind of ['create','replace','new-board','insert'] as const) test(`@10-09 ${kind} blocks missing required image bytes before claiming or publishing`,async ({browser,baseURL}) => {
+  const h = await setupTemplateRecovery(browser,baseURL!);
+  try {
+    const page=h.pages.owner; await publishProofTemplate(page,h.boardId,recoveryName);
+    if (kind === 'create' || kind === 'replace') {
+      await insertPersonalTemplate(page,recoveryName);
+      await expect(page.getByRole('status').filter({hasText:/Template (inserted|placed)/})).toBeVisible();
+      await page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & {gfx:GfxController}).gfx.selection.set({elements:[],editing:false}));
+      await page.locator('editor-host').evaluate(element => { (element as EditorHost).store.blobSync.get = async () => null; });
+    } else await page.route('**/api/templates/*/media/*',route => route.fulfill({status:200,contentType:'image/png',body:Buffer.alloc(0)}));
+    let writes=0;
+    page.on('request',request => {if(request.method() === 'POST' && ['/api/templates','/api/templates/stages','/api/templates/insertions','/api/imports'].some(path => request.url().endsWith(path)))writes++;});
+    const action=await openMutation(page,kind,false);
+    await expect(page.getByRole('alert').filter({hasText:/image/i})).toBeVisible();
+    await expect(action).toBeDisabled(); expect(writes).toBe(0);expect(await pendingRows(page)).toEqual([]);
+  } finally {await h.close();}
+});
+
+for (const kind of mutationKinds) test(`@10-09 ${kind} fences a delayed original request before releasing it to commit`,async ({browser,baseURL}) => {
+  const h=await setupTemplateRecovery(browser,baseURL!);let release=()=>{};
+  let original:Promise<APIResponse>|undefined;
+  try {
+    const page=h.pages.owner;await publishProofTemplate(page,h.boardId,recoveryName);
+    const action=await openMutation(page,kind);
+    let entered!:()=>void;const arrived=new Promise<void>(resolve=>{entered=resolve;}),gate=new Promise<void>(resolve=>{release=resolve;});
+    const pattern=kind==='insert'?'**/api/templates/insertions':kind==='new-board'?'**/api/imports/*/commit':'**/api/templates';
+    let writes=0;
+    await page.route(pattern,async route=>{
+      if(route.request().method()!=='POST')return route.continue();
+      writes++;h.service.setBarrier(async()=>{entered();await gate;});
+      original=route.fetch();await arrived;
+      await route.fulfill({status:200,contentType:'application/json',body:'{'});
+    });
+    await action.click();await arrived;
+    await expect(page.getByRole('button',{name:'Check status',exact:true})).toBeVisible();
+    const pending=(await pendingRows(page))[0]!;expect(pending.kind).toBe(kind);
+    await page.getByRole('button',{name:'Check status',exact:true}).click();
+    await expect.poll(()=>pendingRows(page)).toEqual([]);
+    release();const response=await original!;
+    expect(response.status()).toBe(200);
+    const outcome=await response.json();expect((outcome.result??outcome).acknowledged).toBe(false);
+    expect((outcome.result??outcome).operationId).toBe(pending.operationId);expect(writes).toBe(1);
+    if(kind==='create')expect(h.service.database.prepare('SELECT count(*) AS n FROM templates WHERE name=?').get('Synthetic recovered capture')).toEqual({n:0});
+    if(kind==='new-board')expect(h.service.database.prepare('SELECT count(*) AS n FROM boards WHERE title=?').get('Synthetic recovered board')).toEqual({n:0});
+  }finally{release();if(original)await original;h.service.setBarrier();await h.close();}
+});
+
+for (const kind of mutationKinds) test(`@10-09 ${kind} retains its original ownership when a restored epoch rejects reconciliation`,async ({browser,baseURL}) => {
+  const h=await setupTemplateRecovery(browser,baseURL!);
+  const epoch=readRecoveryEpoch(h.service.database);let releasePoll=()=>{},releaseThumbnail=()=>{};
+  try {
+    const page=h.pages.owner;await publishProofTemplate(page,h.boardId,recoveryName);
+    const thumbnailGate=new Promise<void>(resolve=>{releaseThumbnail=resolve;});
+    await page.route(`${h.service.origin}/api/boards/${h.boardId}/thumbnail`,async route=>{
+      if(route.request().method()!=='PUT')return route.continue();
+      expect(route.request().headers()['x-dali-account']).toBe(h.accounts.owner);
+      await thumbnailGate;
+      await route.continue();
+    });
+    const action=await openMutation(page,kind);
+    const pattern=kind==='insert'?'**/api/templates/insertions':kind==='new-board'?'**/api/imports/*/commit':'**/api/templates';
+    let writes=0,originalUrl='',originalBody:unknown;
+    await page.route(pattern,async route=>{
+      if(route.request().method()!=='POST')return route.continue();
+      writes++;originalUrl=route.request().url();originalBody=route.request().postDataJSON();
+      await route.fulfill({status:200,contentType:'application/json',body:'{'});
+    });
+    await action.click();await expect(page.getByRole('button',{name:'Check status',exact:true})).toBeVisible();
+    const pending=(await pendingRows(page))[0]!;expect(pending.epoch).toBe(epoch);
+    await h.contexts.editor.close();
+    if(kind!=='new-board'){const poll=await h.barrier(page,'poll');releasePoll=poll.release;await poll.arrived;}
+    const restored=randomUUID();h.service.database.prepare('UPDATE recovery_state SET epoch=? WHERE singleton=1').run(restored);
+    const path=kind==='insert'?'/api/templates/insertions/reconcile':kind==='new-board'?'/api/templates/boards/reconcile':'/api/templates/reconcile';
+    let denied=0;
+    await page.route('**'+path,async route=>{
+      expect(route.request().headers()['x-dali-account']).toBe(h.accounts.owner);
+      expect(route.request().headers()['x-dali-recovery-epoch']).toBe(epoch);
+      const response=await route.fetch();expect(response.status()).toBe(409);
+      expect(await response.json()).toEqual({code:'RECOVERY_EPOCH_MISMATCH'});denied++;
+      // Lose the actual denial body too; uncertainty must never release ownership.
+      await route.fulfill({status:200,contentType:'application/json',body:'{'});
+    });
+    await page.getByRole('button',{name:'Check status',exact:true}).click();
+    await expect.poll(()=>denied).toBe(1);
+    await expect(page.getByRole('button',{name:'Check status',exact:true})).toBeEnabled();
+    expect(await pendingRows(page)).toEqual([pending]);expect(writes).toBe(1);
+    const replay=await h.contexts.owner.request.post(originalUrl,{headers:{Origin:h.service.origin,'X-Dali-Request':'1','X-Dali-Account':h.accounts.owner,'X-Dali-Recovery-Epoch':epoch},data:originalBody});
+    expect(replay.status()).toBe(409);expect(await replay.json()).toEqual({code:'RECOVERY_EPOCH_MISMATCH'});
+    expect(await pendingRows(page)).toEqual([pending]);
+  }finally{h.service.database.prepare('UPDATE recovery_state SET epoch=? WHERE singleton=1').run(epoch);releaseThumbnail();releasePoll();await h.pages.owner.unrouteAll({behavior:'wait'});await h.close();}
 });
 
 test('@10-09 deletion recovery remains reachable after its card disappears on refresh', async ({browser,baseURL}) => {

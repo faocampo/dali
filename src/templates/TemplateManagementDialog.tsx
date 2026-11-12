@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { authenticatedRecoveryEpoch } from '../canvas/account/doc-source';
 import { getSessionState, subscribeSession } from '../auth/session';
-import { prepareTemplateManagement, TemplateOperation, validTemplateName } from './api';
+import { prepareTemplateManagement, TemplateOperation, TemplatePendingConflict, validTemplateName } from './api';
 import { pendingTemplateManagement, TemplatePendingStore } from './pending';
 import { TemplateDetail, type GalleryTemplate } from './TemplateDetail';
 
@@ -70,7 +70,10 @@ export function TemplateManagementDialog({ item, kind, accountId, onClose, onCom
       const prepared = await prepareTemplateManagement(accountId, item.id, revision, epoch, kind, name); assertCurrent();
       operation.current = makeOperation(prepared.pending); await operation.current.submit(prepared.body); await reflect();
     } catch (cause) {
-      if (alive.current) { setUnknown(operation.current?.state === 'unknown'); setError(cause instanceof Error ? cause.message : 'This action could not be completed.'); }
+      if (alive.current) {
+        if (cause instanceof TemplatePendingConflict) { operation.current = makeOperation(cause.pending); operation.current.state = 'unknown'; }
+        setUnknown(operation.current?.state === 'unknown'); setError(cause instanceof Error ? cause.message : 'This action could not be completed.');
+      }
     } finally { flight.current = false; if (alive.current) setBusy(false); }
   };
   const locked = busy || unknown;

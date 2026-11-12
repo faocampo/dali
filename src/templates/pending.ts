@@ -50,6 +50,18 @@ export function subscribeTemplateInvalidation(listener: () => void) {
   return () => channel.close();
 }
 export class TemplatePendingStore implements PendingStore {
+  async list(account: string): Promise<TemplatePending[]> {
+    return transaction<TemplatePending[]>('readonly', (store, done, tx) => {
+      const request = store.getAll();
+      request.onsuccess = () => {
+        try {
+          const rows = (request.result as { id: string; pending: TemplatePending }[]).filter(row => row.pending?.accountId === account);
+          for (const row of rows) { validate(row.pending); if (ownerKey(row.pending) !== row.id) throw new Error(message); }
+          done(rows.map(row => row.pending));
+        } catch { tx.abort(); }
+      };
+    });
+  }
   async read(account: string, kind: TemplatePending['kind'], target: string): Promise<TemplatePending | undefined> {
     const value = await transaction<TemplatePending | undefined>('readonly',(store,done) => {
       const request = store.get(key(account,kind,target)); request.onsuccess = () => done(request.result?.pending);

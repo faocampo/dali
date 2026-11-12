@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TemplateEnvelope } from './types';
 import { BUILTIN_TEMPLATES, builtinEnvelope, templateContentDigest } from './catalog';
 import { templatePreview } from './preview';
@@ -44,6 +44,11 @@ export async function readGalleryTemplate(item: GalleryTemplate, accountId: stri
 // isolated renders while allowing account-scoped content requests in parallel.
 let previewQueue: Promise<unknown> = Promise.resolve();
 export function TemplateThumbnail({ item, accountId, assertCurrent, onReady }: { item: GalleryTemplate; accountId: string; assertCurrent(): void; onReady?(value: ReviewedTemplate): void }) {
+  const image = useRef<HTMLImageElement | null>(null);
+  const attachImage = useCallback((node: HTMLImageElement | null) => {
+    if (!node) image.current?.removeAttribute('src');
+    image.current = node;
+  }, []);
   const [url, setUrl] = useState<string>(), [summary, setSummary] = useState(''), [error, setError] = useState('');
   const [loading, setLoading] = useState(true), [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -64,10 +69,16 @@ export function TemplateThumbnail({ item, accountId, assertCurrent, onReady }: {
       return render;
     }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Preview unavailable'); })
       .finally(() => { clearTimeout(timeout); if (active) setLoading(false); });
-    return () => { active = false; controller.abort(); clearTimeout(timeout); if (ownedUrl) URL.revokeObjectURL(ownedUrl); };
+    return () => {
+      active = false; controller.abort(); clearTimeout(timeout);
+      if (ownedUrl) {
+        if (image.current?.getAttribute('src') === ownedUrl) image.current.removeAttribute('src');
+        URL.revokeObjectURL(ownedUrl);
+      }
+    };
   }, [item.id, item.kind, item.revision, accountId, attempt]);
   return <>
-    <div className="template-gallery__preview" aria-busy={loading}>{url ? <img src={url} alt={`Template preview: ${item.name}${summary ? `: ${summary}` : ''}`} /> : <span>{loading ? 'Preparing preview…' : 'Preview unavailable'}</span>}</div>
+    <div className="template-gallery__preview" aria-busy={loading}>{url ? <img ref={attachImage} src={url} alt={`Template preview: ${item.name}${summary ? `: ${summary}` : ''}`} /> : <span>{loading ? 'Preparing preview…' : 'Preview unavailable'}</span>}</div>
     {onReady && <><p className="template-gallery__summary">{summary ? `Included: ${summary}` : 'Content is being checked before use.'}</p>
       {error && <p role="alert">{error}</p>}
       {!loading && !url && <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry preview</button>}

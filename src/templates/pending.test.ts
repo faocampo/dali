@@ -2,6 +2,26 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TemplatePendingStore, type TemplatePending } from './pending';
 export const pending = (): TemplatePending => ({ version: 1, accountId: 'actor', operationId: 'original', kind: 'create', epoch: 'epoch', sourceBoardId: 'board', sourceRevision: 1, digest: 'a'.repeat(64) });
 afterEach(() => vi.unstubAllGlobals());
+it('@10-09 recovery enumeration is account scoped and rejects malformed ownership', async () => {
+  const own = pending();
+  let rows = [
+    {id:JSON.stringify(['actor','create','board']),pending:own},
+    {id:JSON.stringify(['other','create','board']),pending:{...own,accountId:'other',operationId:'private-other'}},
+  ];
+  vi.stubGlobal('indexedDB',{open:() => {
+    const opened:any = {result:{close(){},transaction:() => {
+      let aborted=false;
+      const tx:any={abort:() => {aborted=true;queueMicrotask(() => tx.onabort());},objectStore:() => ({getAll:() => {
+        const request:any={result:structuredClone(rows)};
+        queueMicrotask(() => {request.onsuccess();if(!aborted)tx.oncomplete();});return request;
+      }})};return tx;
+    }}};queueMicrotask(() => opened.onsuccess());return opened;
+  }});
+  expect(await new TemplatePendingStore().list('actor')).toEqual([own]);
+  expect(await new TemplatePendingStore().list('absent')).toEqual([]);
+  rows=[{id:JSON.stringify(['actor','create','different-board']),pending:own}];
+  await expect(new TemplatePendingStore().list('actor')).rejects.toThrow('could not be saved');
+});
 it('@10-05 durable claim waits for strict transaction completion', async () => {
   let tx: any, request: any;
   const add = vi.fn();

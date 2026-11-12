@@ -8,7 +8,7 @@ import { validDescriptor, type BoardDescriptor } from '../boards/BoardLibrary';
 import { captureTemplateContent, type TemplateCapture } from './capture';
 import { templatePreview } from './preview';
 import { TemplatePendingStore, subscribeTemplateInvalidation, pendingTemplateManagement, type TemplatePending } from './pending';
-import { clearTemplateDraft, prepareTemplateCreate, TemplateOperation, validTemplateName, type TemplateDraftMemory, type TemplateGalleryHandoff, type TemplateSaved } from './api';
+import { clearTemplateDraft, prepareTemplateCreate, TemplateOperation, TemplatePendingConflict, validTemplateName, type TemplateDraftMemory, type TemplateGalleryHandoff, type TemplateSaved } from './api';
 import './templates.css';
 
 export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGallery,replacement,onReplaced,onReviewLatest,draftMemory}: {
@@ -114,7 +114,10 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
       if(previous){operation.current=makeOperation(previous);operation.current.state='unknown';setUnknown(true);return;}
       operation.current=makeOperation(prepared.pending);await operation.current.submit(prepared.body,prepared.assets);reflect();
     } catch(cause) {
-      if(alive.current && accessScopeCurrent(runtime.scope)){setUnknown(operation.current?.state==='unknown');setError(cause instanceof Error ? cause.message : 'The template could not be saved.');}
+      if(alive.current && accessScopeCurrent(runtime.scope)){
+        if(cause instanceof TemplatePendingConflict){operation.current=makeOperation(cause.pending);operation.current.state='unknown';}
+        setUnknown(operation.current?.state==='unknown');setError(cause instanceof Error ? cause.message : 'The template could not be saved.');
+      }
     } finally {flight.current=false;if(alive.current)setBusy(false);}
   };
   const locked=busy || unknown; const close=() => {if(!locked && !flight.current){if(draftMemory)clearTemplateDraft(draftMemory);onClose();}};
@@ -146,8 +149,8 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
     <footer><p className="template-capture__note" role="status">{busy ? unknown ? 'Checking template status…' : operation.current ? replacement ? 'Replacing template content…' : 'Saving template…' : 'Preparing template content…' : unknown ? 'Closing is unavailable until this save is resolved.' : result ? 'Future copies are independently editable.' : 'Closing discards this unsaved template draft.'}</p>
       <div className="template-capture__actions"><button type="button" disabled={locked} onClick={close}>{result ? 'Close templates' : replacement ? 'Keep current content' : 'Discard template draft'}</button>
         {result ? <button type="button" className="djai-primary" onClick={() => onOpenGallery({tab:'mine',templateId:result.templateId,revision:result.revision})}>Open My templates</button> : unknown ?
-          <button type="button" disabled={busy} onClick={() => void check(true)}>Check status</button> :
-          <button type="button" className="djai-primary" disabled={busy || composing || nameInvalid || !writable || !capture || !!conflictRevision || capture.requiresAcknowledgement && !ack} onClick={() => void save()}>{replacement ? 'Replace template content' : 'Save template'}</button>}
+          <button key="check-status" type="button" disabled={busy} onClick={() => void check(true)}>Check status</button> :
+          <button key="save-template" type="button" className="djai-primary" disabled={busy || composing || nameInvalid || !writable || !capture || !!conflictRevision || capture.requiresAcknowledgement && !ack} onClick={() => void save()}>{replacement ? 'Replace template content' : 'Save template'}</button>}
       </div>
     </footer>
   </dialog>,document.fullscreenElement ?? document.body);

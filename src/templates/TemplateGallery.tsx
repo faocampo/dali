@@ -8,10 +8,10 @@ import { accessScopeCurrent } from '../canvas/account/mutation-guard';
 import { subscribeAccessScope, type CanvasRuntime } from '../canvas/runtime';
 import { BUILTIN_TEMPLATES } from './catalog';
 import { checkPendingTemplateInsertion, commitPreparedTemplateInsertion, hasPendingTemplateInsertion, prepareTemplateInsertion } from './native';
-import { subscribeTemplateInvalidation, pendingTemplateManagement, TemplatePendingStore } from './pending';
+import { subscribeTemplateInvalidation, pendingTemplateManagement, TemplatePendingStore, type TemplatePending } from './pending';
 import { TemplateManagementDialog } from './TemplateManagementDialog';
 import { TemplateCaptureDialog } from './TemplateCaptureDialog';
-import { templateAccountAuthority, type TemplateDraftMemory, type TemplateGalleryHandoff } from './api';
+import { TemplateOperation, templateAccountAuthority, type TemplateDraftMemory, type TemplateGalleryHandoff } from './api';
 import { readGalleryTemplate, TemplateDetail, TemplateThumbnail, TemplateUnavailable, type GalleryTemplate, type ReviewedTemplate } from './TemplateDetail';
 import './templates.css';
 
@@ -33,6 +33,7 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
   const alive = useRef(false), flight = useRef(false), generation = useRef(0), handoffFocused = useRef(false);
   const [tab, setTab] = useState<'builtin' | 'mine'>(handoff?.tab ?? 'builtin'), [query, setQuery] = useState('');
   const [personal, setPersonal] = useState<GalleryTemplate[]>([]), [listState, setListState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [pendingManagement, setPendingManagement] = useState<TemplatePending[]>([]);
   const [detail, setDetail] = useState<GalleryTemplate>(), [reviewed, setReviewed] = useState<ReviewedTemplate>();
   const [busy, setBusy] = useState(false), [unknown, setUnknown] = useState(false), [error, setError] = useState('');
   useEffect(() => { if (newBoard && !busy && error.startsWith('Use a board name')) boardNameInput.current?.focus(); }, [newBoard, busy, error]);
@@ -55,7 +56,9 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
       read(); if (!response.ok) throw new Error('Templates could not be loaded.');
       const rows: unknown = await response.json(); read();
       if (!Array.isArray(rows) || rows.some(item => !item || typeof item.id !== 'string' || typeof item.name !== 'string' || !Number.isSafeInteger(item.revision) || item.revision < 1)) throw new Error('Templates could not be loaded.');
+      const pending = await new TemplatePendingStore().list(accountId); read();
       if (version !== generation.current) return;
+      setPendingManagement(pending.filter(item => ['rename','replace','delete'].includes(item.kind)));
       setPersonal(rows.map(item => ({ id: item.id, name: item.name, revision: item.revision, description: '', kind: 'mine' }))); setListState('ready');
       if (oldIndex >= 0 && !rows.some(row => row.id === oldCards[oldIndex]?.dataset.templateId) && !managementOpen.current) requestAnimationFrame(() => {
         if (document.activeElement !== focused && document.activeElement !== document.body) return;
@@ -146,6 +149,18 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
     } catch (cause) { if (alive.current && (newBoard || accessScopeCurrent(runtime!.scope))) setError(cause instanceof Error ? cause.message : 'The insertion could not be checked.'); }
     finally { flight.current = false; if (alive.current) setBusy(false); }
   };
+  const checkManagement = async (pending: TemplatePending) => {
+    if (flight.current || managementOpen.current) return;
+    flight.current = true; setBusy(true); setError('');
+    try {
+      read(); const operation = new TemplateOperation(pending, new TemplatePendingStore(), fetch, read);
+      await operation.check(true); read();
+      if (operation.result) await completeManagement(pending.kind as TemplateManagementAction, pending.targetId!);
+      else if (operation.state === 'definitivelyRejected') { setNotice('This template action was not applied. Review the template before trying again.'); await load(); }
+      else setError('This template action is still unconfirmed. Check status again.');
+    } catch (cause) { if (alive.current) setError(cause instanceof Error ? cause.message : 'Template status could not be checked.'); }
+    finally { flight.current = false; if (alive.current) setBusy(false); }
+  };
   return createPortal(<dialog ref={dialog} className={`template-capture template-gallery${detail ? ' template-gallery--detail' : ''}`} aria-label={detail ? `${detail.name} template` : 'Templates'} aria-busy={busy}
     onCancel={event => { event.preventDefault(); close(); }} onKeyUp={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}
     onKeyDown={event => { event.stopPropagation(); if (event.key === 'Tab') { const nodes = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),[tabindex="0"]')]; const first = nodes[0], last = nodes.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } } }}>
@@ -154,6 +169,7 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
       <div className="template-gallery__filters"><p className="template-gallery__summary">{newBoard ? 'Create a private board' : 'Insert into ' + runtime!.descriptor.summary.title}</p>
         <div role="tablist" aria-label="Template catalog">{(['builtin', 'mine'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={tab === value} tabIndex={tab === value ? 0 : -1} onClick={() => { setTab(value); setMenu(undefined); }} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const next = event.key === 'Home' ? 'builtin' : event.key === 'End' ? 'mine' : value === 'builtin' ? 'mine' : 'builtin'; setTab(next); (event.currentTarget.parentElement?.children[next === 'builtin' ? 0 : 1] as HTMLElement)?.focus(); } }}>{value === 'builtin' ? 'Built-in' : 'My templates'}</button>)}</div>
         {tab === 'mine' && <p className="template-gallery__summary">Private to you</p>}
+        {tab === 'mine' && pendingManagement.length > 0 && <div className="template-gallery__summary"><p>Some template actions are unconfirmed. Check their status before making another change.</p>{pendingManagement.map(pending => <button key={pending.operationId} type="button" disabled={busy || managementOpen.current} onClick={() => void checkManagement(pending)}>Check pending template {pending.kind === 'delete' ? 'deletion' : pending.kind === 'rename' ? 'rename' : 'replacement'}</button>)}</div>}
         <label>Search templates<input ref={search} type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
         {query && <button type="button" onClick={() => { setQuery(''); search.current?.focus(); }}>Clear search</button>}
         <p className="template-gallery__summary" role="status" aria-live="polite">{tab === 'mine' && listState !== 'ready' ? listState === 'loading' ? 'Loading templates…' : 'Templates unavailable' : count}</p>

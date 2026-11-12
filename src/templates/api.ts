@@ -1,4 +1,5 @@
 import type { PendingStore, TemplatePending } from './pending';
+import { pendingTemplateManagement } from './pending';
 import type { TemplateEnvelope } from './types';
 import type { TemplateCapture } from './capture';
 import { getSessionState } from '../auth/session';
@@ -21,6 +22,13 @@ export function clearTemplateDraft(memory: TemplateDraftMemory) {
   memory.current = undefined;
 }
 export type TemplateSaved = { acknowledged: true; operationId: string; templateId: string; revision: number };
+export class TemplatePendingConflict extends Error {
+  readonly pending: TemplatePending;
+  constructor(pending: TemplatePending) {
+    super('Another tab owns this template action. Check its status before making another change.');
+    this.pending = Object.freeze(structuredClone(pending));
+  }
+}
 export type TemplateGalleryHandoff = { tab: 'mine'; templateId: string; revision: number };
 export function validTemplateName(name: string) { const length = [...name.trim()].length; return length >= 1 && length <= 120; }
 function canonical(value: unknown): string {
@@ -82,7 +90,17 @@ export class TemplateOperation {
     if (this.started || this.state !== 'preparing') throw new Error('Check the original template action before submitting again.');
     const wire = JSON.stringify(body); const pixels = structuredClone(assets);
     this.started = true;
-    try { this.assertCurrent(); if (!await this.store.claim(this.pending)) throw new Error('Check the pending template action before saving again.'); }
+    try {
+      this.assertCurrent();
+      if (!await this.store.claim(this.pending)) {
+        const previous = ['rename','replace','delete'].includes(this.pending.kind)
+          ? await pendingTemplateManagement(this.store,this.pending.accountId,this.pending.targetId!)
+          : await this.store.read(this.pending.accountId,this.pending.kind,this.pending.sourceBoardId!);
+        this.assertCurrent();
+        if (previous) throw new TemplatePendingConflict(previous);
+        throw new Error('The other template action finished. Review your template before trying again.');
+      }
+    }
     catch (error) { this.started = false; throw error; }
     this.state = 'submitting';
     try {
