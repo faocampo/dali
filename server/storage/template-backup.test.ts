@@ -13,6 +13,8 @@ import { validateBackupDatabase } from './backup-validation.js';
 import { createOidcProvider, IDENTITY_COOKIE } from '../../tests/oidc-provider.js';
 import { syntheticCanaries } from '../../tests/access-fixtures.js';
 import { imageHash } from '../boards/blobs.js';
+import Database from 'better-sqlite3';
+import { BackupScheduler, BACKUP_DEFAULTS } from './backup-scheduler.js';
 
 let directory: string, destination: string, database: AccountDatabase, app: FastifyInstance;
 let config: Record<string, string>, actor: { cookie: string; accountId: string };
@@ -69,8 +71,15 @@ it('@10-03 restores independent template bytes and fences the previous epoch', a
   await app.close(); database.close(); database = openDatabase(join(restored, 'database.sqlite'));
   app = await buildApp({ database, config, storagePolicy: { kind: 'fixture' } }); actor = await signIn();
   const detail = await app.inject({ url: `/api/templates/${created.templateId}`, headers: headers() }); expect(detail.statusCode).toBe(200);
+  const receipt = database.prepare('SELECT * FROM template_receipts WHERE operation_id=?').get(created.payload.operationId) as { result_json: string };
+  expect(Object.keys(JSON.parse(receipt.result_json)).sort()).toEqual(['acknowledged','operationId','revision','templateId']);
+  expect(JSON.stringify(receipt)).not.toContain(created.payload.name);
+  const replay = await app.inject({ method: 'POST', url: '/api/templates', headers: headers(board.recoveryEpoch), payload: created.payload });
+  expect(replay.statusCode).toBe(409);
   expect((await app.inject({ url: `/api/templates/${created.templateId}/media/${encodeURIComponent(key)}`, headers: headers() })).rawPayload).toEqual(bytes);
   const stale = await app.inject({ method: 'POST', url: '/api/templates', headers: headers(board.recoveryEpoch), payload: input() }); expect(stale.statusCode).toBe(409);
+  const deliberate = await app.inject({ method: 'POST', url: '/api/templates', headers: headers(), payload: { ...created.payload, operationId: randomUUID(), epoch: readRecoveryEpoch(database), name: 'Deliberate restored exercise' } });
+  expect(deliberate.statusCode).toBe(201);
   actor = await signIn('editor'); expect((await app.inject({ url: `/api/templates/${created.templateId}`, headers: headers() })).statusCode).toBe(404);
 });
 
@@ -121,4 +130,69 @@ it('@10-03 verifies incomplete stages and rejects changed manifests and staged p
   database.prepare('UPDATE template_stage_blobs SET bytes=?').run(Buffer.from([1,2,3])); await expect(publishBackup(options())).rejects.toThrow();
   database.prepare('UPDATE template_stage_blobs SET bytes=?').run(bytes);
   database.prepare('UPDATE template_stages SET intent_json=?').run(JSON.stringify({ ...intent, name: 'Changed stage' })); await expect(publishBackup(options())).rejects.toThrow();
+});
+
+it('@10-10 preserves historical template bytes in a verified backup after live deletion', async () => {
+  const created = await create();
+  const published = await publishBackup(options());
+  const deleted = await app.inject({ method: 'POST', url: '/api/templates', headers: headers(), payload: {
+    operationId: randomUUID(), kind: 'delete', targetId: created.templateId, expectedRevision: 1, epoch: board.recoveryEpoch,
+  } });
+  expect(deleted.statusCode).toBe(200);
+  expect(database.prepare('SELECT * FROM templates').all()).toEqual([]);
+  expect(database.prepare('SELECT * FROM template_blobs').all()).toEqual([]);
+  const retained = new Database(join(destination, published.id, 'database.sqlite'), { readonly: true, fileMustExist: true });
+  try {
+    expect(retained.prepare('SELECT bytes FROM template_blobs').get()).toEqual({ bytes });
+    expect(retained.prepare('SELECT name FROM templates').get()).toEqual({ name: created.payload.name });
+  } finally { retained.close(); }
+  const current = await publishBackup(options());
+  expect(current.manifest.counts.templates).toBe(0);
+  expect((await inspectBackupSet(options().destination)).map(set => set.id)).toEqual(expect.arrayContaining([published.id, current.id]));
+  expect(BACKUP_DEFAULTS.retentionDays).toBe(30);
+});
+
+it('@10-10 real backup scheduler age fences template writes without changing existing content or receipts', async () => {
+  const created = await create();
+  let offset = 0;
+  const wall = Date.now(), mono = performance.now();
+  const scheduler = new BackupScheduler({ ...options(), wall: () => wall + offset, monotonic: () => mono + offset, schedule: () => () => {} });
+  try {
+    await scheduler.start(); expect(scheduler.health().state).toBe('healthy');
+    offset = BACKUP_DEFAULTS.maxAgeMs;
+    expect(scheduler.health().state).toBe('fenced');
+    const before = database.prepare('SELECT * FROM template_receipts').all();
+    for (const payload of [input(), { operationId: randomUUID(), kind: 'delete', targetId: created.templateId, expectedRevision: 1, epoch: board.recoveryEpoch }]) {
+      const rejected = await app.inject({ method: 'POST', url: '/api/templates', headers: headers(), payload });
+      expect(rejected.statusCode).toBe(503); expect(rejected.json()).toEqual({ code: 'BACKUP_FRESHNESS_REQUIRED' });
+    }
+    expect(database.prepare('SELECT * FROM template_receipts').all()).toEqual(before);
+    expect(database.prepare('SELECT bytes FROM template_blobs').get()).toEqual({ bytes });
+  } finally { await scheduler.close(); }
+});
+
+it('@10-10 removes the historical payload only after the configured retention boundary and renewed coverage', async () => {
+  const created = await create();
+  const wall = Date.now(), mono = performance.now(); let offset = 0;
+  const selected = await publishBackup({ ...options(), now: () => wall });
+  expect((await app.inject({ method: 'POST', url: '/api/templates', headers: headers(), payload: {
+    operationId: randomUUID(), kind: 'delete', targetId: created.templateId, expectedRevision: 1, epoch: board.recoveryEpoch,
+  } })).statusCode).toBe(200);
+  const scheduler = new BackupScheduler({ ...options(), wall: () => wall + offset, monotonic: () => mono + offset, schedule: () => () => {} });
+  try {
+    await scheduler.start();
+    offset = BACKUP_DEFAULTS.retentionDays * 86400000;
+    await scheduler.check();
+    expect(scheduler.health().state).toBe('healthy');
+    expect((await inspectBackupSet(options().destination)).some(set => set.id === selected.id), 'the exact retention boundary still retains the older verified set').toBe(true);
+    offset += BACKUP_DEFAULTS.intervalMs;
+    await scheduler.check();
+    expect(scheduler.health().state).toBe('healthy');
+    const retained = await inspectBackupSet(options().destination);
+    expect(retained.some(set => set.id === selected.id)).toBe(false);
+    expect(retained.length).toBeGreaterThan(0);
+    expect(retained.every(set => set.manifest.counts.templates === 0)).toBe(true);
+    expect(database.prepare('SELECT * FROM templates').all()).toEqual([]);
+    expect(database.prepare('SELECT * FROM template_receipts').all()).toHaveLength(2);
+  } finally { await scheduler.close(); }
 });
