@@ -33,7 +33,7 @@ Phase 9 voting was accepted on 2026-11-10 after all twelve plans and scoped veri
 
 ### In progress: reusable templates and roadmaps
 
-Phase 10 is underway. Eight of twelve plans are complete; Plan 10-09 is the current authority and recovery slice. The phase covers reusable product exercises, roadmap compositions, and independently editable template copies.
+Phase 10 is underway. Nine of twelve plans are dispositioned; Plan 10-09 retains five user-deferred WebKit failures in backlog 999.18. Plan 10-10 lifetime and restore validation is current. The phase covers reusable product exercises, roadmap compositions, and independently editable template copies.
 
 ### Planned work
 
@@ -523,7 +523,7 @@ Plans:
   3. A user can assemble a roadmap from ordinary canvas shapes, text, icons, arrows, and colors to communicate releases, goals, features, and status. (ROAD-01)
   4. A user can start from a roadmap template and edit its ordinary canvas objects using the established canvas controls. (ROAD-02)
 
-**Plans**: 8/12 plans executed across 10 waves; independent plan checker passed.
+**Plans**: 9/12 plans dispositioned (Plan 10-09 scoped with backlog 999.18) across 10 waves; independent plan checker passed.
 **UI hint**: yes
 
 Plans:
@@ -550,7 +550,7 @@ Plans:
 - [x] 10-08-PLAN.md — Rename replace and delete personal templates
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 10-09-PLAN.md — Authority transitions and complete uncertain-operation recovery
+- [x] 10-09-PLAN.md — Authority transitions and uncertain-operation recovery (133/138; five WebKit failures deferred to 999.18)
 
 **Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 10-10-PLAN.md — Standalone lifetime and restored-template acceptance
@@ -649,7 +649,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 7. Entity Comments | 10/10 | Complete    | 2026-11-02 |
 | 8. Shared Timer | 6/6 | Complete    | 2026-11-06 |
 | 9. Voting | 12/12 | Complete    | 2026-11-10 |
-| 10. Reusable Product and Roadmap Templates | 8/12 | In Progress | - |
+| 10. Reusable Product and Roadmap Templates | 9/12 scoped | In Progress | - |
 | 11. Editable Mockups | 0/TBD | Not started | - |
 | 12. Technical Diagram Palettes | 0/TBD | Not started | - |
 | 13. Manual Gantt Widget | 0/TBD | Not started | - |
@@ -663,7 +663,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 - [config.json](config.json) (fine granularity and enabled research, plan-check, and verification settings).
 - [research/SUMMARY.md](research/SUMMARY.md) (research findings and risks, including the final scope update that supersedes the earlier phase proposal).
 
-*Last updated: 2026-11-11 — Eight phases are accepted within their recorded scope. Phase 9 is complete; native follow-up remains 999.17. Phase 5 remains verification-deferred. Phase 10 has 8/12 plans complete and Plan 10-09 is current. See [Project State](STATE.md) (current position and acceptance evidence).*
+*Last updated: 2026-11-11 — Eight phases are accepted within their recorded scope. Phase 9 is complete; native follow-up remains 999.17. Phase 5 remains verification-deferred. Phase 10 has 9/12 plans dispositioned with recovery exceptions in 999.18; Plan 10-10 is current. See [Project State](STATE.md) (current position and acceptance evidence).*
 
 ## Backlog
 
@@ -887,6 +887,21 @@ Plans:
 **Disposition:** On 2026-11-10 the user explicitly accepted the reviewed Chrome/macOS scope and deferred remaining native checks while authorizing continuation. Native fullscreen Escape, timer/comments coexistence and unreviewed native browser/touch checks remain unverified. Earlier successful native outcomes and automated results retain their recorded revision scope.
 **Evidence:** [09-ACCEPTANCE.md](phases/09-voting/09-ACCEPTANCE.md) (exact response, accepted candidate and deferred scope).
 **Acceptance:** On the then-current candidate, record browser/OS/input device and verify native fullscreen Escape, reachable timer/comment/voting controls, physical interaction and applicable remaining native-browser/touch cases. Preserve original failures and distinguish automation from actual native observations.
+
+Plans:
+- [ ] TBD (promote with $gsd-review-backlog when ready)
+
+
+### Phase 999.18: WebKit template recovery refresh failures (BACKLOG)
+
+**Goal:** Resolve five strict-browser failures remaining after the complete Plan 10-09 retry.
+**Requirements:** Deferred recovery verification portion of TPL-02; whole Phase 10 acceptance remains open.
+**Plans:** 0 plans
+**Disposition:** On 2026-11-12 the user authorized one complete repair/reverification cycle, documentation of all probes and fixes, and deferral of residual bugs followed by the next stage. The final candidate `589838c` passed 133/138 (Chromium 46/46, Firefox 46/46, WebKit 41/46), zero skipped.
+**Cases:** Create-before-commit refresh, create-after-commit refresh, replace-before-commit refresh, replace-after-commit refresh, and delete-after-commit refresh. The first four report operation-status access-control console errors; deletion reports a blob-resource error and voting-participants access-control error. Root causes remain unresolved.
+**Evidence:** [10-09-EXECUTION.md](phases/10-reusable-product-and-roadmap-templates/10-09-EXECUTION.md) (complete probes, exact test identities, attempted fixes and retained failures). Unchanged focused probe 19/24, modified probe 20/24, full retry 133/138. Status-response completion barrier and preview detach-before-revoke did not eliminate the failures.
+**Acceptance:** Preserve all original identity/account/digest, exactly-once and strict-console assertions; trace actual request/abort/document and blob ownership, pass the five unchanged scenarios and complete three-engine 138-case regression with zero unexpected errors. No blanket console suppression.
+**Scope:** These five cases alone are deferred. Successful reruns of the prior Chromium seed timeout and Firefox tab race do not prove their historical causes. Actual backup/restore validation proceeds in Plan 10-10.
 
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)

@@ -1,6 +1,6 @@
 # Plan 10-09 execution checkpoint
 
-Status: task 1 candidate remains uncommitted; its strict browser gate is blocked. Task 2 has not begun. No requirement or phase completion is claimed.
+Current status: task 1 is committed and verified. The user-authorized complete task-2 retry finished at 133/138 with five WebKit failures deferred under explicit authorization to continue. TPL-02 and full phase acceptance remain open. Earlier checkpoint sections below are retained historical evidence; the terminal retry section is authoritative for current disposition.
 
 ## Approved scope and ownership
 
@@ -142,3 +142,68 @@ The final affected client suite passed 38/38, the serialized affected server sui
 Task 1 remains complete at `85c7d31` plus formatting commit `1866af4`, with its post-commit tracer passed. Task 2 retains test-only RED commits `d34fcee` and `8176fe6`; its candidate implementation and latest expanded tests remain uncommitted. No task-2 GREEN commit or completed-plan SUMMARY is warranted. Requirements remain unchanged.
 
 Continuation requires a renewed Fix and retry disposition under the executor's three-attempt limit. Investigate the Firefox original-operation ordering first, then reproduce exact WebKit status/blob lifecycle failures and correlate the Chromium thumbnail denial without broad console allowances. Preserve the complete 138-case matrix, failed evidence, original identity/account checks and strict console guard. The synthetic epoch cases establish client ownership retention against a changed fixture epoch only; actual backup/restore acceptance remains a separate later gate.
+
+## Complete retry authorized on 2026-11-12
+
+The user renewed repair authority for the eight unresolved cases and explicitly authorized precise backlog deferral after one complete retry, followed by the next stage. This supersedes the prior request for another disposition. It does not convert failed assertions into passes or complete TPL-02.
+
+The original 130/138 result and raw evidence above remain unchanged. Task 1 remains committed and verified. Existing task-2 changes and unrelated dirty collaboration, comments, durability and planning work were preserved. No dependency, service endpoint, schema or protected-data persistence was added.
+
+### Focused probes and repair approaches
+
+Both focused runs selected the same eight scenario identities in each of Chromium, Firefox and WebKit (24 cases): create and replacement before/after-commit refresh, deletion before/after-commit refresh, create tab race, and create restored-epoch reconciliation. Each run used one worker and the original account, identity, receipt and strict-console assertions. Source was frozen for each run.
+
+| Probe | Candidate | Result | Evidence basenames |
+| --- | --- | --- | --- |
+| 1 | Existing uncommitted task-2 candidate, unchanged | 19/24; Chromium 7/8, Firefox 8/8, WebKit 4/8; zero skipped. Chromium epoch-thumbnail 409 and all four WebKit status-console failures reproduced. | `dali-10-09-final-retry-probe1.xml`, `dali-10-09-final-retry-probe1.log` |
+| 2 | Targeted lifecycle and fixture barriers described below | 20/24; Chromium 8/8, Firefox 8/8, WebKit 4/8; zero skipped. The same four WebKit status-console failures remained. | `dali-10-09-final-retry-probe2.xml`, `dali-10-09-final-retry-probe2.log` |
+
+1. **Chromium seed-save timeout:** The original failure occurred in `seedCollaborationShapes` (native fixture setup) before template operations began. Both focused retries passed this case without changing the seed helper, its timeout, or the saved-state assertion. This is evidence of successful reruns, not proof of its intermittent cause or a seed fix.
+2. **Chromium restored-epoch thumbnail 409:** Probe 1 reproduced the exact background source-board thumbnail endpoint failing during the synthetic database epoch switch. The test now holds only that board's owner-authenticated thumbnail PUT until the original epoch is restored, then releases and drains it. The template reconciliation and original-request replay still reach the actual server with their original epoch and must receive exact `RECOVERY_EPOCH_MISMATCH` responses. Probe 2 passed; the synthetic test isolates the intended boundary without permitting any console error.
+3. **Firefox create tab race:** Both focused retries passed the original case. Inspection identified that capture submission and Check status reused a React button node; a cross-tab state transition could change the handler during a pointer sequence. Distinct keys now separate those actions. This is a targeted lifecycle mitigation; the historical accidental-fence explanation remains a hypothesis because the original failing request sequence was not instrumented. Assertions still require one original operation, first-create 201, one write, and terminal journal resolution.
+4. **WebKit create/replacement refresh (four cases):** Probe 1 reproduced all four strict-console failures on original-operation status GETs. The test now awaits the online-triggered response's `finished()` result and an enabled Check status control before reload. Probe 2 still failed all four with access-control console messages. This establishes that this completion barrier is insufficient; it does not establish whether application request cancellation, the route fixture, document lifetime, or the browser causes the message. Original identity/account checks and all strict-console assertions remain intact.
+5. **WebKit committed deletion blob error:** Both focused retries passed this intermittent case. Preview cleanup now detaches the image's source before revoking its owned URL, using a stable ref callback so ordinary rerenders retain their image. This addresses a plausible image-lifetime race; the historical failing blob was not traced to that component, so causality remains unproved. The design hook's temporary local suppression was removed; no detector configuration change is included.
+
+No route was changed to silently accept a real denial, no console category was suppressed, and no case was skipped or marked expected-to-fail. The thumbnail barrier defers an unrelated request until its original epoch is valid again; it does not synthesize a successful service result.
+
+### Checks on the retry candidate
+
+- Browser TypeScript: passed (`dali-10-09-final-retry-typecheck.log`).
+- Server TypeScript: passed (`dali-10-09-final-retry-typecheck-server.log`).
+- Affected client suite: 38/38 (`dali-10-09-final-retry-client.log`).
+- Affected server suites: 42/42 plus insertion 11/11, total 53/53 (`dali-10-09-final-retry-server.log`, `dali-10-09-final-retry-insertion-server.log`).
+- Whitespace validation passed. Full source remained frozen during browser verification.
+
+The complete 138-case command ran against this same candidate; its terminal result and disposition follow. Raw logs remain external to the public repository.
+
+Playwright documentation — Response.finished and Page.unrouteAll ([https://github.com/microsoft/playwright/blob/v1.62.1/docs/src/api/class-response.md](https://github.com/microsoft/playwright/blob/v1.62.1/docs/src/api/class-response.md), [https://github.com/microsoft/playwright/blob/v1.62.1/docs/src/api/class-page.md](https://github.com/microsoft/playwright/blob/v1.62.1/docs/src/api/class-page.md)), retrieved through Context7, supports waiting for completed response loading and draining route handlers. These API contracts do not establish the cause of the retained WebKit errors.
+
+### Terminal complete-retry result
+
+Exit 1; **133/138 passed, five failed, zero skipped, 11.8 minutes**. Chromium 46/46; Firefox 46/46; WebKit 41/46. Authoritative external evidence: `dali-10-09-final-retry-full.xml` and `dali-10-09-final-retry-full.log`. All eight owned source/test fingerprints matched the frozen candidate after the run (`dali-10-09-final-retry-source.sha256`).
+
+```sh
+DALI_TEST_PORT_OFFSET=600 npm run test:browser -- tests/templates-recovery.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1 --grep @10-09 --reporter=list,junit
+```
+
+The focused probes used the same command with `--grep '@10-09 (create tab race|create retains|delete recovers|create recovers|replace recovers)'`. JUnit output and console logs were directed to the external evidence basenames above.
+
+The full report includes a committed-delete failure that an intermediate progress update inferred had passed from a truncated tail of the running log. This record corrects that update: the case failed with both a `WebKitBlobResource error 1` and a board `voting/participants` request reported as blocked by access-control checks. The preview-detachment change therefore did not eliminate the observed failure. No additional repair or retry followed this terminal result.
+
+### Backlog-ready residuals — explicit user-authorized deferral
+
+All five cases remain enabled with their original assertions in `tests/templates-recovery.spec.ts` (six-kind recovery matrix), project `prod-webkit`. All failed at the strict owned-context console check in `tests/follow-me-fixtures.ts` (request-scoped error accounting). No full GREEN or security-cause conclusion is claimed.
+
+| Residual | Exact test identity | Observed evidence | Repair attempted and acceptance on resumption |
+| --- | --- | --- | --- |
+| WK-CREATE-UNAPPLIED | `@10-09 create recovers its original unapplied operation after refresh` | Original-operation status GET produces access-control console message. Failed both focused probes and full retry. | Response completion plus enabled-status barrier was insufficient. Correlate actual request origin, response/abort, page lifecycle and routed delivery; preserve original account/operation/digest and pass the unchanged case with zero unexpected console errors. |
+| WK-CREATE-COMMITTED | `@10-09 create recovers its original committed operation after refresh` | Same status-GET console failure for a committed creation. Failed both focused probes and full retry. | Same measured unsuccessful barrier; additionally preserve exactly one saved template and exact acknowledged receipt when validating a fix. |
+| WK-REPLACE-UNAPPLIED | `@10-09 replace recovers its original unapplied operation after refresh` | Original-operation status GET produces access-control console message. Failed both focused probes and full retry. | Same measured unsuccessful barrier; preserve unchanged stored revision and durable original-operation rejection on resumption. |
+| WK-REPLACE-COMMITTED | `@10-09 replace recovers its original committed operation after refresh` | Same status-GET console failure for a committed replacement. Failed both focused probes and full retry. | Same measured unsuccessful barrier; preserve exactly one revision increment and original acknowledged receipt on resumption. |
+| WK-DELETE-COMMITTED | `@10-09 delete recovers its original committed operation after refresh` | Full retry reports both a revoked/unavailable blob resource and board voting-participants access-control console error. Passed both focused probes, failed full retry. | Stable image ref detachment before URL revocation was insufficient. Trace the exact blob owner and request/document lifetime, including voting-participant traffic; preserve absent template card, reachable pending recovery, one original deletion, exact receipt and zero unexpected console errors. |
+
+The user explicitly authorized deferral of residual failures after this complete retry and continuation to the next stage. The parent orchestrator owns the global backlog/state/roadmap update. This agent did not mark any requirement complete. Three of the original eight failing cases passed the full retry (Chromium setup timeout, Chromium synthetic-epoch thumbnail, Firefox create tab race); their original evidence and causal limitations remain preserved above.
+
+### Next plan prerequisite
+
+Proceed to [10-10-PLAN.md](10-10-PLAN.md) (standalone lifetime and actual restored-template acceptance) under the explicit residual-deferral authorization after recording these five failures in the global backlog. Begin its independent-copy/lifetime tracer with fresh RED evidence. The synthetic epoch case in this plan proves only ownership retention against the fixture epoch change; Plan 10-10 must still validate an actual backup/restore service lifecycle. Current TPL-02 acceptance remains pending.
