@@ -1,6 +1,6 @@
 # Plan 10-10 execution checkpoint
 
-Status: blocked on browser fixture correctness; 0/2 complete tasks. No completion summary or requirement advancement. Candidate tests remain uncommitted.
+Original checkpoint status: blocked on browser fixture correctness; 0/2 complete tasks. The authorized retry and final results are recorded below; this original failure record remains preserved.
 
 Baseline: `46b286fc8150a40b6b40e8e91151d1020a0ad0bd`. No production source changed. Existing unrelated working-tree edits were preserved. Prior Plan 10-09 scoped closure and backlog 999.18 were outside this execution.
 
@@ -67,3 +67,37 @@ Keep original failures and unrelated working-tree changes. Parent orchestration 
 ## Self-check
 
 All five candidate test files exist. Production files `server/templates/repository.ts` and `server/storage/restore.ts` are unchanged. No task commits were made. Final static checks passed. All runner sessions from this execution terminated.
+
+## Authorized fixture repair and retry
+
+The user explicitly selected fixing the Plan 10-10 fixture and retrying. Unsupported synthetic root maps were removed. Comments, timer and voting canaries now use acknowledged product endpoints; a draft uses the actual scoped IndexedDB schema and is read back. Comment reservation covers the native connector dependency set, and voting selects a card returned by the product eligibility function. Each native mutation is made under an acknowledged reservation, released, and compared against an authorized durable document pull before capture.
+
+The seed creates measured text and brush content through native APIs, crops through the real UI, and synchronizes the note's rendered geometry under a native reservation. Capture then compares every serialized property against the acknowledged source, including rich deltas. Insertions compare exact copied properties with explicit identity remapping and one common translation; dimensions, hierarchy, styles and references remain exact. Native graph and original/processed pixel bytes survive independent edits, source/template deletion and actual child-process restart.
+
+The restore case creates a real verified backup, removes owned live storage through the existing restore fixture, restores it with a fresh epoch, signs in through an empty browser context, reopens and edits all native kinds, and inserts/edits a fresh instance from the restored template. Original stale intents fail and new deliberate current-epoch operations succeed. Server coverage additionally advances the actual scheduler through the configured 30-day retention boundary and subsequent coverage publication, and asserts exact 24-hour staged expiry, minimal receipts, corruption/migration behavior and age fencing.
+
+### Preserved retry diagnostics
+
+- `dali-10-10-retry1-browser.log`: interrupted after the fixture failed to select the Pen submenu; no product RED claimed.
+- `dali-10-10-retry1-pen.log`: lifetime passed; restore readiness raced native insertion completion.
+- `dali-10-10-retry1-complete.log`: fixture comment reservation rejected with HTTP 409 because connector dependencies were omitted.
+- `dali-10-10-retry1-reservations.log`: comment/timer setup succeeded; voting rejected the unlabeled, ineligible fixture shape with HTTP 409.
+- `dali-10-10-retry1-eligible.log` and `dali-10-10-retry1-fidelity.log`: source fidelity exposed invented note height 140 versus native measured height 132.78125; moving the observation boundary alone did not repair the seed.
+- `dali-10-10-retry1-measured.log`: complete lifetime passed; restore reached fresh insertion, then the added readiness proxy requiring persistent editor-host focus failed. The helper now waits for visible native selection controls and actual durable acknowledgment. All fidelity, editing, restart and restore assertions remain in place.
+- `dali-10-10-retry1-server-final.log`: sandbox loopback EPERM; the authorized run below completed.
+
+All outputs remain unchanged outside the repository. Earlier passing/intermediate server and static logs are also retained. Diagnostic runs used the previously described external config; final acceptance used the canonical full-build configuration.
+
+### Final frozen-candidate verification
+
+| Check | Result |
+|---|---|
+| Canonical browser command, both lifetime and restore files, production project, one worker, offset 600, list/JUnit reporters | 2/2 passed, zero skips, exit 0; 1.2 minutes including build/startup; lifetime 22.4 seconds, restore 12.6 seconds. |
+| Canonical server command, both named files, one worker, TAP reporter | 10/10 passed, zero skips, exit 0. |
+| Client typecheck | Passed, exit 0. |
+| Server typecheck | Passed, exit 0. |
+| Whitespace check | Passed, exit 0. |
+
+Final outputs: `dali-10-10-retry1-canonical.log`, `dali-10-10-retry1-server-authorized-final.log`, `dali-10-10-retry1-types-final.log`, and `dali-10-10-retry1-server-types-final.log`. Commands match the canonical commands above, with list/JUnit and TAP reporters added. Source stayed frozen throughout each final run. Known runner/service PIDs were checked after completion and had exited.
+
+This is behavioral acceptance of existing production implementation, with test-fixture corrections. No production source or dependencies changed. Prior Plan 10-09 scoped closure, backlog 999.18, manual/native acceptance and operator deployment gates remain separately scoped. Parent orchestration records commits and phase progression.

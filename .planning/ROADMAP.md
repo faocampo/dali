@@ -33,7 +33,7 @@ Phase 9 voting was accepted on 2026-11-10 after all twelve plans and scoped veri
 
 ### In progress: reusable templates and roadmaps
 
-Phase 10 is underway. Nine of twelve plans are dispositioned; Plan 10-09 retains five user-deferred WebKit failures in backlog 999.18. Plan 10-10 lifetime and restore validation is current. The phase covers reusable product exercises, roadmap compositions, and independently editable template copies.
+Phase 10 is underway. Ten of twelve plans are dispositioned; Plan 10-09 retains five user-deferred WebKit failures in backlog 999.18. Plan 10-11 UI state and coexistence validation is current. The phase covers reusable product exercises, roadmap compositions, and independently editable template copies.
 
 ### Planned work
 
@@ -523,7 +523,7 @@ Plans:
   3. A user can assemble a roadmap from ordinary canvas shapes, text, icons, arrows, and colors to communicate releases, goals, features, and status. (ROAD-01)
   4. A user can start from a roadmap template and edit its ordinary canvas objects using the established canvas controls. (ROAD-02)
 
-**Plans**: 9/12 plans dispositioned (Plan 10-09 scoped with backlog 999.18) across 10 waves; independent plan checker passed.
+**Plans**: 10/12 plans dispositioned (Plan 10-09 scoped with backlog 999.18) across 10 waves; independent plan checker passed.
 **UI hint**: yes
 
 Plans:
@@ -553,7 +553,7 @@ Plans:
 - [x] 10-09-PLAN.md — Authority transitions and uncertain-operation recovery (133/138; five WebKit failures deferred to 999.18)
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 10-10-PLAN.md — Standalone lifetime and restored-template acceptance
+- [x] 10-10-PLAN.md — Standalone lifetime and restored-template acceptance
 - [ ] 10-11-PLAN.md — Approved UI state matrix and canvas coexistence
 
 **Wave 10** *(blocked on Wave 9 completion)*
@@ -649,7 +649,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 7. Entity Comments | 10/10 | Complete    | 2026-11-02 |
 | 8. Shared Timer | 6/6 | Complete    | 2026-11-06 |
 | 9. Voting | 12/12 | Complete    | 2026-11-10 |
-| 10. Reusable Product and Roadmap Templates | 9/12 scoped | In Progress | - |
+| 10. Reusable Product and Roadmap Templates | 10/12 scoped | In Progress | - |
 | 11. Editable Mockups | 0/TBD | Not started | - |
 | 12. Technical Diagram Palettes | 0/TBD | Not started | - |
 | 13. Manual Gantt Widget | 0/TBD | Not started | - |
@@ -663,7 +663,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 - [config.json](config.json) (fine granularity and enabled research, plan-check, and verification settings).
 - [research/SUMMARY.md](research/SUMMARY.md) (research findings and risks, including the final scope update that supersedes the earlier phase proposal).
 
-*Last updated: 2026-11-11 — Eight phases are accepted within their recorded scope. Phase 9 is complete; native follow-up remains 999.17. Phase 5 remains verification-deferred. Phase 10 has 9/12 plans dispositioned with recovery exceptions in 999.18; Plan 10-10 is current. See [Project State](STATE.md) (current position and acceptance evidence).*
+*Last updated: 2026-11-11 — Eight phases are accepted within their recorded scope. Phase 9 is complete; native follow-up remains 999.17. Phase 5 remains verification-deferred. Phase 10 has 10/12 plans dispositioned with recovery exceptions in 999.18; Plan 10-10 is current. See [Project State](STATE.md) (current position and acceptance evidence).*
 
 ## Backlog
 
