@@ -2,6 +2,167 @@ import { test, expect } from './fixtures';
 import { setupTemplateRecovery, templateGraph, publishProofTemplate, insertPersonalTemplate } from './templates-fixtures';
 import { moveNativeShape, shapeBounds } from './collaboration-fixtures';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
+import type { Page } from '@playwright/test';
+import type { TemplatePending } from '../src/templates/pending';
+
+const recoveryName = 'Synthetic recovery matrix';
+const mutationKinds = ['create','rename','replace','delete','new-board','insert'] as const;
+type MutationKind = typeof mutationKinds[number];
+async function pendingRows(page: Page) {
+  return page.evaluate(() => new Promise<TemplatePending[]>((resolve,reject) => {
+    const opened = indexedDB.open('dali-templates',1);
+    opened.onerror = () => reject(opened.error);
+    opened.onsuccess = () => { const db = opened.result; const tx = db.transaction('pending'); const request = tx.objectStore('pending').getAll(); tx.oncomplete = () => {db.close();resolve(request.result.map(row => row.pending));}; tx.onabort = () => {db.close();reject(tx.error);}; };
+  }));
+}
+async function openMutation(page: Page, kind: MutationKind) {
+  if (kind === 'create') {
+    await page.getByRole('button',{name:'Save as template',exact:true}).click();
+    const dialog = page.getByRole('dialog',{name:'Save board as template',exact:true});
+    await expect(dialog.getByRole('button',{name:'Save template',exact:true})).toBeEnabled();
+    await dialog.getByLabel('Template name',{exact:true}).fill('Synthetic recovered capture');
+    return dialog.getByRole('button',{name:'Save template',exact:true});
+  }
+  if (kind === 'new-board') await page.goto('/');
+  await page.getByRole('button',{name:kind === 'new-board' ? 'Create from template' : 'Templates',exact:true}).click();
+  await page.getByRole('tab',{name:'My templates',exact:true}).click();
+  if (kind === 'new-board' || kind === 'insert') {
+    await page.getByRole('button',{name:`Preview ${recoveryName}`,exact:true}).click();
+    const detail = page.getByRole('dialog',{name:`${recoveryName} template`,exact:true});
+    if (kind === 'new-board') await detail.getByLabel('Board name',{exact:true}).fill('Synthetic recovered board');
+    const action = detail.getByRole('button',{name:kind === 'new-board' ? 'Create board' : 'Insert template',exact:true});
+    await expect(action).toBeEnabled(); return action;
+  }
+  await page.getByRole('button',{name:`Actions for ${recoveryName}`,exact:true}).click();
+  await page.getByRole('button',{name:kind === 'rename' ? 'Rename template' : kind === 'replace' ? 'Replace content' : 'Delete template',exact:true}).click();
+  if (kind === 'rename') await page.getByRole('dialog',{name:'Rename template',exact:true}).getByLabel('Template name',{exact:true}).fill('Synthetic renamed matrix');
+  const action = page.getByRole('dialog',{name:kind === 'rename' ? 'Rename template' : kind === 'replace' ? 'Replace template content' : 'Delete template?',exact:true}).getByRole('button',{name:kind === 'rename' ? 'Save name' : kind === 'replace' ? 'Replace template content' : 'Delete template',exact:true});
+  await expect(action).toBeEnabled(); return action;
+}
+
+for (const kind of mutationKinds) for (const committed of [false,true]) test(`@10-09 ${kind} recovers its original ${committed ? 'committed' : 'unapplied'} operation after refresh`,async ({browser,baseURL}) => {
+  const h = await setupTemplateRecovery(browser,baseURL!);
+  try {
+    const page = h.pages.owner;
+    const saved = await publishProofTemplate(page,h.boardId,recoveryName);
+    const before = await templateGraph(page);
+    const action = await openMutation(page,kind);
+    const pattern = kind === 'insert' ? '**/api/templates/insertions' : kind === 'new-board' ? '**/api/imports/*/commit' : '**/api/templates';
+    let writes = 0, originalUrl = '', originalBody: unknown;
+    await page.route(pattern,async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      writes++; originalUrl = route.request().url(); originalBody = route.request().postDataJSON();
+      if (committed) expect((await route.fetch()).status()).toBe(kind === 'create' || kind === 'insert' ? 201 : 200);
+      await route.fulfill({status:200,contentType:'application/json',body:'{'});
+    });
+    await page.route('**/api/templates/operations/**',route => route.fulfill({status:200,contentType:'application/json',body:'{'}));
+    await page.route('**/api/templates/insertions/status',route => route.fulfill({status:200,contentType:'application/json',body:'{'}));
+    await action.dblclick();
+    await expect.poll(() => pendingRows(page)).toHaveLength(1);
+    await expect(page.getByRole('button',{name:'Check status',exact:true})).toBeVisible();
+    const pending = (await pendingRows(page))[0]!;
+    expect(pending.kind).toBe(kind); expect(pending.accountId).toBe(h.accounts.owner);
+    expect(Object.keys(pending).every(key => ['version','accountId','operationId','kind','epoch','digest','sourceBoardId','sourceRevision','targetId','expectedRevision','docId'].includes(key))).toBe(true);
+    expect(JSON.stringify(pending)).not.toContain(recoveryName);
+    await page.evaluate(() => { window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online')); });
+    await expect.poll(() => pendingRows(page)).toEqual([pending]); expect(writes).toBe(1);
+    await page.reload();
+    if (kind === 'insert') {
+      await expect(page.getByRole('button',{name:'Check template insertion',exact:true})).toBeVisible();
+      await page.getByRole('button',{name:'Check template insertion',exact:true}).click();
+    } else if (kind === 'create') {
+      await page.getByRole('button',{name:'Save as template',exact:true}).click();
+      await page.getByRole('button',{name:'Check status',exact:true}).click();
+    } else {
+      await page.getByRole('button',{name:kind === 'new-board' ? 'Create from template' : 'Templates',exact:true}).click();
+      if (kind === 'new-board') await page.getByRole('button',{name:'Check status',exact:true}).click();
+      else {
+        await page.getByRole('tab',{name:'My templates',exact:true}).click();
+        await page.getByRole('button',{name:`Check pending template ${kind === 'delete' ? 'deletion' : kind === 'replace' ? 'replacement' : 'rename'}`,exact:true}).click();
+      }
+    }
+    await expect.poll(() => pendingRows(page)).toEqual([]); expect(writes).toBe(1);
+    const headers = {Origin:h.service.origin,'X-Dali-Request':'1','X-Dali-Account':h.accounts.owner,'X-Dali-Recovery-Epoch':pending.epoch};
+    const replay = await h.contexts.owner.request.post(originalUrl,{headers,data:originalBody});
+    expect(replay.status()).toBe(200);
+    const outcome = await replay.json();
+    if (kind === 'new-board' && committed) expect(outcome.summary.id).toBe(new URL(page.url()).searchParams.get('board'));
+    else expect((outcome.result ?? outcome).acknowledged).toBe(committed);
+    if (kind === 'create') expect(h.service.database.prepare('SELECT count(*) AS n FROM templates WHERE name=?').get('Synthetic recovered capture')).toEqual({n:committed ? 1 : 0});
+    else if (kind === 'new-board') expect(h.service.database.prepare('SELECT count(*) AS n FROM boards WHERE title=?').get('Synthetic recovered board')).toEqual({n:committed ? 1 : 0});
+    else if (kind === 'insert') {
+      if (committed) expect(outcome.ids).toEqual((originalBody as {ids:string[]}).ids);
+      expect(h.service.database.prepare('SELECT count(*) AS n FROM document_receipts WHERE operation_id=?').get(pending.operationId)).toEqual({n:committed ? 1 : 0});
+      expect(Object.keys((await templateGraph(page)).blocks).length).toBe(Object.keys(before.blocks).length+(committed ? 3 : 0));
+    } else {
+      const row = h.service.database.prepare('SELECT name,revision FROM templates WHERE id=?').get(saved.templateId) as {name:string;revision:number}|undefined;
+      if (kind === 'delete' && committed) expect(row).toBeUndefined();
+      else { expect(row?.revision).toBe(committed ? 2 : 1); expect(row?.name).toBe(kind === 'rename' && committed ? 'Synthetic renamed matrix' : recoveryName); }
+    }
+  } finally {await h.close();}
+});
+
+for (const kind of mutationKinds) test(`@10-09 ${kind} tab race retains one original operation`,async ({browser,baseURL}) => {
+  const h = await setupTemplateRecovery(browser,baseURL!); let release = () => {};
+  try {
+    await publishProofTemplate(h.pages.owner,h.boardId,recoveryName);
+    const second = await h.contexts.owner.newPage(); await h.open(second);
+    const pages = [h.pages.owner,second];
+    const actions = [];
+    for (const page of pages) actions.push(await openMutation(page,kind));
+    const pattern = kind === 'insert' ? '**/api/templates/insertions' : kind === 'new-board' ? '**/api/imports/*/commit' : '**/api/templates';
+    let writes = 0, entered!: () => void;
+    const arrived = new Promise<void>(resolve => {entered=resolve;}), gate = new Promise<void>(resolve => {release=resolve;});
+    for (const page of pages) {
+      await page.route(pattern,async route => {
+        if (route.request().method() !== 'POST') return route.continue();
+        writes++; entered(); await gate;
+        expect((await route.fetch()).status()).toBe(kind === 'create' || kind === 'insert' ? 201 : 200);
+        await route.fulfill({status:200,contentType:'application/json',body:'{'});
+      });
+      await page.route('**/api/templates/operations/**',route => route.fulfill({status:200,contentType:'application/json',body:'{'}));
+      await page.route('**/api/templates/insertions/status',route => route.fulfill({status:200,contentType:'application/json',body:'{'}));
+    }
+    await Promise.all(actions.map(action => action.click())); await arrived;
+    await expect.poll(() => pendingRows(pages[0]!)).toHaveLength(1);
+    const original = (await pendingRows(pages[0]!))[0]!;
+    expect(original.kind).toBe(kind); expect(writes).toBe(1);
+    release();
+    for (const page of pages) await expect(page.getByRole('button',{name:'Check status',exact:true})).toBeVisible();
+    await pages[0]!.getByRole('button',{name:'Check status',exact:true}).click();
+    await expect.poll(() => pendingRows(pages[0]!)).toEqual([]);
+    expect(writes).toBe(1);
+  } finally {release();for (const page of h.contexts.owner.pages()) await page.unrouteAll({behavior:'wait'});await h.close();}
+});
+
+for (const kind of mutationKinds) test(`@10-09 ${kind} storage quota and transaction abort preserve ownership safety`,async ({browser,baseURL}) => {
+  const h = await setupTemplateRecovery(browser,baseURL!);
+  try {
+    const page = h.pages.owner; await publishProofTemplate(page,h.boardId,recoveryName);
+    const action = await openMutation(page,kind);
+    let writes = 0;
+    page.on('request',request => {if(request.method() === 'POST' && ['/api/templates','/api/templates/stages','/api/templates/insertions','/api/imports'].some(path => request.url().endsWith(path)))writes++;});
+    for (const failure of ['quota','abort'] as const) {
+      await page.evaluate(mode => {
+        const original = IDBDatabase.prototype.transaction;
+        IDBDatabase.prototype.transaction = function(stores,access,options) {
+          if (this.name !== 'dali-templates' || access !== 'readwrite') return original.call(this,stores,access,options);
+          if (mode === 'quota') throw new DOMException('Synthetic quota','QuotaExceededError');
+          const tx = original.call(this,stores,access,options); queueMicrotask(() => tx.abort()); return tx;
+        };
+        window.addEventListener('restore-template-storage',() => {IDBDatabase.prototype.transaction=original;},{once:true});
+      },failure);
+      await action.click();
+      await expect(page.getByRole('alert')).toBeVisible();
+      await expect(action).toBeEnabled();
+      expect(await pendingRows(page)).toEqual([]); expect(writes).toBe(0);
+      await page.evaluate(() => window.dispatchEvent(new Event('restore-template-storage')));
+    }
+    await action.click();
+    await expect.poll(() => writes).toBe(1);
+    await expect.poll(() => pendingRows(page)).toEqual([]);
+  } finally {await h.close();}
+});
 
 test('@10-09 deletion recovery remains reachable after its card disappears on refresh', async ({browser,baseURL}) => {
   const h = await setupTemplateRecovery(browser,baseURL!);
