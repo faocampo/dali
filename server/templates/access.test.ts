@@ -93,4 +93,3 @@ it('@10-09 confirmed standalone template survives source read loss and deletion'
   database.prepare('DELETE FROM boards WHERE id=?').run(board.summary.id);
   expect((await app.inject({url:'/api/templates/'+id,headers:headers('editor')})).json().envelope).toEqual(envelope());
 });
-
