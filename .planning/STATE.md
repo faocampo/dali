@@ -2,11 +2,11 @@
 gsd_state_version: "1.0"
 current_phase: 10 — Reusable Product and Roadmap Templates
 current_plan: 10
-status: in_progress
-stopped_at: Plan 10-09 scoped closure; five WebKit failures deferred to 999.18; execute Plan 10-10
+status: needs_human
+stopped_at: Plan 10-10 browser fixture checkpoint; server 9/9; browser 0/2
 last_updated: "2026-11-12"
 last_activity: 2026-11-12
-last_activity_desc: Complete retry 133/138; user-authorized residual backlog and next-stage continuation
+last_activity_desc: Recovery retry dispositioned; next-stage lifetime tests blocked on fixture correctness
 state_head: c906e7781a3348d95758a4c85688686af0755492
 progress:
   total_phases: 13
@@ -45,7 +45,7 @@ Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix def
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Current phase: 10 — Reusable Product and Roadmap Templates
-Status: Executing approved next stage
+Status: Plan 10-10 fixture repair checkpoint
 Progress: 8/13 phases accepted ([██████░░░░] 62%); Phase 9 has 12/12 plans complete within explicit scoped acceptance. Phase 5 acceptance remains deferred.
 
 ## Historical prerequisite verification
@@ -423,3 +423,8 @@ User authorized Fix and retry. Task 1 is now complete in `85c7d31` with formatti
 ## User-authorized complete retry and continuation — 2026-11-12
 
 The user requested fixing all eight failures, a complete rerun, and documented backlog deferral of any residuals followed by the next stage. The retry is complete: 133/138, zero skipped; Chromium 46/46, Firefox 46/46, WebKit 41/46. Five WebKit refresh failures remain in backlog 999.18 with all probes and unsuccessful approaches retained. Source committed as `589838c`; affected client 38/38, server 53/53 and both static checks passed. Plan 10-09 has scoped closure, not full recovery acceptance. Nine of twelve Phase 10 plans are dispositioned; TPL-02 and all full-phase requirements remain open. Continue Plan 10-10 standalone lifetime and actual restored-template acceptance without another disposition for these five failures. See [10-09-SUMMARY.md](phases/10-reusable-product-and-roadmap-templates/10-09-SUMMARY.md) (scoped results) and [10-09-EXECUTION.md](phases/10-reusable-product-and-roadmap-templates/10-09-EXECUTION.md) (complete investigation).
+
+
+## Plan 10-10 next-stage checkpoint — 2026-11-12
+
+Continued as requested into standalone lifetime and actual restore validation. New server coverage passes 9/9, both typechecks and whitespace pass. Browser diagnostics pass 0/2; no restart/cold-browser restore acceptance reached. Three bounded fixture repairs corrected disabled live mode, invalid multiple-parent membership and invented text/stroke geometry. The remaining helper injects unsupported synthetic root maps; lifetime capture stalls with Save failed, and restore times out separately. These are unresolved test-fixture issues, not established product defects. Production source unchanged; five test files remain uncommitted. No completion summary or requirements advancement. See [10-10-EXECUTION.md](phases/10-reusable-product-and-roadmap-templates/10-10-EXECUTION.md) (all probes, attempted fixes and concrete continuation). Prior five recovery bugs remain deferred in 999.18. Renew fixture repair under the GSD bounded-retry checkpoint before further browser execution.
