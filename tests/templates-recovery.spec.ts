@@ -3,6 +3,36 @@ import { setupTemplateRecovery, templateGraph, publishProofTemplate, insertPerso
 import { moveNativeShape, shapeBounds } from './collaboration-fixtures';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
 
+test('@10-09 deletion recovery remains reachable after its card disappears on refresh', async ({browser,baseURL}) => {
+  const h = await setupTemplateRecovery(browser,baseURL!);
+  try {
+    const page = h.pages.owner;
+    const saved = await publishProofTemplate(page,h.boardId,'Synthetic recoverable deletion');
+    await page.getByRole('button',{name:'Templates',exact:true}).click();
+    await page.getByRole('tab',{name:'My templates',exact:true}).click();
+    await page.getByRole('button',{name:'Actions for Synthetic recoverable deletion',exact:true}).click();
+    await page.getByRole('button',{name:'Delete template',exact:true}).click();
+    let posts = 0;
+    await page.route('**/api/templates',async route => {
+      if(route.request().method() !== 'POST') return route.continue();
+      posts++;
+      expect((await route.fetch()).status()).toBe(200);
+      await route.fulfill({status:200,contentType:'application/json',body:'{'});
+    });
+    await page.getByRole('dialog',{name:'Delete template?',exact:true}).getByRole('button',{name:'Delete template',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Check status',exact:true})).toBeVisible();
+    expect(h.service.database.prepare('SELECT id FROM templates WHERE id=?').get(saved.templateId)).toBeUndefined();
+    await page.reload();
+    await page.getByRole('button',{name:'Templates',exact:true}).click();
+    await page.getByRole('tab',{name:'My templates',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Check pending template deletion',exact:true}), 'the original submitted deletion remains recoverable without its removed card').toBeVisible();
+    await page.getByRole('button',{name:'Check pending template deletion',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Check pending template deletion',exact:true})).toHaveCount(0);
+    await expect(page.getByText('Template deleted',{exact:true})).toBeVisible();
+    expect(posts).toBe(1);
+  } finally {await h.close();}
+});
+
 for (const committed of [true,false]) test(`@10-04 refresh deliberately resolves the original ${committed ? 'committed' : 'unapplied'} insertion`, async ({browser,baseURL}) => {
   const h = await setupTemplateRecovery(browser,baseURL!);
   try {
