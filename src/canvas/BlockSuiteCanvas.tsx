@@ -29,7 +29,7 @@ import { withCanvasReservation, finishCanvasEditing } from './account/reservatio
 import { hasPendingTemplateInsertion, checkPendingTemplateInsertion } from '../templates/native';
 import { subscribeTemplateInvalidation } from '../templates/pending';
 import { TemplateCaptureDialog } from '../templates/TemplateCaptureDialog';
-import type { TemplateGalleryHandoff } from '../templates/api';
+import { clearTemplateDraft, type TemplateDraftMemory, type TemplateGalleryHandoff } from '../templates/api';
 import { TemplateGallery } from '../templates/TemplateGallery';
 import { installMindmapCompatibility } from './mindmap-compatibility';
 import { installMindmapShortcuts } from './mindmap-keyboard';
@@ -43,7 +43,7 @@ import { installArrangementShortcuts } from './arrangement';
 import type { ResourceController } from '@blocksuite/affine/components/resource';
 import { renderBoardPresentation } from './presentation-export';
 
-export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { runtime: CanvasRuntime; onReady?: () => void | Promise<void>; onMountError?: (error: unknown) => void }) {
+export default function BlockSuiteCanvas({ runtime, templateDraft, onReady, onMountError }: { runtime: CanvasRuntime; templateDraft?: TemplateDraftMemory; onReady?: () => void | Promise<void>; onMountError?: (error: unknown) => void }) {
   const callbacks = useRef({ onReady, onMountError }); callbacks.current = { onReady, onMountError };
   const ref = useRef<HTMLDivElement>(null);
   const canvasHeading = useRef<HTMLHeadingElement>(null);
@@ -60,7 +60,13 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
     canvasHeading.current?.focus();
     url.searchParams.delete('focusCanvas'); window.history.replaceState(null, '', url);
   }, [host]);
-  const [templateCapture, setTemplateCapture] = useState<{runtime:CanvasRuntime;selection:readonly string[]}>();
+  const [templateCapture, setTemplateCapture] = useState<{runtime:CanvasRuntime;selection:readonly string[]} | undefined>(() => {
+    const draft = templateDraft?.current;
+    if (draft && draft.accountId === runtime.scope.accountId && draft.boardId === runtime.scope.boardId && draft.epoch === runtime.descriptor.recoveryEpoch)
+      return { runtime, selection: draft.selection };
+    if (templateDraft) clearTemplateDraft(templateDraft);
+    return undefined;
+  });
   const [gallery, setGallery] = useState<{ runtime: CanvasRuntime; handoff?: TemplateGalleryHandoff }>();
   const [galleryNotice, setGalleryNotice] = useState('');
   useEffect(() => {
@@ -204,9 +210,9 @@ export default function BlockSuiteCanvas({ runtime, onReady, onMountError }: { r
       <h1 ref={canvasHeading} tabIndex={-1} className="share-sr-only">Canvas: {runtime.descriptor.summary.title}</h1>
       {host && <PresentationControls fullscreen />}
       {!host && <p role="status" className="mindmap-opening">Opening board…</p>}
-      {host && gallery?.runtime === runtime && <TemplateGallery host={host} runtime={runtime} handoff={gallery.handoff} onClose={() => setGallery(undefined)} onInserted={setGalleryNotice} />}
+      {host && gallery?.runtime === runtime && <TemplateGallery host={host} runtime={runtime} draftMemory={templateDraft} handoff={gallery.handoff} onClose={() => setGallery(undefined)} onInserted={setGalleryNotice} />}
       {galleryNotice && <div className="canvas-feedback" role="status">{galleryNotice}</div>}
-      {host && templateCapture?.runtime===runtime && <TemplateCaptureDialog host={host} runtime={runtime} selection={templateCapture.selection} onClose={() => setTemplateCapture(undefined)} onOpenGallery={(handoff:TemplateGalleryHandoff) => {
+      {host && templateCapture?.runtime===runtime && <TemplateCaptureDialog host={host} runtime={runtime} draftMemory={templateDraft} replacement={templateDraft?.current?.replacement} onReplaced={() => setTemplateCapture(undefined)} selection={templateCapture.selection} onClose={() => setTemplateCapture(undefined)} onOpenGallery={(handoff:TemplateGalleryHandoff) => {
         window.dispatchEvent(new CustomEvent<TemplateGalleryHandoff>('dali:open-template-gallery',{detail:handoff}));setTemplateCapture(undefined);
       }} />}
       {host && (writable ? <BoardControls host={host} runtime={runtime} onOpenLayers={() => setLayersOpen(true)} onOpenGallery={() => { setGalleryNotice(''); setGallery({runtime}); }} onCapture={selection => setTemplateCapture({runtime,selection})} /> : <ViewportControls host={host} />)}

@@ -16,6 +16,7 @@ import { LeaveRecoveryDialog } from './header/LeaveRecoveryDialog';
 import { accessScopeCurrent } from './canvas/account/mutation-guard';
 import type { ExplicitCommentSend } from './canvas/runtime';
 import type { CommentOperation } from './canvas/comments/types';
+import { clearTemplateDraft, type TemplateCaptureDraft } from './templates/api';
 
 function RecoveryDenied({ onCheck, checking, failed }: { onCheck: () => void; checking: boolean; failed: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -45,6 +46,14 @@ function NewBoardTarget({ member, operationId }: { member: SessionDescriptor; op
 }
 
 function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { member: SessionDescriptor; target: string; onOpenBoards: () => void; onCopied: (boardId: string) => void; signOut: () => Promise<void> }) {
+  const templateDraft = useRef<TemplateCaptureDraft>();
+  useEffect(() => {
+    const clear = () => clearTemplateDraft(templateDraft);
+    const sessionChanged = () => { const session = getSessionState(); if (session.phase !== 'authenticated' || session.member?.accountId !== member.accountId) clear(); };
+    const accessChanged = () => { const scope = getActiveAccessScope(); if (!scope || scope.accountId !== member.accountId || scope.boardId !== target || scope.phase !== 'active' && !scope.readRetained) clear(); };
+    const session = subscribeSession(sessionChanged), access = subscribeAccessScope(accessChanged);
+    return () => { session(); access(); clear(); };
+  }, [member.accountId, target]);
   const [state, setState] = useState<'loading' | 'denied' | 'expired' | 'error' | 'ready' | 'corrupt' | 'epoch-mismatch' | 'latest-error'>('loading');
   const activeScope = useSyncExternalStore(subscribeAccessScope, getActiveAccessScope);
   const [restored, setRestored] = useState(false);
@@ -115,7 +124,7 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
       .then(async response => {
         if (controller.signal.aborted) return;
         if (response.status === 401) { void interruptSession(); return; }
-        if (response.status === 404) { if (recoveryBoard(member.accountId)?.boardId === target) setAccessChanged(true); setState('denied'); return; }
+        if (response.status === 404) { clearTemplateDraft(templateDraft); if (recoveryBoard(member.accountId)?.boardId === target) setAccessChanged(true); setState('denied'); return; }
         if (!response.ok) throw new Error('Board unavailable');
         const descriptor = await response.json() as BoardDescriptor;
         if (!validDescriptor(descriptor, member.accountId) || descriptor.summary.id !== target) throw new Error('Invalid descriptor');
@@ -136,6 +145,7 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
           if (!controller.signal.aborted) { loaded.activateCommentSend = operation => activateCommentSend(loaded, operation); if (sendJob && !sendJob.cancelled && !sendJob.claimed && sendJob.operation.scope.accountId === member.accountId && sendJob.operation.scope.boardId === target && sendJob.operation.epoch === loaded.descriptor.recoveryEpoch && accessScopeCurrent(loaded.scope, true)) loaded.explicitCommentSend = sendJob; else if (sendJob) sendJob.cancelled = true; setRuntime(loaded); setBoard(loaded.descriptor); setState('ready'); }
         }
       }).catch((cause: unknown) => {
+        clearTemplateDraft(templateDraft);
         if (commentSend.current) commentSend.current.cancelled = true;
         if (!controller.signal.aborted && job) {
           job.reject(cause); if (latestJob.current === job) latestJob.current = undefined;
@@ -161,7 +171,7 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
   return <><div className="djai-app" data-board-id={board!.summary.id}>
     <Header boardTitle={activeScope?.title ?? board!.summary.title} board={board!} member={member} signOut={signOut} onBoardChanged={setBoard} onOpenBoards={onOpenBoards} onRenameBoard={board?.summary.role !== 'viewer' ? renameBoard : undefined} onOpenRestored={() => { setRestored(true); setRetry(value => value + 1); }} />
     {accessChanged && board!.summary.role === 'viewer' && <p role="status" className="board-recovery">Your access is now read-only. Local changes are kept in this browser until editing access is restored.</p>}
-    <main className="djai-canvas-area"><BlockSuiteCanvas runtime={runtime!} onReady={latestReady} onMountError={latestCandidate.current ? latestFailed : undefined} /></main>
+    <main className="djai-canvas-area"><BlockSuiteCanvas runtime={runtime!} templateDraft={templateDraft} onReady={latestReady} onMountError={latestCandidate.current ? latestFailed : undefined} /></main>
   </div>{versions}</>;
 }
 export default function App() {

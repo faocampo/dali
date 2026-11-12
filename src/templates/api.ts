@@ -1,5 +1,25 @@
 import type { PendingStore, TemplatePending } from './pending';
 import type { TemplateEnvelope } from './types';
+import type { TemplateCapture } from './capture';
+import { getSessionState } from '../auth/session';
+export function templateAccountAuthority(accountId: string) {
+  const revision = getSessionState().revision;
+  return () => {
+    const session = getSessionState();
+    if (session.phase !== 'authenticated' || session.revision !== revision || session.member?.accountId !== accountId || session.member.expiresAt <= Date.now())
+      throw new Error('Template access changed. Reopen your templates.');
+  };
+}
+export type TemplateCaptureDraft = {
+  accountId: string; boardId: string; epoch: string; selection: readonly string[];
+  name: string; capture?: TemplateCapture; url?: string; summary: string; acknowledged: boolean;
+  replacement?: { id: string; name: string; revision: number };
+};
+export type TemplateDraftMemory = { current?: TemplateCaptureDraft };
+export function clearTemplateDraft(memory: TemplateDraftMemory) {
+  if (memory.current?.url) URL.revokeObjectURL(memory.current.url);
+  memory.current = undefined;
+}
 export type TemplateSaved = { acknowledged: true; operationId: string; templateId: string; revision: number };
 export type TemplateGalleryHandoff = { tab: 'mine'; templateId: string; revision: number };
 export function validTemplateName(name: string) { const length = [...name.trim()].length; return length >= 1 && length <= 120; }
@@ -31,7 +51,12 @@ export class TemplateOperation {
   readonly pending: TemplatePending;
   result?: TemplateSaved;
   private started = false;
-  constructor(pending: TemplatePending, private store: PendingStore, private transport: typeof fetch = fetch, private assertCurrent: () => void = () => {}) { this.pending = Object.freeze(structuredClone(pending)); }
+  private readonly assertCurrent: () => void;
+  constructor(pending: TemplatePending, private store: PendingStore, private transport: typeof fetch = fetch, assertCurrent: () => void = () => {}) {
+    this.pending = Object.freeze(structuredClone(pending));
+    const account = templateAccountAuthority(pending.accountId);
+    this.assertCurrent = () => {account();assertCurrent();};
+  }
   private async request(path: string, init: RequestInit = {}) {
     this.assertCurrent(); const controller = new AbortController(); const timer = setTimeout(() => controller.abort(),15000);
     try {

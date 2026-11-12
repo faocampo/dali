@@ -35,7 +35,7 @@ export const restorePendingRecovery = () => confirmRestoredRecovery?.() ?? Promi
 export async function renameActiveBoard(title: string) { if (!captureTitle) throw new Error('Board access is unavailable'); await captureTitle(title); }
 
 export type BoardRole = BoardSummary['role'];
-export type AccessScope = Readonly<{ accountId: string; boardId: string; generation: number; role: BoardRole; canWrite: boolean; phase: 'active' | 'paused' | 'disposed'; recoveryState?: RecoveryOutcome; recoveryChoice?: 'divergent' | 'unknown' | 'unchanged' | 'restored'; storageFailure?: RecoveryStorageFailure; retainedPending?: boolean | 'unavailable'; stalled?: boolean; title?: string }>;
+export type AccessScope = Readonly<{ accountId: string; boardId: string; generation: number; role: BoardRole; canWrite: boolean; phase: 'active' | 'paused' | 'disposed'; recoveryState?: RecoveryOutcome; recoveryChoice?: 'divergent' | 'unknown' | 'unchanged' | 'restored'; storageFailure?: RecoveryStorageFailure; readRetained?: boolean; retainedPending?: boolean | 'unavailable'; stalled?: boolean; title?: string }>;
 export type ExplicitCommentSend = { operation: CommentOperation; claimed: boolean; cancelled: boolean; abort: () => void };
 export type CanvasRuntime = { workspace: Workspace & Pick<BoardWorkspace, 'docSync' | 'waitForSynced' | 'live'>; store: Store; descriptor: BoardDescriptor; scope: AccessScope; captureUnacknowledged: () => Promise<unknown>[]; stopSaveStatus: () => void; acceptLatest?: () => Promise<void>; activateCommentSend?: (operation: CommentOperation) => Promise<void>; explicitCommentSend?: ExplicitCommentSend; rejectAccess?: (status: number, role?: 'owner' | 'editor' | 'viewer') => void; dispose: () => void };
 let scope: AccessScope | null = null;
@@ -79,7 +79,7 @@ export function getRecoveryRuntime() {
 export function subscribeAccessScope(listener: () => void): () => void { listeners.add(listener); return () => { listeners.delete(listener); }; }
 function publish(value: AccessScope) { scope = Object.freeze(value); listeners.forEach(listener => listener()); }
 export function nextAccessGeneration() { return ++generation; }
-export function suspendAccessScope(_reason: string): void {
+export function suspendAccessScope(_reason: string, readRetained = false): void {
   if (!scope || scope.phase !== 'active') return;
   const retiringLive = current?.workspace.live;
   if (current) {
@@ -87,7 +87,7 @@ export function suspendAccessScope(_reason: string): void {
     if (scope.canWrite && journal) capture.push(...current.captureUnacknowledged());
     current.workspace.docSync.forceStop(); current.workspace.blobSync.stop();
   }
-  publish({ ...scope, phase: 'paused', canWrite: false });
+  publish({ ...scope, phase: 'paused', canWrite: false, readRetained });
   if (saveScope) dispatchSaveEvent({ type: 'recovery', scope: saveScope, state: 'denied' });
   abort?.abort();
   // Session revocation must follow authenticated retirement, including when
@@ -733,7 +733,7 @@ export function getCanvasRuntime(options?: AccountWorkspaceOptions): Promise<Can
       if (isCurrent() && authorizedDescriptor.liveEnabled && [403, 404].includes(error.status)) {
         const preserving = markRecoveryPermissionLoss(scopedJournal.scope); capture.push(preserving); void preserving.catch(() => {});
       }
-      if (isCurrent()) { suspendAccessScope('authorization'); if (error.status === 401) void interruptSession(); else if (error.status === 409) void revalidateSession(); }
+      if (isCurrent()) { suspendAccessScope('authorization', error.role === 'viewer'); if (error.status === 401) void interruptSession(); else if (error.status === 409) void revalidateSession(); }
       if (![401, 409].includes(error.status)) options.onAuthorizationLost?.(error);
     },
   })).then(async workspace => {

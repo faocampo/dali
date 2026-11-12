@@ -11,19 +11,21 @@ import { checkPendingTemplateInsertion, commitPreparedTemplateInsertion, hasPend
 import { subscribeTemplateInvalidation, pendingTemplateManagement, TemplatePendingStore } from './pending';
 import { TemplateManagementDialog } from './TemplateManagementDialog';
 import { TemplateCaptureDialog } from './TemplateCaptureDialog';
-import type { TemplateGalleryHandoff } from './api';
+import { templateAccountAuthority, type TemplateDraftMemory, type TemplateGalleryHandoff } from './api';
 import { readGalleryTemplate, TemplateDetail, TemplateThumbnail, TemplateUnavailable, type GalleryTemplate, type ReviewedTemplate } from './TemplateDetail';
 import './templates.css';
 
 const builtins: GalleryTemplate[] = BUILTIN_TEMPLATES.filter(item => item.id !== 'blank').map(item => ({ ...item, revision: 1, kind: 'builtin' }));
 export type TemplateManagementAction = 'rename' | 'replace' | 'delete';
-export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, onManage, accountId: libraryAccount }: {
+export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, onManage, accountId: libraryAccount, draftMemory }: {
   host?: EditorHost; runtime?: CanvasRuntime; accountId?: string; handoff?: TemplateGalleryHandoff;
   onClose(): void; onInserted(message: string): void;
   onManage?(action: TemplateManagementAction, item: GalleryTemplate): void;
+  draftMemory?: TemplateDraftMemory;
 }) {
   const newBoard = !!libraryAccount;
   const accountId = libraryAccount ?? runtime!.scope.accountId;
+  const accountAuthority = useRef(templateAccountAuthority(accountId));
   const [boardName, setBoardName] = useState('');
   const boardNameInput = useRef<HTMLInputElement>(null);
   const navigate = (id: string) => { window.location.assign('/?board=' + encodeURIComponent(id) + '&focusCanvas=1'); };
@@ -38,7 +40,7 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
   const [management, setManagement] = useState<{ action: TemplateManagementAction; item: GalleryTemplate; selection: string[] }>();
   const managementOpen = useRef(false);
   const [writable, setWritable] = useState(false), [portal, setPortal] = useState<Element>(document.fullscreenElement ?? document.body);
-  const read = () => { if (newBoard) { if (!alive.current) throw new Error('Gallery closed.'); assertTemplateBoardAccount(accountId); return; } if (!alive.current || !host?.isConnected || !accessScopeCurrent(runtime!.scope)) throw new Error('Template access changed. Reopen the intended board.'); };
+  const read = () => { accountAuthority.current(); if (newBoard) { if (!alive.current) throw new Error('Gallery closed.'); assertTemplateBoardAccount(accountId); return; } if (!alive.current || !host?.isConnected || !accessScopeCurrent(runtime!.scope)) throw new Error('Template access changed. Reopen the intended board.'); };
   const write = () => { read(); if (newBoard) { assertTemplateBoardAccount(accountId, true); return; } if (!accessScopeCurrent(runtime!.scope, true) || !runtime!.workspace.live?.connected) throw new Error('Reconnect to a writable board before inserting this template.'); };
   const load = async () => {
     const version = ++generation.current; setListState(value => value === 'ready' ? value : 'loading');
@@ -67,17 +69,18 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
   useEffect(() => {
     alive.current = true; const previous = document.activeElement; const panel = dialog.current!; panel.showModal(); search.current?.focus();
     const access = () => {
+      try { accountAuthority.current(); } catch { generation.current++;setPersonal([]);setDetail(undefined);setReviewed(undefined);setQuery('');setBoardName('');setManagement(undefined);onClose();return; }
       if (newBoard) { const session = getSessionState(); if (session.phase !== 'authenticated' || session.member?.accountId !== accountId) { onClose(); return; } setWritable(session.member.systemRole !== 'viewer' && navigator.onLine); return; }
       if (!accessScopeCurrent(runtime!.scope)) { generation.current++; setPersonal([]); setDetail(undefined); setReviewed(undefined); onClose(); return; }
       setWritable(accessScopeCurrent(runtime!.scope, true) && !!runtime!.workspace.live?.connected);
     };
     access(); void load();
     void (newBoard ? pendingTemplateBoard(accountId).then(Boolean) : hasPendingTemplateInsertion(runtime!)).then(value => { if (alive.current) setUnknown(value); }).catch(() => { if (alive.current) { setUnknown(true); setError('Template recovery storage is unavailable.'); } });
-    const unsubscribe = newBoard ? subscribeSession(access) : subscribeAccessScope(access), connection = runtime?.workspace.live?.subscribeConnection(access);
+    const sessionUnsubscribe = subscribeSession(access), unsubscribe = subscribeAccessScope(access), connection = runtime?.workspace.live?.subscribeConnection(access);
     const changed = subscribeTemplateInvalidation(() => { if (alive.current && !flight.current) void load(); });
     const fullscreen = () => setPortal(document.fullscreenElement ?? document.body);
     document.addEventListener('fullscreenchange', fullscreen); window.addEventListener('online', access); window.addEventListener('offline', access);
-    return () => { alive.current = false; generation.current++; unsubscribe(); connection?.(); changed(); document.removeEventListener('fullscreenchange', fullscreen); window.removeEventListener('online', access); window.removeEventListener('offline', access); panel.close(); if (previous instanceof HTMLElement && previous.isConnected && (newBoard || accessScopeCurrent(runtime!.scope))) previous.focus(); };
+    return () => { alive.current = false; generation.current++; sessionUnsubscribe();unsubscribe(); connection?.(); changed(); document.removeEventListener('fullscreenchange', fullscreen); window.removeEventListener('online', access); window.removeEventListener('offline', access); panel.close(); if (previous instanceof HTMLElement && previous.isConnected && (newBoard || accessScopeCurrent(runtime!.scope))) previous.focus(); };
   }, [host, runtime, accountId]);
   useEffect(() => { if (dialog.current && !dialog.current.open) dialog.current.showModal(); }, [portal]);
   const items = (tab === 'builtin' ? builtins : personal).filter(item => `${item.name} ${item.description}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
@@ -168,7 +171,7 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
     <footer>{notice && <p role="status">{notice}</p>}{error && <p id="template-action-error" className="template-capture__error" role="alert">{error}</p>}{!writable && <p role="status">{newBoard ? 'Reconnect with board creation access to create this board.' : 'Reconnect to a writable board before inserting a template.'}</p>}
       {unknown ? <button type="button" disabled={busy} onClick={() => void check()}>{busy ? 'Checking status…' : 'Check status'}</button> : detail && <button type="button" className="djai-primary" disabled={busy || !reviewed || !writable} onClick={() => void insert()}>{busy ? newBoard ? 'Creating board…' : 'Inserting template…' : newBoard ? 'Create board' : 'Insert template'}</button>}
     </footer>
-    {management && (management.action === 'replace' && host && runtime ? <TemplateCaptureDialog host={host} runtime={runtime} selection={management.selection} replacement={management.item} onClose={closeManagement} onOpenGallery={closeManagement} onReplaced={id => void completeManagement('replace', id)} onReviewLatest={revision => {
+    {management && (management.action === 'replace' && host && runtime ? <TemplateCaptureDialog host={host} runtime={runtime} draftMemory={draftMemory} selection={management.selection} replacement={management.item} onClose={closeManagement} onOpenGallery={closeManagement} onReplaced={id => void completeManagement('replace', id)} onReviewLatest={revision => {
       managementOpen.current = false; setManagement(undefined); setDetail({ ...management.item, revision }); setReviewed(undefined); setNotice('This template changed. Review the latest preview before continuing.'); void load();
     }} /> :
       <TemplateManagementDialog item={management.item} kind={management.action} accountId={accountId} onClose={closeManagement} onComplete={(action, id) => void completeManagement(action, id)} />)}

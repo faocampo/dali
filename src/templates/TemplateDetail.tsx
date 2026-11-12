@@ -13,7 +13,8 @@ export async function readGalleryTemplate(item: GalleryTemplate, accountId: stri
     const envelope = builtinEnvelope(item.id);
     const definition = BUILTIN_TEMPLATES.find(value => value.id === item.id);
     if (!envelope || !definition) throw new TemplateUnavailable('This template is unavailable. Choose another template.');
-    return { ...item, name: definition.name, description: definition.description, revision: 1, envelope, digest: await templateContentDigest(envelope) };
+    const digest = await templateContentDigest(envelope); assertCurrent();
+    return { ...item, name: definition.name, description: definition.description, revision: 1, envelope, digest };
   }
   const request = async (path: string, image = false) => {
     assertCurrent();

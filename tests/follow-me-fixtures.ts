@@ -17,6 +17,7 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
   const retiredStartErrors: { page: Page; url: string; after: number }[] = [];
   const deniedThumbnails: { page: Page; url: string; after: number }[] = [];
   const revokedReads: { page: Page; url: string; after: number }[] = [];
+  const revokedSessions: { page: Page; url: string; after: number }[] = [];
   const barriers: { dispose(): Promise<void> }[] = [];
   const revokedReadPages = new Set<Page>();
   const close = async () => {
@@ -26,6 +27,8 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
       await Promise.all(Object.values(contexts).map(context => context.close()));
     } finally { await service.close(); }
     const unexpected = errors.filter((error, index) => {
+      const session = revokedSessions.findIndex(item => index >= item.after && error.page === item.page && error.resourceUrl === item.url && error.text === 'Failed to load resource: the server responded with a status of 401 (Unauthorized)');
+      if (session >= 0) { revokedSessions.splice(session,1);return false; }
       const allowed = retiredStartErrors.findIndex(item => index >= item.after && error.page === item.page &&
         error.resourceUrl === item.url && error.text === 'Failed to load resource: the server responded with a status of 409 (Conflict)');
       if (allowed < 0) {
@@ -95,23 +98,42 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
       await page.route(url, observe);
       return () => page.unroute(url, observe);
     };
-    const expectBoardReadRevocation = async (page: Page) => {
-      expect(page).toBe(pages.viewer);
+    const denialBarrier = async (page: Page, status: 401 | 404, holdPoll = true) => {
+      const role = roles.find(role => pages[role] === page); expect(role).toBeDefined();
       revokedReadPages.add(page);
       const after = errors.length;
-      const urls = ['timer', 'live/poll', 'live/disconnect'].map(suffix => `${service.origin}/api/boards/${board.summary.id}/${suffix}`);
+      const urls = ['timer','live/poll','live/disconnect'].map(suffix => `${service.origin}/api/boards/${board.summary.id}/${suffix}`);
+      let arrived!: () => void, release!: () => void, delivered!: () => void;
+      const entered = new Promise<void>(resolve => { arrived = resolve; });
+      const gate = new Promise<void>(resolve => { release = resolve; });
+      const delivery = new Promise<void>(resolve => { delivered = resolve; });
       const observe = async (route: Route) => {
+        if (route.request().url() === urls[1]) arrived();
+        await gate;
         const response = await route.fetch();
-        if (response.status() === 404) {
-          expect(service.database.prepare('SELECT role FROM board_grants WHERE board_id=? AND member_id=?').get(board.summary.id, accounts.viewer)).toBeUndefined();
-          expect(await response.json()).toEqual({ code: 'BOARD_UNAVAILABLE' });
-          revokedReads.push({ page, url: route.request().url(), after });
+        if (response.status() === status) {
+          expect(route.request().headers()['x-dali-account']).toBe(accounts[role!]);
+          expect(response.url()).toBe(route.request().url());
+          if (status === 404) {
+            expect(service.database.prepare('SELECT role FROM board_grants WHERE board_id=? AND member_id=?').get(board.summary.id, accounts[role!])).toBeUndefined();
+          }
+          expect(await response.json()).toEqual({ code: status === 404 ? 'BOARD_UNAVAILABLE' : 'SESSION_REQUIRED' });
+          (status === 404 ? revokedReads : revokedSessions).push({page,url:response.url(),after});
         }
-        await route.fulfill({ response });
+        await route.fulfill({response});
+        if (route.request().url() === urls[1]) delivered();
       };
       for (const url of urls) await page.route(url, observe);
+      barriers.push({ async dispose() { release(); } });
+      if (holdPoll) await entered; else release();
+      return async () => { release(); await delivery; };
     };
-    return { service, contexts, pages, accounts, boardId: board.summary.id, shapeIds, close, open, expectThumbnailRevocation, expectBoardReadRevocation,
+    const expectBoardReadRevocation = async (page: Page, holdPoll = false) => {
+      expect(page).toBe(pages.viewer);
+      return denialBarrier(page,404,holdPoll);
+    };
+    const expectSessionRevocation = (page: Page) => denialBarrier(page,401);
+    return { service, contexts, pages, accounts, boardId: board.summary.id, shapeIds, close, open, expectThumbnailRevocation, expectBoardReadRevocation, expectSessionRevocation,
       expectRetiredPresentationStart,
       revision: () => readBoardRevision(service.database, board.summary.id),
       barrier: async (page: Page, suffix: string) => { const value = await deferredLiveRequest(page, suffix); barriers.push(value); return value; } };
