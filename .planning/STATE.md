@@ -2,11 +2,11 @@
 gsd_state_version: "1.0"
 current_phase: 10 — Reusable Product and Roadmap Templates
 current_plan: 11
-status: in_progress
-stopped_at: Plan 10-10 verified; continue Plan 10-11 UI and coexistence
+status: needs_human
+stopped_at: Plan 10-11 UI task verified; Firefox fullscreen interaction checkpoint
 last_updated: "2026-11-12"
 last_activity: 2026-11-12
-last_activity_desc: Lifetime and actual restore passed; browser 2/2 server 10/10
+last_activity_desc: UI 42/42 and tracer 47/47 passed; interaction 17/18 retains Firefox fullscreen failure
 state_head: c906e7781a3348d95758a4c85688686af0755492
 progress:
   total_phases: 13
@@ -45,7 +45,7 @@ Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix def
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Current phase: 10 — Reusable Product and Roadmap Templates
-Status: Executing approved Plan 10-11
+Status: Plan 10-11 interaction checkpoint
 Progress: 8/13 phases accepted ([██████░░░░] 62%); Phase 9 has 12/12 plans complete within explicit scoped acceptance. Phase 5 acceptance remains deferred.
 
 ## Historical prerequisite verification
@@ -433,3 +433,8 @@ Continued as requested into standalone lifetime and actual restore validation. N
 ## Plan 10-10 verified after authorized retry — 2026-11-12
 
 User authorized correcting the fixture and retrying. Native reservation-backed edits, real collaboration-state APIs, measured geometry and durable acknowledgment corrected the test setup. Final canonical browser 2/2 and server 10/10 pass, zero skips; both typechecks and whitespace pass. Commits `6b3efce` and `72bf7b6` contain acceptance tests only; production implementation unchanged. Actual process restart, independent copies, actual backup restore, exact native content/pixels, stage expiry, retention and age fencing are covered. Prior failures remain in [10-10-EXECUTION.md](phases/10-reusable-product-and-roadmap-templates/10-10-EXECUTION.md) (fixture investigation); [10-10-SUMMARY.md](phases/10-reusable-product-and-roadmap-templates/10-10-SUMMARY.md) (final evidence and scope) closes both tasks. Ten of twelve Phase 10 plans are dispositioned, retaining five WebKit recovery exceptions in 999.18. Continue Plan 10-11; full-phase requirements remain open.
+
+
+## Plan 10-11 UI verified; interaction checkpoint — 2026-11-12
+
+Task 1 committed `50422c4` after RED tests `7743dcc` and `361ac42`. Final UI matrix 42/42, post-commit matrix plus affected gallery/new-board regression 47/47, client 38/38 and both static checks pass. Verification used the frozen shared candidate, including pending interaction changes, not an isolated clean checkout. Full interaction gate 17/18: Chromium 6/6, Firefox 5/6, WebKit 6/6. Expanded actual insertion during active voting and timer passes 3/3. Firefox exits native fullscreen after closing template detail; later assertions in that scenario remain unreached and cause is unconfirmed after bounded diagnostics. Task 2 source/tests remain uncommitted, with unrelated comments hunk preserved. No new deferral or full-plan summary. Plan 10-12 remains pending. See [10-11-EXECUTION.md](phases/10-reusable-product-and-roadmap-templates/10-11-EXECUTION.md) (all probes, verified scope and exact continuation). Plan 10-10 is complete; backlog 999.18 remains unchanged.
