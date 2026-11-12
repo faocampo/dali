@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 current_phase: 10 — Reusable Product and Roadmap Templates
 current_plan: 9
 status: needs_human
-stopped_at: Plan 10-09 checkpoint; strict denied-response browser verification needs disposition
-last_updated: "2026-11-11"
-last_activity: 2026-11-11
-last_activity_desc: Plan 10-09 candidate reaches 7/9 browser cases; two denied-response fixture failures remain
+stopped_at: Plan 10-09 task 1 complete; task 2 recovery gate 130/138 needs disposition
+last_updated: "2026-11-12"
+last_activity: 2026-11-12
+last_activity_desc: Authority task verified; full three-engine recovery gate has eight remaining failures
 state_head: c906e7781a3348d95758a4c85688686af0755492
 progress:
   total_phases: 13
@@ -38,7 +38,7 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 10-09 checkpoint; authority candidate uncommitted and recovery matrix unstarted
+Current Plan: 10-09 checkpoint; authority task committed, recovery task uncommitted at 130/138
 Total Plans in Phase: 12
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
@@ -414,3 +414,7 @@ Revision-bound rename, reviewed replacement and deliberate deletion are implemen
 ## Plan 10-09 execution checkpoint
 
 The final bounded authority browser run passed 7/9. Source revocation timed out reading an aborted poll response; sign-out made its denied response body unavailable after navigation. Original downgrade tracer, direct authority 10/10, client 37/37, server 23/23 and both static checks pass within their scope. Two RED commits (`e3da535`, `a537a53`) are recorded; implementation remains uncommitted and frozen. No test processes remain active. See [10-09-EXECUTION.md](phases/10-reusable-product-and-roadmap-templates/10-09-EXECUTION.md) (candidate inventory, evidence and proposed response-barrier diagnosis). Task 1 is incomplete; Task 2 has not started. Eight of twelve Phase 10 plans remain complete. Autonomous blocker handling requires user disposition after exhausted executor repairs; no deferral or advancement is inferred.
+
+## Plan 10-09 renewed checkpoint — 2026-11-12
+
+User authorized Fix and retry. Task 1 is now complete in `85c7d31` with formatting follow-up `1866af4`: final authority/compatibility 10/10 and post-commit tracer 6/6. Task 2 preserves RED commits `d34fcee` and `8176fe6`; candidate remains uncommitted. The full frozen three-engine gate finished 130/138, zero skipped: Chromium 44/46, Firefox 45/46, WebKit 41/46. Remaining failures include Chromium seed-save/epoch-thumbnail cases, Firefox create-tab pending-record ordering, and WebKit status-request/blob errors. Client 38/38, server 53/53 and both static checks pass within scope. No test processes remain active. The executor repair limit requires renewed user disposition before further fixes. Eight of twelve plans remain complete; no new deferral or advancement is inferred. See [10-09-EXECUTION.md](phases/10-reusable-product-and-roadmap-templates/10-09-EXECUTION.md) (exact failures, candidate files and proposed continuation).

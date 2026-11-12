@@ -84,3 +84,61 @@ React — Synchronizing with Effects ([https://github.com/reactjs/react.dev/blob
 The final bounded run exited 1 with 7/9 passed in 3.1 minutes. The source-revocation failure reports `response.json: Test ended` at the exact denied-body check after the 120-second timeout. The sign-out failure reports `Network.getResponseBody: No data found for resource with given identifier` at its denied-body check. All three existing new-board cases and the unrelated-console negative case passed. No test process remains running. No task completion or GREEN implementation commit is recorded.
 
 No Firefox/WebKit cases or task-2 mutation matrix were run. They remain unfulfilled obligations, not deferrals or passing evidence. Current requirement completion remains unchanged.
+
+## User-authorized retry — authority response barriers
+
+The user explicitly selected Fix and retry, renewing the bounded repair cycle. The earlier checkpoint and failed reports above remain historical evidence.
+
+The denial fixture now waits for an exact next live-poll route before the deliberate source/session revocation, reads the actual service response through `route.fetch()` before browser delivery, verifies account, exact route, denial status/body and the revoked grant where applicable, then delivers it. Each proved denial permits at most one matching console resource message. The unrelated-console negative assertion remains unchanged. Sign-out additionally waits for poll delivery before broadcasting its session signal. The existing voting caller retains immediate installation through the default unheld mode.
+
+Renewed verification evidence:
+
+- First restricted browser/server startup attempts failed with loopback EPERM before useful behavior evidence; retained separately.
+- First permitted browser retry: 8/9 passed. Source read loss passed; sign-out failed at route delivery with `Route is already handled!`. This failure remains preserved.
+- Second permitted browser retry: 9/9 passed, including strict unrelated-console rejection and all three adjacent new-board cases.
+- Affected client suite: 37/37 passed. Serialized affected server suite: 23/23 passed. Browser/server TypeScript and whitespace checks passed.
+- The final compatibility candidate passed 10/10 in 2.1 minutes: the same nine cases plus the existing voting fixture caller. Both static checks passed again on this candidate. The narrow task-1 GREEN commit and subsequent tracer feedback gate are next.
+
+External evidence basenames: `dali-10-09-access-retry1-permitted.xml`, `dali-10-09-access-retry2.xml`, `dali-10-09-access-final3.xml`, with matching logs; `dali-10-09-client-retry1.log`, `dali-10-09-server-retry1-permitted.log`, and final static-check logs. Source remains frozen during each run. Task 2 has not started.
+
+Playwright documentation — Route.fetch ([https://github.com/microsoft/playwright/blob/main/docs/src/api/class-route.md](https://github.com/microsoft/playwright/blob/main/docs/src/api/class-route.md)), fetched through Context7, documents fetching and inspecting the independent API response before fulfilling the browser route.
+
+Task 1 GREEN: `85c7d31`; trailing-blank-line cleanup: `1866af4`. The unrelated comment-effect hunk remains outside both commits. The required post-commit tracer command passed 6/6 in 1.8 minutes on the committed authority candidate (`dali-10-09-postcommit-tracer.xml` and matching log). Task 2 is now authorized to expand; its first new test probes recovery of a committed deletion after refresh removes the original card.
+
+## Task 2 recovery execution
+
+RED `d34fcee` proves a committed deletion with an unreadable acknowledgement becomes unreachable after refresh removes its card. The actual Check pending template deletion assertion failed; the unchanged fresh JUnit report was classified `RED_EVIDENCE_OK` through the installed pure classifier. External evidence: `dali-10-09-recovery-red.xml`, `dali-10-09-recovery-red-record.json`, and `dali-10-09-recovery-red-verdict.json`.
+
+The first candidate adds validated account-scoped enumeration of minimal pending records and gallery recovery controls independent of live cards. Its Chromium gate passed 11/13; both new-board cases failed a test locator that also matched the background library input. The locator was scoped to the actual template detail dialog, preserving all behavioral assertions.
+
+Expanded Chromium verification passed 22/25: all twelve six-kind before/after-commit cases, all six quota/transaction-abort cases, delete/new-board/insertion tab races and the deletion-entry regression passed. Create, rename and replacement tab races exposed a second real gap: the losing form prevented duplicate submission but failed to adopt the original pending identity and expose Check status. This unchanged report was classified `RED_EVIDENCE_OK`; supplemental test-only commit `8176fe6` preserves the matrix. Evidence: `dali-10-09-recovery-green2.xml`, `dali-10-09-tab-race-red-record.json`, and `dali-10-09-tab-race-red-verdict.json`.
+
+The uncommitted repair carries the existing immutable pending identity in an explicit claim-conflict error, rechecks current account authority after reading it, and lets capture/management forms recover that original operation. The unit suite passes 38/38, including account-scoped enumeration and malformed-owner rejection; static checks pass. The next browser candidate adds version-conflict, required-image and real delayed-request barrier checks. Full three-engine verification and restored-epoch coverage remain open; task 2 has no GREEN commit or completion claim.
+
+## Task 2 terminal checkpoint — bounded retry exhausted
+
+The expanded Chromium candidate passed 39/40 (`dali-10-09-recovery-green3.xml`). All six cross-tab races, quota/abort cases, version conflicts, required-image failures and delayed original requests passed. The remaining new-board case read IndexedDB during navigation and failed with `Execution context was destroyed`. An explicit destination URL and visible-canvas barrier now precedes that read. This was the third bounded repair in this task: scoped board-name locator, pending-claim handoff, then navigation barrier.
+
+The final frozen candidate adds six synthetic restored-epoch rejection cases and content-free invalidation assertions. It ran the entire plan command, with environment-only port isolation and external reports:
+
+```sh
+DALI_TEST_PORT_OFFSET=600 PLAYWRIGHT_JUNIT_OUTPUT_FILE=/tmp/dali-10-09-recovery-three-engine.xml npm run test:browser -- tests/templates-recovery.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1 --grep @10-09 --reporter=list,junit
+```
+
+Terminal result: exit 1; 130/138 passed, 8 failed, zero skipped, 14.6 minutes. Chromium passed 44/46, Firefox 45/46 and WebKit 41/46. The unchanged JUnit and matching log are retained externally as `dali-10-09-recovery-three-engine.xml` and `dali-10-09-recovery-three-engine.log`.
+
+| Engine | Failing case | Observed failure |
+|---|---|---|
+| Chromium | Delete, unapplied response then refresh | Existing `seedCollaborationShapes` setup did not reach `Saved, Open save details` before its timeout; template actions had not started. |
+| Chromium | Create, restored-epoch rejection | Strict console cleanup detected an actual source-board thumbnail 409 during the synthetic epoch switch. |
+| Firefox | Create, cross-tab race | Pending row disappeared between the length assertion and subsequent read; `original.kind` was undefined. The routed original also returned 200 where the first-create assertion expected 201. Request/receipt ordering remains unresolved. |
+| WebKit | Create and replacement, both before/after-commit refresh cases | Strict console cleanup detected operations-status requests reported as blocked by access-control checks. Four cases failed. |
+| WebKit | Delete, committed response then refresh | Strict console cleanup detected a blob resource error. |
+
+The account/route/body console safeguards and unrelated-console negative assertion remain intact. No additional fixes or reruns followed the terminal gate. These failures are unresolved, including those that may involve fixture ordering; no passing claim is inferred from the underlying assertions reaching cleanup.
+
+The final affected client suite passed 38/38, the serialized affected server suite passed 53/53, both TypeScript checks passed and whitespace validation passed. Evidence basenames: `dali-10-09-recovery-final-client.log`, `dali-10-09-recovery-final-server.log`, and final static-check logs. The browser candidate stayed frozen throughout the full gate.
+
+Task 1 remains complete at `85c7d31` plus formatting commit `1866af4`, with its post-commit tracer passed. Task 2 retains test-only RED commits `d34fcee` and `8176fe6`; its candidate implementation and latest expanded tests remain uncommitted. No task-2 GREEN commit or completed-plan SUMMARY is warranted. Requirements remain unchanged.
+
+Continuation requires a renewed Fix and retry disposition under the executor's three-attempt limit. Investigate the Firefox original-operation ordering first, then reproduce exact WebKit status/blob lifecycle failures and correlate the Chromium thumbnail denial without broad console allowances. Preserve the complete 138-case matrix, failed evidence, original identity/account checks and strict console guard. The synthetic epoch cases establish client ownership retention against a changed fixture epoch only; actual backup/restore acceptance remains a separate later gate.
