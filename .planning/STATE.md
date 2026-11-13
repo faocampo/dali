@@ -4,10 +4,10 @@ current_phase: 10 — Reusable Product and Roadmap Templates
 current_plan: 12
 status: in_progress
 stopped_at: Plan 10-12 automated follow-up complete; native acceptance and intermittent verification limits await disposition
-last_updated: "2026-11-13"
+last_updated: "2026-11-13T15:51:20.088Z"
 last_activity: 2026-11-13
 last_activity_desc: Template entry, focus and request-lifecycle repairs verified; native review prepared
-state_head: c906e7781a3348d95758a4c85688686af0755492
+state_head: 68f5e674ef466ecee64b2881620f4db71e49ab95
 progress:
   total_phases: 13
   completed_phases: 8
@@ -267,6 +267,7 @@ Last activity: 2026-11-10 — Phase 9 scoped complete, transitioned to Phase 10 
 | 261028-kci | Preserve transparent board previews and verify sustained comment drawer after refreshing stale development backend | 2026-10-28 | 47c0d78 | complete | [261028-kci-fix-transparent-board-previews-and-comme](./quick/261028-kci-fix-transparent-board-previews-and-comme/) |
 | 20 | Polish comments drawer with compact icons, floating action menu and composer hierarchy; typecheck and desktop/390px UI plus Escape focus passed | 2026-10-28 | 8c4bdf0 | complete | — |
 | 20 | Keep resolved comment history visible with status badge; remove resolved filter. Typecheck and focused browser lifecycle test passed (21f2eb5). | 2026-10-30 | 21f2eb5 | complete | — |
+| 20 | Add View menu full screen toggle with icon; six browser cases and both static checks passed | 2026-11-13 | f112179 | — | — |
 
 Phase 2 was tested and approved on 2026-09-15. Canonical phase verification records the acceptance revision; subsequent quick tasks retain separate validation provenance. Quick task 260915-s9s passed 79 unit tests and 51 distinct browser/project cases across focused runs, with TypeScript checks and production build passing.
 
