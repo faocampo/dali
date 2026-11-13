@@ -71,6 +71,18 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, onReady, onMo
   const [gallery, setGallery] = useState<{ runtime: CanvasRuntime; handoff?: TemplateGalleryHandoff }>();
   const [galleryNotice, setGalleryNotice] = useState('');
   useEffect(() => {
+    if (!host || !runtime.explicitTemplateEntry) return;
+    const open = () => {
+      const entry = runtime.explicitTemplateEntry;
+      if (!entry || !host.isConnected || !runtime.workspace.live?.connected || !accessScopeCurrent(runtime.scope, true)) return;
+      runtime.explicitTemplateEntry = undefined;
+      if (entry.kind === 'capture') setTemplateCapture({ runtime, selection: entry.selection });
+      else setGallery({ runtime });
+    };
+    open();
+    return runtime.workspace.live?.subscribeConnection(open);
+  }, [host, runtime]);
+  useEffect(() => {
     const open = (event: Event) => { if (accessScopeCurrent(runtime.scope)) { setGalleryNotice(''); setGallery({ runtime, handoff: (event as CustomEvent<TemplateGalleryHandoff>).detail }); } };
     window.addEventListener('dali:open-template-gallery', open);
     return () => window.removeEventListener('dali:open-template-gallery', open);
@@ -328,6 +340,19 @@ function BoardControls({ host, runtime, onOpenLayers, onCapture, onOpenGallery }
   const [templateStatus, setTemplateStatus] = useState('');
   const [templatePending, setTemplatePending] = useState(false);
   const [templateChecking, setTemplateChecking] = useState(false);
+  const openTemplates = (selection?: readonly string[]) => {
+    if (runtime.workspace.live) {
+      if (selection) onCapture(selection); else onOpenGallery();
+      return;
+    }
+    if (templateChecking) return;
+    setTemplateChecking(true); setActionError(null);
+    void finishCanvasEditing(host).then(async () => {
+      if (!host.isConnected || !accessScopeCurrent(runtime.scope, true) || !runtime.activateTemplateEntry) throw new Error('Template access changed. Reopen the intended board.');
+      await runtime.activateTemplateEntry(selection ? { kind: 'capture', selection: [...selection] } : { kind: 'gallery' });
+    }).catch((cause: Error) => { if (host.isConnected && accessScopeCurrent(runtime.scope)) setActionError(cause.message); })
+      .finally(() => { if (host.isConnected) setTemplateChecking(false); });
+  };
   useEffect(() => {
     let active = true;
     const refresh = () => { void hasPendingTemplateInsertion(runtime).then(value => { if (active) setTemplatePending(value); }).catch(() => { if (active) setActionError('Template recovery storage is unavailable.'); }); };
@@ -459,9 +484,9 @@ function BoardControls({ host, runtime, onOpenLayers, onCapture, onOpenGallery }
 
       <StickyNoteTool host={host} />
 
-      <ControlButton label="Save as template" disabled={store.readonly || !accessScopeCurrent(runtime.scope,true)} onClick={event => {
+      <ControlButton label="Save as template" disabled={templateChecking || store.readonly || !accessScopeCurrent(runtime.scope,true)} onClick={event => {
         event.currentTarget.focus();
-        onCapture(host.std.get(GfxControllerIdentifier).selection.selectedElements.map(model => model.id));
+        openTemplates(host.std.get(GfxControllerIdentifier).selection.selectedElements.map(model => model.id));
       }}><path d="M5 3h12l3 3v15H4V3h1Zm3 0v6h8V3M8 21v-8h8v8" stroke="currentColor" strokeWidth="1.6" /></ControlButton>
 
       <ControlButton label={templatePending ? 'Check template insertion' : 'Templates'} disabled={templateChecking || (!templatePending && store.readonly)} onClick={event => {
@@ -479,7 +504,7 @@ function BoardControls({ host, runtime, onOpenLayers, onCapture, onOpenGallery }
           }).finally(() => { if (host.isConnected && accessScopeCurrent(runtime.scope)) setTemplateChecking(false); });
           return;
         }
-        onOpenGallery();
+        openTemplates();
       }}>
         <path d="M3 3h8v8H3zM14 3h7v8h-7zM3 14h8v7H3zM14 14h7v7h-7z" stroke="currentColor" strokeWidth="1.6" />
       </ControlButton>
