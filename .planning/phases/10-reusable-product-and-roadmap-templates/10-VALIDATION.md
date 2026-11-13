@@ -1,7 +1,7 @@
 ---
 phase: "10"
 slug: reusable-product-and-roadmap-templates
-status: draft
+status: in_progress
 nyquist_compliant: false
 wave_0_complete: false
 created: "2026-11-10"
@@ -106,3 +106,25 @@ Native fullscreen/physical input and assistive-technology outcomes must be disti
 - [ ] nyquist_compliant updated only with supporting evidence.
 
 **Approval:** Product/UI contract approved; execution validation pending. Durable storage contract D10-S1 approved on 2026-11-11.
+
+## Intermediate execution evidence — 2026-11-13
+
+The shared checkout is fingerprinted in [10-EXECUTION-EVIDENCE.md](10-EXECUTION-EVIDENCE.md) (candidate identity and full command ledger). The ordinary-board entry correction is committed as `2ede5d2`; its genuine prior RED is retained under `5c35dfd`. Unrelated dirty work remains present and disclosed.
+
+- Final complete client gate: 48 files, 514/514 passing, 16.09 seconds.
+- Fresh complete serialized server gate: 46 files, 756/756 passing.
+- Both typechecks, production build and whitespace check passed.
+- Full browser gate: 396 selected cases, fourteen specifications, three engines, one worker; 376 passed and 20 failed, zero skips/retries. Original assertions and all six approved failure scenarios remained enabled. Five approved failures recurred; committed-delete recovery passed this time.
+- Corrected targeted run: 90/96 passing, followed by 6/6 prerequisite checks. Latest per-identity outcome is 93/96, combining runs. Two new blockers and the approved Firefox fullscreen failure remain. This is not a single green matrix.
+- Fresh corrected-source Chromium UI gate: 42/42 passing. Final source commit `1b3f6aa4a08de3eeffc37f8854179eca0b5dfee6`; inventory `9734c5aa41ba375c9df7fe88e4ea1ea4341dfd91ff310df3c648a6567fcb3a8a` includes the disclosed unrelated dirty work.
+- Independent requirement verification checked catalog completeness and ordinary-object editing; the two taxonomy misses now have explicit evidence in [10-VERIFICATION.md](10-VERIFICATION.md) (requirement and decision audit).
+- Independent security review covers all 25 unique threat IDs in [10-SECURITY.md](10-SECURITY.md) (boundary mitigation review).
+- Rendered Impeccable/GSD review is complete and remains blocked by observed functional findings. [10-UI-REVIEW.md](10-UI-REVIEW.md) (scored audit) and [10-VISUAL-REVIEW.html](10-VISUAL-REVIEW.html) (21 fresh synthetic captures) retain its evidence. Physical checks remain pending; [10-ACCEPTANCE.md](10-ACCEPTANCE.md) (blockers and native-review prerequisites) distinguishes those obligations.
+
+The interrupted restricted server attempt and every newly failed browser case remain visible in [10-12-EXECUTION.md](10-12-EXECUTION.md) (failure provenance and investigation). Neither historical passes nor focused retries are added to the unique full-run count. Nyquist completion flags remain false until the complete evidence supports changing them.
+
+## Subsequent correction evidence
+
+The two new automated blockers above received bounded repairs rather than deferral. Commit `7b6db1b` preserves RED heading/lifetime tests; commit `3cc549440f74c88120d46c01addbb4c74e4b0f65` repairs deletion focus after committed list removal and document-owned operation cancellation. The original deletion scenario passes in all three engines, and the unchanged unknown-save scenario plus stale-page no-mutation regression pass 6/6. API lifetime tests pass 13/13. The final 478-file shared candidate inventory is `5beb207bbd2a2ca80f68fe90f66fc8b88fb03fc074f6439532ed0b8c4008cd3a`, unchanged through terminal checks.
+
+Final affected regression is 38/39; one WebKit background timer cleanup error remains despite completed template assertions and a passing unchanged 1/1 diagnostic. Final Chromium UI/interaction is 48/48; complete client 517/517; retained server 756/756; both statics, production build and whitespace check pass. Independent verification is 70/79 with the runtime gap/native checks explicit. Security closes all 25 declared mitigations; rendered audit scores GSD 16/24 and Impeccable 14/20 with eight non-blocking warnings. A fresh native fixture is running; physical observations and runtime disposition remain pending. Earlier tables preserve historical results. Nyquist/phase-completion flags remain false; no new deferral is inferred.

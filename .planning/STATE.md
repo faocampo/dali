@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 current_phase: 10 — Reusable Product and Roadmap Templates
 current_plan: 12
 status: in_progress
-stopped_at: Plan 10-11 scoped closure; execute final Plan 10-12 verification
+stopped_at: Plan 10-12 automated follow-up complete; native acceptance and intermittent verification limits await disposition
 last_updated: "2026-11-13"
 last_activity: 2026-11-13
-last_activity_desc: User deferred Firefox fullscreen to 999.19 and authorized final verification
+last_activity_desc: Template entry, focus and request-lifecycle repairs verified; native review prepared
 state_head: c906e7781a3348d95758a4c85688686af0755492
 progress:
   total_phases: 13
@@ -24,7 +24,7 @@ current_phase_name: Reusable Product and Roadmap Templates
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-11-10).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 10 Reusable Product and Roadmap Templates: all twelve decisions and UI/state contract approved; native insertion, frozen capture, private storage and exact insertion recovery plans are complete. Plans 10-06 and 10-07 catalog, gallery and new-board creation are complete; personal-template management is also complete; continue approved Plan 10-09 authority and recovery. D10-S1 storage and retention contract approved on 2026-11-11; planning and implementation authorized. Phase 9 scoped acceptance and independent verification passed; all prior deferrals, including Phase 5 and backlogs 999.16–999.17, remain preserved.
+**Current focus:** Phase 10 final Plan 10-12 verification. Firefox fullscreen is user-deferred in backlog 999.19; the five earlier WebKit recovery deferrals remain in 999.18. Ordinary-board template entry, insertion/capture focus, deletion focus and unknown-save request-lifecycle defects are repaired. The full 396-case baseline and every failed follow-up remain preserved; final focused repair cases pass, the final UI/interaction gate passes 48/48, and final client checks pass 517/517 with both typechecks and production build passing. A WebKit timer cleanup error passed one unchanged diagnostic but remains an unexplained runtime verification limit, along with recorded historical flakes. Synthetic native review windows are prepared; no human outcome or new deferral is inferred. See [10-12-EXECUTION.md](phases/10-reusable-product-and-roadmap-templates/10-12-EXECUTION.md) (complete verification and repair history).
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -38,14 +38,14 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 10-11 UI state matrix and canvas coexistence; 10-10 verified
+Current Plan: 10-12 final verification; native acceptance and scoped runtime limits pending
 Total Plans in Phase: 12
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Current phase: 10 — Reusable Product and Roadmap Templates
-Status: Executing final Plan 10-12 verification
+Status: Automated follow-up completed; native acceptance and intermittent verification limits await disposition
 Progress: 8/13 phases accepted ([██████░░░░] 62%); Phase 9 has 12/12 plans complete within explicit scoped acceptance. Phase 5 acceptance remains deferred.
 
 ## Historical prerequisite verification

@@ -33,7 +33,7 @@ Phase 9 voting was accepted on 2026-11-10 after all twelve plans and scoped veri
 
 ### In progress: reusable templates and roadmaps
 
-Phase 10 is underway. Eleven of twelve plans are dispositioned; Plan 10-09 retains five user-deferred WebKit failures in backlog 999.18. Plan 10-12 final verification is current; Firefox fullscreen is deferred in 999.19. The phase covers reusable product exercises, roadmap compositions, and independently editable template copies.
+Phase 10 is underway. Eleven of twelve plans are dispositioned; Plan 10-09 retains five user-deferred WebKit failures in backlog 999.18. Plan 10-12 repairs are verified; native acceptance and intermittent runtime verification limits remain open. Firefox fullscreen is deferred in 999.19. The phase covers reusable product exercises, roadmap compositions, and independently editable template copies.
 
 ### Planned work
 
@@ -512,7 +512,7 @@ Plans:
 
 ### Phase 10: Reusable Product and Roadmap Templates
 
-**Goal**: Users can start repeatable product exercises and visual roadmaps from reusable canvas content and adapt each copy independently.
+**Goal**: As a canvas user, I want to start repeatable product exercises and visual roadmaps from reusable canvas content, so that I can adapt each copy independently.
 **Mode:** mvp
 **Depends on**: Phase 9
 **Requirements**: TPL-01, TPL-02, ROAD-01, ROAD-02
