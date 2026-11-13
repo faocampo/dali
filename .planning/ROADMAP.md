@@ -33,7 +33,7 @@ Phase 9 voting was accepted on 2026-11-10 after all twelve plans and scoped veri
 
 ### In progress: reusable templates and roadmaps
 
-Phase 10 is underway. Ten of twelve plans are dispositioned; Plan 10-09 retains five user-deferred WebKit failures in backlog 999.18. Plan 10-11 UI state and coexistence validation is current. The phase covers reusable product exercises, roadmap compositions, and independently editable template copies.
+Phase 10 is underway. Eleven of twelve plans are dispositioned; Plan 10-09 retains five user-deferred WebKit failures in backlog 999.18. Plan 10-12 final verification is current; Firefox fullscreen is deferred in 999.19. The phase covers reusable product exercises, roadmap compositions, and independently editable template copies.
 
 ### Planned work
 
@@ -523,7 +523,7 @@ Plans:
   3. A user can assemble a roadmap from ordinary canvas shapes, text, icons, arrows, and colors to communicate releases, goals, features, and status. (ROAD-01)
   4. A user can start from a roadmap template and edit its ordinary canvas objects using the established canvas controls. (ROAD-02)
 
-**Plans**: 10/12 plans dispositioned (Plan 10-09 scoped with backlog 999.18) across 10 waves; independent plan checker passed.
+**Plans**: 11/12 plans dispositioned (Plan 10-09 scoped with backlog 999.18) across 10 waves; independent plan checker passed.
 **UI hint**: yes
 
 Plans:
@@ -554,7 +554,7 @@ Plans:
 
 **Wave 9** *(blocked on Wave 8 completion)*
 - [x] 10-10-PLAN.md — Standalone lifetime and restored-template acceptance
-- [ ] 10-11-PLAN.md — Approved UI state matrix and canvas coexistence
+- [x] 10-11-PLAN.md — Approved UI state matrix and canvas coexistence
 
 **Wave 10** *(blocked on Wave 9 completion)*
 - [ ] 10-12-PLAN.md — Current-candidate verification and visual acceptance
@@ -649,7 +649,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 7. Entity Comments | 10/10 | Complete    | 2026-11-02 |
 | 8. Shared Timer | 6/6 | Complete    | 2026-11-06 |
 | 9. Voting | 12/12 | Complete    | 2026-11-10 |
-| 10. Reusable Product and Roadmap Templates | 10/12 scoped | In Progress | - |
+| 10. Reusable Product and Roadmap Templates | 11/12 scoped | In Progress | - |
 | 11. Editable Mockups | 0/TBD | Not started | - |
 | 12. Technical Diagram Palettes | 0/TBD | Not started | - |
 | 13. Manual Gantt Widget | 0/TBD | Not started | - |
@@ -663,7 +663,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 - [config.json](config.json) (fine granularity and enabled research, plan-check, and verification settings).
 - [research/SUMMARY.md](research/SUMMARY.md) (research findings and risks, including the final scope update that supersedes the earlier phase proposal).
 
-*Last updated: 2026-11-11 — Eight phases are accepted within their recorded scope. Phase 9 is complete; native follow-up remains 999.17. Phase 5 remains verification-deferred. Phase 10 has 10/12 plans dispositioned with recovery exceptions in 999.18; Plan 10-10 is current. See [Project State](STATE.md) (current position and acceptance evidence).*
+*Last updated: 2026-11-11 — Eight phases are accepted within their recorded scope. Phase 9 is complete; native follow-up remains 999.17. Phase 5 remains verification-deferred. Phase 10 has 11/12 plans dispositioned with recovery exceptions in 999.18; Plan 10-10 is current. See [Project State](STATE.md) (current position and acceptance evidence).*
 
 ## Backlog
 
@@ -902,6 +902,20 @@ Plans:
 **Evidence:** [10-09-EXECUTION.md](phases/10-reusable-product-and-roadmap-templates/10-09-EXECUTION.md) (complete probes, exact test identities, attempted fixes and retained failures). Unchanged focused probe 19/24, modified probe 20/24, full retry 133/138. Status-response completion barrier and preview detach-before-revoke did not eliminate the failures.
 **Acceptance:** Preserve all original identity/account/digest, exactly-once and strict-console assertions; trace actual request/abort/document and blob ownership, pass the five unchanged scenarios and complete three-engine 138-case regression with zero unexpected errors. No blanket console suppression.
 **Scope:** These five cases alone are deferred. Successful reruns of the prior Chromium seed timeout and Firefox tab race do not prove their historical causes. Actual backup/restore validation proceeds in Plan 10-10.
+
+Plans:
+- [ ] TBD (promote with $gsd-review-backlog when ready)
+
+
+### Phase 999.19: Firefox exits fullscreen when template detail closes (BACKLOG)
+
+**Goal:** Preserve native fullscreen through template detail closure and verify subsequent capture/insertion in Firefox.
+**Requirements:** Deferred fullscreen portion of Plan 10-11 interaction acceptance; final Phase 10 verification remains required.
+**Plans:** 0 plans
+**Disposition:** On 2026-11-13 the user explicitly requested adding this issue to the backlog and continuing final Phase 10 verification.
+**Evidence:** [10-11-EXECUTION.md](phases/10-reusable-product-and-roadmap-templates/10-11-EXECUTION.md) (complete probes and exact residual). Final full interaction gate 17/18: Chromium 6/6, Firefox 5/6, WebKit 6/6. Firefox enters fullscreen and mounts the gallery inside it, but after Close templates in detail, fullscreenElement is null. Later Firefox capture/insertion assertions are unreached. Native cause versus automation limitation remains unconfirmed. Minimal native probes passed; no unexpected application exitFullscreen call was observed.
+**Acceptance:** Preserve the original assertion and trace actual trusted pointer, focus, root and portal lifecycle; pass the unchanged Firefox scenario through closure, capture and insertion, plus relevant cross-browser regressions. Record native/headed observations separately.
+**Scope:** Only this Firefox scenario and its unreached downstream assertions are deferred. No new permission to suppress unrelated errors or broaden prior deferrals.
 
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)

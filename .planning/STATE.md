@@ -1,12 +1,12 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 10 — Reusable Product and Roadmap Templates
-current_plan: 11
-status: needs_human
-stopped_at: Plan 10-11 UI task verified; Firefox fullscreen interaction checkpoint
-last_updated: "2026-11-12"
-last_activity: 2026-11-12
-last_activity_desc: UI 42/42 and tracer 47/47 passed; interaction 17/18 retains Firefox fullscreen failure
+current_plan: 12
+status: in_progress
+stopped_at: Plan 10-11 scoped closure; execute final Plan 10-12 verification
+last_updated: "2026-11-13"
+last_activity: 2026-11-13
+last_activity_desc: User deferred Firefox fullscreen to 999.19 and authorized final verification
 state_head: c906e7781a3348d95758a4c85688686af0755492
 progress:
   total_phases: 13
@@ -45,7 +45,7 @@ Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix def
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Current phase: 10 — Reusable Product and Roadmap Templates
-Status: Plan 10-11 interaction checkpoint
+Status: Executing final Plan 10-12 verification
 Progress: 8/13 phases accepted ([██████░░░░] 62%); Phase 9 has 12/12 plans complete within explicit scoped acceptance. Phase 5 acceptance remains deferred.
 
 ## Historical prerequisite verification
@@ -438,3 +438,8 @@ User authorized correcting the fixture and retrying. Native reservation-backed e
 ## Plan 10-11 UI verified; interaction checkpoint — 2026-11-12
 
 Task 1 committed `50422c4` after RED tests `7743dcc` and `361ac42`. Final UI matrix 42/42, post-commit matrix plus affected gallery/new-board regression 47/47, client 38/38 and both static checks pass. Verification used the frozen shared candidate, including pending interaction changes, not an isolated clean checkout. Full interaction gate 17/18: Chromium 6/6, Firefox 5/6, WebKit 6/6. Expanded actual insertion during active voting and timer passes 3/3. Firefox exits native fullscreen after closing template detail; later assertions in that scenario remain unreached and cause is unconfirmed after bounded diagnostics. Task 2 source/tests remain uncommitted, with unrelated comments hunk preserved. No new deferral or full-plan summary. Plan 10-12 remains pending. See [10-11-EXECUTION.md](phases/10-reusable-product-and-roadmap-templates/10-11-EXECUTION.md) (all probes, verified scope and exact continuation). Plan 10-10 is complete; backlog 999.18 remains unchanged.
+
+
+## Plan 10-11 scoped closure and final verification — 2026-11-13
+
+User explicitly deferred Firefox template detail fullscreen exit to backlog 999.19 and requested final Phase 10 verification. UI42/42, tracer47/47, interaction17/18 and expanded active-voting/timer insertion3/3 remain exact results; no failed case is relabeled passed. Both static checks passed again before scoped interaction commit. Eleven of twelve plans dispositioned; final10-12 and all full-phase requirements remain open. Backlog999.18 remains unchanged. Continue complete current-candidate checks, independent verification/security review and rendered Impeccable audit, then only indispensable native/user acceptance.

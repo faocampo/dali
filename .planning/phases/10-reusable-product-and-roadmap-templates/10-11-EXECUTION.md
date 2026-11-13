@@ -116,3 +116,8 @@ npm run test:browser -- tests/templates-interaction.spec.ts --project=prod --pro
 Task 2 candidate changes remain uncommitted deliberately: gallery focus/Escape handling; explicit canvas/library entry focus; scoped template tool-panel yielding; corresponding interaction tests. The pre-existing unrelated comments effect remains preserved. Full-phase requirements, Plan 10-12 and earlier deferrals remain unchanged. No new failure is assigned to backlog 999.18, and no scoped acceptance or new deferral is inferred.
 
 [10-12-PLAN.md](10-12-PLAN.md) (independent verification and final human review) remains the later phase gate. This checkpoint does not claim plan or phase completion.
+
+
+## User disposition — 2026-11-13
+
+The user explicitly deferred the Firefox fullscreen issue to backlog 999.19 and authorized final Phase 10 verification. This supersedes the preceding blocker disposition request. Plan10-11 is scoped closed with the exact17/18 result retained. The later Firefox capture/insertion assertions remain unverified. Current static checks passed again before the narrow interaction commit; unrelated comments changes remain excluded. Proceed Plan10-12 without re-asking this disposition.
