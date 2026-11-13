@@ -82,3 +82,35 @@ it('@10-09 direct status refuses another account before reading protected outcom
   expect(send).not.toHaveBeenCalled();
   expect(await journal.read('actor','create','board')).toBeDefined();
 });
+it('@10-12 aborting an owned status read retains identity and rejects its late receipt', async () => {
+  const journal = store(); await journal.claim(intent());
+  const lifetime = new AbortController(); let release!: (response: Response) => void;
+  let requestSignal: AbortSignal | undefined;
+  const send = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+    requestSignal = init?.signal as AbortSignal;
+    return new Promise<Response>(resolve => { release = resolve; });
+  });
+  const operation = Reflect.construct(TemplateOperation, [intent(), journal, send, () => {}, lifetime.signal]) as TemplateOperation;
+  const result = operation.check(); const rejected = expect(result).rejects.toThrow();
+  lifetime.abort();
+  release(new Response(JSON.stringify({ acknowledged:true, operationId:'original', templateId:'saved', revision:1 })));
+  await rejected;
+  expect(requestSignal?.aborted).toBe(true);
+  expect(operation.state).toBe('unknown'); expect(operation.result).toBeUndefined();
+  expect(await journal.read('actor','create','board')).toEqual(intent());
+  expect(send).toHaveBeenCalledTimes(1); expect(send.mock.calls[0]?.[1]?.method).toBeUndefined();
+});
+it('@10-12 cancellation during status decoding cannot release ownership or accept success', async () => {
+  const journal = store(); await journal.claim(intent());
+  const lifetime = new AbortController(); let decode!: (value: unknown) => void, started!: () => void;
+  const decoding = new Promise<void>(resolve => { started = resolve; });
+  const response = new Response('{}'); response.json = () => { started(); return new Promise(resolve => { decode = resolve; }); };
+  const send = vi.fn(async () => response);
+  const operation = Reflect.construct(TemplateOperation, [intent(), journal, send, () => {}, lifetime.signal]) as TemplateOperation;
+  const result = operation.check(); const rejected = expect(result).rejects.toThrow();
+  await decoding; lifetime.abort();
+  decode({ acknowledged:true, operationId:'original', templateId:'saved', revision:1 });
+  await rejected;
+  expect(operation.state).toBe('unknown'); expect(operation.result).toBeUndefined();
+  expect(await journal.read('actor','create','board')).toEqual(intent());
+});

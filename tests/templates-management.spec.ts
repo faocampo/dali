@@ -56,7 +56,7 @@ test('@10-08 rename cancel validation Unicode and deliberate delete keep stable 
     expect(service.database.prepare('SELECT id FROM templates WHERE id=?').get(templateId)).toBeTruthy();
     await action('Delete template', 'Équipe 東京'); await remove.getByRole('button', { name: 'Delete template', exact: true }).click();
     await expect(page.getByText('No saved templates yet', { exact: true })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'My templates', exact: true })).toBeFocused();
+    await expect(page.getByRole('heading', { name: 'My templates', exact: true }), 'approved E6 empty-gallery focus destination').toBeFocused();
     expect(service.database.prepare('SELECT id FROM templates WHERE id=?').get(templateId)).toBeUndefined();
   } finally { await fixture.close(); }
 });
