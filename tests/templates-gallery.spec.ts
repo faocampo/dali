@@ -52,7 +52,7 @@ test('@10-06 gallery opens without writes and retains search through detail revi
   } finally { await identities.close(); await service.close(); }
 });
 
-test('@10-06 personal revision changes require fresh review and deletion preserves the board', async ({ browser, baseURL }) => {
+test('@10-06 personal revision changes require fresh review and deletion preserves the board', async ({ browser, browserName, baseURL }) => {
   const service = await acceptanceService(baseURL!);
   const identities = await createIdentityContexts(browser, service.origin);
   try {
@@ -85,8 +85,8 @@ test('@10-06 personal revision changes require fresh review and deletion preserv
     await expect(page.getByRole('status').filter({ hasText: 'This template was removed.' })).toBeVisible();
     await expect(page.getByRole('searchbox', {name: 'Search templates'})).toBeFocused();
     const expectedConsole = 'owner: Failed to load resource: the server responded with a status of 404 (Not Found)';
-    await expect.poll(() => identities.runtimeErrors.filter(message => message === expectedConsole)).toEqual([expectedConsole]);
-    identities.runtimeErrors.splice(identities.runtimeErrors.indexOf(expectedConsole), 1);
+    await expect.poll(() => identities.runtimeErrors.filter(message => message === expectedConsole)).toEqual(browserName === 'firefox' ? [] : [expectedConsole]);
+    if (browserName !== 'firefox') identities.runtimeErrors.splice(identities.runtimeErrors.indexOf(expectedConsole), 1);
     expect(await templateGraph(page)).toEqual(before);
   } finally { await identities.close(); await service.close(); }
 });

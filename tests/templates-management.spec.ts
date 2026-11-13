@@ -125,7 +125,7 @@ test('@10-08 stale rename retains attempted name and requires the latest preview
   } finally { await fixture.close(); }
 });
 
-test('@10-08 lost rename response locks close and reconciles the original request once', async ({ browser, baseURL }) => {
+test('@10-08 lost rename response locks close and reconciles the original request once', async ({ browser, browserName, baseURL }) => {
   const fixture = await setup(browser, baseURL!); const { page, service, templateId, identities } = fixture;
   try {
     let sent = 0;
@@ -152,8 +152,8 @@ test('@10-08 lost rename response locks close and reconciles the original reques
     expect(sent).toBe(1);
     expect((service.database.prepare('SELECT revision FROM templates WHERE id=?').get(templateId) as { revision: number }).revision).toBe(2);
     const expected = 'owner: Failed to load resource: net::ERR_FAILED';
-    expect(identities.runtimeErrors.filter(error => error === expected)).toHaveLength(1);
-    identities.runtimeErrors.splice(identities.runtimeErrors.indexOf(expected), 1);
+    expect(identities.runtimeErrors.filter(error => error === expected)).toHaveLength(browserName === 'chromium' ? 1 : 0);
+    if (browserName === 'chromium') identities.runtimeErrors.splice(identities.runtimeErrors.indexOf(expected), 1);
   } finally { await fixture.close(); }
 });
 

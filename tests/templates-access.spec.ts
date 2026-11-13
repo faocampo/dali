@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, waitForAuthenticatedLibrary } from './fixtures';
 import { publishProofTemplate, setupTemplateRecovery, insertPersonalTemplate, templateGraph } from './templates-fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
 
@@ -65,7 +65,7 @@ test('@10-09 navigation clears capture memory and revokes its preview', async ({
     const dialog=page.getByRole('dialog',{name:'Save board as template'});
     await expect(dialog.getByRole('button',{name:'Save template',exact:true})).toBeEnabled();
     await dialog.getByLabel('Template name',{exact:true}).fill('Discard on navigation');
-    await page.goto('/');await h.open(page);
+    await page.goto('/');await waitForAuthenticatedLibrary(page);await h.open(page);
     await expect(dialog).toHaveCount(0);
     await page.getByRole('button',{name:'Save as template',exact:true}).click();
     await expect(dialog.getByLabel('Template name',{exact:true})).not.toHaveValue('Discard on navigation');

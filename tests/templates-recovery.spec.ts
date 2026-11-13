@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, waitForAuthenticatedLibrary } from './fixtures';
 import { setupTemplateRecovery, templateGraph, publishProofTemplate, insertPersonalTemplate } from './templates-fixtures';
 import { moveNativeShape, shapeBounds } from './collaboration-fixtures';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
@@ -408,6 +408,7 @@ test('@10-04 a callback after navigation cannot populate the replacement scope',
     release(); await page.unrouteAll({behavior:'wait'});
     await expect(page.locator('editor-host')).toHaveCount(0);
     await expect(page.getByText('Template inserted.',{exact:true})).toHaveCount(0);
+    await waitForAuthenticatedLibrary(page);
     await h.open(page);
     await expect(page.getByRole('button',{name:'Check template insertion',exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Check template insertion',exact:true}).click();

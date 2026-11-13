@@ -1,6 +1,6 @@
 import { assertTemplateBoardAccount, checkTemplateBoard, createTemplateBoard, pendingTemplateBoard } from './create-board';
 import { getSessionState, subscribeSession } from '../auth/session';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
@@ -32,6 +32,7 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
   const dialog = useRef<HTMLDialogElement>(null), search = useRef<HTMLInputElement>(null), heading = useRef<HTMLHeadingElement>(null);
   const composing = useRef(false);
   const alive = useRef(false), flight = useRef(false), generation = useRef(0), handoffFocused = useRef(false);
+  const focusAfterClose = useRef<HTMLElement>();
   const [tab, setTab] = useState<'builtin' | 'mine'>(handoff?.tab ?? 'builtin'), [query, setQuery] = useState('');
   const [personal, setPersonal] = useState<GalleryTemplate[]>([]), [listState, setListState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [pendingManagement, setPendingManagement] = useState<TemplatePending[]>([]);
@@ -66,12 +67,11 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
         const cards = [...(dialog.current?.querySelectorAll<HTMLButtonElement>('[data-template-id]') ?? [])];
         (cards[Math.min(oldIndex, cards.length - 1)] ?? dialog.current?.querySelector<HTMLButtonElement>('[role=tab][aria-selected=true]'))?.focus();
       });
-      if (handoff && !handoffFocused.current) { handoffFocused.current = true; requestAnimationFrame(() => [...(dialog.current?.querySelectorAll<HTMLButtonElement>('[data-template-id]') ?? [])].find(node => node.dataset.templateId === handoff.templateId)?.focus()); }
     } catch { if (alive.current && version === generation.current) setListState('error'); }
     finally { clearTimeout(timeout); }
   };
-  useEffect(() => {
-    alive.current = true; const previous = document.activeElement; const panel = dialog.current!; panel.showModal(); heading.current?.focus();
+  useLayoutEffect(() => {
+    alive.current = true; const previous = document.activeElement; focusAfterClose.current = previous instanceof HTMLElement ? previous : undefined; const panel = dialog.current!; panel.showModal(); heading.current?.focus();
     const access = () => {
       try { accountAuthority.current(); } catch { generation.current++;setPersonal([]);setDetail(undefined);setReviewed(undefined);setQuery('');setBoardName('');setManagement(undefined);onClose();return; }
       if (newBoard) { const session = getSessionState(); if (session.phase !== 'authenticated' || session.member?.accountId !== accountId) { onClose(); return; } setWritable(session.member.systemRole !== 'viewer' && navigator.onLine); return; }
@@ -84,8 +84,15 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
     const changed = subscribeTemplateInvalidation(() => { if (alive.current && !flight.current) void load(); });
     const fullscreen = () => setPortal(document.fullscreenElement ?? document.body);
     document.addEventListener('fullscreenchange', fullscreen); window.addEventListener('online', access); window.addEventListener('offline', access);
-    return () => { alive.current = false; generation.current++; sessionUnsubscribe();unsubscribe(); connection?.(); changed(); document.removeEventListener('fullscreenchange', fullscreen); window.removeEventListener('online', access); window.removeEventListener('offline', access); panel.close(); if (previous instanceof HTMLElement && previous.isConnected && (newBoard || accessScopeCurrent(runtime!.scope))) previous.focus(); };
+    return () => { alive.current = false; generation.current++; sessionUnsubscribe();unsubscribe(); connection?.(); changed(); document.removeEventListener('fullscreenchange', fullscreen); window.removeEventListener('online', access); window.removeEventListener('offline', access); panel.close(); const destination = focusAfterClose.current; if (destination?.isConnected && (newBoard || accessScopeCurrent(runtime!.scope))) destination.focus(); };
   }, [host, runtime, accountId]);
+  useLayoutEffect(() => {
+    if (!handoff || handoffFocused.current || listState !== 'ready' || tab !== 'mine' || !dialog.current?.open) return;
+    try { read(); } catch { return; }
+    const target = [...dialog.current.querySelectorAll<HTMLButtonElement>('[data-template-id]')].find(node => node.dataset.templateId === handoff.templateId);
+    if (!target?.isConnected) return;
+    target.focus(); handoffFocused.current = document.activeElement === target;
+  }, [handoff, personal, listState, tab, portal]);
   useEffect(() => { if (dialog.current && !dialog.current.open) dialog.current.showModal(); }, [portal]);
   const items = (tab === 'builtin' ? builtins : personal).filter(item => `${item.name} ${item.description}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   useEffect(() => { const timer = setTimeout(() => setCount(`${items.length} template${items.length === 1 ? '' : 's'}`), 180); return () => clearTimeout(timer); }, [items.length, query, tab]);
@@ -139,7 +146,8 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
       const prepared = await prepareTemplateInsertion(host!, runtime!, latest.envelope, { templateId: latest.id, templateRevision: latest.revision, sourceDigest: latest.digest }); write();
       setNotice('Inserting template…');
       const result = await commitPreparedTemplateInsertion(prepared); read();
-      onInserted(result.fallback ? 'Template placed beside existing content. Board save status is shown separately.' : 'Template inserted. Board save status is shown separately.'); onClose(); requestAnimationFrame(() => host!.focus());
+      focusAfterClose.current = host!;
+      onInserted(result.fallback ? 'Template placed beside existing content. Board save status is shown separately.' : 'Template inserted. Board save status is shown separately.'); onClose();
     } catch (cause) {
       if (!alive.current || (!newBoard && !accessScopeCurrent(runtime!.scope))) return;
       if (cause instanceof TemplateUnavailable) { setPersonal(rows => rows.filter(item => item.id !== reviewed.id)); back(); setNotice(cause.message); void load().then(() => requestAnimationFrame(() => search.current?.focus())); }

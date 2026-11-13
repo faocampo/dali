@@ -134,6 +134,7 @@ test('@10-01 places a template beside occupied content and preserves peer work t
     const inserted = await templateGraph(owner);
     const frame = Object.values(inserted.blocks).find((block: Record<string, unknown>) => block['sys:flavour'] === 'affine:frame') as Record<string, unknown>;
     expect(JSON.parse(frame['prop:xywh'] as string)[0], 'occupied viewport places the copy at least 32px beside existing content').toBeGreaterThanOrEqual(592);
+    await expect(owner.getByRole('dialog', { name: 'Synthetic native composition template', exact: true })).toHaveCount(0);
     await expect(owner.locator('editor-host'), 'insertion restores canvas focus').toBeFocused();
     const selected = await owner.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedElements.map(model => model.id));
     expect(selected.length).toBeGreaterThan(0);

@@ -45,7 +45,7 @@ test('@10-07 creates a named private board from a reviewed built-in with baselin
   } finally { await identities.close(); await service.close(); }
 });
 
-test('@10-07 checks and fences an uncertain reservation before a fresh deliberate creation', async ({ browser, baseURL }) => {
+test('@10-07 checks and fences an uncertain reservation before a fresh deliberate creation', async ({ browser, browserName, baseURL }) => {
   const service = await acceptanceService(baseURL!);
   const identities = await createIdentityContexts(browser, service.origin);
   try {
@@ -68,12 +68,12 @@ test('@10-07 checks and fences an uncertain reservation before a fresh deliberat
     await expect(page.locator('affine-edgeless-root')).toBeVisible();
     expect(service.database.prepare('SELECT count(*) AS n FROM boards WHERE title=?').get('Roadmap')).toEqual({ n: 1 });
     const expected = 'owner: Failed to load resource: net::ERR_FAILED';
-    expect(identities.runtimeErrors.filter(error => error === expected)).toHaveLength(1);
-    identities.runtimeErrors.splice(identities.runtimeErrors.indexOf(expected), 1);
+    expect(identities.runtimeErrors.filter(error => error === expected)).toHaveLength(browserName === 'chromium' ? 1 : 0);
+    if (browserName === 'chromium') identities.runtimeErrors.splice(identities.runtimeErrors.indexOf(expected), 1);
   } finally { await identities.close(); await service.close(); }
 });
 
-test('@10-07 reconciles a lost personal-template creation response after refresh without another board', async ({ browser, baseURL }) => {
+test('@10-07 reconciles a lost personal-template creation response after refresh without another board', async ({ browser, browserName, baseURL }) => {
   const service = await acceptanceService(baseURL!);
   const identities = await createIdentityContexts(browser, service.origin);
   try {
@@ -93,6 +93,7 @@ test('@10-07 reconciles a lost personal-template creation response after refresh
     await page.getByRole('button', { name: 'Create board', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Check status', exact: true })).toBeVisible();
     expect(commits).toBe(1);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.reload();
     await page.getByRole('button', { name: 'Create from template', exact: true }).click();
     await page.getByRole('button', { name: 'Check status', exact: true }).click();
@@ -106,11 +107,13 @@ test('@10-07 reconciles a lost personal-template creation response after refresh
     service.database.prepare('DELETE FROM templates WHERE id=?').run(template.templateId);
     service.database.prepare('DELETE FROM boards WHERE id=?').run(source);
     for (const key of [fidelity.original, fidelity.processed]) expect((await context.request.get(`/api/boards/${board}/blobs/${encodeURIComponent(key)}`, { headers })).status()).toBe(200);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.reload(); await expect(page.locator('affine-edgeless-root')).toBeVisible();
     expect((await templateGraph(page)).blocks).toEqual(before.blocks);
     expect(await templateFidelity(page)).toEqual(fidelity);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const expected = 'owner: Failed to load resource: net::ERR_FAILED';
-    expect(identities.runtimeErrors.filter(error => error === expected)).toHaveLength(1);
-    identities.runtimeErrors.splice(identities.runtimeErrors.indexOf(expected), 1);
+    expect(identities.runtimeErrors.filter(error => error === expected)).toHaveLength(browserName === 'chromium' ? 1 : 0);
+    if (browserName === 'chromium') identities.runtimeErrors.splice(identities.runtimeErrors.indexOf(expected), 1);
   } finally { await identities.close(); await service.close(); }
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { accessScopeCurrent } from '../canvas/account/mutation-guard';
@@ -20,6 +20,7 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
   const dialog=useRef<HTMLDialogElement>(null), input=useRef<HTMLInputElement>(null);
   const alive=useRef(false), flight=useRef(false), generation=useRef(0), previewUrl=useRef<string>();
   const initialFocus=useRef(false);
+  const transferringFocus=useRef(false);
   const operation=useRef<TemplateOperation>(); const journal=useRef(new TemplatePendingStore());
   const [name,setName]=useState(restored.current?.name ?? replacement?.name ?? `${getActiveAccessScope()?.title ?? runtime.descriptor.summary.title} template`);
   const [capture,setCapture]=useState<TemplateCapture | undefined>(restored.current?.capture), [url,setUrl]=useState<string | undefined>(restored.current?.url), [summary,setSummary]=useState(restored.current?.summary ?? '');
@@ -69,7 +70,7 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
     catch(cause) {if(alive.current && accessScopeCurrent(runtime.scope)){setUnknown(true);setError(cause instanceof Error ? cause.message : 'Template status could not be checked.');}}
     finally {flight.current=false;if(alive.current)setBusy(false);}
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     alive.current=true;previewUrl.current=restored.current?.url;const previous=document.activeElement;const panel=dialog.current!;panel.showModal();input.current?.focus();
     const recover=async () => {
       try {
@@ -93,7 +94,7 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
     };
     const unsubscribe=subscribeAccessScope(access), connection=runtime.workspace.live?.subscribeConnection(reconcile), notifications=subscribeTemplateInvalidation(reconcile);
     window.addEventListener('online',reconcile);
-    return () => {alive.current=false;generation.current++;unsubscribe();connection?.();notifications();window.removeEventListener('online',reconcile);if(previewUrl.current && draftMemory?.current?.url!==previewUrl.current)URL.revokeObjectURL(previewUrl.current);panel.close();if(accessScopeCurrent(runtime.scope) && previous instanceof HTMLElement && previous.isConnected)previous.focus();};
+    return () => {alive.current=false;generation.current++;unsubscribe();connection?.();notifications();window.removeEventListener('online',reconcile);if(previewUrl.current && draftMemory?.current?.url!==previewUrl.current)URL.revokeObjectURL(previewUrl.current);panel.close();if(!transferringFocus.current && accessScopeCurrent(runtime.scope) && previous instanceof HTMLElement && previous.isConnected)previous.focus();};
   },[host,runtime]);
   const save=async () => {
     if(flight.current || unknown || result || composing || !capture || !validTemplateName(name) || capture.requiresAcknowledgement && !ack) return;
@@ -150,7 +151,7 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
     </div>
     <footer><p className="template-capture__note" role="status">{busy ? unknown ? 'Checking template status…' : submitting ? replacement ? 'Replacing template content…' : 'Saving template…' : 'Preparing template content…' : unknown ? 'Closing is unavailable until this save is resolved.' : result ? 'Future copies are independently editable.' : 'Closing discards this unsaved template draft.'}</p>
       <div className="template-capture__actions"><button type="button" disabled={locked} onClick={close}>{result ? 'Close templates' : replacement ? 'Keep current content' : 'Discard template draft'}</button>
-        {result ? <button type="button" className="djai-primary" onClick={() => onOpenGallery({tab:'mine',templateId:result.templateId,revision:result.revision})}>Open My templates</button> : unknown ?
+        {result ? <button type="button" className="djai-primary" onClick={() => {assertRead();transferringFocus.current=true;onOpenGallery({tab:'mine',templateId:result.templateId,revision:result.revision});}}>Open My templates</button> : unknown ?
           <button key="check-status" type="button" disabled={busy} onClick={() => void check(true)}>Check status</button> :
           <button key="save-template" type="button" className="djai-primary" disabled={busy || composing || nameInvalid || !writable || !capture || !!conflictRevision || capture.requiresAcknowledgement && !ack} onClick={() => void save()}>{replacement ? 'Replace template content' : 'Save template'}</button>}
       </div>

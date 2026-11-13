@@ -64,6 +64,8 @@ test('@10-02 captures a real native selection with hidden map descendants, notes
       expect(await page.getByRole('alert').allTextContents()).toEqual([]);
       return Object.keys((await templateGraph(page)).blocks).length;
     }).toBeGreaterThan(Object.keys(before.blocks).length);
+    await expect(captureDetail).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
     const result = await page.locator('editor-host').evaluate(element => {
       const host = element as EditorHost;
       const transformer = host.store.getTransformer();
@@ -90,6 +92,7 @@ test('@10-02 captures a real native selection with hidden map descendants, notes
     expect(encoded.split('"flavour":"affine:image"').length - 1, 'unselected image is outside capture').toBe(1);
     expect(encoded.split('"flavour":"affine:frame"').length - 1, 'unselected frame is outside capture').toBe(1);
     const afterIds = await page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedElements.map(model => model.id));
+    expect(afterIds.length).toBeGreaterThan(0);
     expect(afterIds.every(id => !selected.includes(id))).toBe(true);
   } catch (error) { failure = error; throw error; }
   finally {
@@ -121,12 +124,15 @@ test('@10-02 captures a native frame and cropped image companions with independe
     await expect(page.locator('affine-edgeless-root')).toBeVisible();
     await publishProofTemplate(page, board);
     await insertPersonalTemplate(page);
+    await expect(page.getByRole('dialog', { name: 'Synthetic native composition template', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
     await expect(page.locator('affine-edgeless-image')).toHaveCount(1);
     await page.locator('affine-edgeless-root').evaluate(element => {
       const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
       const image = gfx.doc.getBlocksByFlavour('affine:image')[0]!.model;
       gfx.selection.set({ elements: [image.id], editing: false });
     });
+    await expect(page.locator('.selection-inspector').getByRole('button', { name: 'Crop', exact: true })).toBeVisible();
     await page.locator('.selection-inspector').getByRole('button', { name: 'Crop', exact: true }).click();
     await page.getByRole('button', { name: 'Crop left', exact: true }).press('Shift+ArrowRight');
     await page.getByRole('button', { name: 'Apply crop', exact: true }).click();
@@ -158,6 +164,8 @@ test('@10-02 captures a native frame and cropped image companions with independe
       return { nonempty: pixels.some((value, index) => index % 4 === 3 && value > 0), transparent: pixels.some((value, index) => index % 4 === 3 && value === 0) };
     })).toEqual({ nonempty: true, transparent: true });
     await captureDetail.getByRole('button', { name: 'Insert template', exact: true }).click();
+    await expect(captureDetail).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
     await expect.poll(async () => { expect(await page.getByRole('alert').allTextContents()).toEqual([]); return (await read()).images.length; }).toBe(2);
     const copied = await read();
     expect(copied.frames).toBe(2);
