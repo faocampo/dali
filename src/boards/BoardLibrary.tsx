@@ -157,7 +157,7 @@ function AccountBoardLibrary({ member, signOut }: { member: SessionDescriptor; s
       <a className="djai-brand" href="/" aria-label="Dalí"><img src={logo} alt="" height={34} /></a>
       <nav className="board-library__header-actions" aria-label="Library controls">
         {member.systemRole !== 'viewer' && <button type="button" className="board-library__import" onClick={event => { event.currentTarget.focus(); setImportOpen(true); }}><MenuIcon name="import" />Import</button>}
-        {member.systemRole !== 'viewer' && <button type="button" onClick={() => setTemplatesOpen(true)}>Create from template</button>}
+        {member.systemRole !== 'viewer' && <button type="button" onClick={event => { event.currentTarget.focus(); setTemplatesOpen(true); }}>Create from template</button>}
         <AccountMenu member={member} signOut={signOut} />
       </nav>
     </header>

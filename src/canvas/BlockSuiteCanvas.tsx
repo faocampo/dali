@@ -31,6 +31,7 @@ import { subscribeTemplateInvalidation } from '../templates/pending';
 import { TemplateCaptureDialog } from '../templates/TemplateCaptureDialog';
 import { clearTemplateDraft, type TemplateDraftMemory, type TemplateGalleryHandoff } from '../templates/api';
 import { TemplateGallery } from '../templates/TemplateGallery';
+import { announceBoardTool } from '../header/TimerControls';
 import { installMindmapCompatibility } from './mindmap-compatibility';
 import { installMindmapShortcuts } from './mindmap-keyboard';
 import { MindMapInspector } from './MindMapInspector';
@@ -75,6 +76,12 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, onReady, onMo
     return () => window.removeEventListener('dali:open-template-gallery', open);
   }, [runtime]);
   const [layersOpen, setLayersOpen] = useState(false);
+  useEffect(() => {
+    if ((gallery?.runtime === runtime || templateCapture?.runtime === runtime) && accessScopeCurrent(runtime.scope)) {
+      setLayersOpen(false);
+      announceBoardTool('templates', runtime.scope);
+    }
+  }, [gallery, templateCapture, runtime]);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentRequest, setCommentRequest] = useState<{ entityId: string; serial: number }>();
   const commentSerial = useRef(0);
@@ -452,11 +459,13 @@ function BoardControls({ host, runtime, onOpenLayers, onCapture, onOpenGallery }
 
       <StickyNoteTool host={host} />
 
-      <ControlButton label="Save as template" disabled={store.readonly || !accessScopeCurrent(runtime.scope,true)} onClick={() => {
+      <ControlButton label="Save as template" disabled={store.readonly || !accessScopeCurrent(runtime.scope,true)} onClick={event => {
+        event.currentTarget.focus();
         onCapture(host.std.get(GfxControllerIdentifier).selection.selectedElements.map(model => model.id));
       }}><path d="M5 3h12l3 3v15H4V3h1Zm3 0v6h8V3M8 21v-8h8v8" stroke="currentColor" strokeWidth="1.6" /></ControlButton>
 
-      <ControlButton label={templatePending ? 'Check template insertion' : 'Templates'} disabled={templateChecking || (!templatePending && store.readonly)} onClick={() => {
+      <ControlButton label={templatePending ? 'Check template insertion' : 'Templates'} disabled={templateChecking || (!templatePending && store.readonly)} onClick={event => {
+        event.currentTarget.focus();
         if (templatePending) {
           setTemplateChecking(true);
           void checkPendingTemplateInsertion(runtime).then(async result => {
@@ -536,7 +545,7 @@ function ControlButton({
   label: string;
   title?: string;
   pressed?: boolean;
-  onClick: () => void;
+  onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
   children: React.ReactNode;
 }) {

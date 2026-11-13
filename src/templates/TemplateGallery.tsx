@@ -29,7 +29,8 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
   const [boardName, setBoardName] = useState('');
   const boardNameInput = useRef<HTMLInputElement>(null);
   const navigate = (id: string) => { window.location.assign('/?board=' + encodeURIComponent(id) + '&focusCanvas=1'); };
-  const dialog = useRef<HTMLDialogElement>(null), search = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null), search = useRef<HTMLInputElement>(null), heading = useRef<HTMLHeadingElement>(null);
+  const composing = useRef(false);
   const alive = useRef(false), flight = useRef(false), generation = useRef(0), handoffFocused = useRef(false);
   const [tab, setTab] = useState<'builtin' | 'mine'>(handoff?.tab ?? 'builtin'), [query, setQuery] = useState('');
   const [personal, setPersonal] = useState<GalleryTemplate[]>([]), [listState, setListState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -70,7 +71,7 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
     finally { clearTimeout(timeout); }
   };
   useEffect(() => {
-    alive.current = true; const previous = document.activeElement; const panel = dialog.current!; panel.showModal(); search.current?.focus();
+    alive.current = true; const previous = document.activeElement; const panel = dialog.current!; panel.showModal(); heading.current?.focus();
     const access = () => {
       try { accountAuthority.current(); } catch { generation.current++;setPersonal([]);setDetail(undefined);setReviewed(undefined);setQuery('');setBoardName('');setManagement(undefined);onClose();return; }
       if (newBoard) { const session = getSessionState(); if (session.phase !== 'authenticated' || session.member?.accountId !== accountId) { onClose(); return; } setWritable(session.member.systemRole !== 'viewer' && navigator.onLine); return; }
@@ -118,6 +119,12 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
     const id = detail?.id; setDetail(undefined); setReviewed(undefined); setError('');
     requestAnimationFrame(() => { const button = [...(dialog.current?.querySelectorAll<HTMLButtonElement>('[data-template-id]') ?? [])].find(node => node.dataset.templateId === id); (button ?? search.current)?.focus(); });
   };
+  const dismissTop = () => {
+    if (locked || flight.current || composing.current) return;
+    if (menu) { const id = menu; setMenu(undefined); focusManagementOrigin(id); }
+    else if (detail) back();
+    else close();
+  };
   const insert = async () => {
     if (flight.current || unknown || !reviewed) return;
     flight.current = true; setBusy(true); setError(''); setNotice('Preparing template…');
@@ -162,9 +169,10 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
     finally { flight.current = false; if (alive.current) setBusy(false); }
   };
   return createPortal(<dialog ref={dialog} className={`template-capture template-gallery${detail ? ' template-gallery--detail' : ''}`} aria-label={detail ? `${detail.name} template` : 'Templates'} aria-busy={busy}
-    onCancel={event => { event.preventDefault(); close(); }} onKeyUp={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}
-    onKeyDown={event => { event.stopPropagation(); if (event.key === 'Tab') { const nodes = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),[tabindex="0"]')]; const first = nodes[0], last = nodes.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } } }}>
-    <header>{detail && <button type="button" disabled={locked} onClick={back}>Back to templates</button>}<h2>{detail?.name ?? 'Templates'}</h2><button type="button" disabled={locked} onClick={close}>Close templates</button></header>
+    onCancel={event => { event.preventDefault(); event.stopPropagation(); dismissTop(); }} onKeyUp={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}
+    onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
+    onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape' && (composing.current || event.nativeEvent.isComposing)) event.preventDefault(); if (event.key === 'Tab') { const nodes = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled):not([tabindex="-1"]),input:not(:disabled),[tabindex="0"]')].filter(node => node.getClientRects().length > 0); const first = nodes[0], last = nodes.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } } }}>
+    <header>{detail && <button type="button" disabled={locked} onClick={back}>Back to templates</button>}<h2 ref={heading} tabIndex={-1}>{detail?.name ?? 'Templates'}</h2><button type="button" disabled={locked} onClick={close}>Close templates</button></header>
     {detail ? <TemplateDetail item={detail} accountId={accountId} destination={newBoard ? 'New private board' : runtime!.descriptor.summary.title} assertCurrent={read} onReady={setReviewed} /> : <>
       <div className="template-gallery__filters"><p className="template-gallery__summary">{newBoard ? 'Create a private board' : 'Insert into ' + runtime!.descriptor.summary.title}</p>
         <div role="tablist" aria-label="Template catalog">{(['builtin', 'mine'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={tab === value} tabIndex={tab === value ? 0 : -1} onClick={() => { setTab(value); setMenu(undefined); }} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const next = event.key === 'Home' ? 'builtin' : event.key === 'End' ? 'mine' : value === 'builtin' ? 'mine' : 'builtin'; setTab(next); (event.currentTarget.parentElement?.children[next === 'builtin' ? 0 : 1] as HTMLElement)?.focus(); } }}>{value === 'builtin' ? 'Built-in' : 'My templates'}</button>)}</div>

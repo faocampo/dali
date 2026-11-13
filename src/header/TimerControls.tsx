@@ -28,7 +28,7 @@ function subscribeFullscreenTools(listener: () => void) {
 /** Both tools retain their controllers while sharing one fullscreen portal root/listener. */
 export function useBoardToolsPortal() { return useSyncExternalStore(subscribeFullscreenTools, () => fullscreenTools); }
 
-type BoardTool = 'timer' | 'voting' | 'comments';
+type BoardTool = 'timer' | 'voting' | 'comments' | 'templates';
 type ToolScope = { boardId: string; generation: number };
 export function announceBoardTool(tool: BoardTool, scope: ToolScope) {
   window.dispatchEvent(new CustomEvent('dali:board-tool-open', { detail: { tool, boardId: scope.boardId, generation: scope.generation } }));
@@ -39,7 +39,7 @@ export function useBoardToolSlot(tool: BoardTool, boardId: string, generation: n
     const opened = (event: Event) => {
       if (!(event instanceof CustomEvent)) return;
       const detail = event.detail as Partial<ToolScope & { tool: BoardTool }> | undefined, active = getActiveAccessScope();
-      if (active?.phase === 'active' && active.boardId === boardId && active.generation === generation && detail?.boardId === boardId && detail.generation === generation && detail.tool !== tool && ['timer','voting','comments'].includes(detail.tool ?? '')) yieldAction.current();
+      if (active?.phase === 'active' && active.boardId === boardId && active.generation === generation && detail?.boardId === boardId && detail.generation === generation && detail.tool !== tool && ['timer','voting','comments','templates'].includes(detail.tool ?? '')) yieldAction.current();
     };
     window.addEventListener('dali:board-tool-open', opened);
     return () => window.removeEventListener('dali:board-tool-open', opened);

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { mkdir, writeFile } from 'node:fs/promises';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
 import { setupFollowBoard, readNativeCamera } from './follow-me-fixtures';
@@ -127,8 +128,24 @@ test('@10-11-interaction modal isolates canvas while preserving comment voting a
 
 test('@10-11-interaction actual fullscreen portals preserve presentation eligibility through close and insert', async ({ browser, baseURL }, info) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+  const page = h.pages.owner;
+  await page.evaluate(() => {
+    const trace: unknown[] = [];
+    (window as Window & { templateFullscreenTrace?: unknown[] }).templateFullscreenTrace = trace;
+    for (const event of ['fullscreenchange', 'fullscreenerror', 'focusin']) document.addEventListener(event, () => {
+      trace.push({ event, time: performance.now(), fullscreen: document.fullscreenElement?.tagName ?? null,
+        active: document.activeElement?.tagName, label: document.activeElement?.getAttribute('aria-label') });
+    });
+    for (const event of ['pointerdown', 'click']) document.addEventListener(event, value => {
+      const target = value.target as Element;
+      trace.push({ event, time: performance.now(), tag: target.tagName, text: target.closest('button')?.getAttribute('aria-label') ?? target.closest('button')?.textContent, fullscreen: document.fullscreenElement?.tagName ?? null });
+    }, true);
+  });
+  const mark = (stage: string) => page.evaluate(stage => {
+    (window as Window & { templateFullscreenTrace?: unknown[] }).templateFullscreenTrace?.push({ stage, time: performance.now(), fullscreen: document.fullscreenElement?.tagName ?? null });
+  }, stage);
   try {
-    const page = h.pages.owner;
+    await mark('before presentation start');
     await page.getByRole('button', { name: 'Start presenting', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Stop presenting', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
@@ -136,18 +153,23 @@ test('@10-11-interaction actual fullscreen portals preserve presentation eligibi
     await expect(page.getByRole('button', { name: 'Save as template', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Stop presenting', exact: true }).click();
     await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+    await mark('presentation stopped');
     const select = page.getByRole('button', { name: 'Select', exact: true });
     await select.evaluate(element => element.addEventListener('click', () => {
       void document.querySelector<HTMLElement>('[data-presentation-root]')!.requestFullscreen();
     }, { once: true }));
     await select.click();
     await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+    await mark('native fullscreen entered');
     const gallery = await openGallery(page);
+    await mark('gallery opened');
     expect(await gallery.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
     await gallery.getByRole('button', { name: 'Preview Roadmap', exact: true }).click();
     const detail = page.getByRole('dialog', { name: 'Roadmap template', exact: true });
     await expect(detail.getByRole('button', { name: 'Insert template', exact: true })).toBeEnabled();
+    await mark('detail ready');
     await detail.getByRole('button', { name: 'Close templates' }).click();
+    await mark('detail closed');
     expect(await page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
     await expect(page.getByRole('button', { name: 'Stop presenting', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Save as template', exact: true }).click();
@@ -163,7 +185,13 @@ test('@10-11-interaction actual fullscreen portals preserve presentation eligibi
     await info.attach('native-review-boundary', { body: 'Automated presentation disables template mutation entries. Separate actual fullscreen was activated by a trusted Select-button click and the native browser API; portal containment and insertion preserve inactive presentation. Physical Escape, native IME candidate selection and touch keyboard require separate human review in Plan 10-12.', contentType: 'text/plain' });
     await page.evaluate(() => document.exitFullscreen());
     await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
-  } finally { await h.close(); }
+  } finally {
+    await mkdir(info.outputDir, { recursive: true });
+    const tracePath = info.outputPath('fullscreen-transitions.json');
+    await writeFile(tracePath, JSON.stringify(await page.evaluate(() => (window as Window & { templateFullscreenTrace?: unknown[] }).templateFullscreenTrace), null, 2));
+    await info.attach('fullscreen-transition-trace', { path: tracePath, contentType: 'application/json' });
+    await h.close();
+  }
 });
 
 test('@10-11-interaction rename IME and unresolved operation keep topmost modal until receipt', async ({ browser, baseURL }) => {
@@ -227,6 +255,7 @@ test('@10-11-interaction modal pointer and insertion preserve live ballot and ru
     const target = await badge.boundingBox(); expect(target).toBeTruthy();
     const timer = h.service.database.prepare('SELECT * FROM board_timers').all();
     const ballots = h.service.database.prepare('SELECT * FROM voting_ballots').all();
+    const sessions = h.service.database.prepare('SELECT * FROM voting_sessions').all();
     const graph = await templateGraph(page);
     await openGallery(page);
     await page.mouse.click(target!.x + target!.width / 2, target!.y + target!.height / 2);
@@ -238,6 +267,31 @@ test('@10-11-interaction modal pointer and insertion preserve live ballot and ru
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     await expect(page.getByText(/of .* votes remaining/)).toBeVisible();
     await page.getByRole('button', { name: 'Close voting controls' }).click();
+    const beforeInsertion = await page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.gfxElements.map(model => model.id));
+    await openGallery(page);
+    await page.getByRole('button', { name: 'Preview Roadmap', exact: true }).click();
+    await page.getByRole('button', { name: 'Insert template', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
+    const afterInsertion = await page.locator('affine-edgeless-root').evaluate(element => {
+      const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+      return { ids: gfx.gfxElements.map(model => model.id), selected: gfx.selection.selectedElements.map(model => model.id) };
+    });
+    expect(afterInsertion.ids.length).toBeGreaterThan(beforeInsertion.length);
+    expect(afterInsertion.ids).toEqual(expect.arrayContaining(beforeInsertion));
+    expect(afterInsertion.selected.length).toBeGreaterThan(0);
+    expect(afterInsertion.selected.every(id => !beforeInsertion.includes(id))).toBe(true);
+    expect(h.service.database.prepare('SELECT * FROM voting_ballots').all()).toEqual(ballots);
+    expect(h.service.database.prepare('SELECT * FROM voting_sessions').all()).toEqual(sessions);
+    expect(h.service.database.prepare('SELECT * FROM board_timers').all()).toEqual(timer);
+    await page.getByRole('button', { name: /^Timer: / }).click();
+    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Voting', exact: true }).click();
+    await expect(page.getByText('5 of 5 votes remaining', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^Locate card:/ }).click();
+    await page.getByRole('button', { name: 'Close voting controls' }).click();
+    await expect(badge).toHaveCount(1); await expect(badge).toHaveAttribute('aria-label', /Your votes: 0$/);
     await badge.click(); await expect(badge).toHaveAttribute('aria-label', /Your votes: 1$/);
   } finally { await h.close(); }
 });
