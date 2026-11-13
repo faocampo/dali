@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { setViewPreferences, useViewPreferences } from '../canvas/view-preferences';
 import { getActiveAccessScope, subscribeAccessScope } from '../canvas/runtime';
 import { getCommentMarkerPreference, setCommentMarkerPreference, subscribeCommentMarkerPreference } from '../canvas/comments/CommentMarkers';
@@ -9,6 +9,8 @@ const paths = {
   distances: 'M4 4v16M20 4v16M7 12h10m-3-3 3 3-3 3M10 9l-3 3 3 3',
   back: 'm10 6-6 6 6 6M4 12h16',
   comments: 'M4 4h16v12H9l-5 4V4Z',
+  fullscreen: 'M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5',
+  exitFullscreen: 'M3 8h5V3M21 8h-5V3M8 21v-5H3M16 21v-5h5',
 };
 function Icon({ name }: { name: keyof typeof paths }) {
   return <svg className="dali-menu-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d={paths[name]} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -16,6 +18,20 @@ function Icon({ name }: { name: keyof typeof paths }) {
 
 export function ViewMenu({ children }: { children: React.ReactNode }) {
   const prefs = useViewPreferences();
+  const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
+  const [fullscreenError, setFullscreenError] = useState('');
+  useEffect(() => {
+    const changed = () => { setFullscreen(!!document.fullscreenElement); setFullscreenError(''); };
+    document.addEventListener('fullscreenchange', changed);
+    return () => document.removeEventListener('fullscreenchange', changed);
+  }, []);
+  const toggleFullscreen = (button: HTMLButtonElement) => {
+    setFullscreenError('');
+    const root = button.closest<HTMLElement>('.djai-app');
+    if (!root) return;
+    const change = document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen();
+    void change.catch(() => setFullscreenError('Full screen could not be changed. Try again or use your browser’s fullscreen control.'));
+  };
   const scope = useSyncExternalStore(subscribeAccessScope, getActiveAccessScope);
   const markers = useSyncExternalStore(subscribeCommentMarkerPreference, () => getCommentMarkerPreference(scope?.accountId));
   const [gridOpen, setGridOpen] = useState(false);
@@ -50,6 +66,8 @@ export function ViewMenu({ children }: { children: React.ReactNode }) {
       <Icon name={key} /><span className="dali-menu-label">{key === 'dimensions' ? 'Object dimensions' : 'Distances'}</span><span className="dali-menu-switch" aria-hidden="true" />
     </button>)}
     <div role="separator" className="dali-menu-separator" />
+    <button role="menuitem" tabIndex={-1} disabled={!document.fullscreenEnabled && !fullscreen} onClick={event => toggleFullscreen(event.currentTarget)}><Icon name={fullscreen ? 'exitFullscreen' : 'fullscreen'} /><span className="dali-menu-label">{fullscreen ? 'Exit full screen' : 'Full screen'}</span></button>
+    {fullscreenError && <p role="alert">{fullscreenError}</p>}
     {children}
     <button role="menuitemcheckbox" aria-checked={markers} disabled={!scope?.accountId} tabIndex={-1} onClick={() => { if (scope?.accountId) setCommentMarkerPreference(scope.accountId, !markers); }}><Icon name="comments" /><span className="dali-menu-label">Comment markers</span><span className="dali-menu-switch" aria-hidden="true" /></button>
   </>;
