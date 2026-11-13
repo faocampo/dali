@@ -919,3 +919,15 @@ Plans:
 
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)
+
+
+### Phase 999.20: Import exported Dali and Miro canvases (BACKLOG)
+
+**Goal:** Provide a File → Import option for importing exported Dali canvases and Miro canvases.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+**Captured context:** Extend and consolidate the existing canvas import flow behind the File menu. Support Dali exports and investigate supported Miro export formats, preserving editable content and required images where feasible. During planning, define supported formats, conversion fidelity, unsupported-content feedback, and whether imports create a new board or insert into the current board. Miro is referenced solely as the source format for interoperability.
+
+Plans:
+- [ ] TBD (promote with $gsd-review-backlog when ready)
