@@ -41,6 +41,7 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
   useEffect(() => { if (newBoard && !busy && error.startsWith('Use a board name')) boardNameInput.current?.focus(); }, [newBoard, busy, error]);
   const [notice, setNotice] = useState(''), [count, setCount] = useState(''), [menu, setMenu] = useState<string>();
   const [management, setManagement] = useState<{ action: TemplateManagementAction; item: GalleryTemplate; selection: string[] }>();
+  const [managementFocus, setManagementFocus] = useState<{ id: string } | { index: number; deletedId: string }>();
   const managementOpen = useRef(false);
   const [writable, setWritable] = useState(false), [portal, setPortal] = useState<Element>(document.fullscreenElement ?? document.body);
   const read = () => { accountAuthority.current(); if (newBoard) { if (!alive.current) throw new Error('Gallery closed.'); assertTemplateBoardAccount(accountId); return; } if (!alive.current || !host?.isConnected || !accessScopeCurrent(runtime!.scope)) throw new Error('Template access changed. Reopen the intended board.'); };
@@ -93,6 +94,17 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
     if (!target?.isConnected) return;
     target.focus(); handoffFocused.current = document.activeElement === target;
   }, [handoff, personal, listState, tab, portal]);
+  useLayoutEffect(() => {
+    if (!managementFocus || management || listState !== 'ready' || !dialog.current?.open) return;
+    if ('deletedId' in managementFocus && personal.some(item => item.id === managementFocus.deletedId)) return;
+    try { read(); } catch { return; }
+    const cards = [...dialog.current.querySelectorAll<HTMLButtonElement>('[data-template-id]')];
+    const target = 'id' in managementFocus
+      ? dialog.current.querySelector<HTMLButtonElement>(`[data-template-action="${CSS.escape(managementFocus.id)}"]`) ?? heading.current
+      : cards[Math.min(Math.max(managementFocus.index, 0), cards.length - 1)] ?? heading.current;
+    if (!target?.isConnected) return;
+    target.focus(); if (document.activeElement === target) setManagementFocus(undefined);
+  }, [managementFocus, management, personal, listState, tab, query, portal]);
   useEffect(() => { if (dialog.current && !dialog.current.open) dialog.current.showModal(); }, [portal]);
   const items = (tab === 'builtin' ? builtins : personal).filter(item => `${item.name} ${item.description}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   useEffect(() => { const timer = setTimeout(() => setCount(`${items.length} template${items.length === 1 ? '' : 's'}`), 180); return () => clearTimeout(timer); }, [items.length, query, tab]);
@@ -100,16 +112,12 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
   const focusManagementOrigin = (id: string) => requestAnimationFrame(() => {
     (dialog.current?.querySelector<HTMLButtonElement>(`[data-template-action="${CSS.escape(id)}"]`) ?? dialog.current?.querySelector<HTMLButtonElement>('[role=tab][aria-selected=true]'))?.focus();
   });
-  const closeManagement = () => { const id = management?.item.id; managementOpen.current = false; setManagement(undefined); if (id) focusManagementOrigin(id); };
+  const closeManagement = () => { const id = management?.item.id; managementOpen.current = false; setManagement(undefined); if (id) setManagementFocus({ id }); };
   const completeManagement = async (action: TemplateManagementAction, id: string) => {
     const old = items.findIndex(item => item.id === id);
     managementOpen.current = false; setManagement(undefined); setNotice(action === 'delete' ? 'Template deleted' : action === 'rename' ? 'Template renamed' : 'Template content replaced');
-    await load(); if (!alive.current) return;
-    requestAnimationFrame(() => {
-      if (action !== 'delete') { focusManagementOrigin(id); return; }
-      const cards = [...(dialog.current?.querySelectorAll<HTMLButtonElement>('[data-template-id]') ?? [])];
-      (cards[Math.min(Math.max(old, 0), cards.length - 1)] ?? dialog.current?.querySelector<HTMLButtonElement>('[role=tab][aria-selected=true]'))?.focus();
-    });
+    await load(); try { read(); } catch { return; }
+    setManagementFocus(action === 'delete' ? { index: old, deletedId: id } : { id });
   };
   const manage = async (action: TemplateManagementAction, item: GalleryTemplate) => {
     if (locked || managementOpen.current) return;
@@ -180,7 +188,7 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
     onCancel={event => { event.preventDefault(); event.stopPropagation(); dismissTop(); }} onKeyUp={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}
     onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
     onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape' && (composing.current || event.nativeEvent.isComposing)) event.preventDefault(); if (event.key === 'Tab') { const nodes = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled):not([tabindex="-1"]),input:not(:disabled),[tabindex="0"]')].filter(node => node.getClientRects().length > 0); const first = nodes[0], last = nodes.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } } }}>
-    <header>{detail && <button type="button" disabled={locked} onClick={back}>Back to templates</button>}<h2 ref={heading} tabIndex={-1}>{detail?.name ?? 'Templates'}</h2><button type="button" disabled={locked} onClick={close}>Close templates</button></header>
+    <header>{detail && <button type="button" disabled={locked} onClick={back}>Back to templates</button>}<h2 ref={heading} tabIndex={-1}>{detail?.name ?? (tab === 'mine' ? 'My templates' : 'Templates')}</h2><button type="button" disabled={locked} onClick={close}>Close templates</button></header>
     {detail ? <TemplateDetail item={detail} accountId={accountId} destination={newBoard ? 'New private board' : runtime!.descriptor.summary.title} assertCurrent={read} onReady={setReviewed} /> : <>
       <div className="template-gallery__filters"><p className="template-gallery__summary">{newBoard ? 'Create a private board' : 'Insert into ' + runtime!.descriptor.summary.title}</p>
         <div role="tablist" aria-label="Template catalog">{(['builtin', 'mine'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={tab === value} tabIndex={tab === value ? 0 : -1} onClick={() => { setTab(value); setMenu(undefined); }} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const next = event.key === 'Home' ? 'builtin' : event.key === 'End' ? 'mine' : value === 'builtin' ? 'mine' : 'builtin'; setTab(next); (event.currentTarget.parentElement?.children[next === 'builtin' ? 0 : 1] as HTMLElement)?.focus(); } }}>{value === 'builtin' ? 'Built-in' : 'My templates'}</button>)}</div>

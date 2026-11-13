@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { authenticatedRecoveryEpoch } from '../canvas/account/doc-source';
 import { getSessionState, subscribeSession } from '../auth/session';
@@ -12,6 +12,7 @@ export function TemplateManagementDialog({ item, kind, accountId, onClose, onCom
 }) {
   const panel = useRef<HTMLDialogElement>(null), input = useRef<HTMLInputElement>(null), safe = useRef<HTMLButtonElement>(null);
   const alive = useRef(false), flight = useRef(false), focused = useRef(false);
+  const requestScope = useRef<AbortController>();
   const operation = useRef<TemplateOperation>(), journal = useRef(new TemplatePendingStore());
   const [name, setName] = useState(item.name), [revision, setRevision] = useState(item.revision);
   const [busy, setBusy] = useState(true), [unknown, setUnknown] = useState(false), [unavailable, setUnavailable] = useState(false);
@@ -21,27 +22,38 @@ export function TemplateManagementDialog({ item, kind, accountId, onClose, onCom
     const session = getSessionState();
     if (!alive.current || session.phase !== 'authenticated' || session.member?.accountId !== accountId) throw new Error('Template access changed.');
   };
-  const makeOperation = (pending: NonNullable<Awaited<ReturnType<typeof pendingTemplateManagement>>>) => new TemplateOperation(pending, journal.current, fetch, assertCurrent);
-  const latest = async () => {
-    assertCurrent();
+  const makeOperation = (pending: NonNullable<Awaited<ReturnType<typeof pendingTemplateManagement>>>, signal = requestScope.current?.signal) => new TemplateOperation(pending, journal.current, fetch, assertCurrent, signal);
+  const latest = async (signal = requestScope.current?.signal) => {
+    const assertAction = () => { signal?.throwIfAborted(); assertCurrent(); };
+    assertAction();
     const response = await fetch('/api/templates/' + encodeURIComponent(item.id), { cache: 'no-store', headers: { 'X-Dali-Account': accountId }, signal: AbortSignal.timeout(15000) });
-    assertCurrent();
+    assertAction();
     if (response.status === 404) { setUnavailable(true); setError('This template was already deleted. Choose another template.'); return false; }
     if (!response.ok) throw new Error('Template access could not be checked. Reconnect and try again.');
-    const row = await response.json() as { id: string; name: string; revision: number }; assertCurrent();
+    const row = await response.json() as { id: string; name: string; revision: number }; assertAction();
     if (row.id !== item.id || !Number.isSafeInteger(row.revision) || row.revision < 1) throw new Error('Template details could not be checked.');
     if (row.revision !== revision) { setRevision(row.revision); setChanged({ ...item, revision: row.revision, name: row.name }); setReviewReady(false); setError('This template changed. Review the latest preview before continuing.'); return false; }
     return true;
   };
-  useEffect(() => {
-    alive.current = true; const dialog = panel.current!; dialog.showModal();
-    const access = () => { try { assertCurrent(); setOnline(navigator.onLine); } catch { onClose(); } };
+  useLayoutEffect(() => {
+    alive.current = true; requestScope.current = new AbortController(); const dialog = panel.current!; dialog.showModal();
+    const access = () => { try { assertCurrent(); setOnline(navigator.onLine); } catch { requestScope.current?.abort(); onClose(); } };
     const unsubscribe = subscribeSession(access);
     window.addEventListener('online', access); window.addEventListener('offline', access);
     void pendingTemplateManagement(journal.current, accountId, item.id).then(pending => {
       assertCurrent(); if (pending) { operation.current = makeOperation(pending); operation.current.state = 'unknown'; setUnknown(true); }
     }).catch(() => { if (alive.current) { setUnavailable(true); setError('Template recovery storage is unavailable. Reopen this dialog to check again.'); } }).finally(() => { if (alive.current) setBusy(false); });
-    return () => { alive.current = false; unsubscribe(); window.removeEventListener('online', access); window.removeEventListener('offline', access); dialog.close(); };
+    const suspend = () => requestScope.current?.abort();
+    const resume = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      try { assertCurrent(); } catch { return; }
+      requestScope.current = new AbortController();
+      const previous = operation.current;
+      if (previous && ['preparing', 'submitting', 'unknown'].includes(previous.state)) { operation.current = makeOperation(previous.pending); operation.current.state = 'unknown'; setUnknown(true); }
+      access();
+    };
+    window.addEventListener('pagehide', suspend); window.addEventListener('pageshow', resume);
+    return () => { alive.current = false; requestScope.current?.abort(); unsubscribe(); window.removeEventListener('online', access); window.removeEventListener('offline', access); window.removeEventListener('pagehide', suspend); window.removeEventListener('pageshow', resume); dialog.close(); };
   }, [accountId, item.id]);
   useEffect(() => {
     if (!busy && !focused.current) { focused.current = true; (kind === 'rename' && !unknown ? input.current : unknown ? panel.current?.querySelector<HTMLButtonElement>('[data-check]') : safe.current)?.focus(); }
@@ -59,19 +71,21 @@ export function TemplateManagementDialog({ item, kind, accountId, onClose, onCom
     if (flight.current || busy || unavailable || !online || !reviewReady) return;
     if (!unknown && kind === 'rename' && !validTemplateName(name)) { setError('Enter a template name from 1 to 120 characters.'); input.current?.focus(); return; }
     flight.current = true; setBusy(true); setError('');
+    const lifetime = requestScope.current?.signal;
+    const assertAction = () => { lifetime?.throwIfAborted(); assertCurrent(); };
     try {
-      assertCurrent();
-      if (unknown && operation.current) { await operation.current.check(true); await reflect(); return; }
+      assertAction();
+      if (unknown && operation.current) { await operation.current.check(true); assertAction(); await reflect(); return; }
       if (kind === 'replace') return;
-      const pending = await pendingTemplateManagement(journal.current, accountId, item.id); assertCurrent();
-      if (pending) { operation.current = makeOperation(pending); operation.current.state = 'unknown'; setUnknown(true); return; }
-      if (!await latest()) return;
-      const epoch = await authenticatedRecoveryEpoch(accountId); assertCurrent();
-      const prepared = await prepareTemplateManagement(accountId, item.id, revision, epoch, kind, name); assertCurrent();
-      operation.current = makeOperation(prepared.pending); await operation.current.submit(prepared.body); await reflect();
+      const pending = await pendingTemplateManagement(journal.current, accountId, item.id); assertAction();
+      if (pending) { operation.current = makeOperation(pending, lifetime); operation.current.state = 'unknown'; setUnknown(true); return; }
+      if (!await latest(lifetime)) return;
+      const epoch = await authenticatedRecoveryEpoch(accountId); assertAction();
+      const prepared = await prepareTemplateManagement(accountId, item.id, revision, epoch, kind, name); assertAction();
+      operation.current = makeOperation(prepared.pending, lifetime); await operation.current.submit(prepared.body); assertAction(); await reflect();
     } catch (cause) {
-      if (alive.current) {
-        if (cause instanceof TemplatePendingConflict) { operation.current = makeOperation(cause.pending); operation.current.state = 'unknown'; }
+      if (alive.current && !lifetime?.aborted) {
+        if (cause instanceof TemplatePendingConflict) { operation.current = makeOperation(cause.pending, lifetime); operation.current.state = 'unknown'; }
         setUnknown(operation.current?.state === 'unknown'); setError(cause instanceof Error ? cause.message : 'This action could not be completed.');
       }
     } finally { flight.current = false; if (alive.current) setBusy(false); }

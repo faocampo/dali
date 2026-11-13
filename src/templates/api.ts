@@ -60,18 +60,20 @@ export class TemplateOperation {
   result?: TemplateSaved;
   private started = false;
   private readonly assertCurrent: () => void;
-  constructor(pending: TemplatePending, private store: PendingStore, private transport: typeof fetch = fetch, assertCurrent: () => void = () => {}) {
+  constructor(pending: TemplatePending, private store: PendingStore, private transport: typeof fetch = fetch, assertCurrent: () => void = () => {}, private lifecycle?: AbortSignal) {
     this.pending = Object.freeze(structuredClone(pending));
     const account = templateAccountAuthority(pending.accountId);
-    this.assertCurrent = () => {account();assertCurrent();};
+    this.assertCurrent = () => {lifecycle?.throwIfAborted();account();assertCurrent();};
   }
   private async request(path: string, init: RequestInit = {}) {
     this.assertCurrent(); const controller = new AbortController(); const timer = setTimeout(() => controller.abort(),15000);
+    const abort = () => controller.abort(this.lifecycle?.reason);
+    this.lifecycle?.addEventListener('abort', abort, { once: true });
     try {
       const response = await this.transport(path,{...init,signal:controller.signal,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Dali-Request':'1','X-Dali-Account':this.pending.accountId,'X-Dali-Recovery-Epoch':this.pending.epoch,...init.headers}});
-      this.assertCurrent(); if (!response.ok) throw new Error('This template action could not be confirmed. Check status before trying again.');
-      const value: unknown = await response.json(); this.assertCurrent(); return value;
-    } finally { clearTimeout(timer); }
+      controller.signal.throwIfAborted(); this.assertCurrent(); if (!response.ok) throw new Error('This template action could not be confirmed. Check status before trying again.');
+      const value: unknown = await response.json(); controller.signal.throwIfAborted(); this.assertCurrent(); return value;
+    } finally { clearTimeout(timer); this.lifecycle?.removeEventListener('abort', abort); }
   }
   private async accept(raw: unknown) {
     this.assertCurrent();

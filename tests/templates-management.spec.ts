@@ -30,6 +30,37 @@ async function setup(browser: Browser, baseURL: string, library = true) {
     close: async () => { try { await identities.close(); } finally { await service.close(); } } };
 }
 
+test('@10-12 page restoration cannot resume an earlier rename preparation', async ({ browser, baseURL }) => {
+  const fixture = await setup(browser, baseURL!); const { page, service, templateId, action } = fixture;
+  try {
+    await action('Rename template');
+    const rename = page.getByRole('dialog', { name: 'Rename template', exact: true });
+    await expect(rename.getByRole('textbox')).toBeEnabled();
+    await rename.getByRole('textbox').fill('Retained draft');
+    let release!: () => void, entered!: () => void, delivered!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const delivery = new Promise<void>(resolve => { delivered = resolve; });
+    await page.route('**/api/templates/' + templateId, async route => {
+      const response = await route.fetch(); entered(); await held; await route.fulfill({ response }); delivered();
+    });
+    let writes = 0;
+    page.on('request', request => { if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/templates') writes++; });
+    await rename.getByRole('button', { name: 'Save name', exact: true }).click(); await started;
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    release(); await delivery;
+    await expect(rename).toHaveCount(0);
+    await page.getByRole('button', { name: 'Create from template', exact: true }).click();
+    await page.getByRole('tab', { name: 'My templates', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Preview Synthetic exercise', exact: true })).toBeVisible();
+    expect(writes).toBe(0);
+    expect((service.database.prepare('SELECT name FROM templates WHERE id=?').get(templateId) as { name: string }).name).toBe('Synthetic exercise');
+  } finally { await fixture.close(); }
+});
+
 test('@10-08 rename cancel validation Unicode and deliberate delete keep stable focus', async ({ browser, baseURL }) => {
   const fixture = await setup(browser, baseURL!); const { page, service, templateId, action } = fixture;
   try {

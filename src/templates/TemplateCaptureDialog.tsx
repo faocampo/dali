@@ -21,6 +21,7 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
   const alive=useRef(false), flight=useRef(false), generation=useRef(0), previewUrl=useRef<string>();
   const initialFocus=useRef(false);
   const transferringFocus=useRef(false);
+  const requestScope=useRef<AbortController>();
   const operation=useRef<TemplateOperation>(); const journal=useRef(new TemplatePendingStore());
   const [name,setName]=useState(restored.current?.name ?? replacement?.name ?? `${getActiveAccessScope()?.title ?? runtime.descriptor.summary.title} template`);
   const [capture,setCapture]=useState<TemplateCapture | undefined>(restored.current?.capture), [url,setUrl]=useState<string | undefined>(restored.current?.url), [summary,setSummary]=useState(restored.current?.summary ?? '');
@@ -38,8 +39,8 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
   const assertRead=() => { if(!alive.current || !host.isConnected || !accessScopeCurrent(runtime.scope)) throw new Error('Template access changed. Reopen the intended board.'); };
   const assertWrite=() => { assertRead(); if(!accessScopeCurrent(runtime.scope,true) || !runtime.workspace.live?.connected) throw new Error('Reconnect to a writable board before saving this template.'); };
   const setPreview=(next?:string) => { if(previewUrl.current) URL.revokeObjectURL(previewUrl.current); previewUrl.current=next;setUrl(next); };
-  const makeOperation=(pending:TemplatePending) => {
-    const next=new TemplateOperation(pending,journal.current,fetch,() => {assertRead();if(next.state==='preparing' || next.state==='submitting') assertWrite();});
+  const makeOperation=(pending:TemplatePending,signal=requestScope.current?.signal) => {
+    const next=new TemplateOperation(pending,journal.current,fetch,() => {assertRead();if(next.state==='preparing' || next.state==='submitting') assertWrite();},signal);
     return next;
   };
   const reflect=() => {
@@ -71,7 +72,7 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
     finally {flight.current=false;if(alive.current)setBusy(false);}
   };
   useLayoutEffect(() => {
-    alive.current=true;previewUrl.current=restored.current?.url;const previous=document.activeElement;const panel=dialog.current!;panel.showModal();input.current?.focus();
+    alive.current=true;requestScope.current=new AbortController();previewUrl.current=restored.current?.url;const previous=document.activeElement;const panel=dialog.current!;panel.showModal();input.current?.focus();
     const recover=async () => {
       try {
         const pending=await (replacement ? pendingTemplateManagement(journal.current,runtime.scope.accountId,replacement.id) : journal.current.read(runtime.scope.accountId,'create',runtime.scope.boardId));assertRead();
@@ -82,43 +83,57 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
     };
     void recover();
     const access=() => {
-      if(!accessScopeCurrent(runtime.scope)){generation.current++;if(!getActiveAccessScope()?.readRetained){if(draftMemory)clearTemplateDraft(draftMemory);setCapture(undefined);setName('');setPreview();}onClose();return;}
+      if(!accessScopeCurrent(runtime.scope)){requestScope.current?.abort();generation.current++;if(!getActiveAccessScope()?.readRetained){if(draftMemory)clearTemplateDraft(draftMemory);setCapture(undefined);setName('');setPreview();}onClose();return;}
       setWritable(accessScopeCurrent(runtime.scope,true) && !!runtime.workspace.live?.connected);
     };
     const reconcile=() => {
-      access();if(!alive.current || !accessScopeCurrent(runtime.scope) || flight.current) return;
+      access();if(!alive.current || !accessScopeCurrent(runtime.scope) || flight.current || !navigator.onLine || !runtime.workspace.live?.connected || requestScope.current?.signal.aborted) return;
       if(operation.current?.state==='unknown') void check(false);
       else if(!operation.current) void (replacement ? pendingTemplateManagement(journal.current,runtime.scope.accountId,replacement.id) : journal.current.read(runtime.scope.accountId,'create',runtime.scope.boardId)).then(pending => {
         assertRead();if(pending && !flight.current && !operation.current){operation.current=makeOperation(pending);operation.current.state='unknown';setUnknown(true);}
       }).catch(() => {});
     };
     const unsubscribe=subscribeAccessScope(access), connection=runtime.workspace.live?.subscribeConnection(reconcile), notifications=subscribeTemplateInvalidation(reconcile);
+    const suspend=() => requestScope.current?.abort();
+    const resume=(event:PageTransitionEvent) => {
+      if(!event.persisted) return;
+      try {assertRead();} catch {return;}
+      requestScope.current=new AbortController();
+      const previousOperation=operation.current;
+      if(previousOperation && ['preparing','submitting','unknown'].includes(previousOperation.state)) {
+        operation.current=makeOperation(previousOperation.pending);operation.current.state='unknown';setUnknown(true);
+      }
+      access();
+    };
     window.addEventListener('online',reconcile);
-    return () => {alive.current=false;generation.current++;unsubscribe();connection?.();notifications();window.removeEventListener('online',reconcile);if(previewUrl.current && draftMemory?.current?.url!==previewUrl.current)URL.revokeObjectURL(previewUrl.current);panel.close();if(!transferringFocus.current && accessScopeCurrent(runtime.scope) && previous instanceof HTMLElement && previous.isConnected)previous.focus();};
+    window.addEventListener('pagehide',suspend);window.addEventListener('pageshow',resume);
+    return () => {alive.current=false;requestScope.current?.abort();generation.current++;unsubscribe();connection?.();notifications();window.removeEventListener('online',reconcile);window.removeEventListener('pagehide',suspend);window.removeEventListener('pageshow',resume);if(previewUrl.current && draftMemory?.current?.url!==previewUrl.current)URL.revokeObjectURL(previewUrl.current);panel.close();if(!transferringFocus.current && accessScopeCurrent(runtime.scope) && previous instanceof HTMLElement && previous.isConnected)previous.focus();};
   },[host,runtime]);
   const save=async () => {
     if(flight.current || unknown || result || composing || !capture || !validTemplateName(name) || capture.requiresAcknowledgement && !ack) return;
     flight.current=true;setBusy(true);setSubmitting(true);setError('');
+    const lifetime=requestScope.current?.signal;
+    const assertAction=() => {lifetime?.throwIfAborted();assertWrite();};
     try {
-      assertWrite();await synchronizeActiveBoard(runtime.scope.accountId,runtime.scope.boardId);assertWrite();
+      assertAction();await synchronizeActiveBoard(runtime.scope.accountId,runtime.scope.boardId);assertAction();
       const response=await fetch(`/api/boards/${encodeURIComponent(runtime.scope.boardId)}`,{cache:'no-store',headers:{'X-Dali-Account':runtime.scope.accountId}});
-      assertWrite();if(!response.ok) throw new Error('Board access could not be checked. Refresh capture and try again.');
-      const board=await response.json() as BoardDescriptor;assertWrite();
+      assertAction();if(!response.ok) throw new Error('Board access could not be checked. Refresh capture and try again.');
+      const board=await response.json() as BoardDescriptor;assertAction();
       if(!validDescriptor(board,runtime.scope.accountId) || board.summary.id!==runtime.scope.boardId || !['owner','editor'].includes(board.summary.role)) throw new Error('Open a writable board to save this template.');
       if(replacement) {
-        const current=await fetch('/api/templates/'+encodeURIComponent(replacement.id),{cache:'no-store',headers:{'X-Dali-Account':runtime.scope.accountId}});assertWrite();
+        const current=await fetch('/api/templates/'+encodeURIComponent(replacement.id),{cache:'no-store',headers:{'X-Dali-Account':runtime.scope.accountId}});assertAction();
         if(current.status===404) throw new Error('This template was already deleted. Choose another template.');
         if(!current.ok) throw new Error('Template access could not be checked.');
-        const latest=await current.json() as {revision:number};assertWrite();
+        const latest=await current.json() as {revision:number};assertAction();
         if(latest.revision!==replacement.revision) {setConflictRevision(latest.revision);throw new Error('This template changed. Review the latest preview before continuing.');}
       }
-      const prepared=await prepareTemplateCreate(runtime.scope.accountId,runtime.scope.boardId,board.revision,board.recoveryEpoch,name,capture,replacement ? {targetId:replacement.id,expectedRevision:replacement.revision} : undefined);assertWrite();
-      const previous=await (replacement ? pendingTemplateManagement(journal.current,runtime.scope.accountId,replacement.id) : journal.current.read(runtime.scope.accountId,'create',runtime.scope.boardId));assertWrite();
-      if(previous){operation.current=makeOperation(previous);operation.current.state='unknown';setUnknown(true);return;}
-      operation.current=makeOperation(prepared.pending);await operation.current.submit(prepared.body,prepared.assets);reflect();
+      const prepared=await prepareTemplateCreate(runtime.scope.accountId,runtime.scope.boardId,board.revision,board.recoveryEpoch,name,capture,replacement ? {targetId:replacement.id,expectedRevision:replacement.revision} : undefined);assertAction();
+      const previous=await (replacement ? pendingTemplateManagement(journal.current,runtime.scope.accountId,replacement.id) : journal.current.read(runtime.scope.accountId,'create',runtime.scope.boardId));assertAction();
+      if(previous){operation.current=makeOperation(previous,lifetime);operation.current.state='unknown';setUnknown(true);return;}
+      operation.current=makeOperation(prepared.pending,lifetime);await operation.current.submit(prepared.body,prepared.assets);lifetime?.throwIfAborted();reflect();
     } catch(cause) {
-      if(alive.current && accessScopeCurrent(runtime.scope)){
-        if(cause instanceof TemplatePendingConflict){operation.current=makeOperation(cause.pending);operation.current.state='unknown';}
+      if(alive.current && accessScopeCurrent(runtime.scope) && !lifetime?.aborted){
+        if(cause instanceof TemplatePendingConflict){operation.current=makeOperation(cause.pending,lifetime);operation.current.state='unknown';}
         setUnknown(operation.current?.state==='unknown');setError(cause instanceof Error ? cause.message : 'The template could not be saved.');
       }
     } finally {flight.current=false;if(alive.current){setBusy(false);setSubmitting(false);}}
