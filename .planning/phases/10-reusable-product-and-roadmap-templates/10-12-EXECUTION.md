@@ -93,3 +93,43 @@ The new stale-page regression required two test-only corrections: actual global 
 The final repair owns four product files (`TemplateCaptureDialog.tsx`, `TemplateGallery.tsx`, `TemplateManagementDialog.tsx`, `api.ts`) and two test files (`api.test.ts`, `templates-management.spec.ts`), committed as `3cc549440f74c88120d46c01addbb4c74e4b0f65` after focused verification and both static checks. The frozen 478-file candidate inventory is `5beb207bbd2a2ca80f68fe90f66fc8b88fb03fc074f6439532ed0b8c4008cd3a`; preserved unrelated changes remain part of the tested shared candidate. Remaining affected browser regression, final rendered evidence and physical acceptance remain separately tracked; the phase is not marked complete.
 
 Terminal follow-up: affected regression 38/39, final Chromium UI/interaction 48/48, complete client 517/517, both statics/build/whitespace exit 0. The sole affected failure is a WebKit background timer cleanup diagnostic after completed template assertions; one unchanged diagnostic passed, with no claimed cause/fix/deferral. Final inventory remains identical. Independent verification is 70/79, security 25/25 mitigations closed, rendered GSD 16/24 and Impeccable 14/20. The fresh external native environment is running; physical outcomes and runtime disposition remain open. See [10-12-SUMMARY.md](10-12-SUMMARY.md) (incomplete checkpoint and measured work) and [10-ACCEPTANCE.md](10-ACCEPTANCE.md) (remaining gates).
+
+## 2026-11-14 — Unified template tool verification follow-up
+
+The user requested one Templates tool containing Browse templates and Save as template. The implementation and direct Chrome review confirm both dialogs open and return focus to the single trigger. Native Chrome fullscreen was also observed with the browser debugging session disconnected: the canvas fills the display, the header disappears, Timer/Voting remain top-right, and Escape restores normal mode. The new exit hint is visible. These observations are agent-operated checks, not user acceptance of the remaining Phase 10 scope.
+
+Updated template browser actions to traverse the new submenu, preserving existing operation, access, recovery and focus assertions. The capture focus expectation now targets the persistent Templates trigger. Client type checking passes. The production build passed before the test-only updates.
+
+The updated seven-case entry/fullscreen selection was attempted across three engines. No assertions ran: the standard harness first timed out after 120 seconds during startup, the separate-port retry timed out after 300 seconds, and an external configuration using already-built artifacts timed out after 120 seconds. These are retained startup failures, not test passes or approved deferrals. A direct fixture-service startup probe is the next diagnostic. Final Phase 10 acceptance remains open; do not advance based on this partial evidence.
+
+### Startup isolation follow-up
+
+The direct synthetic access service reached readiness successfully. The missing earlier probe handle and absent log were reconciled before starting this new probe. A temporary external test configuration then exposed an ES-module mismatch during discovery; changing that temporary configuration to `.mts` resolved discovery without changing test assertions. The focused 21-case template-entry/fullscreen run now executes using the prebuilt production client and directly started fixture service. Chromium passed all seven selected checks; Firefox passed its five template-entry checks at the latest observation, with the run still active. Current client type checking passes. These partial results do not close the gate. An additional stale capture-focus expectation was updated to the persistent Templates trigger, matching the unified-tool behavior.
+
+### Focused entry/fullscreen result
+
+The completed selection passed 19/21: all 15 template-entry checks passed across Chromium, Firefox and WebKit. The two Firefox fullscreen failures used the configured pre-fullscreen viewport width (1280) against actual fullscreen tool geometry (right edge 1350). The test now reads `window.innerWidth`/`innerHeight`, retaining its top-right containment checks against the actual displayed viewport. The complete six-case fullscreen rerun passes 6/6 across all three engines. This corrects the measurement reference; it does not disposition the separate, already deferred Firefox template-detail fullscreen issue. The broader Chromium template UI matrix and interaction suite is now running against the same production assets and fixture service. Phase acceptance remains open.
+
+### Visual follow-up and current client suite
+
+The current full client suite passes 517/517. Impeccable's scoped detector reports no findings in the new template tool and changed fullscreen/menu styles. The synthetic Chrome screenshots were inspected and exported in [10-TOOL-REFINEMENTS-VISUAL.html](10-TOOL-REFINEMENTS-VISUAL.html) (unified-tool and fullscreen visual supplement). The supplement explicitly distinguishes the earlier fullscreen screenshot from the later unified-rail screenshot and retains narrow-submenu/touch review limitations. No new phase acceptance is inferred.
+
+The updated Chromium template UI/interaction run completed 48/48 with no skips. All six interaction checks and all 42 UI states passed. Firefox/WebKit interaction follow-up is running; the known explicitly deferred Firefox template-detail fullscreen scenario remains included in the retained test suite.
+
+### Cross-engine interaction follow-up
+
+Firefox/WebKit interaction verification completed 11/12. The single Firefox failure occurs at the unchanged assertion that fullscreen remains active after closing template details (line 175 in the current test), matching the explicitly deferred 999.19 scenario. All six WebKit interaction checks pass. The failure and trace are retained; this is not reported as a fully passing matrix.
+
+Review found additional recovery paths whose selectors still assumed direct toolbar actions: conditional gallery opening and Check template insertion after refresh/navigation. Tests now traverse the unified Templates submenu while preserving original receipt, single-write, peer-content, focus and uncertainty assertions. The full affected Chromium recovery, management and capture suites are running. No product recovery behavior was relaxed.
+
+### Unified submenu responsive check
+
+Added a focused behavioral check at 390, 768 and 1456px: exactly one Templates trigger, sub-actions hidden until opening, keyboard opening, first-action focus, Tab to Browse, Escape dismissal/focus return, and panel containment. Each case captures the rendered state for the visual supplement. Current client type checking passes; execution awaits completion of the running 62-case affected recovery/management/capture selection to avoid contention on its preview service.
+
+The affected run passed its first 57 management/recovery cases. Capture verification exposed two further obsolete UI paths: a Save as template visibility assertion before opening the submenu, and direct activation from the second browser tab. Both now open Templates first while retaining all original operation/ownership assertions. The original run continues to completion to preserve its failure evidence; the full capture suite will be rerun with the responsive submenu and access checks.
+
+### Capture/access retry result
+
+The original affected run completed 60/62. Whole-board capture failed before opening its submenu; the two-tab capture case timed out and reported context-close cleanup after its second page retained the old direct-action path. After updating those paths, the complete capture suite, all five access tests and three new responsive-submenu cases pass 14/14. This includes the two-tab ownership/quota case, read/write loss, private-list sign-out fencing and independently owned image staging. Client type checking passes. A screenshot-only rerun of the three responsive cases retains their captures for the visual artifact; assertions are unchanged.
+
+Product and test refinements are committed as `93e41e0`; unrelated shared-worktree changes remain uncommitted and were excluded from staging. The screenshot-retaining responsive rerun passes 3/3. Inspected 390/768/1456px captures are embedded in the visual supplement. The inherited duplicate action tooltip clips at the narrow edge, a minor visual finding; action labels and panel controls remain readable and reachable. No broader touch or native-user acceptance is claimed.
