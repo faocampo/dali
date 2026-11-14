@@ -57,3 +57,12 @@ Automated keyboard events, synthetic composition events, viewport sizes and CSS 
 ## Disposition
 
 No final user acceptance has been recorded. Phase 10 and Plan 10-12 remain open. The nondeterministic timer diagnostic retains its unresolved disposition, and required native observations need the freshly verified environment. Existing approved exceptions retain their exact scopes. The final rendered audit scores GSD 16/24 and Impeccable 14/20, with eight non-blocking warnings and no remaining confirmed task-blocking visual defect.
+
+
+## 2026-11-14 refinement handoff
+
+The user-requested unified Templates tool and native fullscreen refinements are committed as `93e41e0`, with the verification history committed as `9d00c9b`. Current follow-up evidence: client 517/517; Chromium UI/interaction 48/48; cross-engine template entry 15/15; fullscreen placement/exit 6/6; Firefox/WebKit interaction 11/12 with the same deferred Firefox detail-close failure; affected recovery/management/capture baseline 60/62 followed by capture/access/responsive retry 14/14 after correcting obsolete toolbar test paths; responsive capture rerun 3/3. Type checking passes. These focused results supplement rather than replace the original full-phase failures and limits.
+
+Agent-operated Chrome on macOS demonstrated native fullscreen with the debugging connection detached, hidden application header, collaboration controls at the upper right, visible Escape guidance and native Escape restoration. The unified tool opens both capture and gallery and returns focus to its persistent trigger. These observations supplement the pending user review; physical IME, touch/software keyboard and native browser zoom have no new human disposition.
+
+[10-TOOL-REFINEMENTS-VISUAL.html](10-TOOL-REFINEMENTS-VISUAL.html) (desktop and responsive screenshots, fullscreen provenance and minor duplicate-tooltip clipping) supplements the earlier visual audit. Earlier scores retain their historical scope. A scoped acceptance/deferral question is pending for the latest UI, remaining native checks and unexplained timer-cleanup diagnostic. No response or acceptance is inferred from an autonomous continuation.

@@ -4,10 +4,10 @@ current_phase: 10 — Reusable Product and Roadmap Templates
 current_plan: 12
 status: in_progress
 stopped_at: Plan 10-12 automated follow-up complete; native acceptance and intermittent verification limits await disposition
-last_updated: "2026-11-13T15:51:20.088Z"
-last_activity: 2026-11-13
-last_activity_desc: Template entry, focus and request-lifecycle repairs verified; native review prepared
-state_head: 68f5e674ef466ecee64b2881620f4db71e49ab95
+last_updated: "2026-11-14T20:12:28.173087+00:00"
+last_activity: 2026-11-14
+last_activity_desc: Unified template tool and fullscreen refinements verified; scoped acceptance question pending
+state_head: 9d00c9b0008267f07ad2cbbfa3270aad5a6ab45a
 progress:
   total_phases: 13
   completed_phases: 8
@@ -35,6 +35,8 @@ Plan 05-05 has **verified automated acceptance** at product `ab0b8a7`, documente
 Plan 05-04 has verified automated acceptance. Complete native text/operation capture, account/tab property provenance, transactional inverse protection, conflict skipping and clean reconnect are implemented. Final integrated Chromium at `8dc921c` passes **98/98**; all thirteen history cases pass in Firefox and WebKit (**26/26**). The expanded history/presence matrix passed 41/42 and exposed missing synthetic roster heartbeats; its corrected case passes **2/2**. The final full Firefox/WebKit matrix on `8dc921c` then passes **42/42**. Full client passes **265/265**, both static checks pass, and unchanged server source retains **375/375**. Original failures are preserved. Phase 5 and release acceptance remain open. See [05-04-SUMMARY.md](phases/05-real-time-collaborative-editing/05-04-SUMMARY.md).
 
 **Native-review follow-up (2026-11-06):** Timer tools, minutes-only setup, centered completion, start notices and idle reset are implemented in `a7b190a`. Mind-map perimeter creation and typography repairs are committed in `971eccd`, with final Chromium 43/43 and repeated Firefox/WebKit live flows passing. Both static checks pass. [08-NATIVE-REFINEMENTS.md](phases/08-shared-timer/08-NATIVE-REFINEMENTS.md) (current checks, visual review and retained failures) records the amendment. The user accepted these refinements on 2026-11-06; Phase 8 and TIMER-01 are closed. Backlog 999.16 remains deferred.
+
+**2026-11-14 follow-up:** Product refinements are committed as `93e41e0`; verification record as `9d00c9b`. Current client 517/517, Chromium UI/interaction 48/48, cross-engine entry 15/15 and fullscreen 6/6 pass. Firefox/WebKit interaction remains 11/12 with the same authorized Firefox exception. Capture/access/responsive retry passes 14/14. Latest UI acceptance, physical-input dispositions and unexplained runtime limits remain pending in [10-ACCEPTANCE.md](phases/10-reusable-product-and-roadmap-templates/10-ACCEPTANCE.md) (current scoped handoff). Phase 11 has not started.
 
 ## Current Position
 
