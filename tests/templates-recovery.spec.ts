@@ -20,6 +20,7 @@ async function pendingRows(page: Page) {
 }
 async function openMutation(page: Page, kind: MutationKind, ready = true) {
   if (kind === 'create') {
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByRole('button',{name:'Save as template',exact:true}).click();
     const dialog = page.getByRole('dialog',{name:'Save board as template',exact:true});
     if (ready) await expect(dialog.getByRole('button',{name:'Save template',exact:true})).toBeEnabled();
@@ -28,6 +29,7 @@ async function openMutation(page: Page, kind: MutationKind, ready = true) {
   }
   if (kind === 'new-board') await page.goto('/');
   await page.getByRole('button',{name:kind === 'new-board' ? 'Create from template' : 'Templates',exact:true}).click();
+  if (kind !== 'new-board') await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
   await page.getByRole('tab',{name:'My templates',exact:true}).click();
   if (kind === 'new-board' || kind === 'insert') {
     await page.getByRole('button',{name:`Preview ${recoveryName}`,exact:true}).click();
@@ -86,13 +88,16 @@ for (const kind of mutationKinds) for (const committed of [false,true]) test(`@1
     await expect.poll(() => pendingRows(page)).toEqual([pending]); expect(writes).toBe(1);
     await page.reload();
     if (kind === 'insert') {
+      await page.getByRole('button', { name: 'Templates', exact: true }).click();
       await expect(page.getByRole('button',{name:'Check template insertion',exact:true})).toBeVisible();
       await page.getByRole('button',{name:'Check template insertion',exact:true}).click();
     } else if (kind === 'create') {
+      await page.getByRole('button', { name: 'Templates', exact: true }).click();
       await page.getByRole('button',{name:'Save as template',exact:true}).click();
       await page.getByRole('button',{name:'Check status',exact:true}).click();
     } else {
       await page.getByRole('button',{name:kind === 'new-board' ? 'Create from template' : 'Templates',exact:true}).click();
+      if (kind !== 'new-board') await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
       if (kind === 'new-board') await page.getByRole('button',{name:'Check status',exact:true}).click();
       else {
         await page.getByRole('tab',{name:'My templates',exact:true}).click();
@@ -297,6 +302,7 @@ test('@10-09 deletion recovery remains reachable after its card disappears on re
     const page = h.pages.owner;
     const saved = await publishProofTemplate(page,h.boardId,'Synthetic recoverable deletion');
     await page.getByRole('button',{name:'Templates',exact:true}).click();
+    await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
     await page.getByRole('tab',{name:'My templates',exact:true}).click();
     await page.getByRole('button',{name:'Actions for Synthetic recoverable deletion',exact:true}).click();
     await page.getByRole('button',{name:'Delete template',exact:true}).click();
@@ -312,6 +318,7 @@ test('@10-09 deletion recovery remains reachable after its card disappears on re
     expect(h.service.database.prepare('SELECT id FROM templates WHERE id=?').get(saved.templateId)).toBeUndefined();
     await page.reload();
     await page.getByRole('button',{name:'Templates',exact:true}).click();
+    await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
     await page.getByRole('tab',{name:'My templates',exact:true}).click();
     await expect(page.getByRole('button',{name:'Check pending template deletion',exact:true}), 'the original submitted deletion remains recoverable without its removed card').toBeVisible();
     await page.getByRole('button',{name:'Check pending template deletion',exact:true}).click();
@@ -347,6 +354,7 @@ for (const committed of [true,false]) test(`@10-04 refresh deliberately resolves
     await expect(page.locator('affine-edgeless-root')).toBeVisible();
     await moveNativeShape(h.pages.editor,h.shapeIds[0]!,25);
     const peerPosition = await shapeBounds(h.pages.editor,h.shapeIds[0]!);
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await expect(page.getByRole('button',{name:'Check template insertion',exact:true})).toBeVisible();
     const response = page.waitForResponse(value => value.url().endsWith('/api/templates/insertions/reconcile'));
     await page.getByRole('button',{name:'Check template insertion',exact:true}).click();
@@ -410,6 +418,7 @@ test('@10-04 a callback after navigation cannot populate the replacement scope',
     await expect(page.getByText('Template inserted.',{exact:true})).toHaveCount(0);
     await waitForAuthenticatedLibrary(page);
     await h.open(page);
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await expect(page.getByRole('button',{name:'Check template insertion',exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Check template insertion',exact:true}).click();
     await expect(page.getByText('Template insertion confirmed.',{exact:true})).toBeVisible();

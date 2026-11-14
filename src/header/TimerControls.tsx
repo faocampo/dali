@@ -9,11 +9,19 @@ import './timer.css';
 let fullscreenTools: HTMLDivElement | null = null;
 const fullscreenListeners = new Set<() => void>();
 function updateFullscreenTools() {
-  const root = document.fullscreenElement;
+  const element = document.fullscreenElement;
+  const root = element?.classList.contains('djai-app') ? null : element;
   if (fullscreenTools?.parentElement !== root) {
     fullscreenTools?.remove();
     fullscreenTools = root ? document.createElement('div') : null;
-    if (fullscreenTools && root) { fullscreenTools.className = 'board-tools board-tools--fullscreen'; root.append(fullscreenTools); }
+    if (fullscreenTools && root) {
+      fullscreenTools.className = 'board-tools board-tools--fullscreen';
+      const hint = document.createElement('span');
+      hint.className = 'fullscreen-exit-hint';
+      hint.textContent = 'Press Esc to exit full screen';
+      fullscreenTools.append(hint);
+      root.append(fullscreenTools);
+    }
   }
   fullscreenListeners.forEach(listener => listener());
 }

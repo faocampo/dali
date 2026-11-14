@@ -7,6 +7,7 @@ import { publishProofTemplate, templateGraph } from './templates-fixtures';
 
 async function openGallery(page: Page) {
   await page.getByRole('button', { name: 'Templates', exact: true }).click();
+  await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
   return page.getByRole('dialog', { name: 'Templates', exact: true });
 }
 
@@ -56,8 +57,9 @@ test('@10-11-interaction capture IME Unicode keyboard containment and reduced vi
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.locator('affine-edgeless-root').evaluate((element, ids) => (element as HTMLElement & { gfx: GfxController }).gfx.selection.set({ elements: [ids[0]!], editing: false }), h.shapeIds);
     const before = await templateGraph(page), camera = await readNativeCamera(page);
-    const invoker = page.getByRole('button', { name: 'Save as template', exact: true });
+    const invoker = page.getByRole('button', { name: 'Templates', exact: true });
     await invoker.click();
+    await page.getByRole('button', { name: 'Save as template', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Save selection as template', exact: true });
     const name = dialog.getByRole('textbox', { name: 'Template name', exact: true });
     await expect(name).toBeFocused(); await expect(dialog.getByRole('button', { name: 'Save template', exact: true })).toBeEnabled();
@@ -172,6 +174,7 @@ test('@10-11-interaction actual fullscreen portals preserve presentation eligibi
     await mark('detail closed');
     expect(await page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
     await expect(page.getByRole('button', { name: 'Stop presenting', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByRole('button', { name: 'Save as template', exact: true }).click();
     const capture = page.getByRole('dialog', { name: /^Save .* as template$/ });
     expect(await capture.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);

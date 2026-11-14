@@ -22,6 +22,7 @@ test('@10-06 every built-in exercise inserts an independent editable composition
     for (const name of ['Brainstorm', 'Mood Board', 'Storyboard', 'Customer roles', 'PMF: pains and gains', 'Assumptions and findings', 'Design sprint', 'Roadmap']) {
       const before = await templateGraph(page);
       await page.getByRole('button', { name: 'Templates', exact: true }).click();
+      await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
       await page.getByRole('button', { name: `Preview ${name}`, exact: true }).click();
       expect(await templateGraph(page)).toEqual(before);
       const responsePromise = page.waitForResponse(response => response.url().endsWith('/api/templates/insertions') && response.request().method() === 'POST');

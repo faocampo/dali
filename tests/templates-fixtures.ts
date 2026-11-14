@@ -176,6 +176,7 @@ export async function captureLifetimeTemplate(page: Page, name: string) {
   const excluded = await seedLifetimeCollaboration(page, added[0]!);
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await page.locator('affine-edgeless-root').evaluate((element, ids) => (element as HTMLElement & { gfx: GfxController }).gfx.selection.set({ elements: ids, editing: false }), [...included, ...added]);
+  await page.getByRole('button', { name: 'Templates', exact: true }).click();
   await page.getByRole('button', { name: 'Save as template', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Save selection as template', exact: true });
   await expect(dialog.getByRole('checkbox', { name: 'Save supported content only' })).toBeVisible();
@@ -346,6 +347,7 @@ export async function publishProofTemplate(page: Page, boardId: string, name = P
 
 export async function previewPersonalTemplate(page: Page, name = PROOF_TEMPLATE_NAME) {
   await page.getByRole('button', { name: 'Templates', exact: true }).click();
+  await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Templates', exact: true });
   await dialog.getByRole('tab', { name: 'My templates', exact: true }).click();
   await dialog.getByRole('button', { name: `Preview ${name}`, exact: true }).click();
@@ -368,6 +370,7 @@ export async function waitForLifetimeInsertion(page: Page) {
 }
 
 export async function saveSelectedTemplate(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Templates', exact: true }).click();
   await page.getByRole('button', { name: 'Save as template', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Save selection as template', exact: true });
   await dialog.getByLabel('Template name', { exact: true }).fill(name);

@@ -79,7 +79,7 @@ export function DaliMenu({ onOpenBoards, onExport, onNewBoard, role, onBoardActi
           {(!canCreate || role === 'viewer') && <p id="viewer-import-reason" hidden>Board import requires permission to create boards.</p>}
           <button role="menuitem" tabIndex={-1} onClick={() => run(onExport)}><MenuIcon name="export" /><span className="dali-menu-label">Export board</span></button>
         </>}
-        {category === 'View' && <ViewMenu>
+        {category === 'View' && <ViewMenu onFullscreen={() => { setOpen(false); setCategory(null); }}>
           <button role="menuitem" tabIndex={-1} onClick={() => command('fit')}><MenuIcon name="fit" /><span className="dali-menu-label">Fit to screen</span></button>
           <button role="menuitem" tabIndex={-1} onClick={() => command('reset-zoom')}><MenuIcon name="zoom" /><span className="dali-menu-label">Reset zoom to 100%</span></button>
           <button role="menuitem" tabIndex={-1} disabled={role === 'viewer'} aria-describedby={role === 'viewer' ? 'viewer-layers-reason' : undefined} onClick={() => command('layers')}><MenuIcon name="layers" /><span className="dali-menu-label">Layers</span></button>

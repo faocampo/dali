@@ -28,7 +28,7 @@ async function setup(browser: Browser, baseURL: string, canvas: boolean, name = 
   service.database.prepare('UPDATE boards SET live_enabled=1 WHERE id=?').run(board.summary.id);
   await page.goto(canvas ? '/?board=' + board.summary.id : '/');
   if (canvas) await expect(page.locator('affine-edgeless-root')).toBeVisible();
-  const open = async () => { await page.getByRole('button', { name: canvas ? 'Templates' : 'Create from template', exact: true }).click(); };
+  const open = async () => { await page.getByRole('button', { name: canvas ? 'Templates' : 'Create from template', exact: true }).click(); if (canvas) await page.getByRole('button', { name: 'Browse templates', exact: true }).click(); };
   const mine = async () => { await open(); await page.getByRole('tab', { name: 'My templates', exact: true }).click(); };
   const detail = async () => { await mine(); await page.getByRole('button', { name: 'Preview ' + name, exact: true }).click(); };
   const manage = async (kind = 'Rename template') => { await mine(); await page.getByRole('button', { name: 'Actions for ' + name, exact: true }).click(); await page.getByRole('button', { name: kind, exact: true }).click(); };
@@ -48,6 +48,7 @@ async function setup(browser: Browser, baseURL: string, canvas: boolean, name = 
       await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
       await page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.selection.set({ elements: [], editing: false }));
     }
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByRole('button', { name: 'Save as template', exact: true }).click();
     return page.getByRole('dialog').last();
   };
@@ -230,6 +231,7 @@ test.describe('Template UI obligations', () => {
               const connector = gfx.gfxElements.find(model => 'type' in model && model.type === 'connector')!;
               const source = (connector as unknown as { source: { id: string } }).source.id;
               gfx.selection.set({ elements: [source, connector.id], editing: false }); });
+            await page.getByRole('button', { name: 'Templates', exact: true }).click();
             await page.getByRole('button', { name: 'Save as template', exact: true }).click();
             await expect(dialog.getByRole('heading', { name: 'Review content that will be left out' })).toBeVisible();
             await expect(dialog.getByRole('button', { name: 'Save template', exact: true })).toBeDisabled();
@@ -240,6 +242,7 @@ test.describe('Template UI obligations', () => {
             await fixture.capture(); await dialog.getByRole('button', { name: 'Discard template draft' }).click();
             await page.locator('affine-edgeless-root').evaluate(element => { const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
               const shape = gfx.gfxElements.find(model => 'type' in model && model.type === 'shape')!; gfx.selection.set({ elements: [shape.id], editing: false }); });
+            await page.getByRole('button', { name: 'Templates', exact: true }).click();
             await page.getByRole('button', { name: 'Save as template', exact: true }).click();
             await expect(dialog.getByText('Selected content: 1 object', { exact: true })).toBeVisible(); break;
           }

@@ -21,6 +21,7 @@ for (const action of ['insert', 'capture', 'selection capture'] as const) {
       expect(service.database.prepare('SELECT live_enabled FROM boards WHERE id=?').get(boardId)).toEqual({ live_enabled: 0 });
       if (action === 'insert') {
         await page.getByRole('button', { name: 'Templates', exact: true }).click();
+        await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
         await page.getByRole('button', { name: 'Preview Roadmap', exact: true }).click();
         await expect(page.getByRole('button', { name: 'Insert template', exact: true })).toBeEnabled();
         await page.getByRole('button', { name: 'Insert template', exact: true }).click();
@@ -32,6 +33,7 @@ for (const action of ['insert', 'capture', 'selection capture'] as const) {
           const selected = gfx.gfxElements.find(model => 'type' in model && model.type === 'shape')!;
           gfx.selection.set({ elements: [selected.id], editing: false });
         });
+        await page.getByRole('button', { name: 'Templates', exact: true }).click();
         await page.getByRole('button', { name: 'Save as template', exact: true }).click();
         if (action === 'selection capture') {
           await expect(page.getByText('Selected content: 1 object', { exact: true })).toBeVisible();
@@ -77,6 +79,7 @@ for (const boundary of ['navigation', 'reload access loss'] as const) {
         });
       }
       await page.getByRole('button', { name: 'Templates', exact: true }).click();
+      await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
       await seen;
       if (boundary === 'reload access loss') await expect(page.getByRole('heading', { name: /access to this board/ })).toBeVisible();
       await page.goto('/?library=1');

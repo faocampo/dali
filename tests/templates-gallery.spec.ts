@@ -19,6 +19,7 @@ test('@10-06 gallery opens without writes and retains search through detail revi
     await page.goto(`/?board=${board}`); await expect(page.locator('affine-edgeless-root')).toBeVisible();
     const before = await templateGraph(page);
     await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Templates', exact: true })).toBeVisible();
     expect(await templateGraph(page)).toEqual(before);
     await page.getByRole('searchbox', { name: 'Search templates', exact: true }).fill('ROAD');
@@ -42,6 +43,7 @@ test('@10-06 gallery opens without writes and retains search through detail revi
     await expect(page.getByText('No saved templates yet', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close templates', exact: true }).click();
     await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Built-in', exact: true })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('searchbox', { name: 'Search templates', exact: true })).toHaveValue('');
     await expect(page.getByRole('img', { name: /^Template preview:/ })).toHaveCount(8);
@@ -67,6 +69,7 @@ test('@10-06 personal revision changes require fresh review and deletion preserv
     const page = context.pages()[0]!; await page.goto(`/?board=${board}`); await expect(page.locator('affine-edgeless-root')).toBeVisible();
     const before = await templateGraph(page);
     await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
     await page.getByRole('tab', { name: 'My templates', exact: true }).click();
     await page.getByRole('searchbox', { name: 'Search templates', exact: true }).fill('éQUIPE');
     await expect(page.getByRole('button', { name: /^Preview / })).toHaveCount(1);

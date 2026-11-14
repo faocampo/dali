@@ -6,6 +6,7 @@ test('@10-05 saves reviewed whole-board content with a frozen preview and privat
   const h = await setupTemplateRecovery(browser,baseURL!);
   try {
     const page=h.pages.owner;await page.setViewportSize({width:1440,height:1000});const before=await templateGraph(page);
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await expect(page.getByRole('button',{name:'Save as template',exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Save as template',exact:true}).click();
     const dialog=page.getByRole('dialog',{name:'Save board as template'});
@@ -40,6 +41,7 @@ test('@10-05 requires omission review and keeps invalid and composing names edit
       const connector=gfx.gfxElements.find(model => 'type' in model && model.type==='connector') as {id:string;source:{id:string}} | undefined;
       if(!connector)throw new Error('Missing admitted connection');gfx.selection.set({elements:[connector.source.id,connector.id],editing:false});
     });
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByRole('button',{name:'Save as template',exact:true}).click();
     const dialog=page.getByRole('dialog',{name:'Save selection as template'});const save=dialog.getByRole('button',{name:'Save template',exact:true});
     await expect(dialog.getByText('Review content that will be left out')).toBeVisible();await expect(save).toBeDisabled();
@@ -52,7 +54,7 @@ test('@10-05 requires omission review and keeps invalid and composing names edit
     await dialog.getByRole('button',{name:'Refresh capture',exact:true}).click();await expect(name).toHaveValue('Reviewed selection');
     await expect(dialog.getByRole('checkbox',{name:'Save supported content only'})).not.toBeChecked();
     await expect(dialog.getByRole('button',{name:'Refresh capture',exact:true})).toBeEnabled();
-    await name.press('Escape');await expect(dialog).toHaveCount(0);await expect(page.getByRole('button',{name:'Save as template',exact:true})).toBeFocused();
+    await name.press('Escape');await expect(dialog).toHaveCount(0);await expect(page.getByRole('button',{name:'Templates',exact:true})).toBeFocused();
   } finally {await h.close();}
 });
 
@@ -65,6 +67,7 @@ test('@10-05 unknown save freezes original intent through reconnect and refresh 
       if(route.request().method()!=='POST') return route.continue();
       expect((await route.fetch()).status()).toBe(201);await route.fulfill({status:200,contentType:'application/json',body:'{'});
     },{times:1});
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByRole('button',{name:'Save as template',exact:true}).click();
     let dialog=page.getByRole('dialog',{name:'Save board as template'});
     await dialog.getByLabel('Template name',{exact:true}).fill('Original frozen intent');await dialog.getByRole('button',{name:'Save template',exact:true}).click();
@@ -72,6 +75,7 @@ test('@10-05 unknown save freezes original intent through reconnect and refresh 
     await expect(dialog.getByLabel('Template name',{exact:true})).toBeDisabled();await expect(dialog.getByRole('button',{name:'Discard template draft',exact:true})).toBeDisabled();
     await dialog.press('Escape');await expect(dialog).toBeVisible();
     await page.reload();await expect(page.locator('affine-edgeless-root')).toBeVisible();
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByRole('button',{name:'Save as template',exact:true}).click();dialog=page.getByRole('dialog',{name:'Save board as template'});
     await expect(dialog.getByRole('button',{name:'Check status',exact:true})).toBeVisible();
     await dialog.getByRole('button',{name:'Check status',exact:true}).click();await expect(dialog.getByText('Template saved',{exact:true})).toBeVisible();
@@ -84,6 +88,7 @@ test('@10-05 real tabs share durable ownership and quota failure preserves the e
   try {
     const page=h.pages.owner;let posts=0;
     const count=(request:import('@playwright/test').Request) => {if(request.url().endsWith('/api/templates') && request.method()==='POST')posts++;};page.on('request',count);
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByRole('button',{name:'Save as template',exact:true}).click();
     const dialog=page.getByRole('dialog',{name:'Save board as template'});
     await expect(dialog.getByRole('button',{name:'Save template',exact:true})).toBeEnabled();await dialog.getByLabel('Template name',{exact:true}).fill('Memory draft survives quota');
@@ -96,6 +101,7 @@ test('@10-05 real tabs share durable ownership and quota failure preserves the e
     expect(posts).toBe(0);await expect(dialog.getByLabel('Template name',{exact:true})).toHaveValue('Memory draft survives quota');await expect(dialog.getByLabel('Template name',{exact:true})).toBeEnabled();
     await page.evaluate(() => window.dispatchEvent(new Event('restore-template-storage')));
     const second=await h.contexts.owner.newPage();second.on('request',count);await h.open(second);
+    await second.getByRole('button', { name: 'Templates', exact: true }).click();
     await second.getByRole('button',{name:'Save as template',exact:true}).click();const other=second.getByRole('dialog',{name:'Save board as template'});
     await expect(other.getByRole('button',{name:'Save template',exact:true})).toBeEnabled();
     await page.route('**/api/templates',async route => {expect((await route.fetch()).status()).toBe(201);await route.fulfill({status:200,contentType:'application/json',body:'{'});},{times:1});
@@ -114,7 +120,8 @@ test('@10-05 saves independently owned required images through immutable staging
     const page=h.pages.owner;
     await publishProofTemplate(page,h.boardId);await insertPersonalTemplate(page);await expect(page.getByRole('status').filter({hasText:/Template (inserted|placed)/})).toBeVisible();
     await page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & {gfx:GfxController}).gfx.selection.set({elements:[],editing:false}));
-    const before=await templateGraph(page);await page.getByRole('button',{name:'Save as template',exact:true}).click();
+    const before=await templateGraph(page);await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await page.getByRole('button',{name:'Save as template',exact:true}).click();
     const dialog=page.getByRole('dialog',{name:'Save board as template'});await expect(dialog.getByRole('button',{name:'Save template',exact:true})).toBeEnabled();
     await dialog.getByLabel('Template name',{exact:true}).fill('Synthetic independently owned capture');
     const staged=page.waitForResponse(response => response.url().endsWith('/api/templates/stages') && response.request().method()==='POST');

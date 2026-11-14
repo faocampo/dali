@@ -20,6 +20,7 @@ async function setup(browser: Browser, baseURL: string, library = true) {
   service.database.prepare('UPDATE boards SET live_enabled=1 WHERE id=?').run(board.summary.id);
   await page.goto(library ? '/' : '/?board=' + board.summary.id);
   await page.getByRole('button', { name: library ? 'Create from template' : 'Templates', exact: true }).click();
+  if (!library) await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
   await page.getByRole('tab', { name: 'My templates', exact: true }).click();
   const action = async (name: string, template = 'Synthetic exercise') => {
     await expect(page.getByRole('button', { name: 'Actions for ' + template, exact: true })).toBeVisible();
@@ -110,6 +111,7 @@ test('@10-08 replacement previews frozen whole board and cancel preserves templa
     const before = await templateGraph(page);
     await page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.selection.set({ elements: [], editing: false }));
     await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
     await page.getByRole('tab', { name: 'My templates' }).click(); await fixture.action('Replace content');
     const replace = page.getByRole('dialog', { name: 'Replace template content', exact: true });
     await expect(replace.getByRole('img', { name: /^Captured template preview:/ })).toBeVisible();
@@ -124,6 +126,7 @@ test('@10-08 replacement previews frozen whole board and cancel preserves templa
       gfx.selection.set({ elements: [source, connector.id], editing: false }); return source;
     });
     await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
     await page.getByRole('tab', { name: 'My templates' }).click();
     await fixture.action('Replace content');
     await expect(replace.getByRole('button', { name: 'Replace template content', exact: true })).toBeDisabled();

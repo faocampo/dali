@@ -1,0 +1,7 @@
+.template-tool { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border: 0; border-radius: 8px; background: transparent; color: var(--board-ink); cursor: pointer; }
+.template-tool:hover, .template-tool[aria-expanded=true] { background: var(--dali-accent-soft); color: var(--dali-accent); }
+.template-tool:focus-visible, .template-tool-menu button:focus-visible { outline: 2px solid var(--dali-accent); outline-offset: 2px; }
+.template-tool-menu { position: fixed; z-index: 1200; width: 224px; padding: 6px; border: 1px solid var(--dali-line); border-radius: 12px; background: var(--dali-surface); color: var(--dali-ink); box-shadow: var(--dali-shadow-popover); }
+.template-tool-menu .board-control { display: flex !important; align-items: center; justify-content: flex-start; gap: 10px; width: 100% !important; padding: 8px 10px; font: 500 13px/1.4 var(--dali-font); text-align: left; }
+.template-tool-menu .board-control::after { content: attr(aria-label); }
+.template-tool-menu .board-control:hover:not(:disabled) { background: var(--dali-accent-soft) !important; }

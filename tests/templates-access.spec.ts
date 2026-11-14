@@ -6,6 +6,7 @@ test('@10-09 write downgrade preserves the authorized unsent capture and name re
   const h = await setupTemplateRecovery(browser, baseURL!);
   try {
     const page = h.pages.editor;
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByRole('button', { name: 'Save as template', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Save board as template' });
     await expect(dialog.getByRole('button', { name: 'Save template', exact: true })).toBeEnabled();
@@ -34,6 +35,7 @@ test('@10-09 source read loss revokes draft URLs while standalone template remai
       (window as unknown as { revokedTemplateUrls:string[] }).revokedTemplateUrls=[];
       URL.revokeObjectURL = value => { (window as unknown as { revokedTemplateUrls:string[] }).revokedTemplateUrls.push(value); original(value); };
     });
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByRole('button',{name:'Save as template',exact:true}).click();
     const dialog=page.getByRole('dialog',{name:'Save board as template'});
     await expect(dialog.getByRole('button',{name:'Save template',exact:true})).toBeEnabled();
@@ -61,12 +63,14 @@ test('@10-09 navigation clears capture memory and revokes its preview', async ({
   const h=await setupTemplateRecovery(browser,baseURL!);
   try {
     const page=h.pages.owner;
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByRole('button',{name:'Save as template',exact:true}).click();
     const dialog=page.getByRole('dialog',{name:'Save board as template'});
     await expect(dialog.getByRole('button',{name:'Save template',exact:true})).toBeEnabled();
     await dialog.getByLabel('Template name',{exact:true}).fill('Discard on navigation');
     await page.goto('/');await waitForAuthenticatedLibrary(page);await h.open(page);
     await expect(dialog).toHaveCount(0);
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByRole('button',{name:'Save as template',exact:true}).click();
     await expect(dialog.getByLabel('Template name',{exact:true})).not.toHaveValue('Discard on navigation');
   }finally{await h.close();}
@@ -81,6 +85,7 @@ test('@10-09 retained owner may capture and insert while global Viewer cannot cr
     const before=await templateGraph(page);
     await insertPersonalTemplate(page);
     await expect.poll(async()=>Object.keys((await templateGraph(page)).blocks).length).toBeGreaterThan(Object.keys(before.blocks).length);
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByRole('button',{name:'Save as template',exact:true}).click();
     await expect(page.getByRole('button',{name:'Save template',exact:true})).toBeEnabled();
     await page.goto('/');
@@ -95,7 +100,8 @@ test('@10-09 held private list after sign-out cannot repopulate names or preview
     const page=h.pages.owner;await publishProofTemplate(page,h.boardId,'Old account secret preview');
     let arrived!:()=>void;const entered=new Promise<void>(resolve=>{arrived=resolve;});const gate=new Promise<void>(resolve=>{release=resolve;});
     await page.route('**/api/templates',async route=>{if(route.request().method()!=='GET'){await route.continue();return;}const response=await route.fetch();expect(response.status()).toBe(200);arrived();await gate;await route.fulfill({response});});
-    await page.getByRole('button',{name:'Templates',exact:true}).click();await entered;
+    await page.getByRole('button',{name:'Templates',exact:true}).click();
+    await page.getByRole('button', { name: 'Browse templates', exact: true }).click();await entered;
     const releasePoll = await h.expectSessionRevocation(page);
     const result=await h.contexts.owner.request.post('/api/logout',{headers:{Origin:h.service.origin,'X-Dali-Request':'1','X-Dali-Account':h.accounts.owner},data:{}});expect(result.status()).toBe(204);
     await releasePoll();
