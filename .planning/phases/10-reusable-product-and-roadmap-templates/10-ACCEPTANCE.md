@@ -66,3 +66,8 @@ The user-requested unified Templates tool and native fullscreen refinements are 
 Agent-operated Chrome on macOS demonstrated native fullscreen with the debugging connection detached, hidden application header, collaboration controls at the upper right, visible Escape guidance and native Escape restoration. The unified tool opens both capture and gallery and returns focus to its persistent trigger. These observations supplement the pending user review; physical IME, touch/software keyboard and native browser zoom have no new human disposition.
 
 [10-TOOL-REFINEMENTS-VISUAL.html](10-TOOL-REFINEMENTS-VISUAL.html) (desktop and responsive screenshots, fullscreen provenance and minor duplicate-tooltip clipping) supplements the earlier visual audit. Earlier scores retain their historical scope. A scoped acceptance/deferral question is pending for the latest UI, remaining native checks and unexplained timer-cleanup diagnostic. No response or acceptance is inferred from an autonomous continuation.
+
+
+## User-approved scoped closure — 2026-11-14
+
+The user accepted: “Accept reviewed scope; defer remaining native checks and timer-cleanup uncertainty; continue”. Phase 10 and Plan 10-12 are complete within that scope. Physical IME, touch/software keyboard, native 200% zoom and the unexplained timer-cleanup diagnostic remain deferred in 999.21. The five WebKit recovery scenarios (999.18) and Firefox detail-close fullscreen scenario (999.19) retain their original scope. All historical failures and verification scores remain evidence; scoped acceptance does not turn them into passes. Next: Phase 11 discussion.

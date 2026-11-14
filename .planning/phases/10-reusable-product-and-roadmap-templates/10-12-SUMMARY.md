@@ -2,8 +2,8 @@
 phase: 10-reusable-product-and-roadmap-templates
 plan: "12"
 subsystem: verification
-status: in_progress
-checkpoint: native-review-and-runtime-disposition
+status: complete
+completion_basis: user-approved scoped acceptance with explicit deferrals
 tags: [templates, browser-verification, accessibility, security, recovery]
 requires: [10-10, 10-11]
 provides: [candidate-bound verification, rendered UX audit, prepared native review]
@@ -20,7 +20,7 @@ key-decisions:
   - Restore deletion focus after committed row removal and bind asynchronous template actions to their original document lifetime.
   - Keep the nonreproduced timer diagnostic and physical acceptance unresolved.
 metrics:
-  completed_date: null
+  completed_date: 2026-11-14
   checkpoint_date: 2026-11-13
   duration: ongoing; recorded automated gate window begins 13:08 UTC
 actuals:
@@ -102,3 +102,8 @@ No new implementation stub or placeholder was found in the owned changes. No new
 ## Self-Check: PASSED
 
 All nine final artifacts exist; all five recorded commits are ancestors of HEAD. Commit count is measured from the persisted ledger. Source and capture hashes were independently matched; final report fingerprint is regenerated after these documentation edits. Native/runtime acceptance remains open.
+
+
+## User-approved scoped closure — 2026-11-14
+
+The user accepted: “Accept reviewed scope; defer remaining native checks and timer-cleanup uncertainty; continue”. Phase 10 and Plan 10-12 are complete within that scope. Physical IME, touch/software keyboard, native 200% zoom and the unexplained timer-cleanup diagnostic remain deferred in 999.21. The five WebKit recovery scenarios (999.18) and Firefox detail-close fullscreen scenario (999.19) retain their original scope. All historical failures and verification scores remain evidence; scoped acceptance does not turn them into passes. Next: Phase 11 discussion.

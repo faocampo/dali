@@ -54,16 +54,16 @@ Initial release includes the capabilities below. Delivery proceeds through small
 
 ### Templates, mockups, and technical diagrams
 
-- [ ] **TPL-01**: Users can start from reusable customer-role, PMF/pains-and-gains, assumptions/findings, and design-sprint templates.
-- [ ] **TPL-02**: Users can create reusable templates from canvas content and instantiate independently editable copies.
+- [x] **TPL-01**: Users can start from reusable customer-role, PMF/pains-and-gains, assumptions/findings, and design-sprint templates.
+- [x] **TPL-02**: Users can create reusable templates from canvas content and instantiate independently editable copies.
 - [ ] **DESIGN-01**: Users can create editable mockup screens on the canvas and arrange them alongside reference images and notes.
 - [ ] **DIAG-01**: Users can choose from expanded icon and shape palettes to create product flows, UML-style sequence diagrams, swimlanes, and C4-style diagrams.
 - [ ] **DIAG-02**: Users can move connected diagram objects while retaining their connector relationships.
 
 ### Roadmap compositions and Gantt widget
 
-- [ ] **ROAD-01**: Users can assemble roadmaps from ordinary canvas shapes, text, icons, arrows, and colors to communicate releases, goals, features, and status.
-- [ ] **ROAD-02**: Users can start from a roadmap template and edit its ordinary canvas objects.
+- [x] **ROAD-01**: Users can assemble roadmaps from ordinary canvas shapes, text, icons, arrows, and colors to communicate releases, goals, features, and status.
+- [x] **ROAD-02**: Users can start from a roadmap template and edit its ordinary canvas objects.
 - [ ] **GANTT-01**: Users can add a Gantt widget and manually create tasks with names, start dates, and end dates.
 - [ ] **GANTT-02**: The Gantt widget renders labeled task bars against a calendar axis and updates their position and duration when input dates change.
 - [ ] **GANTT-03**: Users can navigate the Gantt timeline and distinguish tasks using bar colors.
@@ -155,13 +155,13 @@ The phase allocation below is approved in [ROADMAP.md](ROADMAP.md) (sequential M
 | VOTE-02 | Phase 9 | Complete |
 | VOTE-03 | Phase 9 | Complete |
 | VOTE-04 | Phase 9 | Complete |
-| TPL-01 | Phase 10 | Pending |
-| TPL-02 | Phase 10 | Pending |
+| TPL-01 | Phase 10 | Accepted with explicit deferrals |
+| TPL-02 | Phase 10 | Accepted with explicit deferrals |
 | DESIGN-01 | Phase 11 | Pending |
 | DIAG-01 | Phase 12 | Pending |
 | DIAG-02 | Phase 12 | Pending |
-| ROAD-01 | Phase 10 | Pending |
-| ROAD-02 | Phase 10 | Pending |
+| ROAD-01 | Phase 10 | Accepted with explicit deferrals |
+| ROAD-02 | Phase 10 | Accepted with explicit deferrals |
 | GANTT-01 | Phase 13 | Pending |
 | GANTT-02 | Phase 13 | Pending |
 | GANTT-03 | Phase 13 | Pending |

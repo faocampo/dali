@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 10 — Reusable Product and Roadmap Templates
-current_plan: 12
+current_phase: 11 — Editable Mockups
+current_plan: 0
 status: in_progress
-stopped_at: Plan 10-12 automated follow-up complete; native acceptance and intermittent verification limits await disposition
+stopped_at: Phase 10 scoped acceptance recorded; Phase 11 discussion next
 last_updated: "2026-11-14T20:12:28.173087+00:00"
 last_activity: 2026-11-14
 last_activity_desc: Unified template tool and fullscreen refinements verified; scoped acceptance question pending
 state_head: 9d00c9b0008267f07ad2cbbfa3270aad5a6ab45a
 progress:
-  total_phases: 13
-  completed_phases: 8
+  total_phases: 16
+  completed_phases: 9
   total_plans: 99
-  completed_plans: 90
-  percent: 62
-current_phase_name: Reusable Product and Roadmap Templates
+  completed_plans: 91
+  percent: 56
+current_phase_name: Editable Mockups
 ---
 
 # Project State
@@ -24,7 +24,7 @@ current_phase_name: Reusable Product and Roadmap Templates
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-11-10).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 10 final Plan 10-12 verification. Firefox fullscreen is user-deferred in backlog 999.19; the five earlier WebKit recovery deferrals remain in 999.18. Ordinary-board template entry, insertion/capture focus, deletion focus and unknown-save request-lifecycle defects are repaired. The full 396-case baseline and every failed follow-up remain preserved; final focused repair cases pass, the final UI/interaction gate passes 48/48, and final client checks pass 517/517 with both typechecks and production build passing. A WebKit timer cleanup error passed one unchanged diagnostic but remains an unexplained runtime verification limit, along with recorded historical flakes. Synthetic native review windows are prepared; no human outcome or new deferral is inferred. See [10-12-EXECUTION.md](phases/10-reusable-product-and-roadmap-templates/10-12-EXECUTION.md) (complete verification and repair history).
+**Current focus:** Phase 11 Editable Mockups discussion. Phase 10 was accepted with explicit native/runtime deferrals on 2026-11-14; see the authoritative transition below.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -40,15 +40,15 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 10-12 final verification; native acceptance and scoped runtime limits pending
+Current Plan: Not planned; discussion next
 Total Plans in Phase: 12
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
-Current phase: 10 — Reusable Product and Roadmap Templates
-Status: Automated follow-up completed; native acceptance and intermittent verification limits await disposition
-Progress: 8/13 phases accepted ([██████░░░░] 62%); Phase 9 has 12/12 plans complete within explicit scoped acceptance. Phase 5 acceptance remains deferred.
+Current phase: 11 — Editable Mockups
+Status: Phase 10 scoped closure accepted; Phase 11 discussion pending
+Progress: 9/16 phases accepted; Phase 5 verification remains deferred.
 
 ## Historical prerequisite verification
 
@@ -446,3 +446,8 @@ Task 1 committed `50422c4` after RED tests `7743dcc` and `361ac42`. Final UI mat
 ## Plan 10-11 scoped closure and final verification — 2026-11-13
 
 User explicitly deferred Firefox template detail fullscreen exit to backlog 999.19 and requested final Phase 10 verification. UI42/42, tracer47/47, interaction17/18 and expanded active-voting/timer insertion3/3 remain exact results; no failed case is relabeled passed. Both static checks passed again before scoped interaction commit. Eleven of twelve plans dispositioned; final10-12 and all full-phase requirements remain open. Backlog999.18 remains unchanged. Continue complete current-candidate checks, independent verification/security review and rendered Impeccable audit, then only indispensable native/user acceptance.
+
+
+## 2026-11-14 authoritative transition
+
+User accepted Phase 10 reviewed scope and explicitly deferred remaining native checks and timer-cleanup uncertainty. Plan 10-12 is scoped complete; historical verification gaps remain intact in the original report and 999.18, 999.19, 999.21. The generic completion helper rejects the historical gaps_found report; this explicit human disposition is recorded separately rather than rewriting observed results as passing. Current work is Phase 11 discussion. Promoted 999.14→14, 999.15→15, 999.20→16; removed repaired 999.8 by explicit user instruction. All other backlog items remain.

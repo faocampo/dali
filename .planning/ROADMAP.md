@@ -33,7 +33,7 @@ Phase 9 voting was accepted on 2026-11-10 after all twelve plans and scoped veri
 
 ### In progress: reusable templates and roadmaps
 
-Phase 10 is underway. Eleven of twelve plans are dispositioned; Plan 10-09 retains five user-deferred WebKit failures in backlog 999.18. Plan 10-12 repairs are verified; native acceptance and intermittent runtime verification limits remain open. Firefox fullscreen is deferred in 999.19. The phase covers reusable product exercises, roadmap compositions, and independently editable template copies.
+Phase 10 is accepted within the user-approved scope as of 2026-11-14. Remaining native checks and timer-cleanup uncertainty are deferred to 999.21; earlier exceptions remain 999.18–999.19. Next: Phase 11 Editable Mockups.
 
 ### Planned work
 
@@ -54,10 +54,13 @@ All 42 v1 requirements and the phase order are approved. The plan is to deliver 
 - [x] **Phase 7: Entity Comments** - Keep persistent discussion attached to specific canvas entities. (completed 2026-11-02)
 - [x] **Phase 8: Shared Timer** - Run a timer that remains consistent across participants, refreshes, and late joins. (completed 2026-11-06)
 - [x] **Phase 9: Voting** - Invite participants to vote on selected cards with individual allowances and reveal results. (completed 2026-11-10)
-- [ ] **Phase 10: Reusable Product and Roadmap Templates** - Reuse product exercises and ordinary-object roadmap compositions.
+- [x] **Phase 10: Reusable Product and Roadmap Templates** - Reuse product exercises and ordinary-object roadmap compositions.
 - [ ] **Phase 11: Editable Mockups** - Compose editable mockup screens alongside reference images and notes.
 - [ ] **Phase 12: Technical Diagram Palettes** - Build product flows, sequence diagrams, swimlanes, and C4-style diagrams with connected objects.
 - [ ] **Phase 13: Manual Gantt Widget** - Turn manually entered tasks and dates into a navigable, persistent Gantt timeline.
+- [ ] **Phase 14: AI agent canvas editing through an MCP server**
+- [ ] **Phase 15: Apply Astryx Design System**
+- [ ] **Phase 16: Import exported Dali and Miro canvases**
 
 ## Phase Details
 
@@ -557,7 +560,7 @@ Plans:
 - [x] 10-11-PLAN.md — Approved UI state matrix and canvas coexistence
 
 **Wave 10** *(blocked on Wave 9 completion)*
-- [ ] 10-12-PLAN.md — Current-candidate verification and visual acceptance
+- [x] 10-12-PLAN.md — Current-candidate verification and visual acceptance
 
 ### Phase 11: Editable Mockups
 
@@ -604,6 +607,50 @@ Plans:
 **Plans**: TBD
 **UI hint**: yes
 
+### Phase 14: AI agent canvas editing through an MCP server
+
+**Goal:** Allow users to connect an AI agent to Dali through an MCP server connection so the agent can edit the canvas as a participant, with capabilities comparable to a person using the app.
+**Depends on:** Phase 13
+**Promoted from:** 999.14 by user decision on 2026-11-14.
+**Requirements:** TBD; extends the deferred MCP-01 direction beyond diagram and mind-map creation to canvas editing.
+**Plans:** 0 plans
+**Context:** Capture user-connected AI agent participation and editing through MCP for future planning. Define supported editing actions, agent identity and attribution, board authorization, and collaboration/conflict behavior when promoted. Agent actions should respect the connected user's current board permissions and the canvas's collaboration rules.
+**Scope:** Promoted for delivery after Phase 13; detailed scope and requirements remain subject to planning.
+
+Plans:
+- [ ] TBD (discussion and planning required)
+
+### Phase 15: Apply Astryx Design System
+
+**Goal:** Apply Astryx Design System to Dali using the package setup and user-approved theme workflow below.
+**Depends on:** Phase 14
+**Promoted from:** 999.15 by user decision on 2026-11-14.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+**Captured implementation instructions:**
+
+1. Install `@astryxdesign/core`, `@stylexjs/stylex`, `@astryxdesign/theme-neutral`, and `@astryxdesign/cli` in this project, then run `npx @astryxdesign/cli init` to set up agent docs. Read the generated files to learn the conventions.
+2. Ask the user what look and feel this app should have. Run `npx @astryxdesign/cli theme list`, install the closest theme package, and run `theme add <slug>`; use `--package` when owners share a slug. Import `themes` and `defaultThemeSlug` from the generated module once and pass `themes[defaultThemeSlug]` to `<Theme>`. Customize with `defineTheme({extends: importedTheme, ...})`. Use `theme eject` only when the user asks for an independent source fork. Default to neutral if the user has no preference, and show the user the result before moving on.
+
+**Disposition:** Captured for future planning. Confirm the desired look and feel during implementation and retain the requested visual review checkpoint.
+
+Plans:
+- [ ] TBD (discussion and planning required)
+
+### Phase 16: Import exported Dali and Miro canvases
+
+**Goal:** Provide a File → Import option for importing exported Dali canvases and Miro canvases.
+**Depends on:** Phase 15
+**Promoted from:** 999.20 by user decision on 2026-11-14.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+**Captured context:** Extend and consolidate the existing canvas import flow behind the File menu. Support Dali exports and investigate supported Miro export formats, preserving editable content and required images where feasible. During planning, define supported formats, conversion fidelity, unsupported-content feedback, and whether imports create a new board or insert into the current board. Miro is referenced solely as the source format for interoperability.
+
+Plans:
+- [ ] TBD (discussion and planning required)
+
 ## Public Repository Boundary
 
 All source, planning, examples, test fixtures, and commit messages must remain organization-neutral. Tenant identifiers, real domains, membership data, screenshots, internal product information, production configuration, deployment overlays, and operational evidence belong exclusively in operator-controlled infrastructure. Generic configuration interfaces and synthetic examples may be public. This boundary applies to every phase, including deployment and identity acceptance.
@@ -632,11 +679,11 @@ These are implementation/design details within the approved scope, rather than a
 
 ## Scope Boundaries
 
-The initial release includes ordinary-object roadmap compositions and reusable roadmap templates, plus a separate Gantt widget driven by manually entered tasks and dates. MCP creation and Plane integration are deferred to later iterations. ClickUp imports are excluded. The approved requirements remain the authority for all other exclusions and interpretation.
+The initial release includes ordinary-object roadmap compositions and reusable roadmap templates, plus a separate Gantt widget driven by manually entered tasks and dates. MCP agent editing is promoted to Phase 14 by the 2026-11-14 user decision; Plane integration remains deferred. ClickUp imports are excluded. The approved requirements remain the authority for all other exclusions and interpretation.
 
 ## Progress
 
-**Execution Order:** 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13
+**Execution Order:** 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -649,7 +696,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 7. Entity Comments | 10/10 | Complete    | 2026-11-02 |
 | 8. Shared Timer | 6/6 | Complete    | 2026-11-06 |
 | 9. Voting | 12/12 | Complete    | 2026-11-10 |
-| 10. Reusable Product and Roadmap Templates | 11/12 scoped | In Progress | - |
+| 10. Reusable Product and Roadmap Templates | 12/12 | Accepted with explicit deferrals | 2026-11-14 |
 | 11. Editable Mockups | 0/TBD | Not started | - |
 | 12. Technical Diagram Palettes | 0/TBD | Not started | - |
 | 13. Manual Gantt Widget | 0/TBD | Not started | - |
@@ -760,20 +807,6 @@ Plans:
 
 - [ ] TBD (promote with $gsd-review-backlog when ready)
 
-### Phase 999.8: Sequential font size and Bold formatting fix (BACKLOG)
-
-**Goal:** Ensure that changing font size to 48 and then selecting Bold reliably applies font weight 700, instead of leaving it at 400.
-**Requirements:** Follow-up for COL-01 native formatting reservations in Phase 5, plan 05-02.
-**Plans:** 0 plans
-**Captured context:** User requested backlog capture on 2026-10-05. The latest recorded combined production Chromium regression passed 62 cases and failed this sequential typography case. Focused repetitions had passed after earlier repairs; preserve the combined failure as evidence. Reservation timing is a suspected cause requiring diagnosis.
-**Tracking:** [GitHub issue #1](https://github.com/faocampo/dali/issues/1) (existing typography failure report) and [05-02-EXECUTION.md](phases/05-real-time-collaborative-editing/05-02-EXECUTION.md) (repair attempts, regression evidence and remaining plan coverage).
-**Acceptance:** Reproduce the sequential interaction deterministically, correct the responsible formatting/admission lifecycle, and verify font size 48 and weight 700 locally and in the collaborating browser. Pass the focused reproducer and the complete combined functional regression with no mandatory skips, retries or suppressed errors. Preserve first-writer reservations and authorization checks.
-**Disposition:** Reproduced deterministically and repaired during the authorized 2026-10-06 stabilization of 05-02/05-03. On `0fdda02`, all three formatting barriers pass in Chromium, Firefox and WebKit, alongside 85/85 integrated Chromium and 26/26 focused Firefox/WebKit cases. Fresh authorization and no denied-action replay are asserted, including convergence and reopen. See [the resumption report](phases/05-real-time-collaborative-editing/05-RESUMPTION-2026-10-06.md). The earlier failures remain evidence; GitHub issue #1 was not changed. Phase 5 and release acceptance remain incomplete.
-
-Plans:
-
-Repair delivered within existing Phase 5 execution; no standalone phase plan was invented.
-
 ### Phase 999.9: High-concurrency collaboration stability and cross-browser load validation (BACKLOG)
 
 **Goal:** Diagnose and resolve intermittent connection expiry/server delays under the 20-account native-browser workload, and complete Firefox/WebKit load verification on a suitably provisioned runner.
@@ -839,33 +872,6 @@ Plans:
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)
 
-### Phase 999.14: AI agent canvas editing through an MCP server (BACKLOG)
-
-**Goal:** Allow users to connect an AI agent to Dali through an MCP server connection so the agent can edit the canvas as a participant, with capabilities comparable to a person using the app.
-**Requirements:** TBD; extends the deferred MCP-01 direction beyond diagram and mind-map creation to canvas editing.
-**Plans:** 0 plans
-**Context:** Capture user-connected AI agent participation and editing through MCP for future planning. Define supported editing actions, agent identity and attribution, board authorization, and collaboration/conflict behavior when promoted. Agent actions should respect the connected user's current board permissions and the canvas's collaboration rules.
-**Scope:** Future backlog capability; MCP remains deferred from the initial release.
-
-Plans:
-- [ ] TBD (promote with $gsd-review-backlog when ready)
-
-### Phase 999.15: Apply Astryx Design System (BACKLOG)
-
-**Goal:** Apply Astryx Design System to Dali using the package setup and user-approved theme workflow below.
-**Requirements:** TBD
-**Plans:** 0 plans
-
-**Captured implementation instructions:**
-
-1. Install `@astryxdesign/core`, `@stylexjs/stylex`, `@astryxdesign/theme-neutral`, and `@astryxdesign/cli` in this project, then run `npx @astryxdesign/cli init` to set up agent docs. Read the generated files to learn the conventions.
-2. Ask the user what look and feel this app should have. Run `npx @astryxdesign/cli theme list`, install the closest theme package, and run `theme add <slug>`; use `--package` when owners share a slug. Import `themes` and `defaultThemeSlug` from the generated module once and pass `themes[defaultThemeSlug]` to `<Theme>`. Customize with `defineTheme({extends: importedTheme, ...})`. Use `theme eject` only when the user asks for an independent source fork. Default to neutral if the user has no preference, and show the user the result before moving on.
-
-**Disposition:** Captured for future planning. Confirm the desired look and feel during implementation and retain the requested visual review checkpoint.
-
-Plans:
-- [ ] TBD (promote with $gsd-review-backlog when ready)
-
 ### Phase 999.16: WebKit comment-composer Undo behavior (BACKLOG)
 
 **Goal:** Diagnose and correct the comment-composer Undo behavior observed in WebKit without weakening native editing, canvas isolation or draft preservation.
@@ -920,14 +926,15 @@ Plans:
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)
 
+### Phase 999.21: Templates native acceptance and intermittent timer cleanup (BACKLOG)
 
-### Phase 999.20: Import exported Dali and Miro canvases (BACKLOG)
-
-**Goal:** Provide a File → Import option for importing exported Dali canvases and Miro canvases.
-**Requirements:** TBD
+**Goal:** Complete deferred physical IME, touch/software-keyboard and native 200% browser zoom observations; diagnose the intermittent timer-cleanup error.
+**Requirements:** Scoped Phase 10 verification follow-up for TPL-01, TPL-02, ROAD-01 and ROAD-02.
 **Plans:** 0 plans
-
-**Captured context:** Extend and consolidate the existing canvas import flow behind the File menu. Support Dali exports and investigate supported Miro export formats, preserving editable content and required images where feasible. During planning, define supported formats, conversion fidelity, unsupported-content feedback, and whether imports create a new board or insert into the current board. Miro is referenced solely as the source format for interoperability.
+**Disposition:** User accepted the reviewed Phase 10 scope on 2026-11-14 and explicitly deferred remaining native checks and timer-cleanup uncertainty. Preserve the original failing run and unchanged passing diagnostic; cause remains unresolved. Existing WebKit recovery and Firefox fullscreen exceptions remain 999.18 and 999.19.
+**Evidence:** [10-ACCEPTANCE.md](phases/10-reusable-product-and-roadmap-templates/10-ACCEPTANCE.md) (scoped acceptance) and [10-12-EXECUTION.md](phases/10-reusable-product-and-roadmap-templates/10-12-EXECUTION.md) (probes and outcomes).
+**Acceptance:** Record actual browser/platform/input observations; investigate request cleanup without suppressing errors or weakening assertions.
+**Numbering:** 999.20 was promoted to Phase 16; its historical identifier is reserved.
 
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)

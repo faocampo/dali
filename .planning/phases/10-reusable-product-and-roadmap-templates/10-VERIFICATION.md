@@ -316,3 +316,8 @@ The ordinary-board production gap and both new residual deviations have focused 
 The initial Chromium recovery busy hang and diagnostic WebKit blob error later passed, but their root causes remain unproven; retained historical failures are not relabeled resolved defects. No new deferral is approved. All existing six exact exceptions and downstream unreached assertions remain visible.
 
 The parent launched and verified the external synthetic Owner/Editor/Viewer native-review environment; no physical acceptance has been recorded. Native IME, Escape, touch/keyboard and native 200 percent zoom remain pending. No native-acceptance request or launcher was started by this verifier.
+
+
+## User-approved scoped closure — 2026-11-14
+
+The user accepted: “Accept reviewed scope; defer remaining native checks and timer-cleanup uncertainty; continue”. Phase 10 and Plan 10-12 are complete within that scope. Physical IME, touch/software keyboard, native 200% zoom and the unexplained timer-cleanup diagnostic remain deferred in 999.21. The five WebKit recovery scenarios (999.18) and Firefox detail-close fullscreen scenario (999.19) retain their original scope. All historical failures and verification scores remain evidence; scoped acceptance does not turn them into passes. Next: Phase 11 discussion.
