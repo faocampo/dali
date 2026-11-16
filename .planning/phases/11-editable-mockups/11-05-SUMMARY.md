@@ -27,15 +27,23 @@ requirements-completed: []
 actuals:
   tokens: 11094
   tasks: 1
-  commits: 3
-commits: 3
+  commits: 4
+commits: 4
 plan_head_before: 5dd6d722f59007b152794b03a21eb2fc71245e08
-plan_head_after: 0d8f95e1b83540a113393bb38101f90244f23f07
+plan_head_after: 69667452a7ac549e9beba822e0898e1854712ef9
 completed: null
 status: blocked
 ---
 
 # Phase 11 Plan 05: Accessible Gallery Checkpoint Summary
+
+## Authorized continuation checkpoint
+
+The user authorized repair of all four failures and a fresh frozen rerun. Three source repair passes have now completed. The final focused production run terminated with **2 passed, 1 failed, zero skipped**. Confirmed-applied recovery now verifies editor focus and selected native models; fullscreen focus passes. Native resize passed both earlier continuation candidates. The delayed-preview test now completes explicit failure, deliberate retry, successful insertion, pointer-transparent notice and editor focus, then fails when Enter on the Mockups trigger does not reopen the gallery. This remaining keyboard activation failure blocks completion. No full 52-case run or implementation commit was performed after this new bounded limit.
+
+Frozen source and test hashes in `.gsd/11-05-resume-repair3.sha256` were verified unchanged after the run. Reports and failure artifacts remain in `.gsd/11-05-resume-repair3.xml`, `.gsd/11-05-resume-repair3.log` and `.gsd/11-05-resume-repair3-results/`. The process is terminal. The production build includes client TypeScript validation; server and unit checks below are historical. All source changes remain reviewable and uncommitted. The detailed chronology below predates this continuation and is retained as historical evidence.
+
+Proposed next bounded cycle: instrument trigger focus, native and React keyboard/click events, default prevention, and gallery open-state changes around the single failing post-insert activation. Establish whether focus moves before Enter or the native default click is suppressed; repair the proven event/lifetime boundary while preserving normal button activation and every assertion. Freeze source and tests, rebuild, rerun the focused cases and complete all 52 cases plus unit/static/privacy checks before committing. Presentation inhibition remains mandatory in 11-07; native browser zoom remains distinct from CSS scaling.
 
 **Initial keyboard focus fixes are committed; gallery preview, recovery and responsive work remains uncommitted after the bounded verification cycle exposed four unresolved outcomes.**
 
@@ -48,7 +56,7 @@ This is an incomplete execution summary. It must not count as a completed plan o
 | 11-05-01 keyboard/fullscreen insertion | Initially verified and committed; current expanded candidate has an unresolved fullscreen replay failure | `2ceeaba` RED, `b5bffa9` implementation |
 | 11-05-02 preview/action/viewport states | RED committed; implementation uncommitted; bounded repair checkpoint | `0d8f95e` RED |
 
-The persisted ledger measures three source/test commits. Token actuals are the realized committed-plus-working diff character count divided by four, rounded up, excluding the unrelated pre-existing canvas comments hunk. They include unfinished work and are not a completed-plan cost claim.
+The persisted ledger measures four commits before this checkpoint documentation update: three source/test commits and the prior checkpoint documentation commit. Token actuals above are the earlier checkpoint measurement, not a new completed-plan cost claim. All continuation implementation remains uncommitted.
 
 ## Implemented working changes
 

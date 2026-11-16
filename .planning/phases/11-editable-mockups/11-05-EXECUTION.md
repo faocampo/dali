@@ -37,6 +37,30 @@ Task 2 reached the three-repair ceiling (offline state/fixture, read-only tool l
 
 ## Continuation ownership
 
+## Authorized repair continuation: second bounded checkpoint
+
+The user explicitly authorized fixing all four failures and rerunning. Diagnostic and repair runs retained original assertions and preserved separate reports. Each candidate's five-file SHA-256 manifest was checked after its terminal run. No source or test edits occurred during those runs.
+
+- Diagnostic: two passed, two failed. Native resize and fullscreen readiness passed; applied recovery focus and delayed preview failed.
+- Repair 1: serialized gallery preview completion before insertion/focus, stopped hidden/busy preview scheduling, added confirmed receipt retention and model readiness checks, and narrowed the missing-thumbnail fault to one gallery encoder (board thumbnails excluded). Two passed, two failed. The previous 120-second preview/teardown timeout became a reproducible post-insertion keyboard reopening failure.
+- Focus diagnostic: instrumented selection and focus without weakening assertions. Receipt-model availability and modal focus restoration required separation.
+- Repair 2: removed the broad workspace synchronization wait, validated actual receipt models, restored selection after editor focus, and isolated trigger keydown/up propagation. Two passed, two failed. All 20 receipt IDs existed and were selected; focus ended on the trigger after editor focus was invoked. Delayed preview still failed keyboard reopening.
+- Repair 3: synchronously closed the native dialog before the outer focus callback and isolated trigger keypress propagation. **Two passed, one failed, zero skipped, 58 seconds.** Confirmed recovery passed in 3.5 seconds and fullscreen in 4.1 seconds. The focused filter selected three UI cases; native resize was verified on the preceding two candidates. The delayed-preview case passed failure/retry/insertion, notice pointer transparency and editor focus, but the subsequent focused-trigger Enter did not yield a gallery. Screens tab assertion failed at test line 247. Process handle 83217 is terminal, exit 1.
+
+Final frozen candidate:
+
+| File | SHA-256 |
+| --- | --- |
+| `src/mockups/MockupsTool.tsx` | `ddb92177593b1ec42a314cf059b8acc843dd21231f2002eca6267c3427afd0f8` |
+| `src/mockups/mockups.css` | `986313d6d75756c17abd54b5550cd3a3547d626e39227b582b4204355c95edd4` |
+| `src/canvas/BlockSuiteCanvas.tsx` | `c75e6596687ee66c4d7eb535e9e0b1c2f12cf15da712379472ed30f6f6837730` |
+| `tests/mockups-ui.spec.ts` | `b4215d8fe564e95af43d19cccc0c9eb26d2916a54b90c86acddeeca15bc7afc7` |
+| `tests/mockups-native.spec.ts` | `0a31c908e37cc72b827735e4570c3b7738ca70ab3b252b5225c0eaf7c5653cc3` |
+
+These hashes identify the owned candidate and test boundaries, not a comprehensive checkout hash. Full 52-case and fresh unit/server-static verification remain unrun because the third bounded repair still failed. Production builds included client TypeScript checks. No completion claim or source commit is made. All diagnostic reports remain ignored local evidence with synthetic fixtures; publishable documentation excludes host paths and raw runtime evidence.
+
+Next proposed bounded repair: capture trigger focus immediately before Enter, native/React keydown-keypress-keyup and click dispatch, default prevention and open-state transitions. Repair the established boundary, preserve ordinary button activation, then freeze and run focused plus full regression and relevant static/unit/privacy checks. No additional implementation or test run was started at this checkpoint.
+
 - Own pending source: `src/mockups/MockupsTool.tsx`, `src/mockups/mockups.css`, `tests/mockups-ui.spec.ts`, and only the mockups-slot hunks in `src/canvas/BlockSuiteCanvas.tsx`.
 - Preserve the unrelated pre-existing `installCommentEntry` effect hunk in that canvas file; it belongs to the parent.
 - Preserve all other dirty files and existing review servers. Use the approved isolated browser port offset for future verification.
