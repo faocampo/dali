@@ -3,7 +3,8 @@ import type { Page } from '@playwright/test';
 import * as Y from 'yjs';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
-import { acceptanceService, createIdentityContexts } from './access-fixtures';
+import { acceptanceService, createIdentityContexts, syntheticCanaries } from './access-fixtures';
+import { addStickyNote } from './sticky-tool';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
 import { templateGraph, observeTemplateGraph, templateEmissions, assertLifetimeAcknowledged } from './templates-fixtures';
 import { mockupBackgroundPixels, mockupFrames, mockupHeading, mockupPoint, mockupContent, setupMockupBoard, selectMockupFrame } from './mockups-fixtures';
@@ -21,16 +22,298 @@ async function insertGestureScreen(page: Page) {
   return (await mockupFrames(page))[0]!;
 }
 
-async function resizeScreen(page: Page, id: string, handle: string, dx: number, dy: number) {
-  await selectMockupFrame(page, id);
+async function resizeScreen(page: Page, id: string, handle: string, dx: number, dy: number, cancel = false) {
+  await selectGestureObjects(page, [id]);
   const target = page.locator(`.handle[aria-label="${handle}"] .resize`).first();
   await expect(target).toBeVisible();
   const rect = (await target.boundingBox())!;
   const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
-  await page.mouse.move(x, y); await page.mouse.down();
-  await page.mouse.move(x + dx, y + dy, { steps: 8 }); await page.mouse.up();
+  const original = await gestureModel(page, id);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  const preview = page.locator('.live-creation-preview rect');
+  await expect(preview).toBeVisible();
+  const start = await preview.evaluate(element => element.outerHTML);
+  await page.mouse.move(x + dx, y + dy, { steps: 8 });
+  await expect.poll(() => preview.evaluate(element => element.outerHTML)).not.toBe(start);
+  expect((await gestureModel(page, id)).xywh, 'frame preview is private until complete targets are reserved on release').toBe(original.xywh);
+  if (cancel) {
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+  } else {
+    await Promise.all([page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok(), { timeout: 10000 }), page.mouse.up()]);
+  }
+  await expect(preview).toHaveCount(0);
   await assertLifetimeAcknowledged(page);
 }
+
+async function gestureModel(page: Page, id: string) {
+  return page.locator('affine-edgeless-root').evaluate((element, id) => {
+    const model = (element as HTMLElement & { gfx: GfxController }).gfx.getElementById(id)!;
+    if (!('elementBound' in model)) throw new Error('Missing graphic model');
+    return { xywh: model.xywh, locked: model.isLocked(), text: 'text' in model ? String(model.text) : '' };
+  }, id);
+}
+
+async function selectGestureObjects(page: Page, ids: string[]) {
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await page.locator('affine-edgeless-root').evaluate((element, ids) => {
+    (element as HTMLElement & { gfx: GfxController }).gfx.selection.set({ elements: ids, editing: false });
+  }, ids);
+  await page.locator('editor-host').focus();
+}
+
+async function dragScreen(page: Page, id: string, cancel = false) {
+  await selectGestureObjects(page, [id]);
+  const title = (await page.locator(`affine-frame-title[data-id="${id}"]`).boundingBox())!;
+  const x = title.x + title.width / 2, y = title.y + title.height / 2;
+  const original = await gestureModel(page, id);
+  await page.mouse.move(x, y);
+  await Promise.all([page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok(), { timeout: 10000 }), page.mouse.down()]);
+  await page.mouse.move(x + 55, y + 35, { steps: 8 });
+  if (cancel) {
+    await expect.poll(async () => (await gestureModel(page, id)).xywh).not.toBe(original.xywh);
+    await page.keyboard.press('Escape');
+  }
+  await page.mouse.up(); await assertLifetimeAcknowledged(page);
+}
+
+test('@11-02-handles all eight boundaries preserve children through shrink and subsequent screen movement', async ({ browser, baseURL }) => {
+  const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
+  let failure: unknown;
+  try {
+    const frame = await insertGestureScreen(page), content = await mockupContent(page, frame.id);
+    await observeTemplateGraph(page); await observeTemplateGraph(peer);
+    for (const handle of ['top-left', 'top', 'top-right', 'right', 'bottom-right', 'bottom', 'bottom-left', 'left']) {
+      const before = await templateGraph(page);
+      await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(before.blocks);
+      for (const participant of [page, peer]) await participant.locator('editor-host').evaluate(element => {
+        (element as HTMLElement & { templateEmissions: unknown[] }).templateEmissions = [];
+      });
+      await resizeScreen(page, frame.id, handle, handle.includes('left') ? -20 : handle.includes('right') ? 20 : 0,
+        handle.includes('top') ? -15 : handle.includes('bottom') ? 15 : 0);
+      const after = await templateGraph(page);
+      expect(after.blocks[frame.id]!['prop:xywh'], handle).not.toEqual(before.blocks[frame.id]!['prop:xywh']);
+      expect(await mockupContent(page, frame.id), handle).toEqual(content);
+      expect((await mockupFrames(page))[0]!.children, handle).toEqual(frame.children);
+      expect(after.undo, handle).toBe(before.undo + 1);
+      await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(after.blocks);
+      expect(await templateEmissions(page), `${handle} commits one complete local graph`).toEqual([after.blocks]);
+      expect(await templateEmissions(peer), `${handle} exposes one complete peer graph`).toEqual([after.blocks]);
+      await page.getByRole('button', { name: 'Undo', exact: true }).click();
+      await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(before.blocks);
+    }
+    const box = (await page.locator('affine-frame').boundingBox())!;
+    await resizeScreen(page, frame.id, 'bottom-right', -box.width * 0.8, -box.height * 0.8);
+    expect(await mockupContent(page, frame.id)).toEqual(content);
+    const shrunken = await templateGraph(page);
+    await dragScreen(page, frame.id);
+    const moved = await templateGraph(page);
+    expect(moved.blocks[frame.id]!['prop:xywh']).not.toEqual(shrunken.blocks[frame.id]!['prop:xywh']);
+    expect(await mockupContent(page, frame.id), 'outlying children move with the shrunken screen').toEqual(content);
+    expect((await mockupFrames(page))[0]!.children).toEqual(frame.children);
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(moved.blocks);
+    await dragScreen(page, frame.id, true);
+    expect((await templateGraph(page)).blocks, 'Escape discards the complete active screen movement').toEqual(moved.blocks);
+    expect((await templateGraph(page)).undo).toBe(moved.undo);
+  } catch (error) { failure = error; throw error; }
+  finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
+});
+
+test('@11-02-handles nested native groups keep their leaf sizes and offsets', async ({ browser, baseURL }) => {
+  const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
+  let failure: unknown;
+  try {
+    const frame = await insertGestureScreen(page);
+    const group = async (ids: string[]) => {
+      await selectGestureObjects(page, ids);
+      await page.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('button', { name: 'Group section', exact: true }).click();
+      await expect.poll(() => page.locator('affine-edgeless-root').evaluate((element, ids) => {
+        const selected = (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedIds;
+        return selected.length === 1 && !ids.includes(selected[0]!);
+      }, ids)).toBe(true);
+      await assertLifetimeAcknowledged(page);
+      return page.locator('affine-edgeless-root').evaluate(element =>
+        (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedIds[0]!);
+    };
+    const inner = await group(frame.children.slice(1, 3));
+    const outer = await group([inner, frame.children[3]!]);
+    const closure = () => page.locator('affine-edgeless-root').evaluate((element, id) => {
+      const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+      const frame = gfx.getElementById(id) as import('@blocksuite/affine/model').FrameBlockModel;
+      return frame.descendantElements.map(model => ({ id: model.id,
+        xywh: [model.x - frame.x, model.y - frame.y, model.w, model.h].map(value => Math.round(value * 1e6) / 1e6),
+        children: 'childIds' in model ? model.childIds : [] })).sort((a, b) => a.id.localeCompare(b.id));
+    }, frame.id);
+    const original = await closure(), before = await templateGraph(page);
+    expect(original.filter(node => [inner, outer].includes(node.id))).toHaveLength(2);
+    await resizeScreen(page, frame.id, 'top-left', 30, 25);
+    expect(await closure()).toEqual(original);
+    const after = await templateGraph(page);
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(after.blocks);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(before.blocks);
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
+    await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(after.blocks);
+  } catch (error) { failure = error; throw error; }
+  finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
+});
+
+test('@11-02-handles peer reservations and locked descendants deny whole-screen transformations', async ({ browser, baseURL }) => {
+  const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
+  let failure: unknown;
+  try {
+    const frame = await insertGestureScreen(page), heading = await mockupHeading(page, frame.id);
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual((await templateGraph(page)).blocks);
+    await peer.getByRole('button', { name: 'Fit to screen', exact: true }).click();
+    const point = await mockupPoint(peer, heading);
+    await peer.mouse.dblclick(point.x, point.y);
+    await expect(peer.locator('edgeless-shape-text-editor [contenteditable="true"]')).toBeFocused();
+    await selectGestureObjects(page, [frame.id]);
+    const before = await templateGraph(page);
+    const rect = (await page.locator('.handle[aria-label="top-left"] .resize').first().boundingBox())!;
+    const denied = page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.status() === 409);
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2); await page.mouse.down();
+    await page.mouse.move(rect.x + 60, rect.y + 40, { steps: 8 }); await page.mouse.up(); await denied;
+    expect((await templateGraph(page)).blocks).toEqual(before.blocks);
+    expect((await templateGraph(page)).undo).toBe(before.undo);
+    await expect(page.getByRole('status').filter({ hasText: /editing this object/ })).toBeVisible();
+    const released = peer.waitForResponse(response => response.url().endsWith('/live/release') && response.ok());
+    await peer.keyboard.press('Escape'); await released;
+    await selectGestureObjects(page, [heading]);
+    await page.getByRole('button', { name: 'Lock', exact: true }).click();
+    await expect.poll(async () => (await gestureModel(page, heading)).locked).toBe(true);
+    await assertLifetimeAcknowledged(page);
+    const locked = await templateGraph(page);
+    await resizeScreen(page, frame.id, 'top-left', 40, 30);
+    expect((await templateGraph(page)).blocks).toEqual(locked.blocks);
+    await dragScreen(page, frame.id);
+    expect((await templateGraph(page)).blocks, 'one locked descendant denies the entire screen move').toEqual(locked.blocks);
+    expect((await templateGraph(page)).undo).toBe(locked.undo);
+  } catch (error) { failure = error; throw error; }
+  finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
+});
+
+test('@11-02-handles native long text styling and independent component resize remain editable', async ({ browser, baseURL }) => {
+  const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
+  let failure: unknown;
+  try {
+    const frame = await insertGestureScreen(page), heading = await mockupHeading(page, frame.id);
+    await page.getByRole('button', { name: 'Select', exact: true }).click(); await page.keyboard.press('Escape');
+    const point = await mockupPoint(page, heading);
+    await page.mouse.dblclick(point.x, point.y);
+    await expect(page.locator('edgeless-shape-text-editor [contenteditable="true"]')).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    const longText = 'Explore a detailed project overview with editable decisions and clear next actions — Café 東京';
+    await page.keyboard.insertText(longText); await page.keyboard.press('Escape');
+    await assertLifetimeAcknowledged(page);
+    expect((await gestureModel(page, heading)).text).toBe(longText);
+    await selectGestureObjects(page, [heading]);
+    await page.getByRole('combobox', { name: 'Font style', exact: true }).selectOption({ label: 'Bold' });
+    await assertLifetimeAcknowledged(page);
+    const screenBefore = (await templateGraph(page)).blocks[frame.id];
+    const original = await gestureModel(page, heading);
+    const rect = (await page.locator('.handle[aria-label="right"] .resize').first().boundingBox())!;
+    const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+    await page.mouse.move(x, y);
+    await Promise.all([page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok()), page.mouse.down()]);
+    await page.mouse.move(x + 60, y, { steps: 8 }); await page.mouse.up();
+    await assertLifetimeAcknowledged(page);
+    expect((await gestureModel(page, heading)).xywh).not.toBe(original.xywh);
+    expect((await gestureModel(page, heading)).text).toBe(longText);
+    const after = await templateGraph(page);
+    expect(after.blocks[frame.id]).toEqual(screenBefore);
+    const surface = Object.values(after.blocks).find(block => block['sys:flavour'] === 'affine:surface')!;
+    expect(surface['prop:elements'].value[heading].fontWeight).toBe('700');
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(after.blocks);
+    await page.reload(); await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(after.blocks);
+  } catch (error) { failure = error; throw error; }
+  finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
+});
+
+test('@11-02-handles cancellation discards an active screen resize without history or peer mutation', async ({ browser, baseURL }) => {
+  const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
+  let failure: unknown;
+  try {
+    const frame = await insertGestureScreen(page), before = await templateGraph(page);
+    await observeTemplateGraph(page); await observeTemplateGraph(peer);
+    await resizeScreen(page, frame.id, 'top-left', 60, 40, true);
+    expect((await templateGraph(page)).blocks, 'Escape abandons the complete temporary resize').toEqual(before.blocks);
+    expect((await templateGraph(page)).undo).toBe(before.undo);
+    expect(await templateEmissions(page)).toEqual([]);
+    expect(await templateEmissions(peer)).toEqual([]);
+  } catch (error) { failure = error; throw error; }
+  finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
+});
+
+test('@11-02-handles expansion over imported reference images and notes preserves independent membership', async ({ browser, baseURL }) => {
+  const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
+  let failure: unknown;
+  try {
+    await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'Synthetic reference.png', mimeType: 'image/png', buffer: syntheticCanaries().imageBytes });
+    await expect(page.locator('affine-edgeless-image')).toHaveCount(1);
+    await addStickyNote(page); await page.keyboard.press('Escape');
+    await assertLifetimeAcknowledged(page);
+    const initial = await templateGraph(page);
+    const references = Object.entries(initial.blocks).filter(([, block]) => ['affine:image', 'affine:note'].includes(block['sys:flavour']));
+    expect(references.map(([, block]) => block['sys:flavour']).sort()).toEqual(['affine:image', 'affine:note']);
+    const frame = await insertGestureScreen(page), content = await mockupContent(page, frame.id);
+    for (const handle of ['top-left', 'bottom-right']) {
+      await page.getByRole('button', { name: 'Fit to screen', exact: true }).click();
+      const delta = await page.locator('affine-edgeless-root').evaluate((element, { id, refs, handle }) => {
+        const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+        const frame = gfx.getElementById(id) as import('@blocksuite/affine/model').FrameBlockModel;
+        const models = [frame, ...refs.map(id => gfx.getElementById(id)!)].filter(model => 'elementBound' in model);
+        const left = Math.min(...models.map(model => model.x)) - 20, top = Math.min(...models.map(model => model.y)) - 20;
+        const right = Math.max(...models.map(model => model.x + model.w)) + 20, bottom = Math.max(...models.map(model => model.y + model.h)) + 20;
+        return handle === 'top-left' ? [(left - frame.x) * gfx.viewport.zoom, (top - frame.y) * gfx.viewport.zoom]
+          : [(right - frame.x - frame.w) * gfx.viewport.zoom, (bottom - frame.y - frame.h) * gfx.viewport.zoom];
+      }, { id: frame.id, refs: references.map(([id]) => id), handle });
+      await resizeScreen(page, frame.id, handle, delta[0]!, delta[1]!);
+    }
+    const after = await templateGraph(page);
+    for (const [id, original] of references) expect(after.blocks[id], 'reference content and position stay independent').toEqual(original);
+    expect((await mockupFrames(page))[0]!.children).toEqual(frame.children);
+    expect(await mockupContent(page, frame.id)).toEqual(content);
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(after.blocks);
+  } catch (error) { failure = error; throw error; }
+  finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
+});
+
+test('@11-02-handles ordinary frames retain native world coordinates and boundary-derived membership', async ({ browser, baseURL }) => {
+  const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
+  let failure: unknown;
+  try {
+    await page.getByRole('button', { name: 'Shapes', exact: true }).click();
+    await page.getByRole('button', { name: 'Square / rectangle', exact: true }).click();
+    await page.mouse.move(430, 290); await page.mouse.down(); await page.mouse.move(550, 370, { steps: 8 }); await page.mouse.up();
+    await assertLifetimeAcknowledged(page);
+    const heading = await page.locator('affine-edgeless-root').evaluate(element =>
+      (element as HTMLElement & { gfx: GfxController }).gfx.gfxElements.find(model => 'type' in model && model.type === 'shape')!.id);
+    await page.getByRole('button', { name: 'Frame', exact: true }).click();
+    await page.mouse.move(350, 230); await page.mouse.down(); await page.mouse.move(650, 450, { steps: 8 }); await page.mouse.up();
+    await expect.poll(async () => (await mockupFrames(page)).length).toBe(1);
+    await assertLifetimeAcknowledged(page);
+    const ordinary = (await mockupFrames(page))[0]!;
+    expect(ordinary.marker).toBeUndefined(); expect(ordinary.children).toContain(heading);
+    const before = await templateGraph(page), child = await gestureModel(page, heading);
+    const box = (await page.locator(`affine-frame[data-block-id="${ordinary.id}"]`).boundingBox()) ?? await page.locator('affine-edgeless-root').evaluate((element, id) => {
+      const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+      const frame = gfx.getElementById(id) as import('@blocksuite/affine/model').FrameBlockModel;
+      return { width: frame.w * gfx.viewport.zoom, height: frame.h * gfx.viewport.zoom };
+    }, ordinary.id);
+    await resizeScreen(page, ordinary.id, 'top-left', box.width * 0.95, box.height * 0.95);
+    expect(await gestureModel(page, heading)).toEqual(child);
+    expect((await mockupFrames(page)).find(frame => frame.id === ordinary.id)!.children).not.toContain(heading);
+    const after = await templateGraph(page);
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(after.blocks);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(before.blocks);
+  } catch (error) { failure = error; throw error; }
+  finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
+});
 
 test('@11-02-origin northwest resize retains child offsets and one complete personal history operation', async ({ browser, baseURL }) => {
   const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
