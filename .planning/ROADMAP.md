@@ -573,9 +573,9 @@ Plans:
   1. A user can create a mockup screen on the canvas and edit its constituent content and arrangement. (DESIGN-01)
   2. A user can arrange editable mockup screens alongside imported reference images and notes to compare and discuss screen ideas. (DESIGN-01)
 
-**Plans**: 9 plans; independent planning check passed on 2026-11-15.
+**Plans**: 1/9 plans executed; independent planning check passed on 2026-11-15.
 
-- [ ] 11-01-PLAN.md — Native editable mockup tracer
+- [x] 11-01-PLAN.md — Native editable mockup tracer
 - [ ] 11-02-PLAN.md — Screen movement and resize
 - [ ] 11-03-PLAN.md — Polished screen and component catalog
 - [ ] 11-04-PLAN.md — Atomic selected-screen insertion
@@ -707,7 +707,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 8. Shared Timer | 6/6 | Complete    | 2026-11-06 |
 | 9. Voting | 12/12 | Complete    | 2026-11-10 |
 | 10. Reusable Product and Roadmap Templates | 12/12 | Accepted with explicit deferrals | 2026-11-14 |
-| 11. Editable Mockups | 0/TBD | Not started | - |
+| 11. Editable Mockups | 1/9 | In Progress | - |
 | 12. Technical Diagram Palettes | 0/TBD | Not started | - |
 | 13. Manual Gantt Widget | 0/TBD | Not started | - |
 

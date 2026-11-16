@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 11 — Editable Mockups
-current_plan: 0
+current_plan: 2
 status: in_progress
-stopped_at: Phase 11 context and UI approved; research and planning underway
-last_updated: "2026-11-15"
-last_activity: 2026-11-15
-last_activity_desc: Phase 11 context and UI approved; implementation research underway
-state_head: 9d00c9b0008267f07ad2cbbfa3270aad5a6ab45a
+stopped_at: Completed 11-01-PLAN.md; continue 11-02 movement and non-scaling resize
+last_updated: "2026-11-16T02:40:12.822Z"
+last_activity: 2026-11-16
+last_activity_desc: Plan 11-01 native mockup insertion and roundtrip verified; continue 11-02
+state_head: 0dcf332f6826f6d08d8626bc85aeb7717b64ca92
 progress:
   total_phases: 16
   completed_phases: 9
-  total_plans: 99
-  completed_plans: 91
+  total_plans: 108
+  completed_plans: 99
   percent: 56
 current_phase_name: Editable Mockups
 ---
@@ -24,7 +24,7 @@ current_phase_name: Editable Mockups
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-11-10).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 11 Editable Mockups research and planning. Phase 10 was accepted with explicit native/runtime deferrals on 2026-11-14; see the authoritative transition below.
+**Current focus:** Phase 11 Editable Mockups execution. Plan 11-01 is complete; continue 11-02 movement and non-scaling resize. Phase 10 was accepted with explicit native/runtime deferrals on 2026-11-14; see the authoritative transition below.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -40,15 +40,15 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: Research and planning underway
-Total Plans in Phase: TBD
+Current Plan: 2
+Total Plans in Phase: 9
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Current phase: 11 — Editable Mockups
-Status: Phase 11 decisions and UI contract approved; research and planning underway
-Progress: 9/16 phases accepted; Phase 5 verification remains deferred.
+Status: Plan 11-01 complete; ready for Plan 11-02
+Progress: [██████░░░░] 56%
 
 ## Historical prerequisite verification
 
@@ -136,6 +136,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | Phase 07 P07 | 37 minutes | 2 tasks | 6 files |
 | Phase 07 P08 | 11min | 2 tasks | 11 files |
 | Phase 07 P09 | 20h18m elapsed with decision checkpoint | 3 tasks | 18 files |
+| Phase 11 P01 | 40min recorded commit interval | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -192,6 +193,9 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 - [Phase 07]: Persist recovery source intent before metadata allocation; persist prepared destination bytes, maps, envelope and digest before uploads. Cached history coverage remains partial or unavailable.
 - [Phase 07]: User approved existing write-authorized collaboration activation on explicit comment Send; read, restore and reconnect do not send.
 - [Phase 07]: Private recovery requires exact local capture evidence or durable local fork intent; source read access and uploaded account claims cannot prove private origin.
+- [Phase 11]: Preserve native affine:frame identity and accept only daliMockupScreen version 1 for screen semantics.
+- [Phase 11]: Retain screen metadata in the initial native recreation write and validate exact version 1 independently at Templates admission.
+- [Phase 11]: Resolve stale marked-frame model instances before the pinned viewport visibility pass after Undo/Redo; revalidate this private seam on BlockSuite upgrades.
 
 ### Pending Todos
 
@@ -217,10 +221,12 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 **Resume file:** None
 
-Last session: 2026-11-11
-Stopped at: Plan 10-05 complete; continue Plan 10-06 catalog and gallery
-Handoff file: [HANDOFF.md](../HANDOFF.md)
-Next action: Execute approved Plan 10-06 catalog and gallery. Preserve all recorded verification deferrals.
+Last session: 2026-11-16T02:40:11.816Z
+Stopped at: Completed 11-01-PLAN.md; continue 11-02 movement and non-scaling resize
+
+Handoff file: [HANDOFF.md](../HANDOFF.md) (historical handoff).
+Next action: Execute approved Plan 11-02 movement and non-scaling resize. Preserve all recorded verification deferrals.
+Previous session routing recorded Plan 10-05 complete and Plan 10-06 next; later completion records below supersede that historical pointer.
 
 ## Phase 1 verification outcome
 
@@ -455,3 +461,7 @@ User accepted Phase 10 reviewed scope and explicitly deferred remaining native c
 ## Phase 11 approval — 2026-11-15
 
 All twelve discussion choices and the complete UI contract/state coverage are approved. Default mockups use polished colorful application designs; native editable components, manual layout, existing Templates reuse and collaboration protections are retained. Research and checked planning precede implementation. Earlier scoped closures and backlog deferrals remain in force.
+
+## Plan 11-01 complete — 2026-11-16
+
+Native Dashboard insertion and marker roundtrip are committed in `57ff2df` and `0dcf332`, with retained RED commits `c556cca` and `5a7716e`. Final production Chromium 6/6, capture 22/22, affected template server 22/22 and both TypeScript checks pass. Actual screenshot pixels and rendered inspection verify the white screen surface after Undo/Redo and editing. Verification used the shared candidate with unrelated comments/collaboration work preserved. See [11-01-SUMMARY.md](phases/11-editable-mockups/11-01-SUMMARY.md) (implementation, fingerprint and scoped evidence) and [11-01-EXECUTION.md](phases/11-editable-mockups/11-01-EXECUTION.md) (retained failures and repairs). One of nine Phase 11 plans is complete. Continue 11-02; DESIGN-01 and full-phase acceptance remain open.
