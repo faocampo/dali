@@ -6,19 +6,25 @@ import { subscribeAccessScope, type CanvasRuntime } from '../canvas/runtime';
 import { accessScopeCurrent } from '../canvas/account/mutation-guard';
 import { finishCanvasEditing } from '../canvas/account/reservations';
 import { builtinEnvelope, templateContentDigest } from '../templates/catalog';
+import type { TemplateEnvelope } from '../templates/types';
 import { templatePreview } from '../templates/preview';
 import { prepareTemplateInsertion, commitPreparedTemplateInsertion, hasPendingTemplateInsertion, checkPendingTemplateInsertion } from '../templates/native';
-import { MOCKUP_CATALOG, type MockupEntry } from './catalog';
+import { MOCKUP_CATALOG, searchMockups, type MockupEntry } from './catalog';
 import { isMockupScreen } from './frame';
+import { announceBoardTool, useBoardToolSlot } from '../header/TimerControls';
 import '../canvas/template-tool.css';
 import '../templates/templates.css';
+import './mockups.css';
 
 export function MockupsTool({ host, runtime }: { host: EditorHost; runtime: CanvasRuntime }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
   const [activating, setActivating] = useState(false);
+  useBoardToolSlot('mockups', runtime.scope.boardId, runtime.scope.generation, () => setOpen(false));
+  useEffect(() => { if (open && accessScopeCurrent(runtime.scope)) announceBoardTool('mockups', runtime.scope); }, [open, runtime]);
   useEffect(() => {
+    setOpen(false); setError('');
     const resume = () => {
       if (runtime.explicitTemplateEntry?.kind !== 'mockups' || !host.isConnected || !runtime.workspace.live?.connected || !accessScopeCurrent(runtime.scope, true)) return;
       runtime.explicitTemplateEntry = undefined; setOpen(true);
@@ -38,23 +44,44 @@ export function MockupsTool({ host, runtime }: { host: EditorHost; runtime: Canv
     finally { if (host.isConnected) setActivating(false); }
   };
   return <>
-    <button ref={trigger} type="button" className="board-control template-tool" aria-label="Mockups" title="Mockups" aria-haspopup="dialog" aria-expanded={open} disabled={activating} onClick={() => void enter()}>
+    <button ref={trigger} type="button" className="board-control template-tool mockups-tool" aria-label="Mockups" title="Mockups" aria-haspopup="dialog" aria-expanded={open} disabled={activating} onClick={() => void enter()}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.6" /><path d="M3 9h18M9 9v11M12 12h6M12 16h4" stroke="currentColor" strokeWidth="1.6" /></svg>
     </button>
     {error && <p role="alert" className="canvas-feedback">{error}</p>}
-    {open && <DashboardPreview host={host} runtime={runtime} onClose={inserted => { setOpen(false); requestAnimationFrame(() => inserted ? host.focus() : trigger.current?.focus()); }} />}
+    {open && <MockupsGallery key={`${runtime.scope.boardId}:${runtime.scope.generation}`} host={host} runtime={runtime} onClose={inserted => { setOpen(false); requestAnimationFrame(() => inserted ? host.focus() : trigger.current?.focus()); }} />}
   </>;
 }
 
 type Preview = { url: string; digest: string };
 let previewQueue: Promise<unknown> = Promise.resolve();
 
-function DashboardPreview({ host, runtime, onClose }: { host: EditorHost; runtime: CanvasRuntime; onClose(inserted?: boolean): void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+/** Native board export is transparent between objects. A screen's declared
+ * background also belongs in its gallery preview. Components keep transparency. */
+async function mockupThumbnail(entry: MockupEntry, envelope: TemplateEnvelope, thumbnail: Blob) {
+  if (entry.category !== 'screens') return thumbnail;
+  const frame = envelope.objects.find(object => object.kind === 'affine:frame');
+  if (!frame || typeof frame.props.background !== 'string') throw new Error('Screen background unavailable.');
+  const bitmap = await createImageBitmap(thumbnail), canvas = document.createElement('canvas');
+  try {
+    canvas.width = bitmap.width; canvas.height = bitmap.height;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = frame.props.background; context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0);
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Screen preview unavailable.')), 'image/png'));
+  } finally { bitmap.close(); canvas.width = 0; canvas.height = 0; }
+}
+
+function MockupsGallery({ host, runtime, onClose }: { host: EditorHost; runtime: CanvasRuntime; onClose(inserted?: boolean): void }) {
+  const dialog = useRef<HTMLDialogElement>(null), detail = useRef<HTMLDivElement>(null);
   const alive = useRef(false), flight = useRef(false);
   const [portal, setPortal] = useState(() => document.fullscreenElement ?? document.body);
   const [selected, setSelected] = useState<MockupEntry>(() => MOCKUP_CATALOG.find(entry => entry.id === 'mockup-dashboard')!);
   const [category, setCategory] = useState<MockupEntry['category']>('screens');
+  const [query, setQuery] = useState('');
+  const items = searchMockups(category, query);
+  useEffect(() => {
+    if (items.length && !items.some(entry => entry.id === selected.id)) setSelected(items[0]!);
+  }, [category, query]);
   const [destination, setDestination] = useState(() => {
     const gfx = host.std.get(GfxControllerIdentifier);
     const frames = gfx.selection.selectedIds.map(id => gfx.getElementById(id)).filter(isMockupScreen);
@@ -66,7 +93,7 @@ function DashboardPreview({ host, runtime, onClose }: { host: EditorHost; runtim
   const [failed, setFailed] = useState<Set<string>>(() => new Set());
   const preview = ready[selected.id];
   const [attempt, setAttempt] = useState(0), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
-  const [unknown, setUnknown] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const [unknown, setUnknown] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [writable, setWritable] = useState(false);
   useLayoutEffect(() => {
     alive.current = true; dialog.current!.showModal();
@@ -75,7 +102,7 @@ function DashboardPreview({ host, runtime, onClose }: { host: EditorHost; runtim
       setWritable(accessScopeCurrent(runtime.scope, true) && !!runtime.workspace.live?.connected && !!runtime.workspace.live.canEdit);
     };
     refresh();
-    void hasPendingTemplateInsertion(runtime).then(setUnknown).catch(() => { if (alive.current) { setUnknown(true); setError('The original insertion could not be checked.'); } });
+    void hasPendingTemplateInsertion(runtime).then(value => { if (alive.current) setUnknown(value); }).catch(() => { if (alive.current) { setUnknown(true); setError('The original insertion could not be checked.'); } });
     const access = subscribeAccessScope(refresh), live = runtime.workspace.live?.subscribeConnection(refresh);
     const fullscreen = () => setPortal(document.fullscreenElement ?? document.body);
     document.addEventListener('fullscreenchange', fullscreen);
@@ -84,7 +111,7 @@ function DashboardPreview({ host, runtime, onClose }: { host: EditorHost; runtim
   useLayoutEffect(() => { if (!dialog.current!.open) dialog.current!.showModal(); }, [portal]);
   useEffect(() => {
     let active = true; setLoading(true); setFailed(new Set());
-    const entries = [...MOCKUP_CATALOG].sort(entry => entry.id === 'mockup-dashboard' ? -1 : 0);
+    const entries = [MOCKUP_CATALOG.find(entry => entry.id === 'mockup-dashboard')!, ...MOCKUP_CATALOG.filter(entry => entry.id !== 'mockup-dashboard')];
     void (async () => {
       for (const entry of entries) {
         const key = `${entry.id}:${entry.revision}`;
@@ -94,9 +121,10 @@ function DashboardPreview({ host, runtime, onClose }: { host: EditorHost; runtim
           const envelope = builtinEnvelope(entry.id)!;
           const result = await templatePreview(envelope);
           if (!result.thumbnail || result.status !== 'ready') throw new Error('preview');
+          const thumbnail = await mockupThumbnail(entry, envelope, result.thumbnail);
           const digest = await templateContentDigest(envelope);
           if (!active) return;
-          const rendered = { url: URL.createObjectURL(result.thumbnail), digest };
+          const rendered = { url: URL.createObjectURL(thumbnail), digest };
           previews.current.set(key, rendered);
           setReady(value => ({ ...value, [entry.id]: rendered }));
         });
@@ -109,7 +137,7 @@ function DashboardPreview({ host, runtime, onClose }: { host: EditorHost; runtim
   }, [attempt]);
   useEffect(() => () => { for (const preview of previews.current.values()) URL.revokeObjectURL(preview.url); previews.current.clear(); }, []);
   const insert = async () => {
-    if (flight.current || !preview || !writable || unknown || selected.category === 'components' && destination) return;
+    if (!items.length || flight.current || !preview || !writable || unknown || selected.category === 'components' && destination) return;
     flight.current = true; setBusy(true); setError('');
     try {
       await finishCanvasEditing(host);
@@ -119,7 +147,7 @@ function DashboardPreview({ host, runtime, onClose }: { host: EditorHost; runtim
     } catch {
       if (alive.current && accessScopeCurrent(runtime.scope)) {
         const pending = await hasPendingTemplateInsertion(runtime).catch(() => true);
-        if (alive.current) { setUnknown(pending); setError(pending ? 'Checking whether the mockup was added…' : 'The mockup could not be added. Your selection is still available. Choose Insert screen to try again.'); }
+        if (alive.current) { setUnknown(pending); setError(pending ? 'Checking whether the mockup was added…' : 'The mockup could not be added. Your selection is still available. Choose Insert screen or Add component to try again.'); }
       }
     } finally { flight.current = false; if (alive.current) setBusy(false); }
   };
@@ -135,22 +163,57 @@ function DashboardPreview({ host, runtime, onClose }: { host: EditorHost; runtim
     } catch { if (alive.current) setError('The original insertion could not be checked. Choose Check status to try again.'); }
     finally { flight.current = false; if (alive.current) setBusy(false); }
   };
-  return createPortal(<dialog ref={dialog} className="template-capture" aria-label="Mockups" style={{ width: 'min(360px, calc(100vw - 32px))' }} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }} onKeyDown={event => event.stopPropagation()}>
-    <header><h2>Mockups</h2><button type="button" aria-label="Close mockups" disabled={busy} onClick={() => onClose()}>Close</button></header>
-    <div className="template-capture__body">
-      <div role="tablist" aria-label="Mockup categories">{(['screens', 'components'] as const).map(tab => <button key={tab} type="button" role="tab" aria-selected={category === tab} disabled={busy} onClick={() => { setCategory(tab); setSelected(MOCKUP_CATALOG.find(entry => entry.category === tab)!); }}>{tab === 'screens' ? 'Screens' : 'Components'}</button>)}</div>
-      <div className="mockups-cards">{MOCKUP_CATALOG.filter(entry => entry.category === category).map(entry => <button key={entry.id} type="button" aria-label={`Preview ${entry.name}`} aria-pressed={selected.id === entry.id} disabled={busy} onClick={() => setSelected(entry)}>{entry.name}<span>{entry.width} × {entry.height}</span></button>)}</div>
-      <h3>{selected.name}</h3><p className="template-capture__note">{selected.device} · {selected.width} × {selected.height}</p>
-      <div className="template-capture__preview" aria-busy={!preview && loading}>{preview ? <img src={preview.url} alt={`${selected.name} preview`} /> : <span>{failed.has(selected.id) ? 'Preview unavailable' : 'Preparing preview…'}</span>}</div>
-      <p>{selected.description}</p>
-      {selected.category === 'components' && <div><p>Destination: {destination?.name ?? 'Canvas'}</p>{destination && <><p>Choose Canvas to place this component beside existing content.</p><button type="button" disabled={busy} onClick={() => setDestination(undefined)}>Use Canvas</button></>}</div>}
-      {failed.has(selected.id) && <p role="alert">Preview unavailable. Choose another item or retry.</p>}
+  const chooseCategory = (tab: MockupEntry['category']) => {
+    setCategory(tab);
+    setSelected(searchMockups(tab, query)[0] ?? MOCKUP_CATALOG.find(entry => entry.category === tab)!);
+  };
+  return createPortal(<dialog ref={dialog} className="template-capture mockups-gallery" aria-label="Mockups" onCancel={event => { event.preventDefault(); if (!busy) onClose(); }} onKeyDown={event => event.stopPropagation()}>
+    <header>
+      <h2>Mockups</h2>
+      <button type="button" aria-label="Close mockups" disabled={busy} onClick={() => onClose()}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+      </button>
+    </header>
+    <div className="mockups-browse">
+      <div className="mockups-tabs" role="tablist" aria-label="Mockup categories" onKeyDown={event => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || busy) return;
+        event.preventDefault();
+        const tab = event.key === 'Home' ? 'screens' : event.key === 'End' ? 'components' : category === 'screens' ? 'components' : 'screens';
+        chooseCategory(tab); dialog.current?.querySelector<HTMLButtonElement>(`[data-category="${tab}"]`)?.focus();
+      }}>
+        {(['screens', 'components'] as const).map(tab => <button key={tab} id={`mockups-tab-${tab}`} data-category={tab} type="button" role="tab" aria-selected={category === tab} aria-controls="mockups-results" tabIndex={category === tab ? 0 : -1} disabled={busy} onClick={() => chooseCategory(tab)}>{tab === 'screens' ? 'Screens' : 'Components'}</button>)}
+      </div>
+      <input type="search" aria-label="Search mockups" placeholder="Search mockups" value={query} disabled={busy} onChange={event => setQuery(event.target.value)} />
+    </div>
+    <div className="mockups-body" id="mockups-results" role="tabpanel" aria-labelledby={`mockups-tab-${category}`}>
+      {items.length ? <>
+        <div className="mockups-detail" ref={detail}>
+          <h3>{selected.name}</h3>
+          <p className="template-capture__note">{selected.device} · {selected.width} × {selected.height}</p>
+          <div className="template-capture__preview" aria-busy={!preview && !failed.has(selected.id)}>
+            {preview ? <img src={preview.url} alt={`${selected.name} preview`} /> : <span>{failed.has(selected.id) ? 'Preview unavailable' : 'Preparing preview…'}</span>}
+          </div>
+          <p>{selected.description}</p>
+          {selected.category === 'components' && <div className="mockups-destination">
+            <p>Destination: {destination?.name ?? 'Canvas'}</p>
+            {destination && <><p>Choose Canvas to place this component beside existing content.</p><button type="button" disabled={busy} onClick={() => setDestination(undefined)}>Use Canvas</button></>}
+          </div>}
+          {failed.has(selected.id) && <p role="alert">Preview unavailable. Choose another item or retry.</p>}
+          {!preview && !loading && <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry preview</button>}
+        </div>
+        <p className="mockups-count" role="status">{items.length} {category === 'screens' ? items.length === 1 ? 'screen' : 'screens' : items.length === 1 ? 'component' : 'components'}</p>
+        <div className="mockups-cards">{items.map(entry => <button key={entry.id} type="button" aria-label={`Preview ${entry.name}`} aria-pressed={selected.id === entry.id} disabled={busy} onClick={() => {
+          setSelected(entry); requestAnimationFrame(() => detail.current?.scrollIntoView({ block: 'nearest' }));
+        }}>
+          <span className="mockups-card-preview">{ready[entry.id] ? <img src={ready[entry.id]!.url} alt="" /> : <span>{failed.has(entry.id) ? 'Preview unavailable' : 'Preparing preview…'}</span>}</span>
+          <span>{entry.name}</span><span className="mockups-dimensions">{entry.width} × {entry.height}</span>
+        </button>)}</div>
+      </> : <p className="mockups-empty" role="status">No matching mockups. Try another search.</p>}
       {error && <p role="alert">{error}</p>}
-      {!preview && !loading && <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry preview</button>}
       {!writable && <p role="status">{accessScopeCurrent(runtime.scope, true) ? 'Reconnect to add a mockup.' : 'Editing permission is required to add mockups.'}</p>}
       {notice && <p role="status">{notice}</p>}
       {busy && <p role="status">Adding to canvas…</p>}
     </div>
-    <footer>{unknown ? <button type="button" disabled={busy || !writable} onClick={() => void check()}>Check status</button> : <button type="button" className="djai-primary" disabled={!preview || !writable || busy || selected.category === 'components' && !!destination} onClick={() => void insert()}>{selected.category === 'screens' ? 'Insert screen' : 'Add component'}</button>}</footer>
+    <footer>{unknown ? <button type="button" disabled={busy || !writable} onClick={() => void check()}>Check status</button> : <button type="button" className="djai-primary" disabled={!items.length || !preview || !writable || busy || selected.category === 'components' && !!destination} onClick={() => void insert()}>{category === 'screens' ? 'Insert screen' : 'Add component'}</button>}</footer>
   </dialog>, portal);
 }

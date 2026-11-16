@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { builtinEnvelope, templateContentDigest } from '../templates/catalog';
+import { MOCKUP_CATALOG, mockupEnvelope, searchMockups } from './catalog';
 
 const screens = [
   ['mockup-blank-desktop', 'Blank Desktop', 1280, 800],
@@ -39,10 +40,26 @@ describe('canonical mockup screens', () => {
     expect(await templateContentDigest(builtinEnvelope(id)!)).toBe(digest);
   });
   it('preserves the Dashboard revision-one canonical source while extracting it', async () => {
-    expect(await templateContentDigest(builtinEnvelope('mockup-dashboard')!)).toMatch(/^[a-f0-9]{64}$/);
+    expect(await templateContentDigest(builtinEnvelope('mockup-dashboard')!)).toBe('413d1faa646e82ee2d35fcfa910d8e74073cd9048e6e4853f7cd230e5645dfa2');
     expect(builtinEnvelope('unknown-mockup')).toBeUndefined();
     expect(builtinEnvelope('roadmap')!.objects.some(object => object.kind === 'connector')).toBe(true);
   });
+});
+
+it('shares immutable revisioned metadata, native previews and authoritative admission for every catalog entry', async () => {
+  expect(MOCKUP_CATALOG).toHaveLength(13);
+  expect(new Set(MOCKUP_CATALOG.map(entry => entry.id)).size).toBe(13);
+  expect(Object.isFrozen(MOCKUP_CATALOG)).toBe(true);
+  for (const entry of MOCKUP_CATALOG) {
+    expect(Object.isFrozen(entry)).toBe(true); expect(Object.isFrozen(entry.keywords)).toBe(true);
+    expect(entry.revision).toBe(1);
+    expect(await templateContentDigest(mockupEnvelope(entry.id)!)).toBe(await templateContentDigest(builtinEnvelope(entry.id)!));
+  }
+  expect(searchMockups('screens', 'nothing matches')).toEqual([]);
+  expect(searchMockups('screens', 'LOGIN').map(entry => entry.name)).toEqual(['Sign-in']);
+  expect(searchMockups('screens', 'blank')).toHaveLength(3);
+  expect(searchMockups('components', 'form')).toHaveLength(1);
+  expect(searchMockups('components', '')).toHaveLength(7);
 });
 
 describe('canonical mockup components', () => {

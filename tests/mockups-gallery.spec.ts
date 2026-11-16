@@ -13,6 +13,13 @@ for (const name of ['Blank Desktop', 'Blank Tablet', 'Blank Phone', 'Dashboard',
       const gallery = page.getByRole('dialog', { name: 'Mockups', exact: true });
       await gallery.getByRole('button', { name: `Preview ${name}`, exact: true }).click();
       await expect(gallery.getByRole('img', { name: `${name} preview`, exact: true })).toBeVisible();
+      expect(await gallery.getByRole('img', { name: `${name} preview`, exact: true }).evaluate((element: HTMLImageElement) => {
+        const canvas = document.createElement('canvas'); canvas.width = element.naturalWidth; canvas.height = element.naturalHeight;
+        const context = canvas.getContext('2d')!; context.drawImage(element, 0, 0);
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        for (let index = 3; index < pixels.length; index += 4) if (pixels[index] !== 255) return false;
+        return true;
+      }), 'the canonical screen background fills the complete rendered preview').toBe(true);
       expect(await templateGraph(page)).toEqual(before);
       const response = page.waitForResponse(response => response.url().endsWith('/api/templates/insertions') && response.request().method() === 'POST');
       await gallery.getByRole('button', { name: 'Insert screen', exact: true }).click();
@@ -124,6 +131,7 @@ test('@11-03-gallery preserves search across selection and category changes with
     await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(7);
     await gallery.getByRole('button', { name: 'Preview Button', exact: true }).click();
     await expect(gallery.getByRole('img', { name: 'Button preview', exact: true })).toBeVisible();
+    await expect(gallery.locator('.mockups-card-preview img')).toHaveCount(7);
     await page.screenshot({ path: info.outputPath('components-desktop.png') });
     await gallery.getByRole('tab', { name: 'Screens', exact: true }).click();
     await search.fill('blank'); await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(3);

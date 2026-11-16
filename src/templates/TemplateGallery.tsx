@@ -6,6 +6,7 @@ import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { accessScopeCurrent } from '../canvas/account/mutation-guard';
 import { subscribeAccessScope, type CanvasRuntime } from '../canvas/runtime';
+import { useBoardToolSlot } from '../header/TimerControls';
 import { BUILTIN_TEMPLATES } from './catalog';
 import { checkPendingTemplateInsertion, commitPreparedTemplateInsertion, hasPendingTemplateInsertion, prepareTemplateInsertion } from './native';
 import { subscribeTemplateInvalidation, pendingTemplateManagement, TemplatePendingStore, type TemplatePending } from './pending';
@@ -43,6 +44,9 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
   const [management, setManagement] = useState<{ action: TemplateManagementAction; item: GalleryTemplate; selection: string[] }>();
   const [managementFocus, setManagementFocus] = useState<{ id: string } | { index: number; deletedId: string }>();
   const managementOpen = useRef(false);
+  useBoardToolSlot('templates', runtime?.scope.boardId ?? '', runtime?.scope.generation, () => {
+    if (!newBoard && !flight.current && !managementOpen.current) onClose();
+  });
   const [writable, setWritable] = useState(false), [portal, setPortal] = useState<Element>(document.fullscreenElement ?? document.body);
   const read = () => { accountAuthority.current(); if (newBoard) { if (!alive.current) throw new Error('Gallery closed.'); assertTemplateBoardAccount(accountId); return; } if (!alive.current || !host?.isConnected || !accessScopeCurrent(runtime!.scope)) throw new Error('Template access changed. Reopen the intended board.'); };
   const write = () => { read(); if (newBoard) { assertTemplateBoardAccount(accountId, true); return; } if (!accessScopeCurrent(runtime!.scope, true) || !runtime!.workspace.live?.connected) throw new Error('Reconnect to a writable board before inserting this template.'); };
