@@ -22,7 +22,7 @@ async function insertGestureScreen(page: Page) {
   return (await mockupFrames(page))[0]!;
 }
 
-async function resizeScreen(page: Page, id: string, handle: string, dx: number, dy: number, cancel = false) {
+async function resizeScreen(page: Page, id: string, handle: string, dx: number, dy: number, cancel: boolean | 'pointer' = false) {
   await selectGestureObjects(page, [id]);
   const target = page.locator(`.handle[aria-label="${handle}"] .resize`).first();
   await expect(target).toBeVisible();
@@ -38,7 +38,8 @@ async function resizeScreen(page: Page, id: string, handle: string, dx: number, 
   await expect.poll(() => preview.evaluate(element => element.outerHTML)).not.toBe(start);
   expect((await gestureModel(page, id)).xywh, 'frame preview is private until complete targets are reserved on release').toBe(original.xywh);
   if (cancel) {
-    await page.keyboard.press('Escape');
+    if (cancel === 'pointer') await page.locator('editor-host').dispatchEvent('pointercancel', { pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: x + dx, clientY: y + dy });
+    else await page.keyboard.press('Escape');
     await page.mouse.up();
   } else {
     await Promise.all([page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok(), { timeout: 10000 }), page.mouse.up()]);
@@ -64,7 +65,7 @@ async function selectGestureObjects(page: Page, ids: string[]) {
   await page.locator('editor-host').focus();
 }
 
-async function dragScreen(page: Page, id: string, cancel = false) {
+async function dragScreen(page: Page, id: string, cancel: boolean | 'pointer' = false) {
   await selectGestureObjects(page, [id]);
   const title = (await page.locator(`affine-frame-title[data-id="${id}"]`).boundingBox())!;
   const x = title.x + title.width / 2, y = title.y + title.height / 2;
@@ -74,7 +75,8 @@ async function dragScreen(page: Page, id: string, cancel = false) {
   await page.mouse.move(x + 55, y + 35, { steps: 8 });
   if (cancel) {
     await expect.poll(async () => (await gestureModel(page, id)).xywh).not.toBe(original.xywh);
-    await page.keyboard.press('Escape');
+    if (cancel === 'pointer') await page.locator('editor-host').dispatchEvent('pointercancel', { pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: x + 55, clientY: y + 35 });
+    else await page.keyboard.press('Escape');
   }
   await page.mouse.up(); await assertLifetimeAcknowledged(page);
 }
@@ -161,7 +163,7 @@ test('@11-02-handles nested native groups keep their leaf sizes and offsets', as
   finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
 });
 
-test('@11-02-handles peer reservations and locked descendants deny whole-screen transformations', async ({ browser, baseURL }) => {
+test('@11-02-handles peer reservations and locked descendants deny whole-screen transformations', async ({ browser, browserName, baseURL }) => {
   const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
   let failure: unknown;
   try {
@@ -174,9 +176,19 @@ test('@11-02-handles peer reservations and locked descendants deny whole-screen 
     await selectGestureObjects(page, [frame.id]);
     const before = await templateGraph(page);
     const rect = (await page.locator('.handle[aria-label="top-left"] .resize').first().boundingBox())!;
-    const denied = page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.status() === 409);
+    const expectedConsole = 'Failed to load resource: the server responded with a status of 409 (Conflict)';
+    const deniedConsole = browserName === 'firefox' ? undefined : page.waitForEvent('console', message =>
+      message.type() === 'error' && message.text() === expectedConsole && message.location().url.endsWith('/live/reserve'));
+    const denied = page.waitForResponse(response => response.url().endsWith('/live/reserve') &&
+      response.request().method() === 'POST' && response.status() === 409);
     await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2); await page.mouse.down();
     await page.mouse.move(rect.x + 60, rect.y + 40, { steps: 8 }); await page.mouse.up(); await denied;
+    if (deniedConsole) {
+      await deniedConsole;
+      const recorded = `owner: ${expectedConsole}`;
+      expect(identities.runtimeErrors.filter(error => error === recorded)).toEqual([recorded]);
+      identities.runtimeErrors.splice(identities.runtimeErrors.indexOf(recorded), 1);
+    }
     expect((await templateGraph(page)).blocks).toEqual(before.blocks);
     expect((await templateGraph(page)).undo).toBe(before.undo);
     await expect(page.getByRole('status').filter({ hasText: /editing this object/ })).toBeVisible();
@@ -239,9 +251,13 @@ test('@11-02-handles cancellation discards an active screen resize without histo
   try {
     const frame = await insertGestureScreen(page), before = await templateGraph(page);
     await observeTemplateGraph(page); await observeTemplateGraph(peer);
-    await resizeScreen(page, frame.id, 'top-left', 60, 40, true);
-    expect((await templateGraph(page)).blocks, 'Escape abandons the complete temporary resize').toEqual(before.blocks);
-    expect((await templateGraph(page)).undo).toBe(before.undo);
+    for (const cancel of [true, 'pointer'] as const) {
+      await resizeScreen(page, frame.id, 'top-left', 60, 40, cancel);
+      expect((await templateGraph(page)).blocks, `${cancel} abandons the complete temporary resize`).toEqual(before.blocks);
+      await dragScreen(page, frame.id, cancel);
+      expect((await templateGraph(page)).blocks, `${cancel} abandons the complete temporary movement`).toEqual(before.blocks);
+      expect((await templateGraph(page)).undo).toBe(before.undo);
+    }
     expect(await templateEmissions(page)).toEqual([]);
     expect(await templateEmissions(peer)).toEqual([]);
   } catch (error) { failure = error; throw error; }

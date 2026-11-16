@@ -5,11 +5,11 @@ import { EdgelessClipboardConfigIdentifier, type ClipboardConfigCreationContext 
 import { FrameBlockModel, FrameBlockSchema, GroupElementModel } from '@blocksuite/affine/model';
 import { BlockSchemaExtension, fromJSON, type BlockSnapshot } from '@blocksuite/affine/store';
 import type { StoreExtensionContext, ViewExtensionContext } from '@blocksuite/affine/ext-loader';
-import { GfxControllerIdentifier, GfxViewportElement, type GfxBlockElementModel, type GfxModel, type GfxViewInteractionConfig } from '@blocksuite/affine/std/gfx';
+import { GfxControllerIdentifier, GfxViewportElement, InteractivityExtension, type GfxBlockElementModel, type GfxModel, type GfxViewInteractionConfig } from '@blocksuite/affine/std/gfx';
 import { createIdentifier } from '@blocksuite/global/di';
 import { StdIdentifier } from '@blocksuite/affine/std';
 import { canvasReservationCovers } from '../canvas/account/reservations';
-import { captureScreenGeometry, resizeScreenGeometry, type ScreenBound, type ScreenGeometry } from './geometry';
+import { captureScreenGeometry, resizeScreenGeometry, validScreenBound, type ScreenBound, type ScreenGeometry } from './geometry';
 
 // Pinned 0.22.4 registers this named service but omits it from the public barrel.
 const frameInteractionId = createIdentifier<GfxViewInteractionConfig>('GfxViewInteraction')('affine:frame');
@@ -65,6 +65,65 @@ function screenInteraction(native: GfxViewInteractionConfig): GfxViewInteraction
       },
     };
   } };
+}
+
+/** Native movement expands frames before checking descendant locks. Keep a
+ * marked screen's reserved closure together, including on an abandoned drag. */
+class MockupScreenDragExtension extends InteractivityExtension {
+  static override key = 'dali-mockup-screen-drag';
+  private readonly cancellations = new Set<() => void>();
+  private readonly cancelKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') this.cancellations.forEach(cancel => cancel());
+  };
+  private readonly cancelPointer = (event: PointerEvent) => {
+    if (!this.cancellations.size) return;
+    this.cancellations.forEach(cancel => cancel());
+    // The pinned native move controller listens for pointerup only. Finish its
+    // temporary geometry while the existing reservation/history scope is held.
+    this.std.host.dispatchEvent(new PointerEvent('pointerup', {
+      bubbles: true, composed: true, pointerId: event.pointerId, pointerType: event.pointerType,
+      isPrimary: event.isPrimary, clientX: event.clientX, clientY: event.clientY,
+    }));
+  };
+
+  override mounted() {
+    this.std.host.ownerDocument.addEventListener('keydown', this.cancelKey, true);
+    this.std.host.addEventListener('pointercancel', this.cancelPointer, true);
+    this.action.onDragInitialize(context => {
+      if (!context.elements.some(isMockupScreen)) return {};
+      const models = context.elements;
+      const originals = models.filter(model => !(model instanceof GroupElementModel))
+        .map(model => ({ model, xywh: model.xywh }));
+      const current = () => !this.std.store.readonly && models.every(model =>
+        this.gfx.getElementById(model.id) === model && !model.isLocked() &&
+        validScreenBound([model.x, model.y, model.w, model.h])) &&
+        canvasReservationCovers(this.std.host, models.map(model => model.id));
+      if (!current()) { context.preventDefault(); return {}; }
+      let cancelled = false;
+      const cancel = () => {
+        cancelled = true;
+        originals.forEach(({ model, xywh }) => { model.xywh = xywh; });
+      };
+      return {
+        onDragStart: () => { this.cancellations.add(cancel); },
+        onDragMove: move => {
+          if (!current() || !Number.isFinite(move.dx) || !Number.isFinite(move.dy)) cancel();
+          if (cancelled) { move.dx = 0; move.dy = 0; }
+        },
+        onDragEnd: end => {
+          if (cancelled || !current()) { cancel(); end.dx = 0; end.dy = 0; }
+        },
+        clear: () => { this.cancellations.delete(cancel); },
+      };
+    });
+  }
+
+  override unmounted() {
+    this.std.host.ownerDocument.removeEventListener('keydown', this.cancelKey, true);
+    this.std.host.removeEventListener('pointercancel', this.cancelPointer, true);
+    this.cancellations.clear();
+    super.unmounted();
+  }
 }
 
 /** Keep the native flavour, model and defaults; ordinary frames serialize no marker. */
@@ -143,5 +202,6 @@ export class MockupFrameViewExtension extends FrameViewExtension {
       const native = di.provider().get(frameInteractionId);
       di.override(frameInteractionId, () => screenInteraction(native));
     } });
+    if (this.isEdgeless(context.scope)) context.register(MockupScreenDragExtension);
   }
 }
