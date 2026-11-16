@@ -4,24 +4,23 @@ import { templateGraph, assertLifetimeAcknowledged } from './templates-fixtures'
 import type { EditorHost } from '@blocksuite/affine/std';
 import { mockupFrames, selectMockupFrame } from './mockups-fixtures';
 
-test('@11-07-access presentation inhibits mockup insertion while retaining browsing', async ({ browser, baseURL }) => {
-  const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+test('@11-07-access joined presentation inhibits native mutation and hides mockup insertion', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor']);
   try {
-    const page = h.pages.owner;
+    const page = h.pages.editor;
     const before = await templateGraph(page), revision = h.revision();
-    await page.getByRole('button', { name: 'Start presenting', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Stop presenting', exact: true })).toBeVisible();
+    await h.pages.owner.getByRole('button', { name: 'Start presenting', exact: true }).click();
+    await page.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Leave presentation', exact: true })).toBeVisible();
     await expect.poll(() => page.locator('editor-host').evaluate(element => (element as EditorHost).store.readonly)).toBe(true);
+    await page.locator('editor-host').evaluate(element => { const host = element as EditorHost; const blocks = host.store.spaceDoc.getMap('blocks'); blocks.delete([...blocks.keys()][0]!); });
+    expect(await templateGraph(page)).toEqual(before); expect(h.revision()).toBe(revision);
+    await expect(page.getByRole('button', { name: 'Mockups', exact: true })).toHaveCount(0);
+    await expect(h.pages.owner.getByRole('button', { name: 'Mockups', exact: true })).toHaveCount(0);
+    expect(await h.pages.owner.locator('editor-host').evaluate(element => (element as EditorHost).store.readonly)).toBe(false);
+    await page.getByRole('button', { name: 'Leave presentation', exact: true }).click();
     await page.getByRole('button', { name: 'Mockups', exact: true }).click();
     const gallery = page.getByRole('dialog', { name: 'Mockups', exact: true });
-    await gallery.getByRole('searchbox').fill('dashboard');
-    await expect(gallery.getByRole('img', { name: 'Dashboard preview', exact: true })).toBeVisible();
-    await expect(gallery.getByRole('button', { name: 'Insert screen', exact: true })).toBeDisabled();
-    await expect(gallery.getByText('Editing permission is required to add mockups.', { exact: true })).toBeVisible();
-    expect(await templateGraph(page)).toEqual(before); expect(h.revision()).toBe(revision);
-    await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Stop presenting', exact: true }).click();
-    await page.getByRole('button', { name: 'Mockups', exact: true }).click();
     await expect(gallery.getByRole('button', { name: 'Insert screen', exact: true })).toBeEnabled();
   } finally { await h.close(); }
 });
@@ -37,6 +36,7 @@ for (const boundary of ['reservation', 'acknowledgement'] as const) test(`@11-07
     await gallery.getByRole('button', { name: 'Insert screen', exact: true }).click();
     await expect(gallery).toHaveCount(0); await assertLifetimeAcknowledged(page);
     const frame = (await mockupFrames(page))[0]!;
+    await page.reload(); await expect(page.locator('affine-edgeless-root')).toBeVisible();
     await selectMockupFrame(page, frame.id);
     await page.getByRole('button', { name: 'Mockups', exact: true }).click();
     await gallery.getByRole('tab', { name: 'Components', exact: true }).click();
