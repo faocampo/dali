@@ -1,11 +1,19 @@
 import { test, expect } from './fixtures';
-import { setupMockupBoard, mockupFrames, selectMockupFrame } from './mockups-fixtures';
+import { setupMockupBoard, mockupFrames, selectMockupFrame, mockupPoint } from './mockups-fixtures';
 import { assertLifetimeAcknowledged, templateGraph, observeTemplateGraph, templateEmissions } from './templates-fixtures';
 import type { Page } from '@playwright/test';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import * as Y from 'yjs';
 import { randomUUID } from 'node:crypto';
 import { nativeReservationTargets } from '../server/boards/change-footprint';
+import { builtinEnvelope } from '../src/templates/catalog';
+
+function peerShape(id: string, xywh: string) {
+  const model = new Y.Map<unknown>();
+  const { text: _text, ...props } = builtinEnvelope('mockup-button')!.objects[0]!.props;
+  for (const [key, value] of Object.entries({ ...props, id, type: 'shape', xywh, index: 'z1', rotate: 0, seed: 1 })) model.set(key, value);
+  return model;
+}
 
 async function screen(page: Page) {
   await page.getByRole('button', { name: 'Mockups', exact: true }).click();
@@ -44,9 +52,20 @@ async function peerChange(page: Page, target: string, change: (doc: Y.Doc) => vo
     const vector = Y.encodeStateVector(doc); change(doc);
     const pushed = await page.request.post(`/api/boards/${board}/docs/${descriptor.contentDocId}/push`, { headers: { ...scoped, 'Content-Type': 'application/octet-stream', 'X-Dali-Connection': connectionId, 'X-Dali-Reservation': token, 'X-Dali-Operation': randomUUID() }, data: Buffer.from(Y.encodeStateAsUpdate(doc, vector)) });
     expect(pushed.status(), await pushed.text()).toBe(200);
+    const identity = doc.getMap<Y.Map<unknown>>('blocks').get(target)?._item?.id;
+    const participants = page.context().browser()!.contexts().flatMap(context => context.pages()).filter(participant => participant.url() === page.url());
+    for (const participant of participants) {
+      await expect.poll(async () => (await templateGraph(participant)).blocks).toEqual(doc.getMap('blocks').toJSON());
+      await expect.poll(() => participant.locator('editor-host').evaluate((element, id) => {
+        const host = element as import('@blocksuite/affine/std').EditorHost;
+        const identity = host.store.doc.yBlocks.get(id)?._item?.id;
+        return identity ? { client: identity.client, clock: identity.clock } : null;
+      }, target)).toEqual(identity ? { client: identity.client, clock: identity.clock } : null);
+    }
   } finally {
     doc.destroy();
     await page.request.post(`/api/boards/${board}/live/release`, { headers: scoped, data: { connectionId, token } });
+    await page.request.post(`/api/boards/${board}/live/disconnect`, { headers: scoped, data: { connectionId } });
   }
 }
 
@@ -73,6 +92,35 @@ test('@11-04-races places repeated components in free screen space without chang
       expect(rectangles.filter(rect => old.includes(rect.id)).every(rect => added.x >= rect.x + rect.w || added.x + added.w <= rect.x || added.y >= rect.y + rect.h || added.y + added.h <= rect.y), `${name} occupies clear space`).toBe(true);
       await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(after.blocks);
     }
+  } catch (error) { failure = error; throw error; }
+  finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
+});
+
+test('@11-04-races peer reservation denies insertion without partial content or history', async ({ browser, browserName, baseURL }) => {
+  const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
+  let failure: unknown;
+  try {
+    const frame = await screen(page);
+    let dialog = await component(page, frame.id);
+    await dialog.getByRole('button', { name: 'Add component', exact: true }).click();
+    await expect(dialog).toHaveCount(0); await assertLifetimeAcknowledged(page);
+    const child = (await mockupFrames(page))[0]!.children[0]!;
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual((await templateGraph(page)).blocks);
+    await peer.getByRole('button', { name: 'Fit to screen', exact: true }).click();
+    const point = await mockupPoint(peer, child); await peer.mouse.dblclick(point.x, point.y);
+    await expect(peer.locator('edgeless-shape-text-editor [contenteditable="true"]')).toBeFocused();
+    dialog = await component(page, frame.id); const before = await templateGraph(page);
+    const expectedConsole = 'Failed to load resource: the server responded with a status of 409 (Conflict)';
+    const consoleEvent = browserName === 'firefox' ? undefined : page.waitForEvent('console', message => message.type() === 'error' && message.text() === expectedConsole && message.location().url.endsWith('/live/reserve'));
+    const denied = page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.status() === 409);
+    await dialog.getByRole('button', { name: 'Add component', exact: true }).click(); await denied;
+    if (consoleEvent) { await consoleEvent; const error = `owner: ${expectedConsole}`; expect(identities.runtimeErrors.filter(value => value === error)).toEqual([error]); identities.runtimeErrors.splice(identities.runtimeErrors.indexOf(error), 1); }
+    await expect(dialog.getByRole('alert')).toContainText('The mockup could not be added.');
+    expect(await templateGraph(page)).toEqual(before);
+    const released = peer.waitForResponse(response => response.url().endsWith('/live/release') && response.ok());
+    await peer.keyboard.press('Escape'); await released;
+    await dialog.getByRole('button', { name: 'Add component', exact: true }).click();
+    await expect(dialog).toHaveCount(0); await assertLifetimeAcknowledged(page);
   } catch (error) { failure = error; throw error; }
   finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
 });
@@ -116,7 +164,7 @@ for (const kind of ['moved', 'locked', 'removed', 'replaced', 'membership'] as c
       if (kind === 'replaced') { const replacement = target.clone(); blocks.delete(frame.id); blocks.set(frame.id, replacement); }
       if (kind === 'membership') {
         const surface = [...blocks.values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
-        const child = new Y.Map<unknown>(); child.set('id', 'peer-child'); child.set('type', 'shape'); child.set('xywh', '[0,0,10,10]');
+        const child = peerShape('peer-child', '[0,0,10,10]');
         ((surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>).set('peer-child', child);
         (target.get('prop:childElementIds') as Y.Map<boolean>).set('peer-child', true);
       }
@@ -152,7 +200,7 @@ test('@11-04-races renamed destination refreshes its label and personal Undo pre
     await expect(dialog).toHaveCount(0); await assertLifetimeAcknowledged(page);
     await peerChange(peer, frame.id, doc => {
       const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
-      const child = new Y.Map<unknown>(); child.set('id', 'peer-outside'); child.set('type', 'shape'); child.set('xywh', '[2000,2000,10,10]');
+      const child = peerShape('peer-outside', '[2000,2000,10,10]');
       ((surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>).set('peer-outside', child);
     });
     await assertLifetimeAcknowledged(page);
@@ -166,6 +214,37 @@ test('@11-04-races renamed destination refreshes its label and personal Undo pre
     await assertLifetimeAcknowledged(page);
   } catch (error) { failure = error; throw error; }
   finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
+});
+
+for (const kind of ['selection', 'baseline', 'target'] as const) test(`@11-04-races ${kind} change while acquiring reservation cancels prepared insertion`, async ({ browser, baseURL }) => {
+  const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
+  let failure: unknown, release!: () => void;
+  try {
+    const frame = await screen(page), dialog = await component(page, frame.id);
+    let entered!: () => void;
+    const arrived = new Promise<void>(resolve => { entered = resolve; }), gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/live/reserve', async route => { entered(); await gate; await route.continue(); });
+    await dialog.getByRole('button', { name: 'Add component', exact: true }).click(); await arrived;
+    if (kind === 'selection') await page.locator('affine-edgeless-root').evaluate(element => {
+      (element as HTMLElement & { gfx: GfxController }).gfx.selection.set({ elements: [], editing: false });
+    });
+    else await peerChange(peer, frame.id, doc => {
+      const blocks = doc.getMap<Y.Map<unknown>>('blocks');
+      if (kind === 'target') blocks.get(frame.id)!.set('prop:xywh', '[50,50,1280,800]');
+      else {
+        const surface = [...blocks.values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+        const shape = peerShape('during-prepare', '[3000,3000,20,20]');
+        ((surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>).set('during-prepare', shape);
+      }
+    });
+    if (kind !== 'selection') await expect.poll(async () => JSON.stringify((await templateGraph(page)).blocks)).toContain(kind === 'target' ? '[50,50,1280,800]' : 'during-prepare');
+    const before = await templateGraph(page); release();
+    await expect(dialog.getByRole('alert')).toContainText(kind === 'baseline' ? 'The mockup could not be added.' : 'The selected screen changed.');
+    expect((await templateGraph(page)).blocks).toEqual(before.blocks);
+    expect((await templateGraph(page)).undo).toBe(before.undo);
+    await expect(dialog.getByRole('button', { name: 'Add component', exact: true })).toBeEnabled();
+  } catch (error) { failure = error; throw error; }
+  finally { release?.(); try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
 });
 
 test('@11-04-target Button insertion appends screen roots atomically and has one Undo and Redo', async ({ browser, baseURL }) => {

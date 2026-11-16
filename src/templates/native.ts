@@ -16,6 +16,7 @@ import { beforeManualCanvasNavigation } from '../canvas/account/follow';
 import { validDocumentRevisionReceipt } from '../canvas/account/title-intent';
 import { TemplatePendingStore, type TemplatePending } from './pending';
 import { isMockupScreen } from '../mockups/frame';
+import { screenComponentPlacement } from '../mockups/geometry';
 export type TemplateInsertionSource = { templateId: string; templateRevision: number; sourceDigest: string };
 const digest = async (bytes: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))].map(byte => byte.toString(16).padStart(2,'0')).join('');
 const insertionStore = new TemplatePendingStore();
@@ -73,21 +74,24 @@ export type PreparedTemplateInsertion = {
 };
 
 export const changedTemplateTarget = 'The selected screen changed. Select a screen again or choose Canvas.';
+export const crowdedTemplateTarget = 'This screen has no clear space for the component. Placing it here may overlap existing content or the screen boundary.';
 export type TemplateInsertionTarget = {
   id: string; name: string; model: NonNullable<ReturnType<EditorHost['store']['getModelById']>>;
   bounds: string; membership: string; generation: number; selection: string;
+  nativeBlock: Y.Map<unknown> | undefined;
 };
 export function captureTemplateTarget(host: EditorHost, runtime: CanvasRuntime, id: string): TemplateInsertionTarget {
-  assertCurrent(host, runtime);
   const gfx = host.std.get(GfxControllerIdentifier), model = gfx.getElementById(id);
-  if (!isMockupScreen(model) || model.isLocked() || !gfx.selection.selectedIds.includes(id) || model.descendantElements.some(child => child.isLocked())) throw new Error(changedTemplateTarget);
+  if (!isMockupScreen(model)) throw new Error(changedTemplateTarget);
   return { id, name: String(model.props.title), model, bounds: model.xywh, membership: JSON.stringify(model.props.childElementIds),
-    generation: runtime.scope.generation, selection: JSON.stringify(gfx.selection.selectedIds) };
+    generation: runtime.scope.generation, selection: JSON.stringify(gfx.selection.selectedIds), nativeBlock: host.store.doc.yBlocks.get(id) };
 }
 function assertTarget(host: EditorHost, runtime: CanvasRuntime, target?: TemplateInsertionTarget) {
   if (!target) return;
+  const model = host.std.get(GfxControllerIdentifier).getElementById(target.id);
+  if (!isMockupScreen(model) || model.isLocked() || !host.std.get(GfxControllerIdentifier).selection.selectedIds.includes(target.id) || model.descendantElements.some(child => child.isLocked())) throw new Error(changedTemplateTarget);
   const current = captureTemplateTarget(host, runtime, target.id);
-  if (current.model !== target.model || current.bounds !== target.bounds || current.membership !== target.membership ||
+  if (current.model !== target.model || current.nativeBlock !== target.nativeBlock || current.bounds !== target.bounds || current.membership !== target.membership ||
     current.generation !== target.generation || current.selection !== target.selection) throw new Error(changedTemplateTarget);
 }
 
@@ -156,7 +160,7 @@ export function materializeTemplateObjects(store: Store, envelope: TemplateEnvel
 }
 
 /** All fallible native conversion happens in an isolated workspace. */
-export async function prepareTemplateInsertion(host: EditorHost, runtime: CanvasRuntime, source: TemplateEnvelope, identity: TemplateInsertionSource, target?: TemplateInsertionTarget): Promise<PreparedTemplateInsertion> {
+export async function prepareTemplateInsertion(host: EditorHost, runtime: CanvasRuntime, source: TemplateEnvelope, identity: TemplateInsertionSource, target?: TemplateInsertionTarget, allowOverlap = false): Promise<PreparedTemplateInsertion> {
   assertCurrent(host, runtime);
   assertTarget(host, runtime, target);
   const envelope = structuredClone(source);
@@ -177,8 +181,10 @@ export async function prepareTemplateInsertion(host: EditorHost, runtime: Canvas
   }));
   if (!bounds) throw new Error('Template geometry is invalid.');
   const [viewX, viewY] = gfx.viewport.toModelCoord(88, 60);
-  const placement = target ? { rect: { x: JSON.parse(target.bounds)[0] + 24, y: JSON.parse(target.bounds)[1] + 24, w: bounds.w, h: bounds.h }, fallback: false } : templatePlacement({ x: viewX, y: viewY, w: Math.max(1, gfx.viewport.width - 112) / gfx.viewport.zoom, h: Math.max(1, gfx.viewport.height - 140) / gfx.viewport.zoom }, bounds,
+  const targetModel = target ? gfx.getElementById(target.id) : undefined;
+  const placement = isMockupScreen(targetModel) ? screenComponentPlacement(targetModel.elementBound, bounds, targetModel.descendantElements.map(child => child.elementBound)) : templatePlacement({ x: viewX, y: viewY, w: Math.max(1, gfx.viewport.width - 112) / gfx.viewport.zoom, h: Math.max(1, gfx.viewport.height - 140) / gfx.viewport.zoom }, bounds,
     gfx.gfxElements.filter(canvasModelVisible).map(model => model.elementBound).filter(validRect));
+  if ('crowded' in placement && placement.crowded && !allowOverlap) throw new Error(crowdedTemplateTarget);
   const dx = placement.rect.x - bounds.x; const dy = placement.rect.y - bounds.y;
   const baseline = Y.encodeStateAsUpdate(host.store.spaceDoc);
   const vector = Y.encodeStateVector(host.store.spaceDoc);
@@ -227,8 +233,11 @@ export async function commitPreparedTemplateInsertion(prepared: PreparedTemplate
         // Keep only the original identity across refresh; payloads remain in memory.
         const semanticDigest = await digest(new TextEncoder().encode(JSON.stringify([body.baseline,body.sourceDigest,body.delta,body.ids,body.connectionId,body.reservation,...(prepared.target ? [prepared.target.id] : [])])));
         const pending: TemplatePending = {version:1,accountId:runtime.scope.accountId,operationId:prepared.operationId,kind:'insert',targetId:body.boardId,docId:body.docId,epoch,sourceBoardId:body.templateId,sourceRevision:body.templateRevision,digest:semanticDigest};
+        assertTarget(host, runtime, prepared.target);
         if (!await insertionStore.claim(pending)) throw new Error('Check the pending template insertion before inserting again.');
         assertCurrent(host,runtime);
+        try { assertTarget(host, runtime, prepared.target); }
+        catch (error) { await insertionStore.resolve(pending); throw error; }
         let result: unknown;
         try {
           const response = await fetch('/api/templates/insertions',{method:'POST',credentials:'same-origin',cache:'no-store',signal:workspace.options.signal,

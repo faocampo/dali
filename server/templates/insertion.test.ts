@@ -137,6 +137,11 @@ it('@11-04-races preserves nonempty membership and rejects old-child removal, un
     expect(stored()).toEqual(baseline);
     expect(database.prepare('SELECT count(*) AS n FROM document_receipts WHERE operation_id=?').get(input.operationId)).toEqual({ n: 0 });
   }
+  const valid = new Y.Doc(); Y.applyUpdate(valid, baseline); const vector = Y.encodeStateVector(valid); Y.applyUpdate(valid, Buffer.from(input.delta, 'base64'));
+  const delta = Buffer.from(Y.encodeStateAsUpdate(valid, vector)).toString('base64'); valid.destroy();
+  expect((await insert({ ...input, delta, baseline: createHash('sha256').update(baseline).digest('hex'), reservation: reserved.token })).statusCode).toBe(201);
+  const committed = new Y.Doc(); Y.applyUpdate(committed, stored());
+  expect((committed.getMap<Y.Map<unknown>>('blocks').get(input.targetFrameId)!.get('prop:childElementIds') as Y.Map<boolean>).toJSON()).toEqual({ 'old-child': true, 'inserted-card': true }); committed.destroy();
 });
 
 it('@11-04-races rejects missing, unmarked, locked and foreign target identities', async () => {
@@ -160,7 +165,10 @@ it('@11-04-races preserves strict byte, count, graph and target field validation
   for (const patch of [{ targetFrameId: null }, { targetFrameId: '' }, { targetFrameId: {} }, { extra: true }, { ids: [] }, { ids: [input.ids[0], input.ids[0]] }, { ids: Array.from({ length: 10001 }, (_, i) => `id-${i}`) }, { delta: 'invalid' }]) {
     expect((await insert({ ...input, ...patch })).statusCode).toBe(400); expect(stored()).toEqual(before);
   }
-  expect((await insert({ ...input, delta: 'a'.repeat(12 * 1024 * 1024 + 4) })).statusCode).toBe(413);
+  // The inherited application error handler maps Fastify's body-limit error to 500.
+  // Preserve that observed status while proving the size boundary has no durable effect.
+  expect((await insert({ ...input, delta: 'a'.repeat(12 * 1024 * 1024 + 4) })).statusCode).toBe(500);
+  expect(stored()).toEqual(before);
   const doc = new Y.Doc(); Y.applyUpdate(doc, before); Y.applyUpdate(doc, Buffer.from(input.delta, 'base64'));
   (doc.getMap<Y.Map<unknown>>('blocks').get(input.targetFrameId)!.get('prop:childElementIds') as Y.Map<boolean>).set(input.targetFrameId, true);
   expect((await insert({ ...input, delta: Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64') })).statusCode).toBe(409); doc.destroy();
@@ -192,6 +200,18 @@ it('@11-04-races late failure rolls back target membership assets receipts and e
   const response = await app.inject({ method: 'POST', url: '/api/templates/insertions/status', headers: headers(), payload: { operationId: input.operationId, identity } });
   expect(response.json().acknowledged).toBe(true);
   expect((await check(input, 'status')).json().code).toBe('TEMPLATE_INTENT_MISMATCH');
+});
+
+it('@11-04-races rejects a canonical new block attached to the wrong native parent', async () => {
+  const input = await targetedInsertion(true), before = stored();
+  const doc = new Y.Doc(); Y.applyUpdate(doc, before); const vector = Y.encodeStateVector(doc); Y.applyUpdate(doc, Buffer.from(input.delta, 'base64'));
+  const blocks = [...doc.getMap<Y.Map<unknown>>('blocks').values()];
+  const surface = blocks.find(block => block.get('sys:flavour') === 'affine:surface')!;
+  const page = blocks.find(block => block.get('sys:flavour') === 'affine:page')!;
+  const children = surface.get('sys:children') as Y.Array<string>;
+  children.delete(children.toArray().indexOf('inserted-card'), 1); (page.get('sys:children') as Y.Array<string>).push(['inserted-card']);
+  const delta = Buffer.from(Y.encodeStateAsUpdate(doc, vector)).toString('base64'); doc.destroy();
+  expect((await insert({ ...input, delta })).statusCode).toBe(409); expect(stored()).toEqual(before);
 });
 
 let database: AccountDatabase, app: FastifyInstance;

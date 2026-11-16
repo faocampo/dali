@@ -8,7 +8,7 @@ import { finishCanvasEditing } from '../canvas/account/reservations';
 import { builtinEnvelope, templateContentDigest } from '../templates/catalog';
 import type { TemplateEnvelope } from '../templates/types';
 import { templatePreview } from '../templates/preview';
-import { prepareTemplateInsertion, commitPreparedTemplateInsertion, hasPendingTemplateInsertion, checkPendingTemplateInsertion, captureTemplateTarget, changedTemplateTarget } from '../templates/native';
+import { prepareTemplateInsertion, commitPreparedTemplateInsertion, hasPendingTemplateInsertion, checkPendingTemplateInsertion, captureTemplateTarget, changedTemplateTarget, crowdedTemplateTarget } from '../templates/native';
 import { MOCKUP_CATALOG, searchMockups, type MockupEntry } from './catalog';
 import { isMockupScreen } from './frame';
 import { announceBoardTool, useBoardToolSlot } from '../header/TimerControls';
@@ -89,6 +89,17 @@ function MockupsGallery({ host, runtime, onClose }: { host: EditorHost; runtime:
     return frame ? captureTemplateTarget(host, runtime, frame.id) : undefined;
   });
   const previews = useRef(new Map<string, Preview>());
+  const [crowded, setCrowded] = useState(false);
+  useEffect(() => {
+    const refreshName = () => setDestination(previous => {
+      if (!previous) return previous;
+      const model = host.std.get(GfxControllerIdentifier).getElementById(previous.id);
+      return isMockupScreen(model) && model === previous.model && String(model.props.title) !== previous.name ? { ...previous, name: String(model.props.title) } : previous;
+    });
+    host.store.spaceDoc.on('update', refreshName);
+    return () => host.store.spaceDoc.off('update', refreshName);
+  }, [host]);
+  useEffect(() => { setCrowded(false); }, [selected.id, destination?.id]);
   const [ready, setReady] = useState<Record<string, Preview>>({});
   const [failed, setFailed] = useState<Set<string>>(() => new Set());
   const preview = ready[selected.id];
@@ -136,18 +147,23 @@ function MockupsGallery({ host, runtime, onClose }: { host: EditorHost; runtime:
     return () => { active = false; };
   }, [attempt]);
   useEffect(() => () => { for (const preview of previews.current.values()) URL.revokeObjectURL(preview.url); previews.current.clear(); }, []);
-  const insert = async () => {
+  const insert = async (allowOverlap = false) => {
     if (!items.length || flight.current || !preview || !writable || unknown) return;
     flight.current = true; setBusy(true); setError('');
     try {
       await finishCanvasEditing(host);
-      const prepared = await prepareTemplateInsertion(host, runtime, builtinEnvelope(selected.id)!, { templateId: selected.id, templateRevision: selected.revision, sourceDigest: preview.digest }, selected.category === 'components' ? destination : undefined);
+      const prepared = await prepareTemplateInsertion(host, runtime, builtinEnvelope(selected.id)!, { templateId: selected.id, templateRevision: selected.revision, sourceDigest: preview.digest }, selected.category === 'components' ? destination : undefined, allowOverlap);
       const result = await commitPreparedTemplateInsertion(prepared);
       if (alive.current) { if (result.fallback) setNotice('Added beside existing content.'); onClose(true); }
     } catch (error) {
       if (alive.current && accessScopeCurrent(runtime.scope)) {
         const pending = await hasPendingTemplateInsertion(runtime).catch(() => true);
-        if (alive.current) { setUnknown(pending); setError(pending ? 'Checking whether the mockup was added…' : error instanceof Error && error.message === changedTemplateTarget ? changedTemplateTarget : 'The mockup could not be added. Your selection is still available. Choose Insert screen or Add component to try again.'); }
+        if (alive.current) {
+          setUnknown(pending);
+          const explanation = error instanceof Error ? error.message : '';
+          setCrowded(!pending && explanation === crowdedTemplateTarget);
+          setError(pending ? 'Checking whether the mockup was added…' : [changedTemplateTarget, crowdedTemplateTarget].includes(explanation) ? explanation : 'The mockup could not be added. Your selection is still available. Choose Insert screen or Add component to try again.');
+        }
       }
     } finally { flight.current = false; if (alive.current) setBusy(false); }
   };
@@ -196,7 +212,7 @@ function MockupsGallery({ host, runtime, onClose }: { host: EditorHost; runtime:
           <p>{selected.description}</p>
           {selected.category === 'components' && <div className="mockups-destination">
             <p>Destination: {destination?.name ?? 'Canvas'}</p>
-            {destination && <><p>Choose Canvas to place this component beside existing content.</p><button type="button" disabled={busy} onClick={() => setDestination(undefined)}>Use Canvas</button></>}
+            {destination && <><p>Choose Canvas to place this component beside existing content.</p><button type="button" disabled={busy} onClick={() => { setDestination(undefined); setCrowded(false); setError(''); }}>Use Canvas</button></>}
           </div>}
           {failed.has(selected.id) && <p role="alert">Preview unavailable. Choose another item or retry.</p>}
           {!preview && !loading && <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry preview</button>}
@@ -214,6 +230,6 @@ function MockupsGallery({ host, runtime, onClose }: { host: EditorHost; runtime:
       {notice && <p role="status">{notice}</p>}
       {busy && <p role="status">Adding to canvas…</p>}
     </div>
-    <footer>{unknown ? <button type="button" disabled={busy || !writable} onClick={() => void check()}>Check status</button> : <button type="button" className="djai-primary" disabled={!items.length || !preview || !writable || busy} onClick={() => void insert()}>{category === 'screens' ? 'Insert screen' : 'Add component'}</button>}</footer>
+    <footer>{unknown ? <button type="button" disabled={busy || !writable} onClick={() => void check()}>Check status</button> : <button type="button" className="djai-primary" disabled={!items.length || !preview || !writable || busy} onClick={() => void insert(crowded)}>{crowded ? 'Place in this screen' : category === 'screens' ? 'Insert screen' : 'Add component'}</button>}</footer>
   </dialog>, portal);
 }

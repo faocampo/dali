@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { captureScreenGeometry, resizeScreenGeometry, type ScreenGeometryNode } from './geometry';
+import { captureScreenGeometry, resizeScreenGeometry, screenComponentPlacement, type ScreenGeometryNode } from './geometry';
 
 describe('screen geometry', () => {
+  it('places inside the same screen deterministically and identifies crowded or oversized content', () => {
+    const screen = { x: -300, y: 10, w: 1280, h: 800 }, size = { w: 176, h: 52 };
+    const first = screenComponentPlacement(screen, size, []);
+    expect(first.crowded).toBe(false);
+    const second = screenComponentPlacement(screen, size, [first.rect]);
+    expect(second).toEqual(screenComponentPlacement(screen, size, [first.rect]));
+    expect(second.crowded).toBe(false); expect(second.rect).not.toEqual(first.rect);
+    expect(second.rect.x).toBeGreaterThanOrEqual(screen.x); expect(second.rect.y).toBeGreaterThanOrEqual(screen.y);
+    expect(second.rect.x + second.rect.w).toBeLessThanOrEqual(screen.x + screen.w);
+    expect(second.rect.y + second.rect.h).toBeLessThanOrEqual(screen.y + screen.h);
+    expect(screenComponentPlacement(screen, size, [screen]).crowded).toBe(true);
+    const small = screenComponentPlacement({ x: 0, y: 0, w: 100, h: 100 }, size, []);
+    expect(small.crowded).toBe(true); expect(small.rect.x).toBeGreaterThanOrEqual(0);
+    expect(() => screenComponentPlacement({ ...screen, x: Infinity }, size, [])).toThrow();
+    expect(() => screenComponentPlacement(screen, { w: NaN, h: 52 }, [])).toThrow();
+    expect(() => screenComponentPlacement({ x: Number.MAX_VALUE, y: 0, w: Number.MAX_VALUE, h: 10 }, size, [])).toThrow();
+  });
   const leaf: ScreenGeometryNode = { id: 'leaf', bound: [40, 50, 120, 32] };
   const nested: ScreenGeometryNode = { id: 'nested', bound: [40, 50, 120, 32], children: ['leaf'], derived: true };
   const group: ScreenGeometryNode = { id: 'group', bound: [40, 50, 120, 32], children: ['nested', 'leaf'], derived: true };
