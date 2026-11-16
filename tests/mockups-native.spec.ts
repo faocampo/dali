@@ -36,6 +36,8 @@ test('@11-01-insert inserts, edits and reopens an atomic editable Dashboard thro
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
     const inserted = await templateGraph(page);
+    console.log('Native frame rendering', await page.locator('affine-frame').evaluateAll(nodes => nodes.map(node => ({ html: node.outerHTML.slice(0, 1200), rect: node.getBoundingClientRect().toJSON(), display: getComputedStyle(node).display }))));
+    await expect(page.locator('affine-frame')).toBeVisible();
     const frames = Object.values(inserted.blocks).filter((block: any) => block['sys:flavour'] === 'affine:frame') as Record<string, any>[];
     expect(frames).toHaveLength(1); expect(frames[0]!['prop:daliMockupScreen']).toBe(1);
     const children = Object.keys(frames[0]!['prop:childElementIds']); expect(children.length).toBeGreaterThan(10);
@@ -62,7 +64,7 @@ test('@11-01-insert inserts, edits and reopens an atomic editable Dashboard thro
       const rect = element.getBoundingClientRect(); return { x: x + rect.x, y: y + rect.y };
     });
     await page.mouse.dblclick(point.x, point.y);
-    const text = page.locator('edgeless-text-editor [contenteditable="true"]');
+    const text = page.locator('edgeless-shape-text-editor [contenteditable="true"]');
     await expect(text).toBeFocused(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText('Edited overview');
     await page.keyboard.press('Escape');
     await expect.poll(async () => JSON.stringify((await templateGraph(page)).blocks)).toContain('Edited overview');
@@ -72,6 +74,28 @@ test('@11-01-insert inserts, edits and reopens an atomic editable Dashboard thro
     await page.reload();
     await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(edited.blocks);
     await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(edited.blocks);
+  } catch (error) { failure = error; throw error; }
+  finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
+});
+
+test('@11-01-insert activates an ordinary board and returns to the chosen Mockups action', async ({ browser, baseURL }) => {
+  const service = await acceptanceService(baseURL!), identities = await createIdentityContexts(browser, service.origin);
+  let failure: unknown;
+  try {
+    const context = identities.contexts.owner;
+    const account = (await (await context.request.get('/api/session')).json()).accountId;
+    const created = await context.request.post('/api/boards', { headers: { Origin: service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': account, 'X-Dali-Recovery-Epoch': readRecoveryEpoch(service.database) }, data: { operationId: randomUUID(), title: 'Synthetic screen activation' } });
+    expect(created.status()).toBe(201); const board = (await created.json()).summary.id as string;
+    const page = context.pages()[0]!; await page.goto(`/?board=${board}`);
+    await expect(page.locator('affine-edgeless-root')).toBeVisible();
+    await page.getByRole('button', { name: 'Mockups', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Mockups', exact: true });
+    await expect(dialog).toBeVisible(); await expect(page.getByRole('dialog', { name: 'Templates', exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Insert screen', exact: true })).toBeEnabled();
+    await dialog.getByRole('button', { name: 'Insert screen', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(async () => JSON.stringify((await templateGraph(page)).blocks)).toContain('daliMockupScreen');
+    await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
   } catch (error) { failure = error; throw error; }
   finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
 });

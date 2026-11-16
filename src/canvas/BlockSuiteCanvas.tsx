@@ -23,6 +23,7 @@ import { getActiveAccessScope, subscribeAccessScope, type CanvasRuntime } from '
 import { captureArchive, LocalBoardCopy, LocalCopyOutcomeUnknown } from '../boards/import-local';
 import { accessScopeCurrent, acquirePresentationInhibition } from './account/mutation-guard';
 import { TemplateTool } from './TemplateTool';
+import { MockupsTool } from '../mockups/MockupsTool';
 import { StickyNoteTool } from './StickyNoteTool';
 import { TextBoxTool } from './text';
 import { insertMindmap } from './mindmap';
@@ -75,6 +76,7 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, onReady, onMo
     if (!host || !runtime.explicitTemplateEntry) return;
     const open = () => {
       const entry = runtime.explicitTemplateEntry;
+      if (entry?.kind === 'mockups') return;
       if (!entry || !host.isConnected || !runtime.workspace.live?.connected || !accessScopeCurrent(runtime.scope, true)) return;
       runtime.explicitTemplateEntry = undefined;
       if (entry.kind === 'capture') setTemplateCapture({ runtime, selection: entry.selection });
@@ -485,6 +487,7 @@ function BoardControls({ host, runtime, onOpenLayers, onCapture, onOpenGallery }
 
       <StickyNoteTool host={host} />
 
+      <MockupsTool host={host} runtime={runtime} />
       <TemplateTool>
       <ControlButton label="Save as template" disabled={templateChecking || store.readonly || !accessScopeCurrent(runtime.scope,true)} onClick={() => {
         document.querySelector<HTMLButtonElement>('.template-tool')?.focus();

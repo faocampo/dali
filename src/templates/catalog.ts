@@ -156,6 +156,7 @@ const fills: Record<string, string> = { Purple: '#eee8ff', Blue: '#d9ecff', Gree
 
 /** Pure canonical source shared by browser preparation and server admission. */
 export function builtinEnvelope(id: string): TemplateEnvelope | undefined {
+  if (id === 'mockup-dashboard') return dashboardEnvelope();
   const template = BUILTIN_TEMPLATES.find(item => item.id === id);
   if (!template || !template.primitives.length) return;
   const objects: TemplateObject[] = [];
@@ -177,6 +178,40 @@ export function builtinEnvelope(id: string): TemplateEnvelope | undefined {
     }
     for (let column = 0; column < 2; column++) objects.push({ id: `arrow-${column}`, kind: 'connector', props: { source: { id: `object-${2 + column * 3}`, position: [1, 0.5] }, target: { id: `object-${5 + column * 3}`, position: [0, 0.5] }, mode: 0, stroke: '#6b6179', strokeWidth: 2, rearEndpointStyle: 'Arrow' } });
   }
+  return { version: 1, serializer: 'blocksuite-0.22.4', objects, assets: [] };
+}
+
+/** Version-one synthetic screen shared with authoritative insertion admission. */
+function dashboardEnvelope(): TemplateEnvelope {
+  const objects: TemplateObject[] = [];
+  const panel = (id: string, xywh: number[], text: string, fillColor: string, color = '#272038', fontSize = 20) => {
+    objects.push({ id, kind: 'shape', props: {
+      xywh: JSON.stringify(xywh), shapeType: 'rect', shapeStyle: 'General', filled: true,
+      fillColor, strokeColor: fillColor, strokeWidth: 0, radius: 0.06,
+      ...(text ? { text: [{ insert: text }] } : {}), color, fontSize, fontWeight: '400', textAlign: 'left',
+      textHorizontalAlign: 'left', textVerticalAlign: 'center', padding: [12, 20],
+    } });
+  };
+  panel('navigation', [0, 0, 240, 800], '', '#33205d');
+  panel('brand', [24, 32, 192, 64], 'Studio', '#33205d', '#ffffff', 30);
+  panel('nav-overview', [16, 136, 208, 56], 'Overview', '#6840c7', '#ffffff');
+  panel('nav-projects', [16, 208, 208, 56], 'Projects', '#33205d', '#e4d9fa');
+  panel('nav-team', [16, 280, 208, 56], 'Team', '#33205d', '#e4d9fa');
+  panel('nav-settings', [16, 696, 208, 56], 'Settings', '#33205d', '#e4d9fa');
+  panel('heading', [272, 28, 624, 72], 'Project overview', '#ffffff', '#272038', 32);
+  panel('action', [1024, 40, 208, 52], 'New project', '#6840c7', '#ffffff');
+  panel('intro', [272, 108, 928, 48], 'A clear view of your team’s progress', '#ffffff', '#665b75', 18);
+  panel('active', [272, 192, 296, 152], '12 active projects', '#eee8ff', '#43227b', 24);
+  panel('complete', [592, 192, 296, 152], '8 completed', '#d9f3ec', '#125f50', 24);
+  panel('due', [912, 192, 320, 152], '3 due this week', '#f2eff8', '#483b5c', 24);
+  panel('projects-label', [272, 384, 928, 60], 'Recent projects', '#ffffff', '#272038', 24);
+  panel('project-one', [272, 464, 656, 72], 'Website refresh', '#f5f3fa');
+  panel('status-one', [952, 476, 256, 48], 'In progress', '#eee8ff', '#43227b', 18);
+  panel('project-two', [272, 552, 656, 72], 'Customer onboarding', '#f5f3fa');
+  panel('status-two', [952, 564, 256, 48], 'Ready for review', '#d9f3ec', '#125f50', 18);
+  panel('project-three', [272, 640, 656, 72], 'Design library', '#f5f3fa');
+  panel('status-three', [952, 652, 256, 48], 'Planning', '#f2eff8', '#483b5c', 18);
+  objects.push({ id: 'screen', kind: 'affine:frame', props: { xywh: '[0,0,1280,800]', title: [{ insert: 'Dashboard' }], background: '#ffffff', daliMockupScreen: 1, childElementIds: Object.fromEntries(objects.map(object => [object.id, true])) } });
   return { version: 1, serializer: 'blocksuite-0.22.4', objects, assets: [] };
 }
 

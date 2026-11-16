@@ -30,6 +30,9 @@ import { ListViewExtension } from '@blocksuite/affine/blocks/list/view';
 import { ImageStoreExtension } from '@blocksuite/affine/blocks/image/store';
 import { ImageViewExtension } from '@blocksuite/affine/blocks/image/view';
 import { FrameStoreExtension } from '@blocksuite/affine/blocks/frame/store';
+import { FrameBlockSchema } from '@blocksuite/affine/model';
+import { BlockSchemaExtension } from '@blocksuite/affine/store';
+import type { StoreExtensionContext } from '@blocksuite/affine/ext-loader';
 import { FrameViewExtension } from '@blocksuite/affine/blocks/frame/view';
 import { EdgelessTextStoreExtension } from '@blocksuite/affine/blocks/edgeless-text/store';
 import { EdgelessTextViewExtension } from '@blocksuite/affine/blocks/edgeless-text/view';
@@ -91,6 +94,17 @@ import {
   ImageVisualEditViewExtension,
 } from './image-visual-edits';
 
+// Keep the installed native model and defaults. Undefined is omitted by the
+// pinned store serializer, so ordinary frames acquire no persisted marker.
+class MockupFrameStoreExtension extends FrameStoreExtension {
+  override setup(context: StoreExtensionContext) {
+    context.register(BlockSchemaExtension({ ...FrameBlockSchema, model: {
+      ...FrameBlockSchema.model,
+      props: internal => ({ ...FrameBlockSchema.model.props(internal), daliMockupScreen: undefined as 1 | undefined }),
+    } }));
+  }
+}
+
 /** Block schemas + document behaviour. Undo/redo lives in the foundation. */
 export const storeExtensions = [
   FoundationStoreExtension,
@@ -100,7 +114,7 @@ export const storeExtensions = [
   ParagraphStoreExtension,
   ListStoreExtension,
   ImageStoreExtension,
-  FrameStoreExtension,
+  MockupFrameStoreExtension,
   EdgelessTextStoreExtension,
   EmbedDocStoreExtension,
   ShapeStoreExtension,

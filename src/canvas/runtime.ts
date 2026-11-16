@@ -37,7 +37,7 @@ export async function renameActiveBoard(title: string) { if (!captureTitle) thro
 export type BoardRole = BoardSummary['role'];
 export type AccessScope = Readonly<{ accountId: string; boardId: string; generation: number; role: BoardRole; canWrite: boolean; phase: 'active' | 'paused' | 'disposed'; recoveryState?: RecoveryOutcome; recoveryChoice?: 'divergent' | 'unknown' | 'unchanged' | 'restored'; storageFailure?: RecoveryStorageFailure; readRetained?: boolean; retainedPending?: boolean | 'unavailable'; stalled?: boolean; title?: string }>;
 export type ExplicitCommentSend = { operation: CommentOperation; claimed: boolean; cancelled: boolean; abort: () => void };
-export type TemplateEntry = { kind: 'gallery' } | { kind: 'capture'; selection: readonly string[] };
+export type TemplateEntry = { kind: 'gallery' } | { kind: 'mockups' } | { kind: 'capture'; selection: readonly string[] };
 export type CanvasRuntime = { workspace: Workspace & Pick<BoardWorkspace, 'docSync' | 'waitForSynced' | 'live'>; store: Store; descriptor: BoardDescriptor; scope: AccessScope; captureUnacknowledged: () => Promise<unknown>[]; stopSaveStatus: () => void; acceptLatest?: () => Promise<void>; activateCommentSend?: (operation: CommentOperation) => Promise<void>; explicitCommentSend?: ExplicitCommentSend; activateTemplateEntry?: (entry: TemplateEntry) => Promise<void>; explicitTemplateEntry?: TemplateEntry; rejectAccess?: (status: number, role?: 'owner' | 'editor' | 'viewer') => void; dispose: () => void };
 let scope: AccessScope | null = null;
 let current: CanvasRuntime | null = null;
