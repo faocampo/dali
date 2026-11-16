@@ -39,6 +39,24 @@ Task 2 reached the three-repair ceiling (offline state/fixture, read-only tool l
 
 ## Authorized repair continuation: second bounded checkpoint
 
+## Authorized reopening continuation
+
+### Final terminal result
+
+The frozen complete run terminated successfully: **66/66 passed**, zero failures or skips, in 5.5 minutes (handle 51373, exit 0). Exact breakdown: gallery 16, native 14, target 13, UI 9, reservation regressions 4 and mind-map keyboard regressions 10. The 499-file source/server/test/script/configuration manifest matched after execution. Final build hashes are retained separately. Client 89/89, server 30/30 and both static checks passed. The final UI detector returned no findings; desktop and 320px screenshots were inspected. Source implementation is committed as `037288f8ba12b767066ba4b414db698743f3138c` after scoped privacy review; the unrelated canvas comments effect remains unstaged. Earlier checkpoint sections below are historical failed evidence and do not describe the final result.
+
+Presentation-inhibition authority remains mandatory in 11-07. Native browser zoom remains unrun and distinct from the tested CSS scaling approximation. Broader browser integration remains assigned to 11-08/11-09. Shared planning aggregation belongs to the parent.
+
+The user authorized fixing reopening and running the full suite. Two diagnostic runs retained the failing assertion and recorded focus, native event trust, React handlers and open-state transitions. The trigger remained focused. Its Enter keyup was trusted, but the subsequent keydown was synthetic; no keypress, click or gallery-open transition occurred. An 80ms key dwell reproduced the same result, ruling out the proposed zero-delay explanation for these observations.
+
+The existing document-capture reservation handler intercepted Enter whenever canvas models remained selected. Its local-navigation exemption included dialogs and voting/comments controls but omitted Mockups. It cancelled the original event, acquired an object lease and replayed a synthetic keydown. That replay cannot perform the browser's native button activation. The parent extended ownership to the single selector hunk in `src/canvas/account/reservations.ts`; adding `.mockups-tool` preserves the existing explicit insertion mutation boundary. The regression additionally asserts zero `/live/reserve` requests during reopening and tab navigation.
+
+The first frozen verification attempt stopped before browser execution because a removed diagnostic left an unused test parameter. The TypeScript error and original manifest remain in `11-05-reopen-repair1` evidence. Removing that parameter produced `11-05-reopen-repair1b`: **4/4 passed**, including pending recovery, both focus tests and delayed-preview reopening. Temporary trace instrumentation was removed before the complete candidate freeze. No acceptance assertion was removed or relaxed.
+
+The complete candidate manifest covers source, server, tests, scripts and root TypeScript/JSON configuration. Affected client tests passed **89/89**. The initial server attempt failed with sandbox `listen EPERM`; the authorized local-socket rerun passed **30/30**. Server static checking passed. These are distinct preserved outcomes.
+
+Playwright, [Keyboard API documentation](https://github.com/microsoft/playwright/blob/v1.62.1/docs/src/api/class-keyboard.md) (press/down/up and optional key dwell), retrieved through Context7 during event-order diagnosis. Product behavior was established from actual trusted-event traces and the repository's reservation handler.
+
 The user explicitly authorized fixing all four failures and rerunning. Diagnostic and repair runs retained original assertions and preserved separate reports. Each candidate's five-file SHA-256 manifest was checked after its terminal run. No source or test edits occurred during those runs.
 
 - Diagnostic: two passed, two failed. Native resize and fullscreen readiness passed; applied recovery focus and delayed preview failed.

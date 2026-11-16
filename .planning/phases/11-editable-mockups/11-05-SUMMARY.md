@@ -7,116 +7,104 @@ requires:
   - phase: 11-04
     provides: Atomic selected-screen insertion and target-bound reconciliation
 provides:
-  - Committed initial keyboard and fullscreen focus repair
-  - Reviewable uncommitted gallery state implementation and bounded checkpoint evidence
+  - Keyboard and fullscreen gallery with scoped focus restoration
+  - Explicit preview readiness, retry and retained pending reconciliation
+  - Responsive gallery and ordinary viewer browsing
 affects: [11-06, 11-07, 11-08, 11-09]
 tech-stack:
   added: []
   patterns:
-    - Stable movable dialog portal with explicit focus containment
-    - Canvas-owned gallery lifetime with a separately portaled toolbar trigger
+    - Stable movable portal with synchronous dialog closure before focus restoration
+    - Gallery navigation exempted from canvas object reservation replay
 key-files:
   created: [tests/mockups-ui.spec.ts]
-  modified: [src/mockups/MockupsTool.tsx, src/mockups/mockups.css, src/canvas/BlockSuiteCanvas.tsx]
+  modified: [src/mockups/MockupsTool.tsx, src/mockups/mockups.css, src/canvas/BlockSuiteCanvas.tsx, src/canvas/account/reservations.ts]
 key-decisions:
-  - Keep pending identity and browsing context alive when the gallery is dismissed.
-  - Decode revision-keyed preview images before enabling insertion.
-  - Preserve viewer browsing while native mutation authority remains enforced.
-  - Stop at the bounded task-2 repair limit with failed evidence intact.
+  - Retain pending identity and browsing context after dismissal; reconcile before fresh insertion.
+  - Require decoded revision-keyed previews and actual receipt models before reporting success.
+  - Exempt gallery navigation from canvas keyboard reservation replay while preserving insertion authority.
+  - Keep presentation inhibition in mandatory 11-07 and native browser zoom in later integration verification.
 requirements-completed: []
 actuals:
-  tokens: 11094
-  tasks: 1
-  commits: 4
-commits: 4
+  tokens: 12310
+  tasks: 2
+  commits: 6
+commits: 6
 plan_head_before: 5dd6d722f59007b152794b03a21eb2fc71245e08
-plan_head_after: 69667452a7ac549e9beba822e0898e1854712ef9
-completed: null
-status: blocked
+plan_head_after: 037288f8ba12b767066ba4b414db698743f3138c
+completed: 2026-11-16
+status: complete
 ---
 
-# Phase 11 Plan 05: Accessible Gallery Checkpoint Summary
+# Phase 11 Plan 05: Accessible Mockups Gallery Summary
 
-## Authorized continuation checkpoint
+**Revision-keyed native previews, retained insertion recovery and keyboard/fullscreen navigation verified across all 52 mockups cases and 14 related reservation/keyboard regressions.**
 
-The user authorized repair of all four failures and a fresh frozen rerun. Three source repair passes have now completed. The final focused production run terminated with **2 passed, 1 failed, zero skipped**. Confirmed-applied recovery now verifies editor focus and selected native models; fullscreen focus passes. Native resize passed both earlier continuation candidates. The delayed-preview test now completes explicit failure, deliberate retry, successful insertion, pointer-transparent notice and editor focus, then fails when Enter on the Mockups trigger does not reopen the gallery. This remaining keyboard activation failure blocks completion. No full 52-case run or implementation commit was performed after this new bounded limit.
+## Delivered behavior
 
-Frozen source and test hashes in `.gsd/11-05-resume-repair3.sha256` were verified unchanged after the run. Reports and failure artifacts remain in `.gsd/11-05-resume-repair3.xml`, `.gsd/11-05-resume-repair3.log` and `.gsd/11-05-resume-repair3-results/`. The process is terminal. The production build includes client TypeScript validation; server and unit checks below are historical. All source changes remain reviewable and uncommitted. The detailed chronology below predates this continuation and is retained as historical evidence.
+- Stable portal lifetime across fullscreen changes, explicit modal focus boundaries, Escape dismissal and owned focus restoration. Successful insertion closes the native dialog synchronously before focusing the editor and selecting native objects.
+- Preview readiness requires a decoded image with nonzero dimensions, cached by source revision. Invalid/missing previews show the approved error and deliberate retry; insertion remains disabled. Hidden/busy previews stop scheduling and active export work settles before insertion/focus restoration.
+- Preparing, submitting, checking and uncertain states expose truthful copy and busy indicators. Closing pending work preserves selection, search and recovery context. Confirmed application checks actual model availability and selects receipt objects; confirmed nonapplication alone permits a fresh deliberate retry.
+- Canvas-owned tool lifetime preserves ordinary viewer browsing, while the trigger occupies the existing toolbar slot or a compact viewer slot. Offline disabling remains explicit.
+- Responsive bounds, internal scrolling, wrapped labels, 40px controls, focus indicators and reduced-motion behavior. Noninteractive success feedback is pointer-transparent and expires.
+- The Mockups trigger joins the existing reservation handler's local-navigation exemption. Enter retains native button activation with selected objects and sends no reservation request; insertion commands retain their mutation boundary.
 
-Proposed next bounded cycle: instrument trigger focus, native and React keyboard/click events, default prevention, and gallery open-state changes around the single failing post-insert activation. Establish whether focus moves before Enter or the native default click is suppressed; repair the proven event/lifetime boundary while preserving normal button activation and every assertion. Freeze source and tests, rebuild, rerun the focused cases and complete all 52 cases plus unit/static/privacy checks before committing. Presentation inhibition remains mandatory in 11-07; native browser zoom remains distinct from CSS scaling.
+## Tasks and commits
 
-**Initial keyboard focus fixes are committed; gallery preview, recovery and responsive work remains uncommitted after the bounded verification cycle exposed four unresolved outcomes.**
-
-This is an incomplete execution summary. It must not count as a completed plan or advance DESIGN-01. Shared planning-state aggregation remains with the parent executor.
-
-## Task status and commits
-
-| Task | Status | Commits |
+| Task | Result | Commits |
 | --- | --- | --- |
-| 11-05-01 keyboard/fullscreen insertion | Initially verified and committed; current expanded candidate has an unresolved fullscreen replay failure | `2ceeaba` RED, `b5bffa9` implementation |
-| 11-05-02 preview/action/viewport states | RED committed; implementation uncommitted; bounded repair checkpoint | `0d8f95e` RED |
+| 11-05-01 keyboard/fullscreen insertion | Complete with final regression | `2ceeaba` RED; `b5bffa9` initial implementation; `037288f` integrated lifecycle repair |
+| 11-05-02 preview/action/viewport states | Complete within stated integration boundaries | `0d8f95e` RED; `037288f` implementation |
+| Bounded checkpoint records | Historical failed evidence retained | `6966745`, `f1e6ac2` |
 
-The persisted ledger measures four commits before this checkpoint documentation update: three source/test commits and the prior checkpoint documentation commit. Token actuals above are the earlier checkpoint measurement, not a new completed-plan cost claim. All continuation implementation remains uncommitted.
+Commit count is measured from the persisted ledger through implementation HEAD, including the two checkpoint documentation commits. Token actuals are the realized source/test diff character count divided by four, rounded up, across five owned implementation files; unrelated changes and documentation are excluded.
 
-## Implemented working changes
+## Frozen verification
 
-- The dialog retains a stable portal container across fullscreen changes, explicitly handles Escape and traps Tab at its control boundaries. The initial two keyboard cases and post-commit replay passed before the later canvas integration change.
-- Preview readiness requires a decodable image with nonzero dimensions. Cache entries include source revision; failure and deliberate retry retain the chosen item and search.
-- Preparing, submitting, checking and uncertain action states are explicit. Dismissing an active operation preserves the gallery and exposes Check status; a confirmed nonapplication enables deliberate retry. Trigger busy/expanded state remains accessible.
-- The tool lifetime moves to the canvas parent, with its trigger portaled into the incumbent writable toolbar position or a compact viewer slot. The existing comments effect is preserved and remains outside this plan's ownership.
-- Viewport-relative bounds, wrapping text, explicit focus rings and 40px controls support 320px layouts and CSS 200% scaling. Success feedback is outside the dismissed dialog. The latest pointer-transparent, short-lived notice repair is unverified.
+The final candidate was frozen before production build. `.gsd/11-05-completion.sha256` covers 499 source, server, test, script and root configuration files; every entry matched after the terminal run. `.gsd/11-05-completion-dist.sha256` records build assets. Temporary diagnostic instrumentation was removed before the complete freeze.
 
-## Verification
+| Check | Result |
+| --- | --- |
+| Production Chromium | **66/66 passed**, zero failed/skipped, 5.5 minutes |
+| Mockups gallery/native/target/UI | **16/16 + 14/14 + 13/13 + 9/9** |
+| Reservation regressions | 4/4: delete, formatting, duplicate and history |
+| Mind-map keyboard regressions | 10/10 |
+| Affected client unit tests | 89/89 across seven files |
+| Template server unit tests | 30/30 across two files |
+| Client/server TypeScript | Passed |
+| UI detector | No findings |
+| Final visual review | Desktop and 320px inspected; preview and footer visible |
+| Scoped diff/privacy review | Passed; no dependencies, endpoints, credentials or private fixtures added |
 
-| Check | Result | Limits |
-| --- | --- | --- |
-| Initial task-1 GREEN and post-commit feedback | 2/2 passed in each run | Later candidate has a fullscreen replay failure |
-| Focused state GREEN | 5/6 passed | Offline injected diagnostic and immediate state handling repaired afterward |
-| Gallery/target/UI integration | 36/37 passed | Viewer entry absent; repaired afterward |
-| Last complete four-suite run | **48/52 passed, 4 failed, zero skipped** | 16 gallery, 13 target, 13 native and 6 UI passes |
-| Affected client tests | 40/40 passed | Catalog, geometry and template capture |
-| Client and server TypeScript | Passed | Last client check includes notice repair |
-| Rendered visual inspection | Desktop and 320px inspected | Native browser zoom remains unrun |
-| Impeccable detector | No findings | Ran before the later viewer-slot and notice changes |
-
-Last complete browser command:
+Final browser command:
 
 ```sh
-DALI_TEST_PORT_OFFSET=400 PLAYWRIGHT_JUNIT_OUTPUT_FILE=.gsd/11-05-final-browser.xml npm run test:browser -- tests/mockups-ui.spec.ts tests/mockups-gallery.spec.ts tests/mockups-target.spec.ts tests/mockups-native.spec.ts --project=prod --workers=1 --reporter=list,junit
+DALI_TEST_PORT_OFFSET=400 PLAYWRIGHT_JUNIT_OUTPUT_FILE=.gsd/11-05-completion-browser.xml npm run test:browser -- --project=prod tests/mockups-ui.spec.ts tests/mockups-gallery.spec.ts tests/mockups-native.spec.ts tests/mockups-target.spec.ts tests/collaboration-reservations.spec.ts tests/mindmap-keyboard.spec.ts --grep '@11-|@02-03-01|native text session fences (delete|formatting|duplicate|history) after release' --reporter=list,junit
 ```
 
-The run terminated with exit 1. Its production build predates the final notice repair. It is not a passing verification of the current working tree. Original logs, JUnit reports and error contexts remain available; [11-05-EXECUTION.md](11-05-EXECUTION.md) (chronological failed evidence, repair boundaries and continuation ownership) records the details.
+Raw reports and synthetic screenshots remain ignored local evidence. Tests ran against the frozen shared checkout containing preserved unrelated changes. This is local integration evidence, not a clean-checkout CI or publication claim.
 
-## TDD Gate Compliance
+## Deviations and failed evidence
 
-| Task | RED evidence | GREEN assessment |
-| --- | --- | --- |
-| 11-05-01 | Intended search-focus and narrow Tab assertions failed; classifier `RED_EVIDENCE_OK`; `2ceeaba` precedes implementation | Initial complete focus suite passed; later expanded candidate requires replay repair |
-| 11-05-02 | Unreadable preview lacked the approved unavailable alert; classifier `RED_EVIDENCE_OK`; `0d8f95e` precedes implementation | Incomplete: four outcomes remain unresolved |
+1. **[Rule 1 — Bug] Modal/export lifecycle:** settled preview work and synchronous native dialog closure prevent focus restoration races. Confirmed receipt state survives unavailable models. Final recovery proves editor focus and native selection.
+2. **[Rule 2 — Missing functionality] Viewer lifetime:** moving tool ownership above the writable-only toolbar provides approved ordinary viewer browsing without changing insertion authority.
+3. **[Rule 1 — Bug] Navigation reservation replay:** trusted-event traces showed native keyup followed by a synthetic keydown without a click. The document capture handler cancelled Enter, acquired a lease and replayed it. The parent authorized the single-selector ownership extension; native activation and zero-navigation-reservation assertions now pass.
+4. **[Rule 3 — Fixture] Preview/readiness probes:** the missing-preview fault intercepts one gallery encoder and releases it deliberately, leaving board-thumbnail work intact. Fullscreen tests await enabled tab readiness. Original outcome assertions remain.
 
-The pending/failure cases in the initial state run were masked by injected console diagnostics and are not claimed as independent valid RED evidence. Expected network errors are handled by exact diagnostic strings; all other runtime errors remain failures.
+Initial complete verification failed 4/52 cases. Two bounded checkpoints and explicit user-authorized continuation cycles preserved the failed reports. The final cycle's first build caught an unused diagnostic parameter before browser execution. The first server unit attempt hit sandbox `listen EPERM`; the authorized local-socket rerun passed 30/30. Full chronology and report boundaries remain in `11-05-EXECUTION.md`.
 
-## Deferred Issues at the Bounded Checkpoint
+## Required integration follow-up
 
-1. **Native resize:** expansion over imported reference images and notes produced no private resize preview. The status-overlay pointer-interception hypothesis motivated the third repair; that repair has not been verified.
-2. **Applied recovery selection:** Check status confirms application, closes the gallery and focuses the editor, but selected native IDs are empty. Preserve the acknowledged identity and fix delivery/selection ordering without enabling duplicate insertion.
-3. **Fullscreen replay:** reopened keyboard flow remained on Screens with search `button`; Add component was absent. Investigate the possible fixture readiness race around disabled tabs before deciding the cause.
-4. **Delayed thumbnail timeout:** the final probe exceeded 120 seconds with Chromium mailbox diagnostics and teardown timeout; the same scenario passed earlier. Preserve and diagnose both records.
-5. **Required future access coverage:** parent assigns presentation-inhibition UI authority to 11-07. Native read-only rejection remains active; the gallery enabled-state flag needs the dedicated test and fix there. This is required follow-up, not phase acceptance.
-6. **Native browser zoom:** CSS 200% scaling passed and was labeled as such. Actual browser zoom remains a separate 11-08/11-09 verification obligation.
-
-No new package, endpoint, schema or blocking placeholder was introduced. The open items are behavioral failures or verification gaps, not stub implementations.
-
-## Deviations and handoff
-
-Task 2 exhausted the three bounded repair passes: immediate offline state/fixture handling, viewer gallery lifetime, and success-notice canvas interaction. Execution stopped without a further rebuild, task-2 implementation commit, requirement completion or state advance. All four owned source/test files remain available as working changes; only the owned mockups hunks may be staged from the shared canvas file.
-
-Continuation must freeze source and tests for verification, resolve the recorded outcomes, rerun the relevant complete suites and review staged privacy before committing. Parent owns the shared defect ledger and planning-state updates.
+- **11-07 must verify and complete presentation-inhibition UI authority.** This plan proves ordinary viewer browsing and offline disabling, not the comprehensive access matrix. The parent retains this follow-up.
+- **Native browser 200% zoom remains unrun.** Current verification exercises CSS `zoom: 2`, 320/390/768/1280px widths and reduced motion. CSS scaling is an approximation; 11-08/11-09 must supply native zoom and broader browser evidence.
+- DESIGN-01 remains phase-wide. Shared STATE, ROADMAP, REQUIREMENTS and WINDOWS updates belong to the parent executor.
+- No disconnected data sources or implementation stubs were found. The catalog's Image placeholder and HTML search placeholder are intentional product content.
 
 ## References
 
-React, [createPortal documentation](https://react.dev/reference/react-dom/createPortal) (portal recreation and event propagation), retrieved through Context7. The existing Dali UI contract supplies copy, spacing, palette and interaction requirements.
+- React, [createPortal documentation](https://react.dev/reference/react-dom/createPortal): portal lifetime and event propagation, retrieved through Context7.
+- Playwright, [Keyboard API documentation](https://github.com/microsoft/playwright/blob/v1.62.1/docs/src/api/class-keyboard.md): keydown/up and key dwell, retrieved through Context7 during diagnosis.
 
-## Self-Check: PASSED for checkpoint bookkeeping
+## Self-Check: PASSED
 
-All four owned source/test artifacts and the execution record exist. Commits `2ceeaba`, `b5bffa9` and `0d8f95e` are ancestors of HEAD. Functional verification is **FAILED** and plan status remains **blocked**.
+The summary, execution record and created test exist. Listed commits are ancestors of implementation HEAD. The implementation commit deletes no files. All five owned implementation files are committed; the pre-existing canvas comments hunk and other collaborators' work remain unstaged. Frozen hashes and terminal reports support the verification counts.
