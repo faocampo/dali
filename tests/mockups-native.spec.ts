@@ -5,7 +5,7 @@ import { test, expect } from './fixtures';
 import { acceptanceService, createIdentityContexts } from './access-fixtures';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
 import { templateGraph, observeTemplateGraph, templateEmissions, assertLifetimeAcknowledged } from './templates-fixtures';
-import { mockupBackgroundPixels, mockupFrames, mockupHeading, mockupPoint, setupMockupBoard, selectMockupFrame } from './mockups-fixtures';
+import { mockupBackgroundPixels, mockupFrames, mockupHeading, mockupPoint, mockupContent, setupMockupBoard, selectMockupFrame } from './mockups-fixtures';
 
 test('@11-01-insert inserts, edits and reopens an atomic editable Dashboard through Mockups', async ({ browser, baseURL }) => {
   const service = await acceptanceService(baseURL!);
@@ -128,11 +128,17 @@ for (const route of ['duplicate', 'clipboard', 'templates'] as const) test(`@11-
     await selectMockupFrame(page, original.id);
     if (route === 'duplicate') await page.keyboard.press('ControlOrMeta+d');
     else if (route === 'clipboard') {
+      await page.evaluate(() => navigator.clipboard.writeText('Synthetic clipboard readiness'));
       await page.keyboard.press('ControlOrMeta+c');
       await expect.poll(() => page.evaluate(async () => {
-        const items = await navigator.clipboard.read();
-        const html = items.find(item => item.types.includes('text/html'));
-        return html ? (await (await html.getType('text/html')).text()).includes('data-blocksuite') : false;
+        try {
+          const items = await navigator.clipboard.read();
+          const html = items.find(item => item.types.includes('text/html'));
+          return html ? (await (await html.getType('text/html')).text()).includes('data-blocksuite') : false;
+        } catch (error) {
+          if ((error as Error).name === 'InvalidStateError') return false;
+          throw error;
+        }
       })).toBe(true);
       await page.keyboard.press('ControlOrMeta+v');
     } else {
@@ -140,7 +146,10 @@ for (const route of ['duplicate', 'clipboard', 'templates'] as const) test(`@11-
       await page.getByRole('button', { name: 'Save as template', exact: true }).click();
       const save = page.getByRole('dialog', { name: 'Save selection as template', exact: true });
       await save.getByLabel('Template name', { exact: true }).fill('Synthetic reusable screen');
+      const savedResponse = page.waitForResponse(response => response.url().endsWith('/api/templates') && response.request().method() === 'POST');
       await save.getByRole('button', { name: 'Save template', exact: true }).click();
+      const saved = await savedResponse;
+      expect(saved.status(), 'authenticated capture save is acknowledged by the template API').toBe(201);
       await expect(save.getByText('Template saved', { exact: true })).toBeVisible();
       await save.getByRole('button', { name: 'Open My templates', exact: true }).click();
       await page.getByRole('dialog', { name: 'Templates', exact: true }).getByRole('button', { name: 'Preview Synthetic reusable screen', exact: true }).click();
@@ -155,9 +164,11 @@ for (const route of ['duplicate', 'clipboard', 'templates'] as const) test(`@11-
     expect(copy.title).toBe('Renamed screen');
     expect(copy.children).toHaveLength(original.children.length);
     expect(copy.children.every(id => !original.children.includes(id))).toBe(true);
+    expect(await mockupContent(page, copy.id), 'native geometry, rich text and styling survive independent remapping').toEqual(await mockupContent(page, original.id));
     await assertLifetimeAcknowledged(page);
     await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual((await templateGraph(page)).blocks);
     await page.getByRole('button', { name: 'Select', exact: true }).click(); await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Fit to screen', exact: true }).click();
     const headingId = await mockupHeading(page, copy.id);
     const heading = await mockupPoint(page, headingId);
     await page.mouse.dblclick(heading.x, heading.y);

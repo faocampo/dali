@@ -13,7 +13,7 @@ const fields: Record<TemplateObject['kind'], string> = {
   group: 'children title showTitle',
   mindmap: 'children layoutType style',
   connector: 'source target mode stroke strokeWidth strokeStyle rough roughness frontEndpointStyle rearEndpointStyle text labelXYWH labelOffset labelStyle labelDisplay labelConstraints controllers',
-  'affine:frame': 'title childElementIds background',
+  'affine:frame': 'title childElementIds background daliMockupScreen',
   'affine:note': 'background displayMode edgeless',
   'affine:paragraph': 'text type collapsed',
   'affine:image': 'sourceId width height size caption',
@@ -127,7 +127,10 @@ export function captureTemplateSnapshot(root: CaptureBlock, selection: readonly 
         if (kind === 'mindmap') { const value = { ...(detail as Record<string, unknown>) }; if (!included.has(String(value.parent))) delete value.parent; return [id, value]; }
         return [id, detail];
       }));
-      if (kind === 'affine:frame') props.childElementIds = Object.fromEntries(Object.keys((props.childElementIds ?? {}) as object).filter(id => included.has(id)).map(id => [id, true]));
+      if (kind === 'affine:frame') {
+        props.childElementIds = Object.fromEntries(Object.keys((props.childElementIds ?? {}) as object).filter(id => included.has(id)).map(id => [id, true]));
+        if (props.daliMockupScreen !== 1) delete props.daliMockupScreen;
+      }
       objects.push({ id, kind, props, ...(object.parentId && included.has(object.parentId) ? { parentId: object.parentId } : {}) }); pending.delete(id);
     }
     if (pending.size === before) throw new Error('Template container cycle.');

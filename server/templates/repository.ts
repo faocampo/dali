@@ -63,7 +63,7 @@ const fields: Record<TemplateObject['kind'], string> = {
   shape: 'shapeType shapeStyle radius filled fillColor strokeColor strokeWidth strokeStyle roughness shadow text fontFamily fontSize fontWeight fontStyle color textAlign textHorizontalAlign textVerticalAlign textDisplay textResizing padding maxWidth',
   text: 'text fontFamily fontSize fontWeight fontStyle color textAlign hasMaxWidth', brush: 'points color lineWidth', group: 'children title showTitle', mindmap: 'children layoutType style',
   connector: 'source target mode stroke strokeWidth strokeStyle rough roughness frontEndpointStyle rearEndpointStyle text labelXYWH labelOffset labelStyle labelDisplay labelConstraints controllers',
-  'affine:frame': 'title childElementIds background', 'affine:note': 'background displayMode edgeless', 'affine:paragraph': 'text type collapsed',
+  'affine:frame': 'title childElementIds background daliMockupScreen', 'affine:note': 'background displayMode edgeless', 'affine:paragraph': 'text type collapsed',
   'affine:image': 'sourceId width height size caption',
   'djai:image-visual-edit': 'imageId sourceId processedSourceId brightness contrast cropLeft cropTop cropRight cropBottom baseX baseY baseWidth baseHeight basePixelWidth basePixelHeight baseSize',
 };
@@ -126,6 +126,7 @@ export function validateTemplateEnvelope(input: unknown, staged = false): Templa
     record(object); keys(object, 'id kind parentId props'); record(object.props);
     if (!templateIdentity(object.id) || seen.has(object.id) || !Object.hasOwn(fields, object.kind)) throw new Error('Invalid template identity or kind');
     keys(object.props, 'xywh rotate index ' + fields[object.kind]);
+    if (object.kind === 'affine:frame' && Object.hasOwn(object.props, 'daliMockupScreen') && object.props.daliMockupScreen !== 1) throw new Error('Unsupported mockup screen marker');
     nativeProperties(object.props);
     const dependencies: string[] = [];
     if (object.parentId !== undefined) {

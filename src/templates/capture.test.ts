@@ -10,6 +10,18 @@ vi.mock('../canvas/runtime', () => ({ getActiveAccessScope: () => authority.scop
 const shape = (id: string, x = 0) => ({ id, type: 'shape', xywh: `[${x},0,40,40]`, text: { 'affine:surface:text': true, delta: [{ insert: id, attributes: { bold: true } }] } });
 const board = (elements: Record<string, unknown>, blocks: CaptureBlock[] = []): CaptureBlock => ({ id: 'page', flavour: 'affine:page', props: {}, children: [{ id: 'surface', flavour: 'affine:surface', props: { elements }, children: blocks }] });
 
+it.each([1, undefined, null, 2, '1', true])('retains only the supported screen marker during capture: %s', marker => {
+  const source = board({ content: shape('content') }, [{
+    id: 'screen', flavour: 'affine:frame', children: [],
+    props: { xywh: '[-10,-10,100,100]', title: 'Renamed screen', background: '#ffffff', childElementIds: { content: true }, daliMockupScreen: marker },
+  }]);
+  const captured = captureTemplateSnapshot(source, ['screen']);
+  const frame = captured.objects.find(object => object.id === 'screen')!;
+  expect(frame.props).toMatchObject({ title: 'Renamed screen', background: '#ffffff', childElementIds: { content: true } });
+  expect(Object.hasOwn(frame.props, 'daliMockupScreen')).toBe(marker === 1);
+  if (marker === 1) expect(frame.props.daliMockupScreen).toBe(1);
+});
+
 it('captures stored hidden descendants and preserves rich text when whole board is selected', () => {
   const source = board({ root: shape('root'), child: shape('child', 80), map: { id: 'map', type: 'mindmap', xywh: '[0,0,120,40]', children: { root: { index: 'a0', collapsed: true }, child: { index: 'a1', parent: 'root' } } } });
   const result = captureTemplateSnapshot(source, []);

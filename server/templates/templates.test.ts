@@ -10,6 +10,22 @@ import { imageHash } from '../boards/blobs.js';
 import { validateTemplateEnvelope, templateIntentDigest, validateTemplateIntent } from './repository.js';
 import { proofSource } from '../../src/templates/proof-source.js';
 
+it('@11-01 saves and reads the supported native screen marker while rejecting malformed or unknown versions', async () => {
+  const screen = (marker: unknown, present = true) => ({ ...envelope(), objects: [{
+    id: 'screen', kind: 'affine:frame', props: { xywh: '[0,0,1280,800]', title: [{ insert: 'Synthetic screen' }], background: '#ffffff', childElementIds: {}, ...(present ? { daliMockupScreen: marker } : {}) },
+  }] });
+  const content = screen(1);
+  const saved = await create({ ...intent(), envelope: content });
+  expect(saved.statusCode, saved.body).toBe(201);
+  const read = await app.inject({ url: `/api/templates/${saved.json().templateId}`, headers: headers() });
+  expect(read.json().envelope).toEqual(content);
+  const ordinary = await create({ ...intent(), envelope: screen(undefined, false) });
+  expect(ordinary.statusCode).toBe(201);
+  for (const marker of [null, 0, 2, '1', true, {}, []]) {
+    expect((await create({ ...intent(), envelope: screen(marker) })).statusCode).toBe(400);
+  }
+});
+
 it('@10-06 preserves optional native brush pressure and rejects malformed points', async () => {
   for (const points of [[[0, 0], [10, 10]], [[0, 0, 0], [10, 10, 1]]]) {
     const value = { ...envelope(), objects: [{ id: 'brush', kind: 'brush', props: { xywh: '[0,0,20,20]', points, color: '#123456', lineWidth: 2 } }] };

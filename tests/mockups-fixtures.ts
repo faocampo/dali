@@ -46,6 +46,26 @@ export async function mockupHeading(page: Page, frameId: string) {
   }, frameId);
 }
 
+export async function mockupContent(page: Page, frameId: string) {
+  const graph = await templateGraph(page);
+  const frame = graph.blocks[frameId]!;
+  const [x, y] = JSON.parse(frame['prop:xywh']) as number[];
+  const surface = Object.values(graph.blocks).find(block => block['sys:flavour'] === 'affine:surface')!;
+  const elements = surface['prop:elements'].value;
+  return Object.keys(frame['prop:childElementIds']).map(id => {
+    const { index: _index, id: _id, ...props } = elements[id];
+    const [cx, cy, width, height] = JSON.parse(props.xywh) as number[];
+    // Rough renderer seeds do not affect the General shapes used by this
+    // composition. Templates legitimately regenerate this unused metadata.
+    if (props.shapeStyle === 'General') delete props.seed;
+    // The native clipboard makes implicit model defaults explicit and can
+    // translate through fractional viewport coordinates. Compare effective
+    // content at sub-pixel precision, independently of storage normalization.
+    return { ...props, fontFamily: props.fontFamily ?? 'blocksuite:surface:Inter', fontStyle: props.fontStyle ?? 'normal', lockedBySelf: props.lockedBySelf ?? false,
+      xywh: [cx! - x!, cy! - y!, width!, height!].map(value => Math.round(value * 1e6) / 1e6) };
+  }).sort((a, b) => a.xywh[1]! - b.xywh[1]! || a.xywh[0]! - b.xywh[0]!);
+}
+
 /** Coordinates and graph observation only; mutations use the visible canvas UI. */
 export async function mockupPoint(page: Page, id: string, offset = { x: 0.5, y: 0.5 }) {
   return page.locator('affine-edgeless-root').evaluate((element, { id, offset }) => {
