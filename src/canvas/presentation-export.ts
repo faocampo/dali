@@ -1,5 +1,6 @@
 import { CanvasRenderer, ExportManager, RoughCanvas } from '@blocksuite/affine/blocks/surface';
 import type { EditorHost } from '@blocksuite/affine/std';
+import { ThemeProvider } from '@blocksuite/affine/shared/services';
 import {
   GfxControllerIdentifier,
   isGfxGroupCompatibleModel,
@@ -13,6 +14,7 @@ import { getBezierParameters, getBezierTangent } from '@blocksuite/global/gfx';
 import { ConnectorElementModel, MindmapElementModel, type LocalConnectorElementModel } from '@blocksuite/affine/model';
 import { connector as renderConnector, ConnectorPathGenerator } from '@blocksuite/affine/gfx/connector';
 import { mindmapExportSnapshot, type MindmapExportSnapshot } from './mindmap-export';
+import { isMockupScreen } from '../mockups/frame';
 
 import { computeExportPlan, DEFAULT_EXPORT_OPTIONS, selectionIds, positiveIntersection, type ExportOptions, type ExportPlan, type PresentationScope } from "./export-plan";
 export type { PresentationScope } from "./export-plan";
@@ -194,7 +196,7 @@ function resolveScope(host: EditorHost, scope: PresentationScope) {
   // its outside children into a frame's membership.
   const models = gfx.layer.layers.flatMap<GfxModel>(layer => layer.elements).filter(model =>
     model.id !== frame.id && positiveIntersection(visualBound(model), bound));
-  return { models: [...new Map(models.map(model => [model.id,model])).values()], bound };
+  return { models: [...new Map([...(isMockupScreen(frame) ? [frame] : []), ...models].map(model => [model.id,model])).values()], bound };
 }
 
 function revision(host: EditorHost): string {
@@ -272,10 +274,21 @@ export async function renderBoardPresentation(options: PresentationRenderOptions
   const included = new Set(plan.includedIds);
   const snapshots = new Map((mapSnapshots.get(plan) ?? []).map(snapshot => [snapshot.mapId, snapshot]));
   try {
+    // Screen backgrounds are document content. Paint beneath native constituents
+    // without rasterizing editor-only frame titles and selection chrome.
+    for (const model of gfx.layer.layers.flatMap<GfxModel>(layer => layer.elements)) {
+      if (!included.has(model.id) || !isMockupScreen(model)) continue;
+      const [bx, by, bw, bh] = JSON.parse(model.xywh) as [number, number, number, number];
+      ctx.save(); ctx.scale(plan.scale, plan.scale);
+      ctx.translate(bx - x + bw / 2, by - y + bh / 2);
+      ctx.rotate((model.rotate || 0) * Math.PI / 180);
+      ctx.fillStyle = host.std.get(ThemeProvider).getColorValue(model.props.background, undefined, true);
+      ctx.fillRect(-bw / 2, -bh / 2, bw, bh); ctx.restore();
+    }
     for (const layer of gfx.layer.layers) {
       // Group IDs remain in the scope; their native renderer paints selection
       // outlines/title handles rather than document content.
-      const elements = layer.elements.filter(model => (included.has(model.id) || snapshots.has(model.id)) && !('type' in model && model.type === 'group'));
+      const elements = layer.elements.filter(model => (included.has(model.id) || snapshots.has(model.id)) && !isMockupScreen(model) && !('type' in model && model.type === 'group'));
       if (!elements.length) continue;
       if (layer.type === 'canvas') {
         // Native culling ignores stroke/arrow extents. Widen only its search
