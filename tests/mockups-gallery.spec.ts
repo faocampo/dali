@@ -2,6 +2,7 @@ import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
 import { mockupFrames, mockupPoint, setupMockupBoard, selectMockupFrame } from './mockups-fixtures';
 import { assertLifetimeAcknowledged, templateGraph } from './templates-fixtures';
+import { setupFollowBoard } from './follow-me-fixtures';
 
 for (const name of ['Blank Desktop', 'Blank Tablet', 'Blank Phone', 'Dashboard', 'Sign-in', 'Product list']) {
   test(`@11-03-screens ${name} inserts from its canonical preview and remains editable`, async ({ browser, baseURL }) => {
@@ -99,4 +100,92 @@ test('@11-03-components preserves a selected screen destination until Canvas is 
     await expect(gallery).toHaveCount(0); await assertLifetimeAcknowledged(page);
     expect((await mockupFrames(page))[0]!.children).toEqual(frame.children);
   } finally { await identities.close(); await service.close(); }
+});
+
+test('@11-03-gallery preserves search across selection and category changes with zero one and many results', async ({ browser, baseURL }, info) => {
+  const { service, identities, page } = await setupMockupBoard(browser, baseURL!);
+  try {
+    await page.getByRole('button', { name: 'Mockups', exact: true }).click();
+    const gallery = page.getByRole('dialog', { name: 'Mockups', exact: true });
+    const search = gallery.getByRole('searchbox', { name: 'Search mockups' });
+    await expect(search).toBeVisible({ timeout: 3000 });
+    await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(6);
+    await search.fill('nothing matches');
+    await expect(gallery.getByText('No matching mockups. Try another search.', { exact: true })).toBeVisible();
+    await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(0);
+    await search.fill('login');
+    await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(1);
+    await gallery.getByRole('button', { name: 'Preview Sign-in', exact: true }).click();
+    await expect(search).toHaveValue('login');
+    await expect(gallery.getByRole('img', { name: 'Sign-in preview', exact: true })).toBeVisible();
+    await gallery.getByRole('tab', { name: 'Components', exact: true }).click();
+    await expect(search).toHaveValue('login'); await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(0);
+    await search.fill('');
+    await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(7);
+    await gallery.getByRole('button', { name: 'Preview Button', exact: true }).click();
+    await expect(gallery.getByRole('img', { name: 'Button preview', exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath('components-desktop.png') });
+    await gallery.getByRole('tab', { name: 'Screens', exact: true }).click();
+    await search.fill('blank'); await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(3);
+    await search.fill('');
+    for (const name of ['Dashboard', 'Sign-in', 'Product list']) {
+      await gallery.getByRole('button', { name: `Preview ${name}`, exact: true }).click();
+      await expect(gallery.getByRole('img', { name: `${name} preview`, exact: true })).toBeVisible();
+      await gallery.locator('.mockups-detail').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath(`${name.toLowerCase().replaceAll(' ', '-')}-desktop.png`) });
+    }
+    for (const width of [768, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(gallery.getByRole('button', { name: 'Close mockups' })).toBeVisible();
+      expect(await gallery.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      const box = await gallery.boundingBox(); expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: info.outputPath(`gallery-${width}.png`) });
+    }
+  } finally { await identities.close(); await service.close(); }
+});
+
+test('@11-03-gallery yields with timer comments voting and Templates while preserving their drafts', async ({ browser, baseURL }) => {
+  const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+  try {
+    const page = h.pages.owner, open = () => page.getByRole('button', { name: 'Mockups', exact: true }).click();
+    const close = () => page.getByRole('button', { name: 'Close mockups', exact: true }).click();
+    await page.evaluate(() => window.addEventListener('dali:board-tool-open', event => {
+      const detail = (event as CustomEvent).detail;
+      if (detail.tool === 'mockups') (window as Window & { mockupToolScope?: unknown }).mockupToolScope = detail;
+    }));
+    await page.locator('affine-edgeless-root').evaluate((element, ids) => (element as HTMLElement & { gfx: GfxController }).gfx.selection.set({ elements: [ids[0]!], editing: false }), h.shapeIds);
+    await page.getByRole('button', { name: 'Timer', exact: true }).click();
+    await page.getByRole('spinbutton', { name: 'Minutes', exact: true }).fill('12');
+    await open(); await expect(page.getByRole('region', { name: 'Timer controls' })).toHaveCount(0);
+    await close(); await page.getByRole('button', { name: 'Timer', exact: true }).click();
+    await expect(page.getByRole('spinbutton', { name: 'Minutes', exact: true })).toHaveValue('12'); await page.keyboard.press('Escape');
+    await page.locator('editor-toolbar').getByRole('button', { name: /^(Add comment|Open comments)$/ }).click();
+    const composer = page.getByRole('textbox', { name: 'Write a comment', exact: true });
+    await composer.fill('Synthetic mockup discussion');
+    await expect(page.locator('.comment-draft-state[aria-label="Saved on this device"]')).toBeVisible();
+    await open(); await expect(page.getByRole('dialog', { name: 'Comments', exact: true })).toHaveCount(0);
+    await close(); await page.locator('editor-toolbar').getByRole('button', { name: /^(Add comment|Open comments)$/ }).click();
+    await expect(composer).toHaveValue('Synthetic mockup discussion');
+    await page.getByRole('button', { name: 'Voting', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Invite Synthetic Owner' }).check();
+    await page.getByRole('spinbutton', { name: 'Votes for Synthetic Owner' }).fill('7');
+    await open(); await expect(page.getByRole('region', { name: 'Voting controls' })).toHaveCount(0);
+    await close(); await page.getByRole('button', { name: 'Voting', exact: true }).click();
+    await expect(page.getByRole('spinbutton', { name: 'Votes for Synthetic Owner' })).toHaveValue('7'); await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
+    await page.getByRole('button', { name: 'Close templates', exact: true }).click();
+    await open(); await expect(page.getByRole('dialog', { name: 'Templates', exact: true })).toHaveCount(0);
+    const observed = await page.evaluate(() => (window as Window & { mockupToolScope?: { boardId: string; generation: number } }).mockupToolScope!);
+    expect(observed).toBeDefined();
+    await expect(page.getByRole('dialog', { name: 'Mockups', exact: true })).toBeVisible();
+    await page.evaluate(scope => window.dispatchEvent(new CustomEvent('dali:board-tool-open', { detail: { ...scope, generation: scope.generation - 1, tool: 'timer' } })), observed);
+    await expect(page.getByRole('dialog', { name: 'Mockups', exact: true })).toBeVisible();
+    await page.evaluate(scope => window.dispatchEvent(new CustomEvent('dali:board-tool-open', { detail: { ...scope, tool: 'templates' } })), observed);
+    await expect(page.getByRole('dialog', { name: 'Mockups', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
+    await page.evaluate(scope => window.dispatchEvent(new CustomEvent('dali:board-tool-open', { detail: { ...scope, tool: 'mockups' } })), observed);
+    await expect(page.getByRole('dialog', { name: 'Templates', exact: true })).toHaveCount(0);
+  } finally { await h.close(); }
 });
