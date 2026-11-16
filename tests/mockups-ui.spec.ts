@@ -2,6 +2,7 @@ import { test, expect } from './fixtures';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { setupMockupBoard } from './mockups-fixtures';
 import { templateGraph } from './templates-fixtures';
+import { writeFile } from 'node:fs/promises';
 
 test('@11-05-states unreadable preview blocks insertion and deliberate retry retains search', async ({ browser, baseURL }) => {
   const h = await setupMockupBoard(browser, baseURL!);
@@ -53,6 +54,14 @@ test('@11-05-states pending close preserves recovery context and prevents duplic
     await expect(gallery).toHaveCount(0); expect(sent).toBe(1);
     await expect(page.locator('editor-host')).toBeFocused();
     expect(await page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedIds.length)).toBeGreaterThan(0);
+  } catch (error) {
+    const path = test.info().outputPath('pending-gallery-before-cleanup.json');
+    await writeFile(path, JSON.stringify({ gallery: await h.page.locator('.mockups-gallery').innerText().catch(() => null), graph: await templateGraph(h.page).catch(() => null), nativeIds: await h.page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.gfxElements.map(model => model.id)).catch(() => null) }, null, 2));
+    await test.info().attach('pending-gallery-before-cleanup', {
+      path,
+      contentType: 'application/json',
+    });
+    throw error;
   } finally {
     release(); await h.page.unrouteAll({ behavior: 'wait' });
     const expected = ['owner: Failed to load resource: net::ERR_FAILED', 'owner: Failed to load resource: the server responded with a status of 503 (Service Unavailable)'];
