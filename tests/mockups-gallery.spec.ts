@@ -100,7 +100,7 @@ test('@11-03-components preserves a selected screen destination until Canvas is 
     await button.click(); await gallery.getByRole('tab', { name: 'Components', exact: true }).click();
     await gallery.getByRole('button', { name: 'Preview Button', exact: true }).click();
     await expect(gallery.getByText('Destination: Dashboard', { exact: true })).toBeVisible();
-    await expect(gallery.getByRole('button', { name: 'Add component', exact: true })).toBeDisabled();
+    await expect(gallery.getByRole('button', { name: 'Add component', exact: true })).toBeEnabled();
     await gallery.getByRole('button', { name: 'Use Canvas', exact: true }).click();
     await expect(gallery.getByText('Destination: Canvas', { exact: true })).toBeVisible();
     await gallery.getByRole('button', { name: 'Add component', exact: true }).click();

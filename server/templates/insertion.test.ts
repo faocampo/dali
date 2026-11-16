@@ -106,6 +106,94 @@ it('@11-04-target rejects changed target properties and missing membership witho
   }
 });
 
+it('@11-04-races preserves nonempty membership and rejects old-child removal, unrelated edits and extra roots', async () => {
+  const input = await targetedInsertion();
+  const seed = new Y.Doc(); Y.applyUpdate(seed, stored());
+  const blocks = seed.getMap<Y.Map<unknown>>('blocks');
+  const surface = [...blocks.values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+  const elements = (surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>;
+  for (const id of ['old-child', 'outside']) {
+    const shape = new Y.Map<unknown>(); shape.set('id', id); shape.set('type', 'shape'); shape.set('xywh', '[800,500,20,20]'); elements.set(id, shape);
+  }
+  (blocks.get(input.targetFrameId)!.get('prop:childElementIds') as Y.Map<boolean>).set('old-child', true);
+  const baseline = Buffer.from(Y.encodeStateAsUpdate(seed)); seed.destroy();
+  database.prepare('UPDATE board_documents SET update_bytes=? WHERE board_id=? AND doc_id=?').run(baseline, board.summary.id, board.contentDocId);
+  // Acquire the complete current closure, including the existing child.
+  await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/release`, headers: headers(), payload: { connectionId: input.connectionId, token: input.reservation } });
+  const reserved = (await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/reserve`, headers: headers(), payload: { connectionId: input.connectionId, objectIds: ['target-screen', 'old-child', `$dali:create:${input.connectionId}`] } })).json();
+  for (const kind of ['remove', 'extra', 'unrelated', 'metadata', 'bounds']) {
+    const doc = new Y.Doc(); Y.applyUpdate(doc, baseline); const vector = Y.encodeStateVector(doc); Y.applyUpdate(doc, Buffer.from(input.delta, 'base64'));
+    const frame = doc.getMap<Y.Map<unknown>>('blocks').get(input.targetFrameId)!;
+    if (kind === 'remove') (frame.get('prop:childElementIds') as Y.Map<boolean>).delete('old-child');
+    if (kind === 'extra') (frame.get('prop:childElementIds') as Y.Map<boolean>).set('outside', true);
+    if (kind === 'bounds') frame.set('prop:xywh', '[0,0,100,100]');
+    if (kind === 'metadata') doc.getMap('meta').set('tampered', true);
+    if (kind === 'unrelated') {
+      const surface = [...doc.getMap<Y.Map<unknown>>('blocks').values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+      ((surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<Y.Map<unknown>>).get('outside')!.set('xywh', '[0,0,20,20]');
+    }
+    const delta = Buffer.from(Y.encodeStateAsUpdate(doc, vector)).toString('base64'); doc.destroy();
+    expect((await insert({ ...input, delta, baseline: createHash('sha256').update(baseline).digest('hex'), reservation: reserved.token })).statusCode, kind).toBe(409);
+    expect(stored()).toEqual(baseline);
+    expect(database.prepare('SELECT count(*) AS n FROM document_receipts WHERE operation_id=?').get(input.operationId)).toEqual({ n: 0 });
+  }
+});
+
+it('@11-04-races rejects missing, unmarked, locked and foreign target identities', async () => {
+  const input = await targetedInsertion(); const baseline = stored();
+  for (const targetFrameId of ['missing-screen', 'inserted-card', board.contentDocId]) {
+    expect((await insert({ ...input, targetFrameId })).statusCode).toBe(409); expect(stored()).toEqual(baseline);
+  }
+  for (const patch of [{ 'prop:daliMockupScreen': 2 }, { 'prop:daliMockupScreen': undefined }, { 'prop:lockedBySelf': true }]) {
+    const doc = new Y.Doc(); Y.applyUpdate(doc, baseline);
+    const frame = doc.getMap<Y.Map<unknown>>('blocks').get(input.targetFrameId)!;
+    for (const [key, value] of Object.entries(patch)) value === undefined ? frame.delete(key) : frame.set(key, value);
+    const bytes = Buffer.from(Y.encodeStateAsUpdate(doc)); doc.destroy();
+    database.prepare('UPDATE board_documents SET update_bytes=? WHERE board_id=? AND doc_id=?').run(bytes, board.summary.id, board.contentDocId);
+    expect((await insert({ ...input, baseline: createHash('sha256').update(bytes).digest('hex') })).statusCode).toBe(409);
+    expect(stored()).toEqual(bytes);
+  }
+});
+
+it('@11-04-races preserves strict byte, count, graph and target field validation', async () => {
+  const input = await targetedInsertion(); const before = stored();
+  for (const patch of [{ targetFrameId: null }, { targetFrameId: '' }, { targetFrameId: {} }, { extra: true }, { ids: [] }, { ids: [input.ids[0], input.ids[0]] }, { ids: Array.from({ length: 10001 }, (_, i) => `id-${i}`) }, { delta: 'invalid' }]) {
+    expect((await insert({ ...input, ...patch })).statusCode).toBe(400); expect(stored()).toEqual(before);
+  }
+  expect((await insert({ ...input, delta: 'a'.repeat(12 * 1024 * 1024 + 4) })).statusCode).toBe(413);
+  const doc = new Y.Doc(); Y.applyUpdate(doc, before); Y.applyUpdate(doc, Buffer.from(input.delta, 'base64'));
+  (doc.getMap<Y.Map<unknown>>('blocks').get(input.targetFrameId)!.get('prop:childElementIds') as Y.Map<boolean>).set(input.targetFrameId, true);
+  expect((await insert({ ...input, delta: Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64') })).statusCode).toBe(409); doc.destroy();
+  expect(stored()).toEqual(before);
+});
+
+it('@11-04-races target admission preserves authority baseline epoch and complete reservation checks', async () => {
+  const input = await targetedInsertion(); const before = stored();
+  for (const patch of [{ baseline: '0'.repeat(64) }, { sourceDigest: '0'.repeat(64) }, { templateRevision: 2 }, { epoch: randomUUID() }, { boardId: randomUUID() }, { docId: randomUUID() }, { connectionId: randomUUID() }, { reservation: randomUUID() }]) {
+    expect((await insert({ ...input, ...patch })).statusCode).toBeGreaterThanOrEqual(400); expect(stored()).toEqual(before);
+  }
+  for (const actor of ['editor', 'viewer']) expect((await app.inject({ method: 'POST', url: '/api/templates/insertions', headers: headers(actor), payload: input })).statusCode).toBeGreaterThanOrEqual(400);
+  await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/release`, headers: headers(), payload: { connectionId: input.connectionId, token: input.reservation } });
+  const reserved = (await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/reserve`, headers: headers(), payload: { connectionId: input.connectionId, objectIds: [`$dali:create:${input.connectionId}`] } })).json();
+  expect((await insert({ ...input, reservation: reserved.token })).json().code).toBe('RESERVATION_REQUIRED');
+  expect(stored()).toEqual(before);
+});
+
+it('@11-04-races late failure rolls back target membership assets receipts and expanded reservation', async () => {
+  const input = await targetedInsertion(true); const before = stored();
+  database.exec("CREATE TRIGGER fail_target BEFORE INSERT ON operations WHEN NEW.kind LIKE '%template-insert%' BEGIN SELECT RAISE(ABORT,'synthetic target rollback'); END");
+  expect((await insert(input)).statusCode).toBe(500); expect(stored()).toEqual(before);
+  for (const table of ['board_blobs', 'document_receipts', 'document_action_properties']) expect(database.prepare(`SELECT count(*) AS n FROM ${table} WHERE board_id=?`).get(board.summary.id)).toEqual({ n: 0 });
+  expect(database.prepare('SELECT count(*) AS n FROM operations WHERE operation_id=?').get(input.operationId)).toEqual({ n: 0 });
+  database.exec('DROP TRIGGER fail_target');
+  expect((await insert(input)).statusCode).toBe(201);
+  const digest = createHash('sha256').update(JSON.stringify([input.baseline, input.sourceDigest, input.delta, input.ids, input.connectionId, input.reservation, input.targetFrameId])).digest('hex');
+  const identity = ['template-insert', input.boardId, input.docId, input.epoch, input.templateId, input.templateRevision, digest];
+  const response = await app.inject({ method: 'POST', url: '/api/templates/insertions/status', headers: headers(), payload: { operationId: input.operationId, identity } });
+  expect(response.json().acknowledged).toBe(true);
+  expect((await check(input, 'status')).json().code).toBe('TEMPLATE_INTENT_MISMATCH');
+});
+
 let database: AccountDatabase, app: FastifyInstance;
 let provider: Awaited<ReturnType<typeof createOidcProvider>>;
 let actors: Record<string, { cookie: string; accountId: string }>;
