@@ -43,6 +43,8 @@ describe('account mutation lifetime', () => {
     const dispose = installMutationGuard(store, scope);
     const one = acquirePresentationInhibition(store, scope), two = acquirePresentationInhibition(store, scope);
     store.readonly = false; map.set('local', 'blocked'); expect(map.has('local')).toBe(false);
+    access.listeners.forEach(listener => listener());
+    expect(store.readonly, 'saved/live scope publications retain active presentation inhibition').toBe(true);
     remote.getMap('elements').set('remote', 'visible'); Y.applyUpdate(doc, Y.encodeStateAsUpdate(remote));
     expect(map.get('remote')).toBe('visible'); one(); expect(store.readonly).toBe(true);
     access.scope = { ...scope, role: 'viewer', canWrite: false }; two(); expect(store.readonly).toBe(true);
