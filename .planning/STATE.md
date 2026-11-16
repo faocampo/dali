@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 current_phase: 11 — Editable Mockups
 current_plan: 0
 status: in_progress
-stopped_at: Phase 10 scoped acceptance recorded; Phase 11 discussion next
-last_updated: "2026-11-14T20:12:28.173087+00:00"
-last_activity: 2026-11-14
-last_activity_desc: Unified template tool and fullscreen refinements verified; scoped acceptance question pending
+stopped_at: Phase 11 context and UI approved; research and planning underway
+last_updated: "2026-11-15"
+last_activity: 2026-11-15
+last_activity_desc: Phase 11 context and UI approved; implementation research underway
 state_head: 9d00c9b0008267f07ad2cbbfa3270aad5a6ab45a
 progress:
   total_phases: 16
@@ -24,7 +24,7 @@ current_phase_name: Editable Mockups
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-11-10).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 11 Editable Mockups discussion. Phase 10 was accepted with explicit native/runtime deferrals on 2026-11-14; see the authoritative transition below.
+**Current focus:** Phase 11 Editable Mockups research and planning. Phase 10 was accepted with explicit native/runtime deferrals on 2026-11-14; see the authoritative transition below.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -40,14 +40,14 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: Not planned; discussion next
-Total Plans in Phase: 12
+Current Plan: Research and planning underway
+Total Plans in Phase: TBD
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Current phase: 11 — Editable Mockups
-Status: Phase 10 scoped closure accepted; Phase 11 discussion pending
+Status: Phase 11 decisions and UI contract approved; research and planning underway
 Progress: 9/16 phases accepted; Phase 5 verification remains deferred.
 
 ## Historical prerequisite verification
@@ -451,3 +451,7 @@ User explicitly deferred Firefox template detail fullscreen exit to backlog 999.
 ## 2026-11-14 authoritative transition
 
 User accepted Phase 10 reviewed scope and explicitly deferred remaining native checks and timer-cleanup uncertainty. Plan 10-12 is scoped complete; historical verification gaps remain intact in the original report and 999.18, 999.19, 999.21. The generic completion helper rejects the historical gaps_found report; this explicit human disposition is recorded separately rather than rewriting observed results as passing. Current work is Phase 11 discussion. Promoted 999.14→14, 999.15→15, 999.20→16; removed repaired 999.8 by explicit user instruction. All other backlog items remain.
+
+## Phase 11 approval — 2026-11-15
+
+All twelve discussion choices and the complete UI contract/state coverage are approved. Default mockups use polished colorful application designs; native editable components, manual layout, existing Templates reuse and collaboration protections are retained. Research and checked planning precede implementation. Earlier scoped closures and backlog deferrals remain in force.

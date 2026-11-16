@@ -573,7 +573,17 @@ Plans:
   1. A user can create a mockup screen on the canvas and edit its constituent content and arrangement. (DESIGN-01)
   2. A user can arrange editable mockup screens alongside imported reference images and notes to compare and discuss screen ideas. (DESIGN-01)
 
-**Plans**: TBD
+**Plans**: 9 plans; independent planning check passed on 2026-11-15.
+
+- [ ] 11-01-PLAN.md — Native editable mockup tracer
+- [ ] 11-02-PLAN.md — Screen movement and resize
+- [ ] 11-03-PLAN.md — Polished screen and component catalog
+- [ ] 11-04-PLAN.md — Atomic selected-screen insertion
+- [ ] 11-05-PLAN.md — Accessible responsive gallery
+- [ ] 11-06-PLAN.md — Template reuse, export and reference coexistence
+- [ ] 11-07-PLAN.md — Access and uncertain-operation recovery
+- [ ] 11-08-PLAN.md — Rendered state and browser matrix
+- [ ] 11-09-PLAN.md — Final verification and visual UX audit
 **UI hint**: yes
 
 ### Phase 12: Technical Diagram Palettes
