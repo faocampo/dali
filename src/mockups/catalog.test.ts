@@ -44,3 +44,28 @@ describe('canonical mockup screens', () => {
     expect(builtinEnvelope('roadmap')!.objects.some(object => object.kind === 'connector')).toBe(true);
   });
 });
+
+describe('canonical mockup components', () => {
+  for (const name of ['Screen shell', 'Navigation', 'Panel', 'Button', 'Text input', 'Label', 'Image placeholder']) it(`${name} resolves to editable native component roots with unambiguous parents`, async () => {
+    const envelope = builtinEnvelope(`mockup-${name.toLowerCase().replaceAll(' ', '-')}`);
+    expect(envelope, 'canonical admission resolves the named component').toBeDefined();
+    expect(envelope!.assets).toEqual([]);
+    const objects = envelope!.objects, parents = new Map<string, string>();
+    expect(new Set(objects.map(object => object.id)).size).toBe(objects.length);
+    for (const object of objects) {
+      expect(['shape', 'group']).toContain(object.kind);
+      const [x, y, width, height] = JSON.parse(String(object.props.xywh)) as number[];
+      expect([x, y, width, height].every(Number.isFinite)).toBe(true);
+      expect(width).toBeGreaterThan(0); expect(height).toBeGreaterThan(0);
+      for (const id of Object.keys((object.props.children ?? {}) as object)) {
+        expect(objects.some(child => child.id === id)).toBe(true);
+        expect(parents.has(id)).toBe(false); parents.set(id, object.id);
+      }
+    }
+    expect(objects.filter(object => !parents.has(object.id))).toHaveLength(1);
+    expect(objects.some(object => Array.isArray(object.props.text) && object.props.text.length > 0)).toBe(true);
+    const digest = await templateContentDigest(envelope!);
+    objects[0]!.props.xywh = '[0,0,1,1]';
+    expect(await templateContentDigest(builtinEnvelope(`mockup-${name.toLowerCase().replaceAll(' ', '-')}`)!)).toBe(digest);
+  });
+});
