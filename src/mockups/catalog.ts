@@ -19,6 +19,13 @@ export const MOCKUP_CATALOG: readonly MockupEntry[] = Object.freeze([
   { id: 'mockup-dashboard', revision: 1, name: 'Dashboard', category: 'screens', device: 'Desktop', width: 1280, height: 800, description: 'Editable navigation, project cards and status labels.', keywords: ['projects', 'overview', 'team'] },
   { id: 'mockup-sign-in', revision: 1, name: 'Sign-in', category: 'screens', device: 'Desktop', width: 1280, height: 800, description: 'A welcoming entry with editable fields and actions.', keywords: ['login', 'account', 'form'] },
   { id: 'mockup-product-list', revision: 1, name: 'Product list', category: 'screens', device: 'Desktop', width: 1280, height: 800, description: 'A curated collection with search, categories and product cards.', keywords: ['shop', 'collection', 'catalog', 'commerce'] },
+  { id: 'mockup-screen-shell', revision: 1, name: 'Screen shell', category: 'components', device: 'Component', width: 480, height: 320, description: 'Editable window chrome for framing an idea.', keywords: ['window', 'browser', 'outline'] },
+  { id: 'mockup-navigation', revision: 1, name: 'Navigation', category: 'components', device: 'Component', width: 640, height: 72, description: 'A grouped navigation bar with editable labels.', keywords: ['menu', 'header', 'links'] },
+  { id: 'mockup-panel', revision: 1, name: 'Panel', category: 'components', device: 'Component', width: 320, height: 200, description: 'A lavender content panel with editable text.', keywords: ['card', 'container'] },
+  { id: 'mockup-button', revision: 1, name: 'Button', category: 'components', device: 'Component', width: 176, height: 52, description: 'A clear primary action, ready for your own label.', keywords: ['action', 'primary', 'submit'] },
+  { id: 'mockup-text-input', revision: 1, name: 'Text input', category: 'components', device: 'Component', width: 320, height: 56, description: 'An editable visual field for forms.', keywords: ['field', 'form', 'entry'] },
+  { id: 'mockup-label', revision: 1, name: 'Label', category: 'components', device: 'Component', width: 224, height: 44, description: 'Simple text for names, captions and guidance.', keywords: ['text', 'caption', 'heading'] },
+  { id: 'mockup-image-placeholder', revision: 1, name: 'Image placeholder', category: 'components', device: 'Component', width: 320, height: 200, description: 'An editable visual space for a future image.', keywords: ['media', 'picture', 'image'] },
 ].map(entry => Object.freeze({ ...entry, keywords: Object.freeze(entry.keywords) })) as MockupEntry[]);
 
 export function searchMockups(category: MockupEntry['category'], query: string) {
@@ -51,6 +58,31 @@ export function mockupEnvelope(id: string): TemplateEnvelope | undefined {
   if (!entry) return;
   if (id === 'mockup-dashboard') return dashboardEnvelope();
   if (id.startsWith('mockup-blank-')) return screen(entry, []);
+  if (entry.category === 'components') {
+    let objects: TemplateObject[];
+    if (id === 'mockup-screen-shell') objects = [
+      shape('outline', [0, 0, 480, 320], '', '#ffffff', '#272038', 20, { strokeColor: '#91859f', strokeWidth: 2, radius: 0.025 }),
+      shape('toolbar', [1, 1, 478, 48], '', '#eee8ff'),
+      shape('indicator', [20, 18, 12, 12], '', '#6840c7', '#ffffff', 20, { shapeType: 'ellipse' }),
+      shape('title', [52, 4, 400, 40], 'Screen title', '#eee8ff', '#43227b', 16, { padding: [8, 12] }),
+    ];
+    else if (id === 'mockup-navigation') objects = [
+      shape('bar', [0, 0, 640, 72], '', '#33205d'),
+      shape('brand', [8, 8, 192, 56], 'Studio', '#33205d', '#ffffff', 24),
+      shape('overview', [232, 12, 144, 48], 'Overview', '#6840c7', '#ffffff', 18),
+      shape('projects', [392, 12, 144, 48], 'Projects', '#33205d', '#e4d9fa', 18),
+      shape('help', [536, 12, 96, 48], 'Help', '#33205d', '#e4d9fa', 18),
+    ];
+    else if (id === 'mockup-panel') objects = [shape('panel', [0, 0, 320, 200], 'Panel title\nA place for your content', '#eee8ff', '#43227b', 20)];
+    else if (id === 'mockup-button') objects = [shape('button', [0, 0, 176, 52], 'Continue', '#6840c7', '#ffffff', 20, { textHorizontalAlign: 'center', textAlign: 'center' })];
+    else if (id === 'mockup-text-input') objects = [shape('input', [0, 0, 320, 56], 'Enter text', '#ffffff', '#665b75', 20, { strokeColor: '#91859f', strokeWidth: 1 })];
+    else if (id === 'mockup-label') objects = [shape('label', [0, 0, 224, 44], 'Text label', '#ffffff', '#272038', 20, { padding: [8, 12] })];
+    else objects = [shape('image-space', [0, 0, 320, 200], 'Image placeholder', '#d9f3ec', '#125f50', 20, { strokeColor: '#247b68', strokeWidth: 1, textAlign: 'center', textHorizontalAlign: 'center' })];
+    if (objects.length > 1) objects.push({ id: 'component', kind: 'group', props: {
+      xywh: JSON.stringify([0, 0, entry.width, entry.height]), title: [{ insert: entry.name }], children: Object.fromEntries(objects.map(object => [object.id, true])),
+    } });
+    return { version: 1, serializer: 'blocksuite-0.22.4', objects, assets: [] };
+  }
   if (id === 'mockup-sign-in') return screen(entry, [
     shape('welcome-panel', [0, 0, 560, 800], '', '#33205d'),
     shape('brand', [48, 44, 448, 64], 'Studio', '#33205d', '#ffffff', 30),
