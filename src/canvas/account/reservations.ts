@@ -262,7 +262,7 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
     const path = event.composedPath();
     // Dialogs and local tools own keyboard navigation; their explicit mutations
     // acquire any required lease through the command boundary.
-    if (event instanceof KeyboardEvent && !path.includes(host) && path.some(node => node instanceof Element && node.matches('dialog, .voting-tool, .comment-entry, .comment-marker'))) return;
+    if (event instanceof KeyboardEvent && !path.includes(host) && path.some(node => node instanceof Element && node.matches('dialog, .voting-tool, .mockups-tool, .comment-entry, .comment-marker'))) return;
     const nativeButton = path.find(node => node instanceof HTMLElement && node.matches('editor-menu-action[data-testid],editor-icon-button[data-testid]')) as HTMLElement | undefined;
     const nativeAction = nativeButton?.dataset.testid;
     // Opening a conversation only reads; its mutations acquire their own scoped lease.

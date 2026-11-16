@@ -2,12 +2,15 @@
   background: var(--dali-accent-soft);
   color: var(--dali-accent-ink);
 }
+.mockups-toolbar-slot { width: 40px; height: 40px; flex-shrink: 0; }
+.canvas-feedback.mockups-notice { pointer-events: none; color: var(--dali-ink); }
+.mockups-readonly-slot { position: absolute; top: 16px; left: 16px; z-index: 10; padding: 8px; border-radius: var(--dali-radius-panel); background: var(--dali-surface); box-shadow: var(--dali-shadow-popover); }
 
 .template-capture.mockups-gallery {
   position: fixed;
   inset: 72px auto auto 72px;
-  width: min(360px, calc(100vw - 32px));
-  max-height: calc(100dvh - 88px);
+  width: min(360px, calc(100% - 32px));
+  max-height: calc(100% - 88px);
   margin: 0;
   overflow: hidden;
   border-radius: var(--dali-radius-panel);
@@ -15,6 +18,11 @@
   animation: mockups-appear 120ms var(--dali-ease);
 }
 .mockups-gallery[open] { display: flex; flex-direction: column; }
+.mockups-gallery:not([open]) { display: none; }
+.mockups-gallery button { min-height: 40px; }
+.mockups-gallery :is(button, input):focus-visible { outline: 2px solid var(--dali-accent); outline-offset: 2px; }
+.mockups-gallery :is(h3, p, button, span) { overflow-wrap: anywhere; }
+.mockups-gallery :is(.mockups-body, .mockups-detail, .mockups-card-preview) { min-width: 0; }
 .template-capture.mockups-gallery > header {
   flex: none;
   align-items: center;
@@ -133,7 +141,7 @@
 .mockups-empty { padding: var(--dali-space-5) 0; color: var(--dali-muted); }
 
 @media (max-width: 520px) {
-  .template-capture.mockups-gallery { inset: 16px auto auto 16px; max-height: calc(100dvh - 32px); }
+  .template-capture.mockups-gallery { inset: 16px auto auto 16px; max-height: calc(100% - 32px); }
 }
 @media (max-width: 350px) {
   .mockups-cards { grid-template-columns: minmax(0, 1fr); }

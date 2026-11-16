@@ -57,6 +57,7 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, onReady, onMo
   // The mounted host is what the image picker needs; it only exists after a
   // successful mount, so the control is rendered from it rather than always.
   const [host, setHost] = useState<EditorHost | null>(null);
+  const [mockupsSlot, setMockupsSlot] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     const url = new URL(window.location.href);
     if (!host || !url.searchParams.has('focusCanvas')) return;
@@ -237,7 +238,8 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, onReady, onMo
       {host && templateCapture?.runtime===runtime && <TemplateCaptureDialog host={host} runtime={runtime} draftMemory={templateDraft} replacement={templateDraft?.current?.replacement} onReplaced={() => setTemplateCapture(undefined)} selection={templateCapture.selection} onClose={() => setTemplateCapture(undefined)} onOpenGallery={(handoff:TemplateGalleryHandoff) => {
         window.dispatchEvent(new CustomEvent<TemplateGalleryHandoff>('dali:open-template-gallery',{detail:handoff}));setTemplateCapture(undefined);
       }} />}
-      {host && (writable ? <BoardControls host={host} runtime={runtime} onOpenLayers={() => setLayersOpen(true)} onOpenGallery={() => { setGalleryNotice(''); setGallery({runtime}); }} onCapture={selection => setTemplateCapture({runtime,selection})} /> : <ViewportControls host={host} />)}
+      {host && <MockupsTool host={host} runtime={runtime} triggerContainer={mockupsSlot} />}
+      {host && (writable ? <BoardControls host={host} runtime={runtime} mockupsSlot={setMockupsSlot} onOpenLayers={() => setLayersOpen(true)} onOpenGallery={() => { setGalleryNotice(''); setGallery({runtime}); }} onCapture={selection => setTemplateCapture({runtime,selection})} /> : <><ViewportControls host={host} /><div className="mockups-readonly-slot" ref={setMockupsSlot} /></>)}
       {host && <AccountImagesAndPreview host={host} runtime={runtime} />}
       {host && <Tooltips />}
       {host && writable && <ConnectorQuickAdd host={host} />}
@@ -311,7 +313,7 @@ function AccountImagesAndPreview({ host, runtime }: { host: EditorHost; runtime:
 }
 
 /** Accessible left rail backed by native drawing tools and board actions. */
-function BoardControls({ host, runtime, onOpenLayers, onCapture, onOpenGallery }: { host: EditorHost; runtime: CanvasRuntime; onOpenLayers: () => void; onOpenGallery(): void; onCapture(selection:readonly string[]):void }) {
+function BoardControls({ host, runtime, mockupsSlot, onOpenLayers, onCapture, onOpenGallery }: { host: EditorHost; runtime: CanvasRuntime; mockupsSlot(element: HTMLDivElement | null): void; onOpenLayers: () => void; onOpenGallery(): void; onCapture(selection:readonly string[]):void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const archiveDialog = useRef<HTMLDialogElement>(null);
@@ -487,7 +489,7 @@ function BoardControls({ host, runtime, onOpenLayers, onCapture, onOpenGallery }
 
       <StickyNoteTool host={host} />
 
-      <MockupsTool host={host} runtime={runtime} />
+      <div className="mockups-toolbar-slot" ref={mockupsSlot} />
       <TemplateTool>
       <ControlButton label="Save as template" disabled={templateChecking || store.readonly || !accessScopeCurrent(runtime.scope,true)} onClick={() => {
         document.querySelector<HTMLButtonElement>('.template-tool')?.focus();
