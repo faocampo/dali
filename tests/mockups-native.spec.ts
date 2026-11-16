@@ -4,7 +4,8 @@ import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
 import { acceptanceService, createIdentityContexts } from './access-fixtures';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
-import { templateGraph, observeTemplateGraph, templateEmissions } from './templates-fixtures';
+import { templateGraph, observeTemplateGraph, templateEmissions, assertLifetimeAcknowledged } from './templates-fixtures';
+import { mockupBackgroundPixels, mockupFrames, mockupHeading, mockupPoint, setupMockupBoard, selectMockupFrame } from './mockups-fixtures';
 
 test('@11-01-insert inserts, edits and reopens an atomic editable Dashboard through Mockups', async ({ browser, baseURL }) => {
   const service = await acceptanceService(baseURL!);
@@ -36,8 +37,8 @@ test('@11-01-insert inserts, edits and reopens an atomic editable Dashboard thro
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
     const inserted = await templateGraph(page);
-    console.log('Native frame rendering', await page.locator('affine-frame').evaluateAll(nodes => nodes.map(node => ({ html: node.outerHTML.slice(0, 1200), rect: node.getBoundingClientRect().toJSON(), display: getComputedStyle(node).display }))));
     await expect(page.locator('affine-frame')).toBeVisible();
+    expect(await mockupBackgroundPixels(page), 'native screen padding paints an opaque white surface above the canvas grid').toBe(1);
     const frames = Object.values(inserted.blocks).filter((block: any) => block['sys:flavour'] === 'affine:frame') as Record<string, any>[];
     expect(frames).toHaveLength(1); expect(frames[0]!['prop:daliMockupScreen']).toBe(1);
     const children = Object.keys(frames[0]!['prop:childElementIds']); expect(children.length).toBeGreaterThan(10);
@@ -55,6 +56,7 @@ test('@11-01-insert inserts, edits and reopens an atomic editable Dashboard thro
     await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(before.blocks);
     await page.getByRole('button', { name: 'Redo', exact: true }).click();
     await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(inserted.blocks);
+    expect(await mockupBackgroundPixels(page), 'redo restores the painted screen surface').toBe(1);
     await page.getByRole('button', { name: 'Select', exact: true }).click();
     await page.keyboard.press('Escape');
     const point = await page.locator('affine-edgeless-root').evaluate(element => {
@@ -71,6 +73,7 @@ test('@11-01-insert inserts, edits and reopens an atomic editable Dashboard thro
     await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
     const edited = await templateGraph(page);
     await page.screenshot({ path: '/tmp/dali-11-01-dashboard.png' });
+    expect(await mockupBackgroundPixels(page), 'editing preserves the painted screen surface').toBe(1);
     await page.reload();
     await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(edited.blocks);
     await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(edited.blocks);
@@ -96,6 +99,97 @@ test('@11-01-insert activates an ordinary board and returns to the chosen Mockup
     await expect(dialog).toHaveCount(0);
     await expect.poll(async () => JSON.stringify((await templateGraph(page)).blocks)).toContain('daliMockupScreen');
     await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
+  } catch (error) { failure = error; throw error; }
+  finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
+});
+
+for (const route of ['duplicate', 'clipboard', 'templates'] as const) test(`@11-01-roundtrip ${route} preserves renamed screen identity and independent native children`, async ({ browser, baseURL }) => {
+  const { service, identities, context, page, peer } = await setupMockupBoard(browser, baseURL!);
+  let failure: unknown;
+  try {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByRole('button', { name: 'Mockups', exact: true }).click();
+    const mockups = page.getByRole('dialog', { name: 'Mockups', exact: true });
+    await expect(mockups.getByRole('img', { name: 'Dashboard preview', exact: true })).toBeVisible();
+    await mockups.getByRole('button', { name: 'Insert screen', exact: true }).click();
+    await expect(mockups).toHaveCount(0);
+    await assertLifetimeAcknowledged(page);
+    const original = (await mockupFrames(page))[0]!;
+    const title = page.locator(`affine-frame-title[data-id="${original.id}"]`);
+    await title.click();
+    await page.getByRole('button', { name: 'Rename', exact: true }).click();
+    const titleEditor = page.locator('edgeless-frame-title-editor [contenteditable="true"]');
+    await expect(titleEditor).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText('Renamed screen'); await page.keyboard.press('Enter');
+    await expect.poll(async () => (await mockupFrames(page))[0]?.title).toBe('Renamed screen');
+    await assertLifetimeAcknowledged(page);
+    await page.reload(); await expect(page.locator('affine-edgeless-root')).toBeVisible();
+    expect((await mockupFrames(page))[0]!.marker).toBe(1);
+    await selectMockupFrame(page, original.id);
+    if (route === 'duplicate') await page.keyboard.press('ControlOrMeta+d');
+    else if (route === 'clipboard') {
+      await page.keyboard.press('ControlOrMeta+c');
+      await expect.poll(() => page.evaluate(async () => {
+        const items = await navigator.clipboard.read();
+        const html = items.find(item => item.types.includes('text/html'));
+        return html ? (await (await html.getType('text/html')).text()).includes('data-blocksuite') : false;
+      })).toBe(true);
+      await page.keyboard.press('ControlOrMeta+v');
+    } else {
+      await page.getByRole('button', { name: 'Templates', exact: true }).click();
+      await page.getByRole('button', { name: 'Save as template', exact: true }).click();
+      const save = page.getByRole('dialog', { name: 'Save selection as template', exact: true });
+      await save.getByLabel('Template name', { exact: true }).fill('Synthetic reusable screen');
+      await save.getByRole('button', { name: 'Save template', exact: true }).click();
+      await expect(save.getByText('Template saved', { exact: true })).toBeVisible();
+      await save.getByRole('button', { name: 'Open My templates', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Templates', exact: true }).getByRole('button', { name: 'Preview Synthetic reusable screen', exact: true }).click();
+      const detail = page.getByRole('dialog', { name: 'Synthetic reusable screen template', exact: true });
+      await expect(detail.getByRole('img', { name: /^Template preview:/ })).toBeVisible();
+      await detail.getByRole('button', { name: 'Insert template', exact: true }).click();
+      await expect(detail).toHaveCount(0);
+    }
+    await expect.poll(async () => (await mockupFrames(page)).length).toBe(2);
+    const copy = (await mockupFrames(page)).find(frame => frame.id !== original.id)!;
+    expect(copy.marker, `${route} retains supported optional screen identity`).toBe(1);
+    expect(copy.title).toBe('Renamed screen');
+    expect(copy.children).toHaveLength(original.children.length);
+    expect(copy.children.every(id => !original.children.includes(id))).toBe(true);
+    await assertLifetimeAcknowledged(page);
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual((await templateGraph(page)).blocks);
+    await page.getByRole('button', { name: 'Select', exact: true }).click(); await page.keyboard.press('Escape');
+    const headingId = await mockupHeading(page, copy.id);
+    const heading = await mockupPoint(page, headingId);
+    await page.mouse.dblclick(heading.x, heading.y);
+    await expect(page.locator('edgeless-shape-text-editor [contenteditable="true"]')).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText('Independent copy'); await page.keyboard.press('Escape');
+    await assertLifetimeAcknowledged(page);
+    expect(await mockupHeading(page, original.id)).toBeTruthy();
+    const edited = await templateGraph(page);
+    expect(JSON.stringify(edited.blocks)).toContain('Independent copy');
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(edited.blocks);
+    await page.reload(); await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(edited.blocks);
+  } catch (error) { failure = error; throw error; }
+  finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
+});
+
+test('@11-01-roundtrip ordinary native frames remain unmarked after duplication and reload', async ({ browser, baseURL }) => {
+  const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
+  let failure: unknown;
+  try {
+    await page.getByRole('button', { name: 'Frame', exact: true }).click();
+    await page.mouse.move(400, 240); await page.mouse.down(); await page.mouse.move(720, 480, { steps: 12 }); await page.mouse.up();
+    await expect.poll(async () => (await mockupFrames(page)).length).toBe(1);
+    const original = (await mockupFrames(page))[0]!; expect(original.marker).toBeUndefined();
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await selectMockupFrame(page, original.id);
+    await page.keyboard.press('ControlOrMeta+d');
+    await expect.poll(async () => (await mockupFrames(page)).length).toBe(2);
+    expect((await mockupFrames(page)).map(frame => frame.marker)).toEqual([undefined, undefined]);
+    await assertLifetimeAcknowledged(page);
+    const graph = await templateGraph(page);
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(graph.blocks);
+    await page.reload(); await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(graph.blocks);
   } catch (error) { failure = error; throw error; }
   finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
 });
