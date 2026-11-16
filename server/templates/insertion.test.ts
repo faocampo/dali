@@ -58,6 +58,53 @@ const recovery = (input: Awaited<ReturnType<typeof insertion>>) => ({operationId
 const check = (input: Awaited<ReturnType<typeof insertion>>, action = 'reconcile', actor = 'owner') => app.inject({method:'POST',url:`/api/templates/insertions/${action}`,headers:headers(actor),payload:recovery(input)});
 const stored = () => (database.prepare('SELECT update_bytes FROM board_documents WHERE board_id=? AND doc_id=?').get(board.summary.id,board.contentDocId) as {update_bytes:Buffer}).update_bytes;
 
+async function targetedInsertion(withImage = false) {
+  const seed = new Y.Doc(); Y.applyUpdate(seed, stored());
+  const blocks = seed.getMap<Y.Map<unknown>>('blocks');
+  const surface = [...blocks.values()].find(block => block.get('sys:flavour') === 'affine:surface')!;
+  const frame = new Y.Map<unknown>();
+  for (const [key, value] of Object.entries({ 'sys:id': 'target-screen', 'sys:flavour': 'affine:frame', 'sys:version': 1,
+    'prop:xywh': '[0,0,1280,800]', 'prop:daliMockupScreen': 1, 'prop:childElementIds': {} })) frame.set(key, value);
+  frame.set('sys:children', new Y.Array()); frame.set('prop:title', new Y.Text('Synthetic screen'));
+  blocks.set('target-screen', frame); (surface.get('sys:children') as Y.Array<string>).push(['target-screen']);
+  database.prepare('UPDATE board_documents SET update_bytes=? WHERE board_id=? AND doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(seed)), board.summary.id, board.contentDocId);
+  seed.destroy();
+  const input = await insertion(withImage);
+  await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/release`, headers: headers(), payload: { connectionId: input.connectionId, token: input.reservation } });
+  const reserved = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/reserve`, headers: headers(),
+    payload: { connectionId: input.connectionId, objectIds: ['target-screen', `$dali:create:${input.connectionId}`] } });
+  expect(reserved.statusCode).toBe(200);
+  const doc = new Y.Doc(); Y.applyUpdate(doc, stored()); const vector = Y.encodeStateVector(doc);
+  Y.applyUpdate(doc, Buffer.from(input.delta, 'base64'));
+  doc.getMap<Y.Map<unknown>>('blocks').get('target-screen')!.set('prop:childElementIds', { 'inserted-card': true });
+  const delta = Buffer.from(Y.encodeStateAsUpdate(doc, vector)).toString('base64'); doc.destroy();
+  return { ...input, delta, reservation: reserved.json().token as string, targetFrameId: 'target-screen' };
+}
+
+it('@11-04-target admits exact screen membership and binds receipt to that destination', async () => {
+  const input = await targetedInsertion(); const response = await insert(input);
+  expect(response.statusCode, response.body).toBe(201);
+  expect((await insert(input)).json()).toEqual(response.json());
+  expect((await insert({ ...input, targetFrameId: 'another-screen' })).json().code).toBe('TEMPLATE_INTENT_MISMATCH');
+  const doc = new Y.Doc(); Y.applyUpdate(doc, stored());
+  expect(doc.getMap<Y.Map<unknown>>('blocks').get(input.targetFrameId)!.get('prop:childElementIds')).toEqual({ 'inserted-card': true });
+  doc.destroy();
+});
+
+it('@11-04-target rejects changed target properties and missing membership without durable effects', async () => {
+  const input = await targetedInsertion(); const before = stored();
+  for (const patch of [{ 'prop:title': 'Changed' }, { 'prop:childElementIds': {} }, { 'prop:daliMockupScreen': 2 }]) {
+    const doc = new Y.Doc(); Y.applyUpdate(doc, before); const vector = Y.encodeStateVector(doc);
+    Y.applyUpdate(doc, Buffer.from(input.delta, 'base64'));
+    const frame = doc.getMap<Y.Map<unknown>>('blocks').get(input.targetFrameId)!;
+    for (const [key, value] of Object.entries(patch)) frame.set(key, value);
+    const delta = Buffer.from(Y.encodeStateAsUpdate(doc, vector)).toString('base64'); doc.destroy();
+    expect((await insert({ ...input, delta })).statusCode).toBe(409);
+    expect(stored()).toEqual(before);
+    expect(database.prepare('SELECT count(*) AS n FROM operations WHERE operation_id=?').get(input.operationId)).toEqual({ n: 0 });
+  }
+});
+
 let database: AccountDatabase, app: FastifyInstance;
 let provider: Awaited<ReturnType<typeof createOidcProvider>>;
 let actors: Record<string, { cookie: string; accountId: string }>;
