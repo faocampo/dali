@@ -7,6 +7,7 @@ import { finishCanvasEditing } from '../canvas/account/reservations';
 import { builtinEnvelope, templateContentDigest } from '../templates/catalog';
 import { templatePreview } from '../templates/preview';
 import { prepareTemplateInsertion, commitPreparedTemplateInsertion, hasPendingTemplateInsertion, checkPendingTemplateInsertion } from '../templates/native';
+import { MOCKUP_CATALOG, type MockupEntry } from './catalog';
 import '../canvas/template-tool.css';
 import '../templates/templates.css';
 
@@ -43,15 +44,21 @@ export function MockupsTool({ host, runtime }: { host: EditorHost; runtime: Canv
   </>;
 }
 
+type Preview = { url: string; digest: string };
+let previewQueue: Promise<unknown> = Promise.resolve();
+
 function DashboardPreview({ host, runtime, onClose }: { host: EditorHost; runtime: CanvasRuntime; onClose(inserted?: boolean): void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const alive = useRef(false), flight = useRef(false);
   const [portal, setPortal] = useState(() => document.fullscreenElement ?? document.body);
-  const [preview, setPreview] = useState<{ url: string; digest: string }>();
+  const [selected, setSelected] = useState<MockupEntry>(() => MOCKUP_CATALOG.find(entry => entry.id === 'mockup-dashboard')!);
+  const previews = useRef(new Map<string, Preview>());
+  const [ready, setReady] = useState<Record<string, Preview>>({});
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
+  const preview = ready[selected.id];
   const [attempt, setAttempt] = useState(0), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const [unknown, setUnknown] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [writable, setWritable] = useState(false);
-  const envelope = useRef(builtinEnvelope('mockup-dashboard')!);
   useLayoutEffect(() => {
     alive.current = true; dialog.current!.showModal();
     const refresh = () => {
@@ -67,21 +74,37 @@ function DashboardPreview({ host, runtime, onClose }: { host: EditorHost; runtim
   }, [host, runtime]);
   useLayoutEffect(() => { if (!dialog.current!.open) dialog.current!.showModal(); }, [portal]);
   useEffect(() => {
-    let active = true, url: string | undefined; setLoading(true); setPreview(undefined); setError('');
-    void templatePreview(envelope.current).then(async result => {
-      if (!result.thumbnail || result.status !== 'ready') throw new Error('preview');
-      const digest = await templateContentDigest(envelope.current);
-      if (!active) return;
-      url = URL.createObjectURL(result.thumbnail); setPreview({ url, digest });
-    }).catch(() => { if (active) setError('Preview unavailable. Choose another item or retry.'); }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; if (url) URL.revokeObjectURL(url); };
+    let active = true; setLoading(true); setFailed(new Set());
+    const entries = [...MOCKUP_CATALOG].sort(entry => entry.id === 'mockup-dashboard' ? -1 : 0);
+    void (async () => {
+      for (const entry of entries) {
+        const key = `${entry.id}:${entry.revision}`;
+        if (!active || previews.current.has(key)) continue;
+        const job = previewQueue.then(async () => {
+          if (!active) return;
+          const envelope = builtinEnvelope(entry.id)!;
+          const result = await templatePreview(envelope);
+          if (!result.thumbnail || result.status !== 'ready') throw new Error('preview');
+          const digest = await templateContentDigest(envelope);
+          if (!active) return;
+          const rendered = { url: URL.createObjectURL(result.thumbnail), digest };
+          previews.current.set(key, rendered);
+          setReady(value => ({ ...value, [entry.id]: rendered }));
+        });
+        previewQueue = job.catch(() => {});
+        try { await job; } catch { if (active) setFailed(value => new Set([...value, entry.id])); }
+      }
+      if (active) setLoading(false);
+    })();
+    return () => { active = false; };
   }, [attempt]);
+  useEffect(() => () => { for (const preview of previews.current.values()) URL.revokeObjectURL(preview.url); previews.current.clear(); }, []);
   const insert = async () => {
     if (flight.current || !preview || !writable || unknown) return;
     flight.current = true; setBusy(true); setError('');
     try {
       await finishCanvasEditing(host);
-      const prepared = await prepareTemplateInsertion(host, runtime, envelope.current, { templateId: 'mockup-dashboard', templateRevision: 1, sourceDigest: preview.digest });
+      const prepared = await prepareTemplateInsertion(host, runtime, builtinEnvelope(selected.id)!, { templateId: selected.id, templateRevision: selected.revision, sourceDigest: preview.digest });
       const result = await commitPreparedTemplateInsertion(prepared);
       if (alive.current) { if (result.fallback) setNotice('Added beside existing content.'); onClose(true); }
     } catch {
@@ -106,9 +129,11 @@ function DashboardPreview({ host, runtime, onClose }: { host: EditorHost; runtim
   return createPortal(<dialog ref={dialog} className="template-capture" aria-label="Mockups" style={{ width: 'min(360px, calc(100vw - 32px))' }} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }} onKeyDown={event => event.stopPropagation()}>
     <header><h2>Mockups</h2><button type="button" aria-label="Close mockups" disabled={busy} onClick={() => onClose()}>Close</button></header>
     <div className="template-capture__body">
-      <h3>Dashboard</h3><p className="template-capture__note">Desktop · 1280 × 800</p>
-      <div className="template-capture__preview" aria-busy={loading}>{preview ? <img src={preview.url} alt="Dashboard preview" /> : <span>{loading ? 'Preparing preview…' : 'Preview unavailable'}</span>}</div>
-      <p>Editable navigation, project cards and status labels.</p>
+      <div className="mockups-cards">{MOCKUP_CATALOG.map(entry => <button key={entry.id} type="button" aria-label={`Preview ${entry.name}`} aria-pressed={selected.id === entry.id} disabled={busy} onClick={() => setSelected(entry)}>{entry.name}<span>{entry.width} × {entry.height}</span></button>)}</div>
+      <h3>{selected.name}</h3><p className="template-capture__note">{selected.device} · {selected.width} × {selected.height}</p>
+      <div className="template-capture__preview" aria-busy={!preview && loading}>{preview ? <img src={preview.url} alt={`${selected.name} preview`} /> : <span>{failed.has(selected.id) ? 'Preview unavailable' : 'Preparing preview…'}</span>}</div>
+      <p>{selected.description}</p>
+      {failed.has(selected.id) && <p role="alert">Preview unavailable. Choose another item or retry.</p>}
       {error && <p role="alert">{error}</p>}
       {!preview && !loading && <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry preview</button>}
       {!writable && <p role="status">{accessScopeCurrent(runtime.scope, true) ? 'Reconnect to add a mockup.' : 'Editing permission is required to add mockups.'}</p>}
