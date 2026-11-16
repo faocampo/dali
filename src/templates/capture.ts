@@ -79,6 +79,7 @@ export function captureTemplateSnapshot(root: CaptureBlock, selection: readonly 
       for (const child of Object.keys((object.props.childElementIds ?? {}) as object)) include(child, depth + 1);
       const [x, y, w, h] = rect(object.props.xywh) as [number, number, number, number];
       for (const candidate of all.values()) {
+        if (object.props.daliMockupScreen === 1) break;
         if (candidate.id === id || !candidate.props.xywh) continue;
         const [cx, cy, cw, ch] = rect(candidate.props.xywh) as [number, number, number, number];
         if (cx >= x && cy >= y && cx + cw <= x + w && cy + ch <= y + h && (cw < w || ch < h)) include(candidate.id, depth + 1);

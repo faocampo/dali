@@ -7,6 +7,50 @@ export type GalleryTemplate = { id: string; name: string; description: string; r
 export type ReviewedTemplate = GalleryTemplate & { envelope: TemplateEnvelope; digest: string };
 export class TemplateUnavailable extends Error {}
 
+function assertRequiredClosure(objects: TemplateEnvelope['objects']) {
+  const fail = (): never => { throw new Error('Template content is incomplete. Required objects could not be loaded. Choose another template or retry.'); };
+  const identities = new Map<string, number>(), dependencies = new Map<string, string[]>();
+  const record = (value: unknown): Record<string, unknown> => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return fail();
+    return value as Record<string, unknown>;
+  };
+  if (objects.length > 10000) fail();
+  objects.forEach((object, index) => {
+    if (!object || typeof object.id !== 'string' || !object.id || identities.has(object.id)) fail();
+    record(object.props); identities.set(object.id, index);
+  });
+  objects.forEach((object, index) => {
+    const refs: string[] = [];
+    const require = (id: unknown, forward = false) => {
+      if (typeof id !== 'string' || !identities.has(id) || (!forward && identities.get(id)! >= index)) fail();
+      refs.push(id as string);
+    };
+    if (object.parentId !== undefined) require(object.parentId);
+    if (object.kind === 'group' || object.kind === 'mindmap') {
+      const children = record(object.props.children);
+      for (const [id, detail] of Object.entries(children)) {
+        require(id);
+        if (object.kind === 'mindmap') {
+          const parent = record(detail).parent;
+          if (parent !== undefined && (typeof parent !== 'string' || !Object.hasOwn(children, parent))) fail();
+        }
+      }
+    }
+    if (object.kind === 'affine:frame') for (const id of Object.keys(record(object.props.childElementIds ?? {}))) require(id, true);
+    if (object.kind === 'connector') for (const endpoint of ['source', 'target']) require(record(object.props[endpoint]).id);
+    if (object.kind === 'djai:image-visual-edit') require(object.props.imageId);
+    dependencies.set(object.id, refs);
+  });
+  const active = new Set<string>(), complete = new Set<string>();
+  const visit = (id: string, depth = 0) => {
+    if (active.has(id) || depth > 128) fail();
+    if (complete.has(id)) return;
+    active.add(id); dependencies.get(id)!.forEach(child => visit(child, depth + 1));
+    active.delete(id); complete.add(id);
+  };
+  identities.forEach((_index, id) => visit(id));
+}
+
 export async function readGalleryTemplate(item: GalleryTemplate, accountId: string, signal: AbortSignal, assertCurrent: () => void): Promise<ReviewedTemplate> {
   assertCurrent();
   if (item.kind === 'builtin') {
@@ -29,6 +73,7 @@ export async function readGalleryTemplate(item: GalleryTemplate, accountId: stri
   assertCurrent();
   if (raw.envelope?.version !== 1 || raw.envelope.serializer !== 'blocksuite-0.22.4') throw new Error('This template uses unsupported content. Choose another template or check for an application update.');
   if (raw.id !== item.id || typeof raw.name !== 'string' || !Number.isSafeInteger(raw.revision) || raw.revision < 1 || !Array.isArray(raw.envelope.objects) || !raw.envelope.objects.length || !Array.isArray(raw.envelope.assets)) throw new Error('Template content is unavailable. Choose another template.');
+  assertRequiredClosure(raw.envelope.objects);
   const assets: TemplateEnvelope['assets'] = [];
   for (const asset of raw.envelope.assets) {
     const response = await request(`/api/templates/${encodeURIComponent(item.id)}/media/${encodeURIComponent(asset.key)}`, true);
