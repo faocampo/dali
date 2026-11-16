@@ -1,0 +1,133 @@
+import type { Page } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import type { GfxController } from '@blocksuite/affine/std/gfx';
+import { test, expect } from './fixtures';
+import { addStickyNote } from './sticky-tool';
+import { mockupFrames, mockupHeading, mockupPoint, mockupContent, setupMockupBoard, selectMockupFrame } from './mockups-fixtures';
+import { assertLifetimeAcknowledged, templateGraph } from './templates-fixtures';
+
+async function bounds(page: Page, id: string) {
+  return page.locator('affine-edgeless-root').evaluate((element, id) => {
+    const model = (element as HTMLElement & { gfx: GfxController }).gfx.getElementById(id)!;
+    if (!('xywh' in model)) throw new Error('Missing native geometry');
+    return model.xywh;
+  }, id);
+}
+
+async function move(page: Page, id: string, dx: number, dy: number, frame = false) {
+  await page.getByRole('button', { name: 'Select', exact: true }).click(); await page.keyboard.press('Escape');
+  const point = frame ? await page.locator(`affine-frame-title[data-id="${id}"]`).evaluate(element => {
+    const rect = element.getBoundingClientRect(); return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  }) : await mockupPoint(page, id, { x: 0.8, y: 0.8 });
+  await page.mouse.move(point.x, point.y);
+  await Promise.all([page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok()), page.mouse.down()]);
+  await page.mouse.move(point.x + dx, point.y + dy, { steps: 8 }); await page.mouse.up();
+  await assertLifetimeAcknowledged(page);
+}
+
+test('@11-06-coexistence references, native comments and peer history stay independent beside editable screens', async ({ browser, baseURL }, info) => {
+  const h = await setupMockupBoard(browser, baseURL!); const { page, peer } = h; let failure: unknown;
+  try {
+    await addStickyNote(peer);
+    await peer.locator('affine-edgeless-note').dblclick();
+    await peer.locator('affine-edgeless-note .inline-editor[contenteditable="true"]').click();
+    await expect(peer.locator('affine-edgeless-note .inline-editor[contenteditable="true"]')).toBeFocused();
+    await peer.keyboard.insertText('Independent reference note'); await peer.keyboard.press('Escape');
+    await assertLifetimeAcknowledged(peer);
+    await expect(page.locator('affine-edgeless-note')).toHaveCount(1);
+    const note = await page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.doc.getBlocksByFlavour('affine:note')[0]!.model.id);
+    const png = await page.evaluate(() => { const canvas = document.createElement('canvas'); canvas.width = 80; canvas.height = 80; const ctx = canvas.getContext('2d')!; ctx.fillStyle = '#00ff00'; ctx.fillRect(0, 0, 80, 80); return canvas.toDataURL('image/png').split(',')[1]!; });
+    await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'synthetic-reference.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await expect(page.locator('affine-edgeless-image')).toHaveCount(1); await assertLifetimeAcknowledged(page);
+    const image = await page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.doc.getBlocksByFlavour('affine:image')[0]!.model.id);
+    await move(page, image, 200, -100);
+    await page.getByRole('button', { name: 'Mockups', exact: true }).click();
+    const gallery = page.getByRole('dialog', { name: 'Mockups', exact: true });
+    await gallery.getByRole('button', { name: 'Preview Dashboard', exact: true }).click();
+    await gallery.getByRole('button', { name: 'Insert screen', exact: true }).click(); await expect(gallery).toHaveCount(0);
+    const frame = (await mockupFrames(page))[0]!;
+    await expect.poll(async () => (await mockupFrames(peer)).length).toBe(1);
+    await peer.locator('affine-edgeless-note').getByText('Independent reference note', { exact: true }).dblclick();
+    await peer.locator('affine-edgeless-note .inline-editor[contenteditable="true"]').click();
+    await expect(peer.locator('affine-edgeless-note .inline-editor[contenteditable="true"]')).toBeFocused();
+    await peer.keyboard.press('ControlOrMeta+a');
+    await peer.keyboard.insertText('Peer work survives insertion undo'); await peer.keyboard.press('Escape'); await assertLifetimeAcknowledged(peer);
+    await expect.poll(async () => JSON.stringify((await templateGraph(page)).blocks)).toContain('Peer work survives insertion undo');
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(async () => (await mockupFrames(page)).length).toBe(0);
+    expect(JSON.stringify((await templateGraph(page)).blocks)).toContain('Peer work survives insertion undo');
+    await expect(page.locator('affine-edgeless-image')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Redo', exact: true }).click(); await expect.poll(async () => (await mockupFrames(page)).length).toBe(1);
+    await page.getByRole('button', { name: 'Fit to screen', exact: true }).click();
+    const imageBefore = await bounds(page, image), noteBefore = await bounds(page, note), content = await mockupContent(page, frame.id);
+    await move(page, frame.id, 35, 25, true);
+    expect(await bounds(page, image)).toBe(imageBefore); expect(await bounds(page, note)).toBe(noteBefore); expect(await mockupContent(page, frame.id)).toEqual(content);
+    const screenBefore = await bounds(page, frame.id);
+    await move(page, image, -30, 25); expect(await bounds(page, image)).not.toBe(imageBefore); expect(await bounds(page, frame.id)).toBe(screenBefore);
+    await move(page, note, -30, -25); expect(await bounds(page, note)).not.toBe(noteBefore); expect(await bounds(page, frame.id)).toBe(screenBefore);
+    const referenceBounds = [await bounds(page, image), await bounds(page, note)];
+    for (const dx of [-250, 250]) {
+      await selectMockupFrame(page, frame.id);
+      const handle = page.locator('.handle[aria-label="left"] .resize').first(); const rect = (await handle.boundingBox())!;
+      const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+      await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y, { steps: 8 });
+      await Promise.all([page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok()), page.mouse.up()]);
+      await assertLifetimeAcknowledged(page);
+      expect((await mockupFrames(page))[0]!.children).toEqual(frame.children);
+      expect([await bounds(page, image), await bounds(page, note)]).toEqual(referenceBounds);
+      expect(await mockupContent(page, frame.id)).toEqual(content);
+    }
+    await page.getByRole('button', { name: 'Fit to screen', exact: true }).click();
+    const heading = await mockupHeading(page, frame.id), point = await mockupPoint(page, heading);
+    await page.mouse.click(point.x, point.y);
+    await page.locator('editor-toolbar').getByRole('button', { name: 'Add comment', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Write a comment', exact: true }).fill('Discuss this editable heading');
+    await page.getByRole('button', { name: 'Send comment', exact: true }).click();
+    await expect(page.getByTestId('comment-message')).toHaveText('Discuss this editable heading');
+    expect(h.service.database.prepare('SELECT entity_id FROM comment_threads').all()).toEqual([{ entity_id: heading }]);
+    await page.getByRole('button', { name: 'Close comments', exact: true }).click();
+    const peerNoteBefore = await bounds(peer, note);
+    await Promise.all([move(page, frame.id, 20, -15, true), move(peer, note, -15, 10)]);
+    expect(await bounds(peer, note)).not.toBe(peerNoteBefore);
+    await expect.poll(() => bounds(page, note)).toBe(await bounds(peer, note));
+    await page.locator(`[data-comment-marker="${heading}"]`).click();
+    await expect(page.getByTestId('comment-message')).toHaveText('Discuss this editable heading');
+    await page.getByRole('button', { name: 'Close comments', exact: true }).click();
+    for (const tool of ['Timer', 'Voting'] as const) {
+      await page.getByRole('button', { name: tool, exact: true }).click();
+      await expect(page.getByRole('region', { name: `${tool} controls`, exact: true })).toBeVisible(); await page.keyboard.press('Escape');
+    }
+    await page.getByRole('button', { name: 'Templates', exact: true }).click(); await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Templates', exact: true })).toBeVisible(); await page.getByRole('button', { name: 'Close templates', exact: true }).click();
+    await assertLifetimeAcknowledged(page); const saved = (await templateGraph(page)).blocks;
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(saved);
+    await page.reload(); await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(saved);
+    await page.getByRole('button', { name: 'Fit to screen', exact: true }).click();
+    await info.attach('mockup-with-independent-references', { body: await page.screenshot({ path: info.outputPath('mockup-with-independent-references.png') }), contentType: 'image/png' });
+    await page.locator(`[data-comment-marker="${heading}"]`).click(); await expect(page.getByTestId('comment-message')).toHaveText('Discuss this editable heading');
+    const viewerContext = h.identities.contexts.viewer;
+    const viewerAccount = (await (await viewerContext.request.get('/api/session')).json()).accountId;
+    h.service.database.prepare('INSERT INTO board_grants(board_id,member_id,role) VALUES(?,?,?)').run(h.board, viewerAccount, 'viewer');
+    const viewer = viewerContext.pages()[0]!; await viewer.goto(`/?board=${h.board}`);
+    await expect(viewer.locator('affine-edgeless-root')).toBeVisible();
+    await viewer.getByRole('button', { name: 'Fit to screen', exact: true }).click();
+    await viewer.locator(`[data-comment-marker="${heading}"]`).click();
+    await expect(viewer.getByTestId('comment-message')).toHaveText('Discuss this editable heading');
+    await expect(viewer.getByRole('textbox', { name: /^Write a/ })).toHaveCount(0);
+  } catch (error) {
+    failure = error;
+    const diagnostic = await peer.evaluate(() => {
+      const gfx = (document.querySelector('affine-edgeless-root') as HTMLElement & { gfx?: GfxController } | null)?.gfx;
+      const selection = document.getSelection();
+      return { focused: document.hasFocus(), active: document.activeElement?.outerHTML.slice(0, 3000), anchor: selection?.anchorNode?.parentElement?.outerHTML.slice(0, 3000),
+        selected: gfx?.selection.selectedIds, editing: gfx?.selection.editing, readonly: gfx?.doc.readonly,
+        editable: [...document.querySelectorAll('affine-edgeless-note [contenteditable]')].map(node => ({ html: node.outerHTML.slice(0, 1000), focused: node === document.activeElement, containsFocus: node.contains(document.activeElement) })) };
+    }).catch(cause => ({ diagnosticError: String(cause) }));
+    const path = info.outputPath('native-note-focus-before-cleanup.json'); writeFileSync(path, JSON.stringify(diagnostic, null, 2));
+    console.log('Native note focus before cleanup', JSON.stringify(diagnostic));
+    await info.attach('native-note-focus-before-cleanup', { contentType: 'application/json', path });
+    await peer.screenshot({ path: info.outputPath('native-note-focus-before-cleanup.png') }).catch(() => {});
+    throw error;
+  }
+  finally { try { await h.identities.close(); } catch (error) { if (!failure) throw error; } finally { await h.service.close(); } }
+});

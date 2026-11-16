@@ -155,7 +155,7 @@ test('@11-06-reuse E7 empty, loading, definite error, partial content and long n
     await capture.getByRole('button', { name: 'Open My templates', exact: true }).click();
     const card = page.getByRole('button', { name: `Preview ${name}`, exact: true });
     await expect(card).toBeVisible();
-    await info.attach('long-name-gallery', { body: await page.screenshot(), contentType: 'image/png' });
+    await info.attach('long-name-gallery', { body: await page.screenshot({ path: info.outputPath('long-name-gallery.png') }), contentType: 'image/png' });
     const row = h.service.database.prepare('SELECT id FROM templates').get() as { id: string };
     const held = new Promise<void>(resolve => { release = resolve; });
     await page.route(`**/api/templates/${row.id}`, async route => { await held; await route.continue(); });
