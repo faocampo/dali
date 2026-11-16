@@ -8,7 +8,7 @@ import { finishCanvasEditing } from '../canvas/account/reservations';
 import { builtinEnvelope, templateContentDigest } from '../templates/catalog';
 import type { TemplateEnvelope } from '../templates/types';
 import { templatePreview } from '../templates/preview';
-import { prepareTemplateInsertion, commitPreparedTemplateInsertion, hasPendingTemplateInsertion, checkPendingTemplateInsertion } from '../templates/native';
+import { prepareTemplateInsertion, commitPreparedTemplateInsertion, hasPendingTemplateInsertion, checkPendingTemplateInsertion, captureTemplateTarget, changedTemplateTarget } from '../templates/native';
 import { MOCKUP_CATALOG, searchMockups, type MockupEntry } from './catalog';
 import { isMockupScreen } from './frame';
 import { announceBoardTool, useBoardToolSlot } from '../header/TimerControls';
@@ -86,7 +86,7 @@ function MockupsGallery({ host, runtime, onClose }: { host: EditorHost; runtime:
     const gfx = host.std.get(GfxControllerIdentifier);
     const frames = gfx.selection.selectedIds.map(id => gfx.getElementById(id)).filter(isMockupScreen);
     const frame = frames.length === 1 ? frames[0] : undefined;
-    return frame ? { id: frame.id, name: String(frame.props.title) } : undefined;
+    return frame ? captureTemplateTarget(host, runtime, frame.id) : undefined;
   });
   const previews = useRef(new Map<string, Preview>());
   const [ready, setReady] = useState<Record<string, Preview>>({});
@@ -137,17 +137,17 @@ function MockupsGallery({ host, runtime, onClose }: { host: EditorHost; runtime:
   }, [attempt]);
   useEffect(() => () => { for (const preview of previews.current.values()) URL.revokeObjectURL(preview.url); previews.current.clear(); }, []);
   const insert = async () => {
-    if (!items.length || flight.current || !preview || !writable || unknown || selected.category === 'components' && destination) return;
+    if (!items.length || flight.current || !preview || !writable || unknown) return;
     flight.current = true; setBusy(true); setError('');
     try {
       await finishCanvasEditing(host);
-      const prepared = await prepareTemplateInsertion(host, runtime, builtinEnvelope(selected.id)!, { templateId: selected.id, templateRevision: selected.revision, sourceDigest: preview.digest });
+      const prepared = await prepareTemplateInsertion(host, runtime, builtinEnvelope(selected.id)!, { templateId: selected.id, templateRevision: selected.revision, sourceDigest: preview.digest }, selected.category === 'components' ? destination : undefined);
       const result = await commitPreparedTemplateInsertion(prepared);
       if (alive.current) { if (result.fallback) setNotice('Added beside existing content.'); onClose(true); }
-    } catch {
+    } catch (error) {
       if (alive.current && accessScopeCurrent(runtime.scope)) {
         const pending = await hasPendingTemplateInsertion(runtime).catch(() => true);
-        if (alive.current) { setUnknown(pending); setError(pending ? 'Checking whether the mockup was added…' : 'The mockup could not be added. Your selection is still available. Choose Insert screen or Add component to try again.'); }
+        if (alive.current) { setUnknown(pending); setError(pending ? 'Checking whether the mockup was added…' : error instanceof Error && error.message === changedTemplateTarget ? changedTemplateTarget : 'The mockup could not be added. Your selection is still available. Choose Insert screen or Add component to try again.'); }
       }
     } finally { flight.current = false; if (alive.current) setBusy(false); }
   };
@@ -214,6 +214,6 @@ function MockupsGallery({ host, runtime, onClose }: { host: EditorHost; runtime:
       {notice && <p role="status">{notice}</p>}
       {busy && <p role="status">Adding to canvas…</p>}
     </div>
-    <footer>{unknown ? <button type="button" disabled={busy || !writable} onClick={() => void check()}>Check status</button> : <button type="button" className="djai-primary" disabled={!items.length || !preview || !writable || busy || selected.category === 'components' && !!destination} onClick={() => void insert()}>{category === 'screens' ? 'Insert screen' : 'Add component'}</button>}</footer>
+    <footer>{unknown ? <button type="button" disabled={busy || !writable} onClick={() => void check()}>Check status</button> : <button type="button" className="djai-primary" disabled={!items.length || !preview || !writable || busy} onClick={() => void insert()}>{category === 'screens' ? 'Insert screen' : 'Add component'}</button>}</footer>
   </dialog>, portal);
 }

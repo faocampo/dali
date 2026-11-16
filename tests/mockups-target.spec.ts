@@ -22,8 +22,13 @@ test('@11-04-target Button insertion appends screen roots atomically and has one
     await expect(dialog.getByText('Destination: Blank Desktop', { exact: true })).toBeVisible();
     const add = dialog.getByRole('button', { name: 'Add component', exact: true });
     await expect(dialog.getByRole('img', { name: 'Button preview', exact: true })).toBeVisible();
-    await expect(add).toBeEnabled(); await add.click();
-    await expect(dialog).toHaveCount(0); await assertLifetimeAcknowledged(page);
+    await expect(add).toBeEnabled();
+    const response = page.waitForResponse(value => value.url().endsWith('/api/templates/insertions') && value.request().method() === 'POST');
+    await add.click();
+    const inserted = await response;
+    expect(inserted.status(), await inserted.text()).toBe(201);
+    await expect.poll(async () => await dialog.count() ? await dialog.innerText() : 'closed', { message: 'Target insertion completes without gallery error' }).toBe('closed');
+    await assertLifetimeAcknowledged(page);
     const after = await templateGraph(page);
     expect((await mockupFrames(page))[0]!.children).toHaveLength(1);
     expect(after.undo).toBe(before.undo + 1);

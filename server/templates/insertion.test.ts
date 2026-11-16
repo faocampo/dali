@@ -66,6 +66,7 @@ async function targetedInsertion(withImage = false) {
   for (const [key, value] of Object.entries({ 'sys:id': 'target-screen', 'sys:flavour': 'affine:frame', 'sys:version': 1,
     'prop:xywh': '[0,0,1280,800]', 'prop:daliMockupScreen': 1, 'prop:childElementIds': {} })) frame.set(key, value);
   frame.set('sys:children', new Y.Array()); frame.set('prop:title', new Y.Text('Synthetic screen'));
+  frame.set('prop:childElementIds', new Y.Map());
   blocks.set('target-screen', frame); (surface.get('sys:children') as Y.Array<string>).push(['target-screen']);
   database.prepare('UPDATE board_documents SET update_bytes=? WHERE board_id=? AND doc_id=?').run(Buffer.from(Y.encodeStateAsUpdate(seed)), board.summary.id, board.contentDocId);
   seed.destroy();
@@ -76,7 +77,7 @@ async function targetedInsertion(withImage = false) {
   expect(reserved.statusCode).toBe(200);
   const doc = new Y.Doc(); Y.applyUpdate(doc, stored()); const vector = Y.encodeStateVector(doc);
   Y.applyUpdate(doc, Buffer.from(input.delta, 'base64'));
-  doc.getMap<Y.Map<unknown>>('blocks').get('target-screen')!.set('prop:childElementIds', { 'inserted-card': true });
+  (doc.getMap<Y.Map<unknown>>('blocks').get('target-screen')!.get('prop:childElementIds') as Y.Map<boolean>).set('inserted-card', true);
   const delta = Buffer.from(Y.encodeStateAsUpdate(doc, vector)).toString('base64'); doc.destroy();
   return { ...input, delta, reservation: reserved.json().token as string, targetFrameId: 'target-screen' };
 }
@@ -87,7 +88,7 @@ it('@11-04-target admits exact screen membership and binds receipt to that desti
   expect((await insert(input)).json()).toEqual(response.json());
   expect((await insert({ ...input, targetFrameId: 'another-screen' })).json().code).toBe('TEMPLATE_INTENT_MISMATCH');
   const doc = new Y.Doc(); Y.applyUpdate(doc, stored());
-  expect(doc.getMap<Y.Map<unknown>>('blocks').get(input.targetFrameId)!.get('prop:childElementIds')).toEqual({ 'inserted-card': true });
+  expect((doc.getMap<Y.Map<unknown>>('blocks').get(input.targetFrameId)!.get('prop:childElementIds') as Y.Map<boolean>).toJSON()).toEqual({ 'inserted-card': true });
   doc.destroy();
 });
 

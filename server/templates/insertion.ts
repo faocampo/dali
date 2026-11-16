@@ -5,7 +5,7 @@ import type { AuthConfig } from '../app.js';
 import type { AccountDatabase } from '../storage/database.js';
 import type { CollaborationBroker } from '../boards/collaboration.js';
 import { commitDocumentUpdate, documentBytes, type BeforeCommit } from '../boards/documents.js';
-import { applyNativeUpdate, nativeObjectIds } from '../boards/change-footprint.js';
+import { applyNativeUpdate, changedNativeObjects, nativeObjectIds } from '../boards/change-footprint.js';
 import { requireBoardCapability } from '../boards/routes.js';
 import { requireMutation } from '../auth/session-store.js';
 import { requireRecoveryEpoch } from '../storage/recovery-state.js';
@@ -17,7 +17,7 @@ import { builtinEnvelope, templateWireContent } from "../../src/templates/catalo
 import type { TemplateEnvelope } from '../../src/templates/types.js';
 
 type Intent = { operationId: string; boardId: string; docId: string; epoch: string; templateId: string; templateRevision: number;
-  baseline: string; sourceDigest: string; delta: string; ids: string[]; connectionId: string; reservation: string };
+  baseline: string; sourceDigest: string; delta: string; ids: string[]; connectionId: string; reservation: string; targetFrameId?: string };
 const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 function baselineDigest(bytes: Buffer) {
   const doc = new Y.Doc();
@@ -26,7 +26,8 @@ function baselineDigest(bytes: Buffer) {
 }
 function validate(value: unknown): Intent {
   const v = value as Intent;
-  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).sort().join(',') !== 'baseline,boardId,connectionId,delta,docId,epoch,ids,operationId,reservation,sourceDigest,templateId,templateRevision' ||
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).filter(key => key !== 'targetFrameId').sort().join(',') !== 'baseline,boardId,connectionId,delta,docId,epoch,ids,operationId,reservation,sourceDigest,templateId,templateRevision' ||
+    ('targetFrameId' in v && !templateIdentity(v.targetFrameId)) ||
     ![v.operationId,v.boardId,v.docId,v.templateId,v.connectionId,v.reservation].every(templateIdentity) || !/^[0-9a-f-]{36}$/.test(v.epoch) ||
     !Number.isSafeInteger(v.templateRevision) || v.templateRevision < 1 || !/^[a-f0-9]{64}$/.test(v.baseline) || !/^[a-f0-9]{64}$/.test(v.sourceDigest) ||
     typeof v.delta !== 'string' || v.delta.length > 12 * 1024 * 1024 || Buffer.from(v.delta, 'base64').toString('base64') !== v.delta ||
@@ -35,7 +36,36 @@ function validate(value: unknown): Intent {
 }
 function identity(v: Intent) {
   return JSON.stringify(['template-insert', v.boardId, v.docId, v.epoch, v.templateId, v.templateRevision,
-    hash(JSON.stringify([v.baseline,v.sourceDigest,v.delta,v.ids,v.connectionId,v.reservation]))]);
+    hash(JSON.stringify([v.baseline,v.sourceDigest,v.delta,v.ids,v.connectionId,v.reservation,...(v.targetFrameId ? [v.targetFrameId] : [])]))]);
+}
+
+/** Remove only the authorized membership addition before comparing all old content. */
+function checkTargetMembership(before: Y.Doc, after: Y.Doc, source: TemplateEnvelope, intent: Intent) {
+  const old = before.getMap<Y.Map<unknown>>('blocks').get(intent.targetFrameId!);
+  const next = after.getMap<Y.Map<unknown>>('blocks').get(intent.targetFrameId!);
+  if (!old || !next || old.get('sys:flavour') !== 'affine:frame' || old.get('prop:daliMockupScreen') !== 1 || old.get('prop:lockedBySelf') === true)
+    throw new Error('Source target unavailable');
+  const nested = new Set(source.objects.flatMap(object => [
+    ...(object.parentId ? [object.id] : []),
+    ...Object.keys((object.props.children ?? object.props.childElementIds ?? {}) as object),
+  ]));
+  const roots = source.objects.flatMap((object, index) => nested.has(object.id) ? [] : [intent.ids[index]!]);
+  const oldChildren = old.get('prop:childElementIds');
+  const children = (oldChildren instanceof Y.Map ? oldChildren.toJSON() : oldChildren) as Record<string, boolean> | undefined;
+  const expected = { ...children, ...Object.fromEntries(roots.map(id => [id, true])) };
+  const canonical = (value: unknown) => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
+    ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
+  const nextChildren = next.get('prop:childElementIds');
+  if (!roots.length || canonical(nextChildren instanceof Y.Map ? nextChildren.toJSON() : nextChildren) !== canonical(expected)) throw new Error('Source target membership mismatch');
+  const normalized = new Y.Doc();
+  try {
+    Y.applyUpdate(normalized, Y.encodeStateAsUpdate(after));
+    const target = normalized.getMap<Y.Map<unknown>>('blocks').get(intent.targetFrameId!)!;
+    if (children === undefined) target.delete('prop:childElementIds'); else target.set('prop:childElementIds', children);
+    const changes = changedNativeObjects(before, normalized);
+    const existing = nativeObjectIds(before);
+    if (!changes || changes.some(id => existing.has(id) || id === '$dali:metadata')) throw new Error('Source changes existing content');
+  } finally { normalized.destroy(); }
 }
 type Receipt = { kind: string; result: string };
 const read = (db: AccountDatabase, account: string, id: string) => db.prepare('SELECT kind,result FROM operations WHERE member_id=? AND operation_id=?').get(account,id) as Receipt | undefined;
@@ -126,7 +156,8 @@ export function registerInsertionRoutes(app: FastifyInstance, config: AuthConfig
         const effects = applyNativeUpdate(before,after,delta); const existing = nativeObjectIds(before);
         const created = [...nativeObjectIds(after)].filter(id => !existing.has(id));
         if (!effects) throw new Error('Source footprint unsupported');
-        if (effects.objectIds.some(id => existing.has(id) || id === '$dali:metadata')) throw new Error('Source changes existing content');
+        if (intent.targetFrameId) checkTargetMembership(before, after, JSON.parse(template.content_json), intent);
+        else if (effects.objectIds.some(id => existing.has(id) || id === '$dali:metadata')) throw new Error('Source changes existing content');
         if (created.length !== intent.ids.length || created.some(id => !intent.ids.includes(id))) throw new Error('Source identity membership mismatch');
         if (JSON.parse(template.content_json).objects.length !== created.length) throw new Error('Source object count mismatch');
         checkTemplateSource(after,JSON.parse(template.content_json),intent.ids);
