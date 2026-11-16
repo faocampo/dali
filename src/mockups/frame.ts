@@ -2,15 +2,69 @@ import { FrameStoreExtension } from '@blocksuite/affine/blocks/frame/store';
 import { FrameViewExtension } from '@blocksuite/affine/blocks/frame/view';
 import { EdgelessClipboardFrameConfig } from '@blocksuite/affine/blocks/frame';
 import { EdgelessClipboardConfigIdentifier, type ClipboardConfigCreationContext } from '@blocksuite/affine/blocks/surface';
-import { FrameBlockModel, FrameBlockSchema } from '@blocksuite/affine/model';
+import { FrameBlockModel, FrameBlockSchema, GroupElementModel } from '@blocksuite/affine/model';
 import { BlockSchemaExtension, fromJSON, type BlockSnapshot } from '@blocksuite/affine/store';
 import type { StoreExtensionContext, ViewExtensionContext } from '@blocksuite/affine/ext-loader';
-import { GfxControllerIdentifier, GfxViewportElement, type GfxBlockElementModel } from '@blocksuite/affine/std/gfx';
+import { GfxControllerIdentifier, GfxViewportElement, type GfxBlockElementModel, type GfxModel, type GfxViewInteractionConfig } from '@blocksuite/affine/std/gfx';
+import { createIdentifier } from '@blocksuite/global/di';
 import { StdIdentifier } from '@blocksuite/affine/std';
+import { canvasReservationCovers } from '../canvas/account/reservations';
+import { captureScreenGeometry, resizeScreenGeometry, type ScreenBound, type ScreenGeometry } from './geometry';
+
+// Pinned 0.22.4 registers this named service but omits it from the public barrel.
+const frameInteractionId = createIdentifier<GfxViewInteractionConfig>('GfxViewInteraction')('affine:frame');
+const serializeBound = (bound: ScreenBound): GfxModel['xywh'] => `[${bound[0]},${bound[1]},${bound[2]},${bound[3]}]`;
 
 export function isMockupScreen(model: unknown): model is FrameBlockModel {
   return model instanceof FrameBlockModel &&
     (model.props as typeof model.props & { daliMockupScreen?: unknown }).daliMockupScreen === 1;
+}
+
+function screenInteraction(native: GfxViewInteractionConfig): GfxViewInteractionConfig {
+  return { ...native, handleResize(context) {
+    const { model, gfx, std } = context;
+    if (!isMockupScreen(model)) return native.handleResize?.(context) ?? {};
+    let snapshot: ScreenGeometry | null = null;
+    const models = new Map<string, GfxModel>();
+    const bound = (target: GfxModel): ScreenBound => [target.x, target.y, target.w, target.h];
+    const current = () => !std.store.readonly && gfx.getElementById(model.id) === model &&
+      [...models].every(([id, target]) => gfx.getElementById(id) === target && !target.isLocked()) &&
+      canvasReservationCovers(std.host, [...models.keys()]);
+    return {
+      onResizeStart() {
+        models.set(model.id, model);
+        snapshot = captureScreenGeometry(bound(model), model.childIds, id => {
+          const child = gfx.getElementById(id);
+          if (!child || !('elementBound' in child)) return;
+          models.set(id, child);
+          return { id, bound: bound(child), derived: child instanceof GroupElementModel,
+            children: 'childIds' in child ? child.childIds as string[] : undefined };
+        });
+        if (!snapshot || !current()) { snapshot = null; return; }
+        model.stash('xywh');
+        for (const node of snapshot.descendants) if (!node.derived) models.get(node.id)!.stash('xywh');
+      },
+      onResizeMove({ newBound }) {
+        if (!snapshot || !current()) return;
+        const changes = resizeScreenGeometry(snapshot, [newBound.x, newBound.y, newBound.w, newBound.h]);
+        if (!changes) return;
+        model.xywh = newBound.serialize();
+        for (const change of changes) models.get(change.id)!.xywh = serializeBound(change.bound);
+      },
+      onResizeEnd() {
+        if (!snapshot) return;
+        if (!current()) {
+          model.xywh = serializeBound(snapshot.origin);
+          for (const node of snapshot.descendants) if (!node.derived) models.get(node.id)!.xywh = serializeBound(node.bound);
+        }
+        // Native resize ends inside one store transaction. Temporary geometry
+        // becomes a complete reserved document/history change only here.
+        model.pop('xywh');
+        for (const node of snapshot.descendants) if (!node.derived) models.get(node.id)!.pop('xywh');
+        snapshot = null;
+      },
+    };
+  } };
 }
 
 /** Keep the native flavour, model and defaults; ordinary frames serialize no marker. */
@@ -86,6 +140,8 @@ export class MockupFrameViewExtension extends FrameViewExtension {
     super.setup(context);
     if (this.isEdgeless(context.scope)) context.register({ setup(di) {
       di.override(EdgelessClipboardConfigIdentifier('affine:frame'), provider => new MockupClipboardFrameConfig(provider.get(StdIdentifier)));
+      const native = di.provider().get(frameInteractionId);
+      di.override(frameInteractionId, () => screenInteraction(native));
     } });
   }
 }
