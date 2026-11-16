@@ -74,3 +74,33 @@ Final focused pure geometry: **2/2 passed**. Final `npm run typecheck` and `git 
 3. Reproduce a genuine cancellation or locked-descendant behavior assertion before implementing Task 2. Then add marker-scoped cancellation and denied-move handling, run all eight native cases and the original tracer, and finish atomic graph/history verification. Preserve every current assertion; do not lower coverage to obtain a passing run.
 
 Independent catalog execution can continue within its separate file ownership. DESIGN-01 and Plan 11-02 remain open.
+
+## User-authorized bounded retry — 2026-11-16
+
+The user selected **“Fix the test setups and retry (Recommended)”**. The retained checkpoint above describes the earlier candidate and remains historical evidence. The following investigation and implementation were explicitly authorized.
+
+### Established fixture causes
+
+- The installed frame-resize wrapper captures pointer events into a private SVG preview and requests the complete reservation on **pointer release**. Before release, the shared frame model remains unchanged. Live hit-target inspection reached the actual native resize handle. Waiting for a reservation or model displacement before release was therefore an incorrect fixture precondition. The diagnostic run (`.gsd/11-02-retry-diagnostic.xml`) passed the complete original resize and failed the premature cancellation barrier, 1/2.
+- The corrected helper verifies that the private preview appears and changes while the shared frame geometry stays unchanged, then releases the pointer and awaits successful admission. Escape and pointer cancellation are exercised while the preview is active.
+- Native nested grouping is reachable through **More → Group section**. The direct Group button is hidden for an already selected group. Tests now use that supported action for both levels and await durable acknowledgment.
+- The ordinary-frame control now creates an independent native rectangle and draws an ordinary frame around it through the actual tools. This fixture reaches acknowledged storage before resize. The earlier nested-frame construction mismatch remains retained above; its underlying cause was not investigated by this plan.
+- Complete-graph observers are installed once per page, with only the observation buffers reset between handles. Installing another subscription for every handle duplicated identical recorded emissions. Atomicity assertions remain unchanged.
+
+### Behavioral RED and repair
+
+The corrected eight-case invocation (`.gsd/11-02-retry-behavior-red.xml`, suite timestamp `2026-11-16T12:42:45.765Z`) passed 6/8 and reached a genuine product failure: after an admitted native title drag, the screen and its locked descendant moved. The assertion **“one locked descendant denies the entire screen move”** failed. The other failure was duplicate observer registration described above. This exact locked-descendant failure passed the semantic and structured `tdd-red-evidence` gate with `RED_EVIDENCE_OK`; the raw failed report remains unchanged. Expanded tests and the fixture repair were committed as `68f491d` before production changes.
+
+The marker-scoped drag extension now checks the complete native-expanded closure for current model identity, finite geometry, lock status, write access and reservation coverage. A rejected initialization prevents the whole move. Active Escape, pointer cancellation or invalidated authority restores the original temporary leaf geometry, leaving derived group bounds to follow their leaves. Native completion still owns the complete document transaction and personal-history scope. Ordinary frame paths continue through their installed native handlers.
+
+The first repaired production run (`.gsd/11-02-retry-green.xml`) passed all behavior assertions and 7/8 complete cases. The remaining cleanup failure was the intentional peer-reservation HTTP 409 appearing in the runtime error collector. The fixture now awaits the exact reservation POST response and exact error console event from that endpoint, then consumes exactly one matching owner error. Other runtime errors remain subject to the existing failure assertion. The cancellation case additionally exercises both Escape and pointer cancellation for private resize previews and active native screen moves.
+
+### Final gate and completed source
+
+Command: `DALI_TEST_PORT_OFFSET=400 PLAYWRIGHT_JUNIT_OUTPUT_FILE=.gsd/11-02-retry-final.xml npm run test:browser -- tests/mockups-native.spec.ts --project=prod --workers=1 --reporter=list,junit`.
+
+Result: **14/14 passed, zero failures, zero errors, zero skipped**, exit 0. The report suite timestamp is `2026-11-16T12:49:34.096Z`; total invocation time was 107.194 seconds including production startup/build. All eight Plan 11-02 cases passed, together with the six Plan 11-01 insertion, editing, duplication, clipboard, template and ordinary-frame identity cases. The final candidate became source commit `4a4584c` without further source edits.
+
+`npm test -- src/mockups/geometry.test.ts`: **2/2 passed**. `npm run typecheck`, `npm run typecheck:server`, and `git diff --check`: **passed**. Staged changes were limited to this plan's frame adapter and native browser tests; privacy review found synthetic fixtures and no private operational data. No tracked files were deleted.
+
+The native browser invocation terminated and released the exclusive browser/build slot. The four owned source/test files are committed. Unrelated dirty comments/collaboration work remains preserved. The final summary records Plan 11-02 completion; shared planning progress and requirement aggregation remain assigned to the parent executor. DESIGN-01 remains a phase-wide requirement with later approved plans.
