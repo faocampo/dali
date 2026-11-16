@@ -1,0 +1,43 @@
+# Plan 11-05 execution evidence
+
+## Scope and ownership
+
+Approved keyboard, fullscreen, preview, action recovery and responsive gallery implementation. Source changes are confined to `src/mockups/MockupsTool.tsx`, `src/mockups/mockups.css` and new owned hunks in `src/canvas/BlockSuiteCanvas.tsx`; browser assertions are in `tests/mockups-ui.spec.ts`. Existing unrelated edits, including the canvas comments effect, remain untouched. Shared planning state and requirement aggregation belong to the parent executor.
+
+## Preserved failing evidence
+
+- `.gsd/11-05-focus-red.xml`: both focus targets executed and failed. Fullscreen entry made the search inactive; Tab from the narrow gallery's final action did not reach its first control. The unchanged JUnit report was classified `RED_EVIDENCE_OK` through `.gsd/11-05-focus-red.json`. Commit `2ceeaba` precedes implementation.
+- `.gsd/11-05-focus-green.xml`: narrow keyboard insertion passed. Fullscreen focus preservation passed, then Escape following fullscreen exit failed to dismiss the dialog. Explicit handled Escape was added. `.gsd/11-05-focus-green2.xml` passed both complete keyboard journeys, including insertion inside fullscreen. Commit `b5bffa9` captures this task.
+- `.gsd/11-05-states-red.xml`: unreadable image URLs produced no unavailable-preview alert; CSS zoom put the panel bottom at 1968 pixels in a 1000-pixel viewport. The preview target was classified `RED_EVIDENCE_OK` through `.gsd/11-05-states-red.json`. Both post-commit focus probes passed. Pending and definite-failure cases were masked by the fixture's strict handling of deliberately injected network diagnostics; those failures are preserved and are not claimed as independent valid RED evidence. Commit `0d8f95e` records the state probes.
+- `.gsd/11-05-states-green.xml`: five of six cases passed (preview, pending close/reopen, both focus journeys, responsive geometry). The offline case ended on the exact injected `ERR_INTERNET_DISCONNECTED` diagnostic. The fixture now removes only named expected diagnostics; other runtime errors continue to fail. Offline UI state also subscribes directly to browser connectivity changes. Definite retry is exercised before the independent offline browsing assertion.
+- `.gsd/11-05-complete-browser.xml`: 36 of 37 cases passed, including all 16 gallery and 13 destination cases. The read-only probe timed out because the canvas mounted the Mockups entry inside the writable-only drawing toolbar. Its final fixture cleanup also reached the timeout. The second bounded repair lifts the tool lifetime to the canvas and portals only its trigger into the existing toolbar slot or a compact viewer slot. Other drawing controls retain their existing permission boundary.
+
+## Verification boundaries
+
+Production Chromium is the browser used for this plan. CSS 200% scaling is explicitly recorded as CSS zoom; native browser zoom remains a separate verification scenario. The 320px and desktop gallery captures were inspected together: native colorful content remains visible, controls fit the panel, and the footer remains reachable. The Impeccable detector returned an empty finding list.
+
+Plan 11-07 must test and complete presentation-inhibition UI authority. The new browsing slot is also present when presentation suspends drawing tools. Native insertion continues to reject a read-only store, while the gallery's current enabled-state calculation uses scope/live authority. The parent explicitly assigned the flag integration and its access probe to 11-07. This plan verifies ordinary viewer browsing and offline disabling; it does not claim the comprehensive access matrix.
+
+The delayed-preview fixture waits until native thumbnail encoding is actually pending before releasing a null result. Transport uncertainty tests exercise both confirmed application and confirmed nonapplication, with deliberate reconciliation before any fresh insertion. Synthetic identities and content are used throughout.
+
+## Documentation reference
+
+React, [createPortal reference](https://react.dev/reference/react-dom/createPortal): changing the destination DOM node recreates portal content; events follow the React tree. Retrieved through Context7 before implementing the stable movable portal container and dialog shortcut boundary.
+
+## Bounded checkpoint: final run and remaining work
+
+`.gsd/11-05-final-browser.xml` terminated with exit 1: **48 passed, 4 failed, 0 skipped**, across 52 production Chromium cases. Breakdown: gallery 16/16, target 13/13, native 13/14, UI 6/9. Viewer browsing and confirmed nonapplication reconciliation passed. The live browser/build handle is terminal; no further verification was started.
+
+1. Native expansion over imported references failed because pointer down on the resize handle produced no `.live-creation-preview rect`. The new fallback notice uses a top-left feedback overlay that can intercept the fitted handle. The third bounded repair adds `pointer-events: none`, neutral ink and a six-second lifetime specifically to the noninteractive success notice. **This repair is unverified.** It was written after the run's production build, so this report cannot validate it.
+2. Applied insertion reconciliation closed the gallery and returned editor focus, but the selected native ID list was empty. The current selection code filters receipt IDs against models available at callback time. Investigate receipt delivery/model availability and selection lifetime without permitting a fresh retry after acknowledged application.
+3. The reopened fullscreen keyboard sequence stayed on Screens with search `button`, so Add component was absent. The fixture focuses a tab immediately after reopen without awaiting enabled state during pending-identity lookup. This is a possible fixture readiness race, not an established root cause; retain the complete keyboard requirement and establish the causal boundary before repair.
+4. The delayed/missing-thumbnail probe timed out at 120 seconds; Chromium emitted shared-image mailbox diagnostics and context teardown timed out. This probe passed in the preceding 37-case run. Preserve both records and investigate the timeout without relaxing assertions. The pointer-transparency assertion was added after the production build and requires a fresh frozen-candidate run.
+
+Task 2 reached the three-repair ceiling (offline state/fixture, read-only tool lifetime, success-notice interaction). No further repair, rebuild, task-2 implementation commit or completion/state advance was performed. The current source/test modifications remain uncommitted for continuation. Early test files were extended while earlier browser runs were active; embedded source excerpts can therefore reflect later line numbers. Original reports remain unchanged. Continuation must freeze both source and tests for the next verification run.
+
+## Continuation ownership
+
+- Own pending source: `src/mockups/MockupsTool.tsx`, `src/mockups/mockups.css`, `tests/mockups-ui.spec.ts`, and only the mockups-slot hunks in `src/canvas/BlockSuiteCanvas.tsx`.
+- Preserve the unrelated pre-existing `installCommentEntry` effect hunk in that canvas file; it belongs to the parent.
+- Preserve all other dirty files and existing review servers. Use the approved isolated browser port offset for future verification.
+- Shared STATE, ROADMAP, WINDOWS and requirement updates belong to the parent. DESIGN-01 remains open. Record the four unresolved outcomes, unverified notice repair, native-browser zoom gap and required 11-07 presentation-inhibition case in the shared defect register.
