@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Page } from '@playwright/test';
 import * as Y from 'yjs';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
@@ -6,6 +7,54 @@ import { acceptanceService, createIdentityContexts } from './access-fixtures';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
 import { templateGraph, observeTemplateGraph, templateEmissions, assertLifetimeAcknowledged } from './templates-fixtures';
 import { mockupBackgroundPixels, mockupFrames, mockupHeading, mockupPoint, mockupContent, setupMockupBoard, selectMockupFrame } from './mockups-fixtures';
+
+async function insertGestureScreen(page: Page) {
+  await page.getByRole('button', { name: 'Mockups', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Mockups', exact: true });
+  // Supports both the tracer detail and the completed catalog's initial gallery.
+  const card = dialog.getByRole('button', { name: 'Preview Dashboard', exact: true });
+  if (await card.count()) await card.click();
+  await expect(dialog.getByRole('img', { name: 'Dashboard preview', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Insert screen', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await assertLifetimeAcknowledged(page);
+  return (await mockupFrames(page))[0]!;
+}
+
+async function resizeScreen(page: Page, id: string, handle: string, dx: number, dy: number) {
+  await selectMockupFrame(page, id);
+  const target = page.locator(`.handle[aria-label="${handle}"] .resize`).first();
+  await expect(target).toBeVisible();
+  const rect = (await target.boundingBox())!;
+  const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 8 }); await page.mouse.up();
+  await assertLifetimeAcknowledged(page);
+}
+
+test('@11-02-origin northwest resize retains child offsets and one complete personal history operation', async ({ browser, baseURL }) => {
+  const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
+  let failure: unknown;
+  try {
+    const frame = await insertGestureScreen(page);
+    const content = await mockupContent(page, frame.id), before = await templateGraph(page);
+    await resizeScreen(page, frame.id, 'top-left', 70, 45);
+    const after = await templateGraph(page);
+    expect(after.blocks[frame.id]!['prop:xywh']).not.toEqual(before.blocks[frame.id]!['prop:xywh']);
+    expect(await mockupContent(page, frame.id), 'northwest resize preserves all child sizes, formatting and offsets from the screen origin').toEqual(content);
+    expect((await mockupFrames(page))[0]!.children).toEqual(frame.children);
+    expect(after.undo).toBe(before.undo + 1);
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(after.blocks);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(before.blocks);
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(before.blocks);
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
+    await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(after.blocks);
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(after.blocks);
+    await page.reload(); await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(after.blocks);
+  } catch (error) { failure = error; throw error; }
+  finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
+});
 
 test('@11-01-insert inserts, edits and reopens an atomic editable Dashboard through Mockups', async ({ browser, baseURL }) => {
   const service = await acceptanceService(baseURL!);
