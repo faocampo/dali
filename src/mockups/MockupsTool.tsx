@@ -4,6 +4,7 @@ import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { subscribeAccessScope, type CanvasRuntime } from '../canvas/runtime';
 import { accessScopeCurrent } from '../canvas/account/mutation-guard';
+import { getPresentation, subscribePresentation } from '../canvas/account/presentation';
 import { finishCanvasEditing } from '../canvas/account/reservations';
 import { builtinEnvelope, templateContentDigest } from '../templates/catalog';
 import type { TemplateEnvelope } from '../templates/types';
@@ -16,15 +17,26 @@ import '../canvas/template-tool.css';
 import '../templates/templates.css';
 import './mockups.css';
 
-export function MockupsTool({ host, runtime, triggerContainer }: { host: EditorHost; runtime: CanvasRuntime; triggerContainer: HTMLElement | null }) {
+export type MockupsBrowseState = { accountId: string; boardId: string; epoch: string; open: boolean; category: MockupEntry['category']; selectedId: string; query: string };
+export type MockupsBrowseMemory = { current: MockupsBrowseState | undefined };
+function browseState(runtime: CanvasRuntime, memory?: MockupsBrowseMemory): MockupsBrowseState {
+  const saved = memory?.current;
+  return saved?.accountId === runtime.scope.accountId && saved.boardId === runtime.scope.boardId && saved.epoch === runtime.descriptor.recoveryEpoch ? saved :
+    { accountId: runtime.scope.accountId, boardId: runtime.scope.boardId, epoch: runtime.descriptor.recoveryEpoch, open: false, category: 'screens', selectedId: 'mockup-dashboard', query: '' };
+}
+
+export function MockupsTool({ host, runtime, triggerContainer, browseMemory }: { host: EditorHost; runtime: CanvasRuntime; triggerContainer: HTMLElement | null; browseMemory?: MockupsBrowseMemory }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => browseState(runtime, browseMemory).open);
   const [error, setError] = useState('');
   const [activating, setActivating] = useState(false);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState('');
   const opened = useRef(open); opened.current = open;
   const focusGeneration = useRef(0);
+  useLayoutEffect(() => {
+    if (browseMemory && accessScopeCurrent(runtime.scope)) browseMemory.current = { ...browseState(runtime, browseMemory), open };
+  }, [open, runtime, browseMemory]);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(''), 6000);
@@ -33,7 +45,7 @@ export function MockupsTool({ host, runtime, triggerContainer }: { host: EditorH
   useBoardToolSlot('mockups', runtime.scope.boardId, runtime.scope.generation, () => { ++focusGeneration.current; setOpen(false); });
   useEffect(() => { if (open && accessScopeCurrent(runtime.scope)) announceBoardTool('mockups', runtime.scope); }, [open, runtime]);
   useEffect(() => {
-    setOpen(false); setError(''); setPending(false); setNotice('');
+    setOpen(browseState(runtime, browseMemory).open); setError(''); setPending(false); setNotice('');
     const resume = () => {
       if (runtime.explicitTemplateEntry?.kind !== 'mockups' || !host.isConnected || !runtime.workspace.live?.connected || !accessScopeCurrent(runtime.scope, true)) return;
       runtime.explicitTemplateEntry = undefined; setOpen(true);
@@ -60,7 +72,7 @@ export function MockupsTool({ host, runtime, triggerContainer }: { host: EditorH
     {error && <p role="alert" className="canvas-feedback">{error}</p>}
     {!open && notice && <p role="status" className="canvas-feedback mockups-notice">{notice}</p>}
     {!open && pending && <button type="button" className="canvas-feedback" onClick={() => setOpen(true)}>Check status</button>}
-    {(open || pending) && <MockupsGallery key={`${runtime.scope.accountId}:${runtime.scope.boardId}:${runtime.scope.generation}`} host={host} runtime={runtime} visible={open} onPending={setPending} onInvalid={() => { setOpen(false); setPending(false); setNotice(''); }} onClose={(inserted, fallback, ids) => {
+    {(open || pending) && <MockupsGallery key={`${runtime.scope.accountId}:${runtime.scope.boardId}:${runtime.scope.generation}`} host={host} runtime={runtime} browseMemory={browseMemory} visible={open} onPending={setPending} onInvalid={() => { setOpen(false); setPending(false); setNotice(''); }} onClose={(inserted, fallback, ids) => {
       if (!host.isConnected || !accessScopeCurrent(runtime.scope)) return;
       const restore = opened.current;
       const generation = ++focusGeneration.current;
@@ -98,7 +110,7 @@ async function mockupThumbnail(entry: MockupEntry, envelope: TemplateEnvelope, t
   } finally { bitmap.close(); canvas.width = 0; canvas.height = 0; }
 }
 
-function MockupsGallery({ host, runtime, visible, onPending, onInvalid, onClose: notifyClose }: { host: EditorHost; runtime: CanvasRuntime; visible: boolean; onPending(value: boolean): void; onInvalid(): void; onClose(inserted?: boolean, fallback?: boolean, ids?: string[]): void }) {
+function MockupsGallery({ host, runtime, browseMemory, visible, onPending, onInvalid, onClose: notifyClose }: { host: EditorHost; runtime: CanvasRuntime; browseMemory?: MockupsBrowseMemory; visible: boolean; onPending(value: boolean): void; onInvalid(): void; onClose(inserted?: boolean, fallback?: boolean, ids?: string[]): void }) {
   const dialog = useRef<HTMLDialogElement>(null), detail = useRef<HTMLDivElement>(null);
   const onClose = (inserted?: boolean, fallback?: boolean, ids?: string[]) => {
     dialog.current?.close();
@@ -110,9 +122,12 @@ function MockupsGallery({ host, runtime, visible, onPending, onInvalid, onClose:
   const [portal] = useState(() => document.createElement('div'));
   const focused = useRef<HTMLElement | null>(null);
   const shown = useRef(visible); shown.current = visible;
-  const [selected, setSelected] = useState<MockupEntry>(() => MOCKUP_CATALOG.find(entry => entry.id === 'mockup-dashboard')!);
-  const [category, setCategory] = useState<MockupEntry['category']>('screens');
-  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<MockupEntry>(() => MOCKUP_CATALOG.find(entry => entry.id === browseState(runtime, browseMemory).selectedId)!);
+  const [category, setCategory] = useState<MockupEntry['category']>(() => browseState(runtime, browseMemory).category);
+  const [query, setQuery] = useState(() => browseState(runtime, browseMemory).query);
+  useLayoutEffect(() => {
+    if (browseMemory && accessScopeCurrent(runtime.scope)) browseMemory.current = { ...browseState(runtime, browseMemory), category, selectedId: selected.id, query };
+  }, [category, selected.id, query, runtime, browseMemory]);
   const items = searchMockups(category, query);
   useEffect(() => {
     if (items.length && !items.some(entry => entry.id === selected.id)) setSelected(items[0]!);
@@ -160,14 +175,14 @@ function MockupsGallery({ host, runtime, visible, onPending, onInvalid, onClose:
     fullscreen();
     const refresh = () => {
       if (!host.isConnected || !accessScopeCurrent(runtime.scope)) { onInvalid(); return; }
-      setWritable(navigator.onLine && accessScopeCurrent(runtime.scope, true) && !!runtime.workspace.live?.connected && !!runtime.workspace.live.canEdit);
+      setWritable(!host.store.readonly && !getPresentation()?.suspended && navigator.onLine && accessScopeCurrent(runtime.scope, true) && !!runtime.workspace.live?.connected && !!runtime.workspace.live.canEdit);
     };
     refresh();
     void hasPendingTemplateInsertion(runtime).then(value => { if (alive.current) { setUnknown(value); if (value) setError('Checking whether the mockup was added…'); } }).catch(() => { if (alive.current) { setUnknown(true); setError('The original insertion could not be checked.'); } }).finally(() => { if (alive.current) setPhase('idle'); });
-    const access = subscribeAccessScope(refresh), live = runtime.workspace.live?.subscribeConnection(refresh);
+    const access = subscribeAccessScope(refresh), live = runtime.workspace.live?.subscribeConnection(refresh), presentation = subscribePresentation(refresh);
     document.addEventListener('fullscreenchange', fullscreen);
     window.addEventListener('offline', refresh); window.addEventListener('online', refresh);
-    return () => { alive.current = false; access(); live?.(); document.removeEventListener('fullscreenchange', fullscreen); window.removeEventListener('offline', refresh); window.removeEventListener('online', refresh); dialog.current?.close(); portal.remove(); };
+    return () => { alive.current = false; access(); live?.(); presentation(); document.removeEventListener('fullscreenchange', fullscreen); window.removeEventListener('offline', refresh); window.removeEventListener('online', refresh); dialog.current?.close(); portal.remove(); };
   }, [host, runtime]);
   useLayoutEffect(() => {
     const surface = dialog.current!;
@@ -310,7 +325,7 @@ function MockupsGallery({ host, runtime, visible, onPending, onInvalid, onClose:
         </button>)}</div>
       </> : <p className="mockups-empty" role="status">No matching mockups. Try another search.</p>}
       {error && <p role="alert">{error}</p>}
-      {!writable && <p role="status">{accessScopeCurrent(runtime.scope, true) ? 'Reconnect to add a mockup.' : 'Editing permission is required to add mockups.'}</p>}
+      {!writable && <p role="status">{!host.store.readonly && !getPresentation()?.suspended && accessScopeCurrent(runtime.scope, true) ? 'Reconnect to add a mockup.' : 'Editing permission is required to add mockups.'}</p>}
       {busy && <p role="status">{phase === 'checking' ? 'Checking whether the mockup was added…' : phase === 'preparing' ? 'Preparing mockup…' : 'Adding to canvas…'}</p>}
     </div>
     <footer>{unknown ? <button type="button" disabled={busy || !writable} onClick={() => void check()}>Check status</button> : <button type="button" className="djai-primary" disabled={!items.length || !preview || !writable || busy} onClick={() => void insert(crowded)}>{crowded ? 'Place in this screen' : category === 'screens' ? 'Insert screen' : 'Add component'}</button>}</footer>

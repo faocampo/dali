@@ -128,17 +128,24 @@ test('@11-07-access revoked read authority clears the open gallery', async ({ br
 
 test('@11-07-access account sign-out clears preview and search memory', async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner']);
+  let releaseResponse = () => {};
   try {
     const page = h.pages.owner;
     await page.getByRole('button', { name: 'Mockups', exact: true }).click();
     const gallery = page.getByRole('dialog', { name: 'Mockups', exact: true });
     await gallery.getByRole('searchbox').fill('dashboard');
     await expect(gallery.getByRole('img', { name: 'Dashboard preview', exact: true })).toBeVisible();
+    let arrived!: () => void;
+    const entered = new Promise<void>(resolve => { arrived = resolve; }), gate = new Promise<void>(resolve => { releaseResponse = resolve; });
+    await page.route('**/api/templates/insertions', async route => { const response = await route.fetch(); expect(response.status()).toBe(201); arrived(); await gate; await route.fulfill({ response }); });
+    await gallery.getByRole('button', { name: 'Insert screen', exact: true }).click(); await entered;
     const release = await h.expectSessionRevocation(page);
     const response = await page.request.post('/api/logout', { headers: { Origin: h.service.origin, 'X-Dali-Request': '1', 'X-Dali-Account': h.accounts.owner }, data: {} });
     expect(response.status()).toBe(204); await release();
     await page.evaluate(() => { const channel = new BroadcastChannel('dali-session-signal'); channel.postMessage({ kind: 'signed-out', id: crypto.randomUUID() }); channel.close(); });
     await expect(gallery).toHaveCount(0); await expect(page.locator('.mockups-gallery img')).toHaveCount(0);
     await expect(page.locator('editor-host')).toHaveCount(0);
-  } finally { await h.close(); }
+    releaseResponse(); await page.unrouteAll({ behavior: 'wait' });
+    await expect(page.getByText('Mockup added.', { exact: true })).toHaveCount(0);
+  } finally { releaseResponse(); await h.pages.owner.unrouteAll({ behavior: 'wait' }); await h.close(); }
 });

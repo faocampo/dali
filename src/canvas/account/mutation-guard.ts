@@ -86,7 +86,7 @@ export function installMutationGuard(store: Store, scope: AccessScope, live?: Bo
   wrap(store.history.undoManager, 'undo'); wrap(store.history.undoManager, 'redo');
   const update = () => scan();
   store.spaceDoc.on('afterTransaction', update);
-  const unsubscribe = subscribeAccessScope(() => { if (!accessScopeCurrent(scope, true)) store.readonly = true; });
+  const unsubscribe = subscribeAccessScope(() => { if (inhibited(store) || !accessScopeCurrent(scope, true)) store.readonly = true; });
   const entry = { references: 1, release: () => {
     if (--entry.references > 0) return;
     active = false; unsubscribe(); store.spaceDoc.off('afterTransaction', update);

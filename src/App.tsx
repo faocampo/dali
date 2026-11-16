@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AuthBoundary, type SessionDescriptor } from './auth/AuthBoundary';
 import { BoardLibrary, validDescriptor, type BoardDescriptor } from './boards/BoardLibrary';
 import BlockSuiteCanvas from './canvas/BlockSuiteCanvas';
+import type { MockupsBrowseState } from './mockups/MockupsTool';
 import { Header } from './header/Header';
 import { disposeCanvasRuntime, preserveCanvasRuntime, getCanvasRuntime, getRecoveryDecision, getActiveAccessScope, subscribeAccessScope, nextAccessGeneration, suspendAccessScope, type CanvasRuntime } from './canvas/runtime';
 import { RecoveryStateView, RecoveryVersionChoice } from './canvas/RecoveryStateView';
@@ -47,6 +48,13 @@ function NewBoardTarget({ member, operationId }: { member: SessionDescriptor; op
 
 function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { member: SessionDescriptor; target: string; onOpenBoards: () => void; onCopied: (boardId: string) => void; signOut: () => Promise<void> }) {
   const templateDraft = useRef<TemplateCaptureDraft>();
+  const mockupsBrowse = useRef<MockupsBrowseState>();
+  useEffect(() => {
+    const clear = () => { mockupsBrowse.current = undefined; };
+    const sessionChanged = () => { const session = getSessionState(); if (session.phase !== 'authenticated' || session.member?.accountId !== member.accountId) clear(); };
+    const session = subscribeSession(sessionChanged);
+    return () => { session(); clear(); };
+  }, [member.accountId, target]);
   useEffect(() => {
     const clear = () => clearTemplateDraft(templateDraft);
     const sessionChanged = () => { const session = getSessionState(); if (session.phase !== 'authenticated' || session.member?.accountId !== member.accountId) clear(); };
@@ -145,7 +153,7 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
       .then(async response => {
         if (controller.signal.aborted) return;
         if (response.status === 401) { void interruptSession(); return; }
-        if (response.status === 404) { clearTemplateDraft(templateDraft); templateEntry.current?.controller.abort(); templateEntry.current = undefined; if (recoveryBoard(member.accountId)?.boardId === target) setAccessChanged(true); setState('denied'); return; }
+        if (response.status === 404) { mockupsBrowse.current = undefined; clearTemplateDraft(templateDraft); templateEntry.current?.controller.abort(); templateEntry.current = undefined; if (recoveryBoard(member.accountId)?.boardId === target) setAccessChanged(true); setState('denied'); return; }
         if (!response.ok) throw new Error('Board unavailable');
         const descriptor = await response.json() as BoardDescriptor;
         if (!validDescriptor(descriptor, member.accountId) || descriptor.summary.id !== target) throw new Error('Invalid descriptor');
@@ -154,6 +162,7 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
           const loaded = await getCanvasRuntime({ descriptor, accountId: member.accountId, generation, signal: controller.signal, openRestored: restored, recoveryLatest: latestCandidate.current, liveTabId: sendJob && !sendJob.cancelled ? sendJob.operation.tabId : undefined,
             onAuthorizationLost: error => {
               if (controller.signal.aborted) return;
+              if (!error.role && error.status !== 403) mockupsBrowse.current = undefined;
               templateEntry.current?.controller.abort(); templateEntry.current = undefined;
               if (commentSend.current) { commentSend.current.cancelled = true; commentSend.current.abort(); }
               latestJob.current?.reject(error); latestJob.current = undefined;
@@ -173,6 +182,7 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
           }
         }
       }).catch((cause: unknown) => {
+        if (!controller.signal.aborted) mockupsBrowse.current = undefined;
         clearTemplateDraft(templateDraft);
         templateEntry.current?.controller.abort(); templateEntry.current = undefined;
         if (commentSend.current) commentSend.current.cancelled = true;
@@ -200,7 +210,7 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
   return <><div className="djai-app" data-board-id={board!.summary.id}>
     <Header boardTitle={activeScope?.title ?? board!.summary.title} board={board!} member={member} signOut={signOut} onBoardChanged={setBoard} onOpenBoards={onOpenBoards} onRenameBoard={board?.summary.role !== 'viewer' ? renameBoard : undefined} onOpenRestored={() => { setRestored(true); setRetry(value => value + 1); }} />
     {accessChanged && board!.summary.role === 'viewer' && <p role="status" className="board-recovery">Your access is now read-only. Local changes are kept in this browser until editing access is restored.</p>}
-    <main className="djai-canvas-area"><BlockSuiteCanvas runtime={runtime!} templateDraft={templateDraft} onReady={latestReady} onMountError={latestCandidate.current ? latestFailed : undefined} /></main>
+    <main className="djai-canvas-area"><BlockSuiteCanvas runtime={runtime!} templateDraft={templateDraft} mockupsBrowse={mockupsBrowse} onReady={latestReady} onMountError={latestCandidate.current ? latestFailed : undefined} /></main>
   </div>{versions}</>;
 }
 export default function App() {
