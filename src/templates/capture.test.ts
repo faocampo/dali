@@ -10,6 +10,17 @@ vi.mock('../canvas/runtime', () => ({ getActiveAccessScope: () => authority.scop
 const shape = (id: string, x = 0) => ({ id, type: 'shape', xywh: `[${x},0,40,40]`, text: { 'affine:surface:text': true, delta: [{ insert: id, attributes: { bold: true } }] } });
 const board = (elements: Record<string, unknown>, blocks: CaptureBlock[] = []): CaptureBlock => ({ id: 'page', flavour: 'affine:page', props: {}, children: [{ id: 'surface', flavour: 'affine:surface', props: { elements }, children: blocks }] });
 
+it('captures exact marked screen membership without adopting overlapping reference content', () => {
+  const source = board({ child: shape('child'), reference: shape('reference', 50), outsideChild: shape('outsideChild', 200), group: { type: 'group', xywh: '[200,0,40,40]', children: { outsideChild: true } } }, [{
+    id: 'screen', flavour: 'affine:frame', children: [],
+    props: { xywh: '[-10,-10,150,100]', daliMockupScreen: 1, background: '#ede9fe', childElementIds: { child: true, group: true } },
+  }]);
+  const result = captureTemplateSnapshot(source, ['screen']);
+  expect(result.objects.map(object => object.id).sort()).toEqual(['child', 'group', 'outsideChild', 'screen']);
+  expect(result.objects.find(object => object.id === 'screen')?.props).toMatchObject({ daliMockupScreen: 1, background: '#ede9fe', childElementIds: { child: true, group: true } });
+  expect(result.objects.find(object => object.id === 'child')?.props.text).toEqual([{ insert: 'child', attributes: { bold: true } }]);
+});
+
 it.each([1, undefined, null, 2, '1', true])('retains only the supported screen marker during capture: %s', marker => {
   const source = board({ content: shape('content') }, [{
     id: 'screen', flavour: 'affine:frame', children: [],
