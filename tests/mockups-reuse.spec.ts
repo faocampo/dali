@@ -106,6 +106,79 @@ async function download(page: Page, scope: 'frame' | 'selection', transparent: b
   }, { base64: png.toString('base64'), scope, scale });
 }
 
+test('@11-06-reuse E7 empty, loading, definite error, partial content and long names retain Templates behavior', async ({ browser, baseURL }, info) => {
+  const h = await setupMockupBoard(browser, baseURL!); const { page } = h; let failure: unknown;
+  let release = () => {};
+  try {
+    await insert(page); const frame = (await mockupFrames(page))[0]!;
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
+    await page.getByRole('tab', { name: 'My templates', exact: true }).click();
+    await expect(page.getByText('No saved templates yet', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Close templates', exact: true }).click();
+    await selectMockupFrame(page, frame.id);
+    // Hold the real capture thumbnail encoder, leaving native source models intact.
+    await page.evaluate(() => {
+      const original = HTMLCanvasElement.prototype.toBlob;
+      const state = window as unknown as { releaseCapture: () => void };
+      HTMLCanvasElement.prototype.toBlob = function(callback, ...args) {
+        if (this.width === 576 && this.height === 360) {
+          HTMLCanvasElement.prototype.toBlob = original;
+          state.releaseCapture = () => original.call(this, callback, ...args);
+        } else original.call(this, callback, ...args);
+      };
+    });
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await page.getByRole('button', { name: 'Save as template', exact: true }).click();
+    const capture = page.getByRole('dialog', { name: 'Save selection as template', exact: true });
+    await expect(capture.getByText('Preparing template content…', { exact: true })).toBeVisible();
+    await expect(capture.getByRole('button', { name: 'Save template', exact: true })).toBeDisabled();
+    await expect.poll(() => page.evaluate(() => typeof (window as unknown as { releaseCapture?: unknown }).releaseCapture)).toBe('function');
+    await page.evaluate(() => (window as unknown as { releaseCapture: () => void }).releaseCapture());
+    const overlong = 'Synthetic screen with a deliberately long descriptive title for reusable product concepts and collaborative design reviews';
+    await capture.getByLabel('Template name', { exact: true }).fill(overlong);
+    await expect(capture.getByText('Enter a template name from 1 to 120 characters.', { exact: true })).toBeVisible();
+    await expect(capture.getByRole('button', { name: 'Save template', exact: true })).toBeDisabled();
+    const name = overlong.slice(0, 120);
+    await capture.getByLabel('Template name', { exact: true }).fill(name);
+    await page.route('**/api/templates', route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      return route.fulfill({ status: 200, json: { status: 'rejected', result: { acknowledged: false, operationId: route.request().postDataJSON().operationId, code: 'TEMPLATE_NOT_APPLIED' } } });
+    });
+    await capture.getByRole('button', { name: 'Save template', exact: true }).click();
+    await expect(capture.getByRole('alert')).toHaveText('This template was not saved. Review your capture and save again.');
+    await expect(capture.getByLabel('Template name', { exact: true })).toHaveValue(name);
+    expect(h.service.database.prepare('SELECT count(*) AS n FROM templates').get()).toEqual({ n: 0 });
+    await page.unroute('**/api/templates');
+    await capture.getByRole('button', { name: 'Save template', exact: true }).click();
+    await expect(capture.getByText('Template saved', { exact: true })).toBeVisible();
+    await capture.getByRole('button', { name: 'Open My templates', exact: true }).click();
+    const card = page.getByRole('button', { name: `Preview ${name}`, exact: true });
+    await expect(card).toBeVisible();
+    await info.attach('long-name-gallery', { body: await page.screenshot(), contentType: 'image/png' });
+    const row = h.service.database.prepare('SELECT id FROM templates').get() as { id: string };
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route(`**/api/templates/${row.id}`, async route => { await held; await route.continue(); });
+    await card.click();
+    await expect(page.getByText('Content is being checked before use.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Insert template', exact: true })).toBeDisabled();
+    release(); await expect(page.getByRole('button', { name: 'Insert template', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Close templates', exact: true }).click();
+    await page.unroute(`**/api/templates/${row.id}`);
+    await page.route(`**/api/templates/${row.id}`, async route => {
+      const response = await route.fetch(); const body = await response.json();
+      body.envelope.objects = body.envelope.objects.filter((object: { kind: string }) => object.kind === 'affine:frame');
+      await route.fulfill({ response, json: body });
+    });
+    const before = (await templateGraph(page)).blocks;
+    const detail = await previewPersonalTemplate(page, name);
+    await expect(detail.getByRole('alert')).toBeVisible();
+    await expect(detail.getByRole('button', { name: 'Insert template', exact: true })).toBeDisabled();
+    expect((await templateGraph(page)).blocks).toEqual(before);
+  } catch (error) { failure = error; throw error; }
+  finally { release(); try { await h.identities.close(); } catch (error) { if (!failure) throw error; } finally { await h.service.close(); } }
+});
+
 for (const scope of ['frame', 'selection'] as const) test(`@11-06-export ${scope} PNG retains screen background, native text and padded transparency`, async ({ browser, baseURL }) => {
   const h = await setupMockupBoard(browser, baseURL!); const { page } = h; let failure: unknown;
   try {
@@ -122,6 +195,21 @@ for (const scope of ['frame', 'selection'] as const) test(`@11-06-export ${scope
     await editHeading(page, await mockupHeading(page, frame.id), 'Fresh exported label');
     await selectMockupFrame(page, frame.id); const after = await download(page, scope, true);
     expect(after.text).not.toEqual(before.text); expect(after.dark).toBeGreaterThan(100);
+  } catch (error) { failure = error; throw error; }
+  finally { try { await h.identities.close(); } catch (error) { if (!failure) throw error; } finally { await h.service.close(); } }
+});
+
+test('@11-06-export blank native screen preserves its designed background without constituent objects', async ({ browser, baseURL }) => {
+  const h = await setupMockupBoard(browser, baseURL!); const { page } = h; let failure: unknown;
+  try {
+    await insert(page, 'Blank Desktop'); const frame = (await mockupFrames(page))[0]!;
+    expect(frame.children).toEqual([]);
+    for (const scope of ['frame', 'selection'] as const) {
+      await selectMockupFrame(page, frame.id); const png = await download(page, scope, true);
+      expect(png.background).toEqual([255, 255, 255, 255]); expect(png.navigation).toEqual([255, 255, 255, 255]);
+      expect(png.dark).toBe(0);
+      expect(png.corner).toEqual(scope === 'selection' ? [0, 0, 0, 0] : [255, 255, 255, 255]);
+    }
   } catch (error) { failure = error; throw error; }
   finally { try { await h.identities.close(); } catch (error) { if (!failure) throw error; } finally { await h.service.close(); } }
 });
