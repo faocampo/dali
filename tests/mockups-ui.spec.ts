@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { setupMockupBoard } from './mockups-fixtures';
 import { templateGraph } from './templates-fixtures';
 
@@ -19,6 +20,14 @@ test('@11-05-focus keeps the focused search and its value across fullscreen chan
     await expect(search).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(gallery).toHaveCount(0); await expect(trigger).toBeFocused();
+    await page.evaluate(() => document.querySelector<HTMLElement>('[data-presentation-root]')!.requestFullscreen());
+    await trigger.focus(); await page.keyboard.press('Enter');
+    await gallery.getByRole('tab', { name: 'Screens', exact: true }).focus(); await page.keyboard.press('ArrowRight');
+    await gallery.getByRole('searchbox').fill('button');
+    const action = gallery.getByRole('button', { name: 'Add component', exact: true });
+    await expect(action).toBeEnabled(); await action.focus(); await page.keyboard.press('Enter');
+    await expect(gallery).toHaveCount(0); await expect(page.locator('editor-host')).toBeFocused();
+    expect(await page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedIds.length)).toBeGreaterThan(0);
   } finally { await h.identities.close(); await h.service.close(); }
 });
 

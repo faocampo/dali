@@ -74,7 +74,8 @@ async function mockupThumbnail(entry: MockupEntry, envelope: TemplateEnvelope, t
 function MockupsGallery({ host, runtime, onClose }: { host: EditorHost; runtime: CanvasRuntime; onClose(inserted?: boolean): void }) {
   const dialog = useRef<HTMLDialogElement>(null), detail = useRef<HTMLDivElement>(null);
   const alive = useRef(false), flight = useRef(false);
-  const [portal, setPortal] = useState(() => document.fullscreenElement ?? document.body);
+  const [portal] = useState(() => document.createElement('div'));
+  const focused = useRef<HTMLElement | null>(null);
   const [selected, setSelected] = useState<MockupEntry>(() => MOCKUP_CATALOG.find(entry => entry.id === 'mockup-dashboard')!);
   const [category, setCategory] = useState<MockupEntry['category']>('screens');
   const [query, setQuery] = useState('');
@@ -107,7 +108,16 @@ function MockupsGallery({ host, runtime, onClose }: { host: EditorHost; runtime:
   const [unknown, setUnknown] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [writable, setWritable] = useState(false);
   useLayoutEffect(() => {
-    alive.current = true; dialog.current!.showModal();
+    alive.current = true;
+    const fullscreen = () => {
+      const restore = focused.current;
+      const surface = dialog.current!;
+      surface.close();
+      (document.fullscreenElement ?? document.body).append(portal);
+      surface.showModal();
+      if (restore?.isConnected && surface.contains(restore)) restore.focus({ preventScroll: true });
+    };
+    fullscreen();
     const refresh = () => {
       if (!host.isConnected || !accessScopeCurrent(runtime.scope)) { onClose(); return; }
       setWritable(accessScopeCurrent(runtime.scope, true) && !!runtime.workspace.live?.connected && !!runtime.workspace.live.canEdit);
@@ -115,11 +125,9 @@ function MockupsGallery({ host, runtime, onClose }: { host: EditorHost; runtime:
     refresh();
     void hasPendingTemplateInsertion(runtime).then(value => { if (alive.current) setUnknown(value); }).catch(() => { if (alive.current) { setUnknown(true); setError('The original insertion could not be checked.'); } });
     const access = subscribeAccessScope(refresh), live = runtime.workspace.live?.subscribeConnection(refresh);
-    const fullscreen = () => setPortal(document.fullscreenElement ?? document.body);
     document.addEventListener('fullscreenchange', fullscreen);
-    return () => { alive.current = false; access(); live?.(); document.removeEventListener('fullscreenchange', fullscreen); };
+    return () => { alive.current = false; access(); live?.(); document.removeEventListener('fullscreenchange', fullscreen); portal.remove(); };
   }, [host, runtime]);
-  useLayoutEffect(() => { if (!dialog.current!.open) dialog.current!.showModal(); }, [portal]);
   useEffect(() => {
     let active = true; setLoading(true); setFailed(new Set());
     const entries = [MOCKUP_CATALOG.find(entry => entry.id === 'mockup-dashboard')!, ...MOCKUP_CATALOG.filter(entry => entry.id !== 'mockup-dashboard')];
@@ -183,7 +191,15 @@ function MockupsGallery({ host, runtime, onClose }: { host: EditorHost; runtime:
     setCategory(tab);
     setSelected(searchMockups(tab, query)[0] ?? MOCKUP_CATALOG.find(entry => entry.category === tab)!);
   };
-  return createPortal(<dialog ref={dialog} className="template-capture mockups-gallery" aria-label="Mockups" onCancel={event => { event.preventDefault(); if (!busy) onClose(); }} onKeyDown={event => event.stopPropagation()}>
+  return createPortal(<dialog ref={dialog} className="template-capture mockups-gallery" aria-label="Mockups" onFocusCapture={event => { focused.current = event.target as HTMLElement; }} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }} onKeyDown={event => {
+    event.stopPropagation();
+    if (event.key === 'Escape') { event.preventDefault(); if (!busy) onClose(); return; }
+    if (event.key !== 'Tab') return;
+    const controls = [...dialog.current!.querySelectorAll<HTMLElement>('button:not(:disabled):not([tabindex="-1"]), input:not(:disabled), [tabindex="0"]')].filter(element => element.checkVisibility());
+    const first = controls[0], last = controls.at(-1);
+    if (event.shiftKey && event.target === first) { event.preventDefault(); last?.focus(); }
+    else if (!event.shiftKey && event.target === last) { event.preventDefault(); first?.focus(); }
+  }}>
     <header>
       <h2>Mockups</h2>
       <button type="button" aria-label="Close mockups" disabled={busy} onClick={() => onClose()}>
