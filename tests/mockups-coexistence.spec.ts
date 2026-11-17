@@ -14,6 +14,23 @@ async function bounds(page: Page, id: string) {
   }, id);
 }
 
+async function expectNoteCaret(page: Page) {
+  const note = page.locator('affine-edgeless-note');
+  await expect(note.locator('.edgeless-note-page-content')).toBeFocused();
+  await expect.poll(() => note.locator('.inline-editor').evaluate(element => {
+    const selection = document.getSelection();
+    return !!selection?.anchorNode && !!selection.focusNode && element.contains(selection.anchorNode) && element.contains(selection.focusNode);
+  })).toBe(true);
+}
+
+async function leaveNoteEditing(page: Page) {
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await page.locator('editor-host').focus();
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.locator('affine-edgeless-root').evaluate(element =>
+    (element as HTMLElement & { gfx: GfxController }).gfx.selection.editing)).toBe(false);
+}
+
 async function move(page: Page, id: string, dx: number, dy: number, frame = false) {
   await page.getByRole('button', { name: 'Select', exact: true }).click(); await page.keyboard.press('Escape');
   const point = frame ? await page.locator(`affine-frame-title[data-id="${id}"]`).evaluate(element => {
@@ -31,9 +48,9 @@ test('@11-06-coexistence references, native comments and peer history stay indep
     await addStickyNote(peer);
     await peer.locator('affine-edgeless-note').dblclick();
     await peer.locator('affine-edgeless-note .inline-editor[contenteditable="true"]').click();
-    await expect(peer.locator('affine-edgeless-note .inline-editor[contenteditable="true"]')).toBeFocused();
-    await peer.keyboard.insertText('Independent reference note'); await peer.keyboard.press('Escape');
-    await assertLifetimeAcknowledged(peer);
+    await expectNoteCaret(peer);
+    await peer.keyboard.insertText('Independent reference note'); await assertLifetimeAcknowledged(peer);
+    await leaveNoteEditing(peer);
     await expect(page.locator('affine-edgeless-note')).toHaveCount(1);
     const note = await page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.doc.getBlocksByFlavour('affine:note')[0]!.model.id);
     const png = await page.evaluate(() => { const canvas = document.createElement('canvas'); canvas.width = 80; canvas.height = 80; const ctx = canvas.getContext('2d')!; ctx.fillStyle = '#00ff00'; ctx.fillRect(0, 0, 80, 80); return canvas.toDataURL('image/png').split(',')[1]!; });
@@ -49,9 +66,9 @@ test('@11-06-coexistence references, native comments and peer history stay indep
     await expect.poll(async () => (await mockupFrames(peer)).length).toBe(1);
     await peer.locator('affine-edgeless-note').getByText('Independent reference note', { exact: true }).dblclick();
     await peer.locator('affine-edgeless-note .inline-editor[contenteditable="true"]').click();
-    await expect(peer.locator('affine-edgeless-note .inline-editor[contenteditable="true"]')).toBeFocused();
+    await expectNoteCaret(peer);
     await peer.keyboard.press('ControlOrMeta+a');
-    await peer.keyboard.insertText('Peer work survives insertion undo'); await peer.keyboard.press('Escape'); await assertLifetimeAcknowledged(peer);
+    await peer.keyboard.insertText('Peer work survives insertion undo'); await assertLifetimeAcknowledged(peer); await leaveNoteEditing(peer);
     await expect.poll(async () => JSON.stringify((await templateGraph(page)).blocks)).toContain('Peer work survives insertion undo');
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect.poll(async () => (await mockupFrames(page)).length).toBe(0);
