@@ -1,6 +1,6 @@
 # Plan 11-07 execution evidence
 
-Status: bounded diagnostic checkpoint; task 1 implemented, task 2 incomplete. No plan completion claim.
+Status: plan complete after the explicitly authorized continuation. Earlier checkpoint and failed evidence remain recorded below; phase completion still requires Plan 11-06.
 
 ## Baseline and RED evidence
 
@@ -52,6 +52,18 @@ The deliberate held-echo test passed: confirmation while models were absent disp
 
 Task 1 production changes were committed as `d8df731`; the mandatory postcommit access tracer passed **9/9** in 54.8 seconds, with all 504 hashes unchanged. Reports: `.gsd/11-07-postcommit-tracer.log` and `.gsd/11-07-postcommit-tracer.xml`. Task 2 remains incomplete and its tests were preserved in checkpoint commit `44aedc9`. Shared requirement and phase completion remain with the orchestrator.
 
+## Authorized continuation
+
+The user explicitly authorized fixing both remaining failures, rerunning, and continuing automatically after passing checks. A fresh bounded diagnostic cycle began without discarding the prior checkpoint or its reports.
+
+The focused three-case diagnostic terminated **2/3 passed**, with all 504 hashes unchanged. Temporary instrumentation captured the exact inherited UI exception at the `models` stage: all twenty acknowledged IDs were missing, followed by `Confirmed insertion is still synchronizing.` The failure snapshot later contained those same native models. The screen-dismissal recovery and held-echo tests passed. This establishes a receipt-before-native-echo race for the captured failure, rather than a selection/close exception. Evidence: `.gsd/11-07-resume-diagnostic.log`, `.gsd/11-07-resume-diagnostic.xml`, and `.gsd/11-07-resume-diagnostic-test-results`.
+
+The correction waits at most 1.5 seconds for the acknowledged Gfx models, rechecking mounted host and current scope every 25 milliseconds. A persistently unavailable echo retains the existing explicit Check status copy and original confirmed IDs. Temporary instrumentation was removed. The original immediate-closure assertions remain unchanged; a deterministic 200-millisecond delayed echo variant additionally requires automatic completion with one insertion and one receipt. The original indefinitely held-echo variant still requires explicit status retry. Client TypeScript passed before the focused five-case gate.
+
+The focused five-case gate terminated **3/5 passed**, with all 504 hashes unchanged. Both original immediate-closure cases and the held-echo retry passed. The new transient-echo test reached its completion assertions but exposed a second intercepted long-poll racing teardown (request-context disposal and strict 409 console failure). Its fixture now intercepts exactly one poll using Playwright's documented `times: 1`, preserving strict cleanup/error checks. Plan 11-06 owns the other failed coexistence case. Reports remain under `.gsd/11-07-resume-focused*`.
+
+Client/server static checks and all 56 affected unit tests passed. The complete 43-case gate terminated **42/43 passed**, with all 504 hashes unchanged. Access passed **9/9**, recovery **14/14**, inherited mockup UI **9/9**, reuse/coexistence **6/7**, and inherited export/capture **4/4**. Only the separately owned coexistence case failed. Reports and copied artifacts are under `.gsd/11-07-resume-final*`. The correction and deterministic timing regression were committed as `3a272a0`; this plan's two tasks are complete. The phase gate remains open for Plan 11-06, with shared planning updates owned by the orchestrator.
+
 ## Scope and coordination
 
 The executor owns the mockup access and recovery tests, native insertion boundary, mockup gallery, and newly introduced canvas integration hunks. Existing unrelated edits remain preserved. Shared planning updates belong to the phase orchestrator. Plan 11-06 owns reuse, capture, export, and coexistence work. All browser/build runs are serialized with a shared source/test freeze and port offset 400.
@@ -69,3 +81,5 @@ Retain original reports, classify genuine assertion failures before implementati
 ## References
 
 Playwright, [network response interception](https://github.com/microsoft/playwright/blob/main/docs/src/network.md) and [Route API](https://github.com/microsoft/playwright/blob/main/docs/src/api/class-route.md), retrieved through Context7, supply the request/response barriers used by the tests.
+
+Playwright, [Page.route](https://github.com/microsoft/playwright/blob/main/docs/src/api/class-page.md) (`times` limits interception count) and [unrouteAll behavior](https://github.com/microsoft/playwright/blob/main/docs/src/api/params.md) (waiting for active handlers), retrieved through Context7 during continuation, support the one-shot held-poll fixture.
