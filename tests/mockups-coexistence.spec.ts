@@ -21,6 +21,7 @@ async function expectNoteCaret(page: Page) {
     const selection = document.getSelection();
     return !!selection?.anchorNode && !!selection.focusNode && element.contains(selection.anchorNode) && element.contains(selection.focusNode);
   })).toBe(true);
+  await expect(page.getByRole('status').filter({ hasText: 'Waiting for editing access' })).toBeHidden();
 }
 
 async function leaveNoteEditing(page: Page) {
@@ -37,8 +38,27 @@ async function move(page: Page, id: string, dx: number, dy: number, frame = fals
     const rect = element.getBoundingClientRect(); return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
   }) : await mockupPoint(page, id, { x: 0.8, y: 0.8 });
   const before = await page.evaluate(({ x, y }) => document.elementsFromPoint(x, y).slice(0, 5).map(element => ({ tag: element.tagName, cls: element.className, id: element.getAttribute('data-block-id') })), point);
+  const hit = await page.locator('affine-edgeless-root').evaluate((element, point) => {
+    const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+    const modelPoint = gfx.viewport.toModelCoordFromClientCoord([point.x, point.y]);
+    const requested = gfx.getElementById(point.id);
+    return { modelPoint, picked: gfx.getElementByPoint(...modelPoint)?.id, requested: requested && 'xywh' in requested ? requested.xywh : null, lastMouse: gfx.tool.currentTool$.peek()?.controller.lastMousePos$.peek() };
+  }, { ...point, id });
+  console.log('Native movement before click', JSON.stringify({ id, point, before, hit }));
   await page.mouse.move(point.x, point.y);
-  const [reservation] = await Promise.all([page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok()), page.mouse.down()]);
+  await expect.poll(() => page.locator('affine-edgeless-root').evaluate((element, point) => {
+    const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+    const [x, y] = gfx.viewport.toModelCoordFromClientCoord([point.x, point.y]);
+    const last = gfx.tool.currentTool$.peek()?.controller.lastMousePos$.peek();
+    return !!last && Math.abs(last.x - x) < 0.5 && Math.abs(last.y - y) < 0.5;
+  }, point)).toBe(true);
+  await page.mouse.click(point.x, point.y);
+  await expect.poll(() => page.locator('affine-edgeless-root').evaluate(element =>
+    (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedIds)).toEqual([id]);
+  await page.mouse.move(point.x, point.y);
+  const [reservation] = await Promise.all([page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok() &&
+    (response.request().postDataJSON() as { objectIds?: string[] }).objectIds?.includes(id) === true, { timeout: 10000 }), page.mouse.down()]);
+  await expect(page.getByRole('status').filter({ hasText: 'Waiting for editing access' })).toBeHidden();
   const selection = await page.locator('affine-edgeless-root').evaluate(element => { const gfx = (element as HTMLElement & { gfx: GfxController }).gfx; return { ids: gfx.selection.selectedIds, editing: gfx.selection.editing }; });
   await page.mouse.move(point.x + dx, point.y + dy, { steps: 8 }); await page.mouse.up();
   await assertLifetimeAcknowledged(page);
@@ -47,12 +67,21 @@ async function move(page: Page, id: string, dx: number, dy: number, frame = fals
 
 test('@11-06-coexistence references, native comments and peer history stay independent beside editable screens', async ({ browser, baseURL }, info) => {
   const h = await setupMockupBoard(browser, baseURL!); const { page, peer } = h; let failure: unknown;
+  const leases: unknown[] = [];
+  peer.on('response', response => {
+    if (/\/live\/(reserve|release)$/.test(response.url())) leases.push({ at: Date.now(), action: response.url().split('/').at(-1), status: response.status(), request: response.request().postDataJSON() });
+  });
   try {
-    await addStickyNote(peer);
+    await Promise.all([
+      peer.waitForResponse(response => response.url().endsWith('/live/release') && response.ok(), { timeout: 10000 }),
+      addStickyNote(peer),
+    ]);
     await peer.locator('affine-edgeless-note').dblclick();
     await peer.locator('affine-edgeless-note .inline-editor[contenteditable="true"]').click();
     await expectNoteCaret(peer);
-    await peer.keyboard.insertText('Independent reference note'); await peer.keyboard.press('Escape'); await assertLifetimeAcknowledged(peer);
+    await peer.keyboard.insertText('Independent reference note');
+    await expect.poll(async () => JSON.stringify((await templateGraph(peer)).blocks)).toContain('Independent reference note');
+    await peer.keyboard.press('Escape'); await assertLifetimeAcknowledged(peer);
     await leaveNoteEditing(peer);
     await expect(page.locator('affine-edgeless-note')).toHaveCount(1);
     await expect.poll(async () => JSON.stringify((await templateGraph(page)).blocks)).toContain('Independent reference note');
@@ -72,7 +101,9 @@ test('@11-06-coexistence references, native comments and peer history stay indep
     await peer.locator('affine-edgeless-note .inline-editor[contenteditable="true"]').click();
     await expectNoteCaret(peer);
     await peer.keyboard.press('ControlOrMeta+a');
-    await peer.keyboard.insertText('Peer work survives insertion undo'); await peer.keyboard.press('Escape'); await assertLifetimeAcknowledged(peer); await leaveNoteEditing(peer);
+    await peer.keyboard.insertText('Peer work survives insertion undo');
+    await expect.poll(async () => JSON.stringify((await templateGraph(peer)).blocks)).toContain('Peer work survives insertion undo');
+    await peer.keyboard.press('Escape'); await assertLifetimeAcknowledged(peer); await leaveNoteEditing(peer);
     await expect.poll(async () => JSON.stringify((await templateGraph(page)).blocks)).toContain('Peer work survives insertion undo');
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect.poll(async () => (await mockupFrames(page)).length).toBe(0);
@@ -137,6 +168,9 @@ test('@11-06-coexistence references, native comments and peer history stay indep
     await expect(viewer.getByRole('textbox', { name: /^Write a/ })).toHaveCount(0);
   } catch (error) {
     failure = error;
+    const leasePath = info.outputPath('native-note-leases-before-cleanup.json');
+    writeFileSync(leasePath, JSON.stringify({ leases, local: (await templateGraph(peer)).blocks, statuses: await peer.getByRole('status').allTextContents() }, null, 2));
+    await info.attach('native-note-leases-before-cleanup', { contentType: 'application/json', path: leasePath });
     const diagnostic = await peer.evaluate(() => {
       const gfx = (document.querySelector('affine-edgeless-root') as HTMLElement & { gfx?: GfxController } | null)?.gfx;
       const selection = document.getSelection();
