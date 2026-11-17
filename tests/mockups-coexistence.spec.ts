@@ -36,10 +36,13 @@ async function move(page: Page, id: string, dx: number, dy: number, frame = fals
   const point = frame ? await page.locator(`affine-frame-title[data-id="${id}"]`).evaluate(element => {
     const rect = element.getBoundingClientRect(); return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
   }) : await mockupPoint(page, id, { x: 0.8, y: 0.8 });
+  const before = await page.evaluate(({ x, y }) => document.elementsFromPoint(x, y).slice(0, 5).map(element => ({ tag: element.tagName, cls: element.className, id: element.getAttribute('data-block-id') })), point);
   await page.mouse.move(point.x, point.y);
-  await Promise.all([page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok()), page.mouse.down()]);
+  const [reservation] = await Promise.all([page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok()), page.mouse.down()]);
+  const selection = await page.locator('affine-edgeless-root').evaluate(element => { const gfx = (element as HTMLElement & { gfx: GfxController }).gfx; return { ids: gfx.selection.selectedIds, editing: gfx.selection.editing }; });
   await page.mouse.move(point.x + dx, point.y + dy, { steps: 8 }); await page.mouse.up();
   await assertLifetimeAcknowledged(page);
+  console.log('Native movement diagnostic', JSON.stringify({ id, point, before, selection, reservation: reservation.request().postDataJSON(), after: await bounds(page, id) }));
 }
 
 test('@11-06-coexistence references, native comments and peer history stay independent beside editable screens', async ({ browser, baseURL }, info) => {
@@ -49,9 +52,10 @@ test('@11-06-coexistence references, native comments and peer history stay indep
     await peer.locator('affine-edgeless-note').dblclick();
     await peer.locator('affine-edgeless-note .inline-editor[contenteditable="true"]').click();
     await expectNoteCaret(peer);
-    await peer.keyboard.insertText('Independent reference note'); await assertLifetimeAcknowledged(peer);
+    await peer.keyboard.insertText('Independent reference note'); await peer.keyboard.press('Escape'); await assertLifetimeAcknowledged(peer);
     await leaveNoteEditing(peer);
     await expect(page.locator('affine-edgeless-note')).toHaveCount(1);
+    await expect.poll(async () => JSON.stringify((await templateGraph(page)).blocks)).toContain('Independent reference note');
     const note = await page.locator('affine-edgeless-root').evaluate(element => (element as HTMLElement & { gfx: GfxController }).gfx.doc.getBlocksByFlavour('affine:note')[0]!.model.id);
     const png = await page.evaluate(() => { const canvas = document.createElement('canvas'); canvas.width = 80; canvas.height = 80; const ctx = canvas.getContext('2d')!; ctx.fillStyle = '#00ff00'; ctx.fillRect(0, 0, 80, 80); return canvas.toDataURL('image/png').split(',')[1]!; });
     await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'synthetic-reference.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
@@ -64,11 +68,11 @@ test('@11-06-coexistence references, native comments and peer history stay indep
     await gallery.getByRole('button', { name: 'Insert screen', exact: true }).click(); await expect(gallery).toHaveCount(0);
     const frame = (await mockupFrames(page))[0]!;
     await expect.poll(async () => (await mockupFrames(peer)).length).toBe(1);
-    await peer.locator('affine-edgeless-note').getByText('Independent reference note', { exact: true }).dblclick();
+    await peer.locator('affine-edgeless-note').dblclick();
     await peer.locator('affine-edgeless-note .inline-editor[contenteditable="true"]').click();
     await expectNoteCaret(peer);
     await peer.keyboard.press('ControlOrMeta+a');
-    await peer.keyboard.insertText('Peer work survives insertion undo'); await assertLifetimeAcknowledged(peer); await leaveNoteEditing(peer);
+    await peer.keyboard.insertText('Peer work survives insertion undo'); await peer.keyboard.press('Escape'); await assertLifetimeAcknowledged(peer); await leaveNoteEditing(peer);
     await expect.poll(async () => JSON.stringify((await templateGraph(page)).blocks)).toContain('Peer work survives insertion undo');
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect.poll(async () => (await mockupFrames(page)).length).toBe(0);
