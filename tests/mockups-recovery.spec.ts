@@ -21,7 +21,7 @@ async function pendingRows(page: Page) {
   }));
 }
 
-test('@11-07-recovery confirmed receipt before held native echo keeps explicit status retry bound to original IDs', async ({ browser, baseURL }) => {
+for (const transient of [false, true]) test(`@11-07-recovery confirmed receipt before ${transient ? 'transient' : 'held'} native echo keeps ${transient ? 'automatic completion' : 'explicit status retry'} bound to original IDs`, async ({ browser, baseURL }) => {
   const h = await setupFollowBoard(browser, baseURL!, ['owner', 'editor']);
   let release = () => {};
   try {
@@ -32,7 +32,7 @@ test('@11-07-recovery confirmed receipt before held native echo keeps explicit s
     let arrived!: () => void, writes = 0, checks = 0;
     let original: { operationId: string; ids: string[] } | undefined;
     const entered = new Promise<void>(resolve => { arrived = resolve; }), gate = new Promise<void>(resolve => { release = resolve; });
-    await page.route('**/live/poll', async route => { arrived(); const response = await route.fetch(); await gate; await route.fulfill({ response }); });
+    await page.route('**/live/poll', async route => { arrived(); const response = await route.fetch(); await gate; await route.fulfill({ response }); }, { times: 1 });
     await entered;
     await page.route('**/api/templates/insertions', async route => {
       writes++; original = route.request().postDataJSON();
@@ -45,15 +45,19 @@ test('@11-07-recovery confirmed receipt before held native echo keeps explicit s
     await expect(gallery.getByRole('button', { name: 'Check status', exact: true })).toBeEnabled();
     await expect.poll(() => mockupFrames(h.pages.editor)).toHaveLength(1);
     expect(await mockupFrames(page)).toEqual([]);
+    if (transient) page.on('response', response => {
+      if (response.url().endsWith('/api/templates/insertions/reconcile')) setTimeout(release, 200);
+    });
     await gallery.getByRole('button', { name: 'Check status', exact: true }).click();
-    await expect(gallery.getByRole('alert')).toHaveText('The mockup was added. Waiting for canvas content. Choose Check status to try again.');
+    if (transient) await expect(gallery).toHaveCount(0);
+    else await expect(gallery.getByRole('alert')).toHaveText('The mockup was added. Waiting for canvas content. Choose Check status to try again.');
     expect(await pendingRows(page)).toEqual([]);
     expect(writes).toBe(1); expect(checks).toBe(1);
     const row = h.service.database.prepare('SELECT result FROM operations WHERE operation_id=?').get(original!.operationId) as { result: string };
     expect(JSON.parse(row.result).ids).toEqual(original!.ids);
     release(); await page.unroute('**/live/poll');
     await expect.poll(() => mockupFrames(page)).toHaveLength(1);
-    await gallery.getByRole('button', { name: 'Check status', exact: true }).click();
+    if (!transient) await gallery.getByRole('button', { name: 'Check status', exact: true }).click();
     await expect(gallery).toHaveCount(0);
     expect(writes).toBe(1); expect(checks).toBe(1);
     expect(h.service.database.prepare('SELECT count(*) AS n FROM document_receipts WHERE operation_id=?').get(original!.operationId)).toEqual({ n: 1 });

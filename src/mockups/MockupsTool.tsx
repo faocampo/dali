@@ -262,6 +262,13 @@ function MockupsGallery({ host, runtime, browseMemory, visible, onPending, onInv
         if (!alive.current || !accessScopeCurrent(runtime.scope)) return;
         const gfx = host.std.get(GfxControllerIdentifier);
         const ids = result.ids ?? [];
+        // Receipt confirmation can precede the live echo and its native models.
+        // Keep this check bounded so an interrupted echo still offers explicit recovery.
+        const deadline = performance.now() + 1500;
+        while (ids.length && ids.some(id => !gfx.getElementById(id)) && performance.now() < deadline) {
+          await new Promise(resolve => window.setTimeout(resolve, 25));
+          if (!alive.current || !host.isConnected || !accessScopeCurrent(runtime.scope)) return;
+        }
         if (!ids.length || ids.some(id => !gfx.getElementById(id))) throw new Error('Confirmed insertion is still synchronizing.');
         gfx.selection.set({ elements: ids.filter(id => { const model = gfx.getElementById(id)!; return 'xywh' in model && 'isLocked' in model; }), editing: false });
         confirmed.current = undefined; setUnknown(false);
