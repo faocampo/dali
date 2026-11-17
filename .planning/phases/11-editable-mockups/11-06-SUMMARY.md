@@ -23,19 +23,19 @@ key-decisions:
   - Preserve all bounded repair cycles and retain all unreached acceptance assertions.
 requirements-completed: []
 actuals:
-  tokens: 10763
+  tokens: 11452
   tasks: 2
-  commits: 17
-commits: 17
+  commits: 19
+commits: 19
 plan_head_before: 7ff21c0ca8b72ea35be2fd62ee621f997a799b24
-plan_head_after: 2e30719e365f3d030ddd5b08b577e8dd0e86e887
+plan_head_after: 41cf60fd3526e554212d13db66ec6bf8d3ca3608
 status: blocked
 checkpoint_date: 2026-11-17
 ---
 
 # Phase 11 Plan 06: Mockup Reuse and Export Checkpoint Summary
 
-**Exact screen capture, independently editable reuse and native PNG backgrounds are verified; coexistence remains blocked because its movement helper accepts an unrelated image reservation for a note gesture.**
+**Exact screen capture, independently editable reuse and native PNG backgrounds are verified; coexistence remains blocked because a correctly targeted note click retains the previous image selection.**
 
 This is a checkpoint with **2/3 tasks complete**. DESIGN-01 and the plan remain open. Shared STATE, ROADMAP, REQUIREMENTS and WINDOWS updates belong to the parent executor; this checkpoint does not advance them.
 
@@ -45,9 +45,9 @@ This is a checkpoint with **2/3 tasks complete**. DESIGN-01 and the plan remain 
 | --- | --- | --- |
 | 11-06-01 — Independently editable Templates reuse | Complete | `70d86bc` capture RED; `e9c0c7a` independent reuse journeys; `83f9513` incomplete-content RED; `a5601e3` capture and required-content corrections. All three reuse cases pass. |
 | 11-06-02 — Frame and selection export backgrounds | Complete | `e9c0c7a` downloaded-pixel RED; `9d57d00` native background rendering. All three export cases and both ordinary-frame controls pass. |
-| 11-06-03 — Reference, comment and collaboration coexistence | Blocked | `d8a4fa0`, `5c9a0ad` and `2e30719` preserve the full incomplete journey and failure diagnostics. The latest focused run passes text, durable acknowledgement, editing exit, insertion history, screen movement and image movement, then fails note movement. Later resize, native comments, concurrent movement and reopen remain unreached. |
+| 11-06-03 — Reference, comment and collaboration coexistence | Blocked | `d8a4fa0`, `5c9a0ad`, `2e30719` and `41cf60f` preserve the full incomplete journey and failure diagnostics. The latest focused run passes exact text-model checks, durable acknowledgement, editing exit, insertion history, screen movement and image movement, then fails exact note preselection. Later resize, native comments, concurrent movement and reopen remain unreached. |
 
-The token actual is the character length of the realized diff across seven owned source/test files divided by four, rounded up. The measured seventeen-commit range includes eight owned implementation/test commits, five concurrent implementation/test commits and four earlier checkpoint-documentation commits. The base and end hashes define the exact range; subsequent documentation commits are outside it. Exact task-start duration was not recorded.
+The token actual is the character length of the realized diff across seven owned source/test files divided by four, rounded up. The measured nineteen-commit range includes nine owned implementation/test commits, five concurrent implementation/test commits and five earlier checkpoint-documentation commits. The base and end hashes define the exact range; subsequent documentation commits are outside it. Exact task-start duration was not recorded.
 
 ## Verified behavior
 
@@ -59,7 +59,7 @@ The token actual is the character length of the realized diff across seven owned
 
 ## Frozen verification
 
-The latest focused coexistence candidate failed the exact note-movement assertion with all **504** input fingerprints unchanged. Its manifest is `.gsd/11-06-cycle3-convergence-manifest.json`; report, log and copied results remain in ignored local evidence under the corresponding cycle3-convergence prefix. Both TypeScript checks and the 33 owned unit tests pass on this candidate. No full regression was rerun after that focused failure.
+The latest focused coexistence candidate failed exact note preselection with all **504** input fingerprints unchanged. Its manifest is `.gsd/11-06-cycle4-pointer-manifest.json`; report, log and copied results remain in ignored local evidence under the corresponding cycle4-pointer prefix. Both TypeScript checks and the 33 owned unit tests pass on this candidate. No full regression was rerun after that focused failure.
 
 The preceding authorized continuation's full candidate finished **42/43 passed**, zero skipped, in 4.3 minutes. All **504** source/server/test/script/root-configuration fingerprints matched after that run. The preserved manifest is `.gsd/11-07-resume-final-manifest.json`; the full report, log and copied results are retained under the corresponding resume-final prefix. The table below describes that earlier full candidate, before the latest fixture corrections. The earlier 39/42 checkpoint and every intervening failure remain preserved.
 
@@ -84,6 +84,18 @@ Rendered visual review inspected the saved long-name gallery PNG at 1280×800: b
 ## Deferred Issues — Blocking checkpoint
 
 ### Latest authorized cycle
+
+The user authorized correcting the reservation wait and continuing. Three corrections were exercised:
+
+1. Select the visible target, verify the exact native selected ID, correlate successful reservation request objectIds with the requested ID, and wait for editing-access status to clear before dragging.
+2. Require the exact typed text in the peer's native model before Escape, preventing the existing acknowledgement helper from comparing two still-empty snapshots.
+3. Move the real pointer and require native pointer-position convergence before the click; wait for the initial creation lease to release before starting note editing.
+
+The final run passes creation release, both exact text-model checks, durable acknowledgement, editing exit, insertion undo/redo, screen movement and image movement. At the note, DOM hit testing identifies its native mask, the current viewport maps to model point [78,78] inside its [-130,-130,260,260] bounds, native hit testing identifies the requested note, and the native pointer-position barrier passes. Nevertheless, the click retains the previous image's selection. The exact preselection assertion fails before note drag/reservation is attempted.
+
+This narrows the remaining investigation to native click handling or reservation replay. It supersedes the earlier inference that generic response correlation alone would resolve movement. No production cause is established and no fourth correction was attempted after the bound. Commit `41cf60f` preserves the correlation, stronger readiness assertions and lease/hit-test diagnostics. Later resize, comments, concurrent movement, reload and viewer assertions remain required and unexecuted.
+
+### Earlier reservation-diagnostic cycle
 
 After the user authorized fixing the remaining case, three corrections were exercised:
 
@@ -140,4 +152,4 @@ No implementation stubs or new security-relevant endpoints, credentials, schema 
 
 ## Self-Check: PASSED
 
-All seven owned source/test files and both planning artifacts exist. All eight listed owned implementation/test commits are ancestors of the recorded implementation head. Scoped task commits delete no tracked files. Owned source/test changes are committed. The successful self-check confirms this checkpoint's evidence and files; it does not mark Task 11-06-03 or the plan complete.
+All seven owned source/test files and both planning artifacts exist. All nine listed owned implementation/test commits are ancestors of the recorded implementation head. Scoped task commits delete no tracked files. Owned source/test changes are committed. The successful self-check confirms this checkpoint's evidence and files; it does not mark Task 11-06-03 or the plan complete.

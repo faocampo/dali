@@ -64,6 +64,18 @@ The resulting diagnostic proves the pointer hits the requested note's native mas
 
 One diagnostic launch received an automatic approval-review timeout before process creation; the permitted single retry launched successfully. It did not change the evidence or scope.
 
+## Third authorized continuation — 2026-11-17
+
+The user authorized fixing the reservation wait and continuing. The first correction selects the visible target, requires the exact selected ID, correlates successful reservation request objectIds with the requested object, and waits for editing-access status to clear before dragging. The first run stopped earlier: peer acknowledgement had compared empty graphs before the actual typed note text entered the native model, and the owner never received that text.
+
+The second correction adds exact native-model text readiness before Escape and checks that editing-access loading has ended. It preserves all prior assertions. One run failed that stronger text check; an observation-only lease chronology run then passed both edits and reached note movement. The actual note click retained the previous image selection before the correlated drag wait was reached.
+
+The next observation-only run captured DOM hit targets, current native viewport conversion, direct native hit-test result, current requested geometry and native last pointer position. At the note, both DOM and native hit tests identify the requested note, while the previous recorded pointer position still refers to the image. The third correction issues a real pointer move and verifies native pointer-position convergence before clicking, and waits for the initial creation lease release before starting note editing.
+
+The final focused run passes creation release, both exact text-model checks, durable acknowledgement, editing exit, insertion undo/redo, screen movement and independent image movement. Native pointer convergence at the note also passes. Nevertheless, clicking the note still retains the previous image's selection. The exact preselection assertion fails before note drag/acquisition. The generic reservation response mismatch is therefore insufficient to explain the remaining failure; native click handling or reservation replay requires further investigation. No fourth correction was made after this cycle's three-attempt bound.
+
+Every cycle4 run retained all 504 frozen input hashes. Reports and copied artifacts remain under the ignored cycle4 prefixes, with the latest failure under cycle4-pointer. The earlier full 42/43 regression remains historical evidence; no full regression was rerun after the focused failure. Production source is unchanged. All downstream resize, comment, concurrent movement, reopen and viewer assertions remain required and unexecuted.
+
 ## Documentation lookup
 
 Context7's BlockSuite result did not expose the requested color method. The pinned installed 0.22.4 ThemeProvider implementation and native frame renderer establish the method signature and color semantics used here. BlockSuite documentation: https://github.com/toeverything/blocksuite/blob/main/docs/components/editors/edgeless-editor.md.
