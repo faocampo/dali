@@ -20,22 +20,22 @@ key-files:
 key-decisions:
   - Preserve explicit screen membership and the inherited spatial behavior of ordinary frames.
   - Reject incomplete native references before readiness while retaining optional-thumbnail fallback for complete content.
-  - Preserve both bounded repair cycles and retain all unreached acceptance assertions.
+  - Preserve all bounded repair cycles and retain all unreached acceptance assertions.
 requirements-completed: []
 actuals:
-  tokens: 10565
+  tokens: 10763
   tasks: 2
-  commits: 14
-commits: 14
+  commits: 17
+commits: 17
 plan_head_before: 7ff21c0ca8b72ea35be2fd62ee621f997a799b24
-plan_head_after: 5c9a0adede23d00def954c68ed298452d9157575
+plan_head_after: 2e30719e365f3d030ddd5b08b577e8dd0e86e887
 status: blocked
 checkpoint_date: 2026-11-17
 ---
 
 # Phase 11 Plan 06: Mockup Reuse and Export Checkpoint Summary
 
-**Exact screen capture, independently editable reuse and native PNG backgrounds are verified; coexistence remains blocked at the native-note editing and durable acknowledgement sequence.**
+**Exact screen capture, independently editable reuse and native PNG backgrounds are verified; coexistence remains blocked because its movement helper accepts an unrelated image reservation for a note gesture.**
 
 This is a checkpoint with **2/3 tasks complete**. DESIGN-01 and the plan remain open. Shared STATE, ROADMAP, REQUIREMENTS and WINDOWS updates belong to the parent executor; this checkpoint does not advance them.
 
@@ -45,9 +45,9 @@ This is a checkpoint with **2/3 tasks complete**. DESIGN-01 and the plan remain 
 | --- | --- | --- |
 | 11-06-01 — Independently editable Templates reuse | Complete | `70d86bc` capture RED; `e9c0c7a` independent reuse journeys; `83f9513` incomplete-content RED; `a5601e3` capture and required-content corrections. All three reuse cases pass. |
 | 11-06-02 — Frame and selection export backgrounds | Complete | `e9c0c7a` downloaded-pixel RED; `9d57d00` native background rendering. All three export cases and both ordinary-frame controls pass. |
-| 11-06-03 — Reference, comment and collaboration coexistence | Blocked | `d8a4fa0` and `5c9a0ad` preserve the full incomplete journey and failure diagnostics. The first continuation run passed text, insertion history, screen movement and image movement, then failed note movement. The final candidate fails earlier at first-note durable acknowledgement; later native comments, concurrent movement and reopen remain unreached. |
+| 11-06-03 — Reference, comment and collaboration coexistence | Blocked | `d8a4fa0`, `5c9a0ad` and `2e30719` preserve the full incomplete journey and failure diagnostics. The latest focused run passes text, durable acknowledgement, editing exit, insertion history, screen movement and image movement, then fails note movement. Later resize, native comments, concurrent movement and reopen remain unreached. |
 
-The token actual is the character length of the realized diff across seven owned source/test files divided by four, rounded up. The measured fourteen-commit range includes seven owned implementation/test commits, five concurrent implementation/test commits and two earlier checkpoint-documentation commits. The base and end hashes define the exact range; subsequent documentation commits are outside it. Exact task-start duration was not recorded.
+The token actual is the character length of the realized diff across seven owned source/test files divided by four, rounded up. The measured seventeen-commit range includes eight owned implementation/test commits, five concurrent implementation/test commits and four earlier checkpoint-documentation commits. The base and end hashes define the exact range; subsequent documentation commits are outside it. Exact task-start duration was not recorded.
 
 ## Verified behavior
 
@@ -59,7 +59,9 @@ The token actual is the character length of the realized diff across seven owned
 
 ## Frozen verification
 
-The authorized continuation's final combined candidate finished **42/43 passed**, zero skipped, in 4.3 minutes. All **504** source/server/test/script/root-configuration fingerprints matched after the run. The preserved manifest is `.gsd/11-07-resume-final-manifest.json`; the full report, log and copied results are retained in ignored local evidence under the corresponding resume-final prefix. The earlier 39/42 checkpoint and every intervening failure remain preserved.
+The latest focused coexistence candidate failed the exact note-movement assertion with all **504** input fingerprints unchanged. Its manifest is `.gsd/11-06-cycle3-convergence-manifest.json`; report, log and copied results remain in ignored local evidence under the corresponding cycle3-convergence prefix. Both TypeScript checks and the 33 owned unit tests pass on this candidate. No full regression was rerun after that focused failure.
+
+The preceding authorized continuation's full candidate finished **42/43 passed**, zero skipped, in 4.3 minutes. All **504** source/server/test/script/root-configuration fingerprints matched after that run. The preserved manifest is `.gsd/11-07-resume-final-manifest.json`; the full report, log and copied results are retained under the corresponding resume-final prefix. The table below describes that earlier full candidate, before the latest fixture corrections. The earlier 39/42 checkpoint and every intervening failure remain preserved.
 
 | Slice | Result |
 | --- | --- |
@@ -75,11 +77,25 @@ The authorized continuation's final combined candidate finished **42/43 passed**
 | Client and server TypeScript | Passed |
 | Scoped diff/privacy review | Passed |
 
-All six owned reuse/export cases passed again on the final frozen candidate. The final unit/static checks ran after that candidate's source and tests were fixed. The tests use real native/UI mutations and synthetic service fixtures. This is local shared-checkout evidence, with preserved unrelated changes; no clean-checkout CI or release claim is made.
+All six owned reuse/export cases passed again on the preceding full frozen candidate. The latest focused candidate changed only the coexistence fixture and has fresh unit/static checks. The tests use real native/UI mutations and synthetic service fixtures. This is local shared-checkout evidence, with preserved unrelated changes; no clean-checkout CI or release claim is made.
 
 Rendered visual review inspected the saved long-name gallery PNG at 1280×800: bounded preview loading area, reachable search/tabs/close/actions and inherited two-line title clamp. The native-note diagnostic PNG was also inspected. A completed coexistence presentation image could not be produced because that journey did not reach its final screenshot.
 
 ## Deferred Issues — Blocking checkpoint
+
+### Latest authorized cycle
+
+After the user authorized fixing the remaining case, three corrections were exercised:
+
+1. Combine native inner Escape, exact acknowledgement and explicit editing exit. This passed initial persistence but exposed the note mask intercepting populated-text re-entry.
+2. Reenter through the visible note container, preserving the inner caret check. Both edits, exact acknowledgement, editing exit, insertion undo/redo and independent screen/image movement passed; note movement still failed.
+3. Wait for the exact peer text in the owner's local model before image upload, after an observation-only diagnostic run exposed an echo-convergence race in the existing acknowledgement helper.
+
+The final pointer diagnostic reaches the note movement. `elementsFromPoint` identifies the note's native mask, but the successful `/live/reserve` response accepted by the helper contains the previous image's ID. Selection is empty and editing=false when that generic response wait resolves. The requested note bounds remain unchanged. This proves that the helper has not established admission of the requested note gesture. Correlating reservation object IDs and observing native admission is the next candidate, still unexecuted after the three-correction bound. No fourth fix or assertion weakening was applied. Commit `2e30719` preserves the exact diagnostic and improved entry/exit/convergence sequence.
+
+The source implementation is unchanged during this cycle. A product-defect claim requires further evidence; later resize, comments, concurrent movement, reopen and viewer assertions remain open.
+
+### Previous authorized cycle
 
 The user authorized a new bounded correction cycle on 2026-11-17. Three corrections were exercised:
 
@@ -124,4 +140,4 @@ No implementation stubs or new security-relevant endpoints, credentials, schema 
 
 ## Self-Check: PASSED
 
-All seven owned source/test files and both planning artifacts exist. All seven listed owned implementation/test commits are ancestors of the recorded implementation head. Scoped task commits delete no tracked files. Owned source/test changes are committed. The successful self-check confirms this checkpoint's evidence and files; it does not mark Task 11-06-03 or the plan complete.
+All seven owned source/test files and both planning artifacts exist. All eight listed owned implementation/test commits are ancestors of the recorded implementation head. Scoped task commits delete no tracked files. Owned source/test changes are committed. The successful self-check confirms this checkpoint's evidence and files; it does not mark Task 11-06-03 or the plan complete.

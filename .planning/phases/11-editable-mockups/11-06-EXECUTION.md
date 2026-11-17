@@ -52,6 +52,18 @@ The third correction also fails the first note's durable acknowledgement while t
 
 The full regression subsequently terminated **42/43 passed**, zero skipped, with all 504 frozen fingerprints unchanged. All six reuse/export cases, four inherited capture/export controls, nine access cases, fourteen recovery cases and nine UI cases passed. The sole remaining failure is coexistence's first-note durable acknowledgement. The final evidence and artifacts are preserved under the ignored resume-final prefix. Commit `5c9a0ad` records the bounded fixture checkpoint; Task 3 remains open. Both static checks and all 33 owned unit tests passed. Privacy review found synthetic identities/content only in the scoped committed test and planning changes; no new dependency, endpoint, credential or security surface was introduced.
 
+## Second authorized continuation — 2026-11-17
+
+The user authorized fixing the remaining case and continuing. The new bounded cycle combines the observed native sequence: type, Escape inside the native editor, exact durable acknowledgement, then Select, editor-host focus, Escape and editing=false verification. Both client and server static checks passed. The focused production browser run uses 504 frozen input fingerprints, with the parent acknowledging the freeze; all previous failed evidence remains retained.
+
+The first correction passed acknowledgement and editing exit, then timed out reentering the populated note because the native note mask intercepts clicks on its inner text when editing is false. The second correction uses the same visible note-container double-click as initial entry, followed by the existing inner click and caret assertions. That run passed both text edits, exact acknowledgement, editing exit, insertion undo/redo, screen movement and independent image movement, but independent note movement retained its original bounds.
+
+Observation-only pointer diagnostics were then added. Their first run stopped earlier because the owner's exact acknowledgement captured a local empty note while the durable snapshot already contained the peer text. The third correction waits for that exact text to converge to the owner before the owner's image upload. This preserves the original acknowledgement assertion and reaches the movement probe.
+
+The resulting diagnostic proves the pointer hits the requested note's native mask, while the successful reservation response accepted by the helper contains the **previous image's object ID**, not the requested note ID. Native selection is still empty and editing=false when the generic response wait resolves; note geometry remains unchanged. A next candidate must correlate the reservation request with the actual target and observe native gesture admission before moving. It remains unexecuted because this cycle's three-correction bound has been reached. Every run retained all 504 frozen input hashes, and the failed reports/JSON/PNG remain preserved under the ignored cycle3 evidence prefixes. The production implementation is unchanged in this cycle.
+
+One diagnostic launch received an automatic approval-review timeout before process creation; the permitted single retry launched successfully. It did not change the evidence or scope.
+
 ## Documentation lookup
 
 Context7's BlockSuite result did not expose the requested color method. The pinned installed 0.22.4 ThemeProvider implementation and native frame renderer establish the method signature and color semantics used here. BlockSuite documentation: https://github.com/toeverything/blocksuite/blob/main/docs/components/editors/edgeless-editor.md.
