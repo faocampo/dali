@@ -117,11 +117,14 @@ test('@11-07-access revoked read authority clears the open gallery', async ({ br
     await page.getByRole('button', { name: 'Mockups', exact: true }).click();
     const gallery = page.getByRole('dialog', { name: 'Mockups', exact: true });
     await gallery.getByRole('searchbox').fill('dashboard');
+    const timerRequest = page.waitForRequest(request => request.url().endsWith(`/api/boards/${h.boardId}/timer`));
     const release = await h.expectBoardReadRevocation(page, true);
+    await timerRequest;
     h.service.database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(h.boardId, h.accounts.viewer);
     await release();
     await expect(gallery).toHaveCount(0);
     await expect(page.locator('.mockups-gallery img')).toHaveCount(0);
+    await expect(page.locator('editor-host')).toHaveCount(0);
     expect(h.service.database.prepare("SELECT count(*) AS n FROM operations WHERE kind LIKE '[%template-insert%'").get()).toEqual({ n: 0 });
   } finally { await h.close(); }
 });

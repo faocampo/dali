@@ -17,6 +17,7 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
   const retiredStartErrors: { page: Page; url: string; after: number }[] = [];
   const deniedThumbnails: { page: Page; url: string; after: number }[] = [];
   const revokedReads: { page: Page; url: string; after: number }[] = [];
+  const revokedPolls: { page: Page; url: string; after: number }[] = [];
   const revokedSessions: { page: Page; url: string; after: number }[] = [];
   const barriers: { dispose(): Promise<void> }[] = [];
   const revokedReadPages = new Set<Page>();
@@ -27,6 +28,8 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
       await Promise.all(Object.values(contexts).map(context => context.close()));
     } finally { await service.close(); }
     const unexpected = errors.filter((error, index) => {
+      const expired = revokedPolls.findIndex(item => index >= item.after && error.page === item.page && error.resourceUrl === item.url && error.text === 'Failed to load resource: the server responded with a status of 409 (Conflict)');
+      if (expired >= 0) { revokedPolls.splice(expired, 1); return false; }
       const session = revokedSessions.findIndex(item => index >= item.after && error.page === item.page && error.resourceUrl === item.url && error.text === 'Failed to load resource: the server responded with a status of 401 (Unauthorized)');
       if (session >= 0) { revokedSessions.splice(session,1);return false; }
       const allowed = retiredStartErrors.findIndex(item => index >= item.after && error.page === item.page &&
@@ -107,10 +110,33 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
       const entered = new Promise<void>(resolve => { arrived = resolve; });
       const gate = new Promise<void>(resolve => { release = resolve; });
       const delivery = new Promise<void>(resolve => { delivered = resolve; });
+      let originalPoll: { connectionId: string; epoch: string } | undefined;
       const observe = async (route: Route) => {
-        if (route.request().url() === urls[1]) arrived();
+        if (route.request().url() === urls[1]) {
+          if (holdPoll && status === 404 && !originalPoll) {
+            const body = route.request().postDataJSON();
+            expect(typeof body.connectionId).toBe('string'); expect(body.connectionId.length).toBeGreaterThan(0);
+            expect(body.epoch).toBe(readRecoveryEpoch(service.database));
+            expect(service.database.prepare('SELECT role FROM board_grants WHERE board_id=? AND member_id=?').get(board.summary.id, accounts[role!])).toEqual({ role: 'viewer' });
+            originalPoll = { connectionId: body.connectionId, epoch: body.epoch };
+          }
+          arrived();
+        }
         await gate;
         const response = await route.fetch();
+        if (holdPoll && status === 404 && route.request().url() === urls[1] && response.status() === 409) {
+          // Another revoked read can retire this exact original connection
+          // before its held poll is delivered. Other conflicts remain failures.
+          expect(originalPoll).toBeDefined();
+          const body = route.request().postDataJSON();
+          expect({ connectionId: body.connectionId, epoch: body.epoch }).toEqual(originalPoll);
+          expect(route.request().method()).toBe('POST');
+          expect(route.request().headers()['x-dali-account']).toBe(accounts[role!]);
+          expect(response.url()).toBe(urls[1]);
+          expect(service.database.prepare('SELECT role FROM board_grants WHERE board_id=? AND member_id=?').get(board.summary.id, accounts[role!])).toBeUndefined();
+          expect(await response.json()).toEqual({ code: 'CONNECTION_EXPIRED' });
+          revokedPolls.push({ page, url: urls[1]!, after });
+        }
         if (response.status() === status) {
           expect(route.request().headers()['x-dali-account']).toBe(accounts[role!]);
           expect(response.url()).toBe(route.request().url());
