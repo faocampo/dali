@@ -152,7 +152,8 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
   };
   const buffer = (event: PointerEvent) => {
     if (!pending) return;
-    const target = event.composedPath()[0];
+    const path = event.composedPath();
+    const target = path.includes(host) ? path[0] : host;
     if (target) pointerTargets.set(event, target);
     stop(event);
     if (event.type === 'pointermove' && pending.at(-1)?.type === 'pointermove') pending[pending.length - 1] = event;
@@ -216,7 +217,20 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
   };
   const cancelKey = (event: KeyboardEvent) => { if (event.key === 'Escape') cancelPendingGesture(); };
   const move = (event: PointerEvent) => { if (!replay && pending) buffer(event); };
-  const captureEnd = (event: PointerEvent) => { if (!replay && pending && event.pointerId === pointerId) { if (event.type === 'pointercancel') { stop(event); cancelPendingGesture(); } else buffer(event); } };
+  const captureEnd = (event: PointerEvent) => {
+    if (replay || event.pointerId !== pointerId) return;
+    if (pending) {
+      if (event.type === 'pointercancel') { stop(event); cancelPendingGesture(); }
+      else buffer(event);
+      return;
+    }
+    if (token && !event.composedPath().includes(host)) {
+      // Portalled actions can receive the physical terminal event. Finish the
+      // admitted native gesture before releasing its lease so later hover
+      // movement cannot continue the previous drag.
+      stop(event); pointerTargets.set(event, host); send(event); finished();
+    }
+  };
   const end = (event: PointerEvent) => { if (!replay && token && event.pointerId === pointerId) finished(); };
   const selection = gfx.selection.slots.updated.subscribe(() => {
     personalCapture.setTextEditing(gfx.selection.editing && !!token);

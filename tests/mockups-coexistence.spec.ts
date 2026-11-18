@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
 import { addStickyNote } from './sticky-tool';
@@ -32,7 +33,7 @@ async function leaveNoteEditing(page: Page) {
     (element as HTMLElement & { gfx: GfxController }).gfx.selection.editing)).toBe(false);
 }
 
-async function move(page: Page, id: string, dx: number, dy: number, frame = false) {
+async function move(page: Page, id: string, dx: number, dy: number, frame = false, acknowledge = true) {
   await page.getByRole('button', { name: 'Select', exact: true }).click(); await page.keyboard.press('Escape');
   const point = frame ? await page.locator(`affine-frame-title[data-id="${id}"]`).evaluate(element => {
     const rect = element.getBoundingClientRect(); return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
@@ -61,7 +62,7 @@ async function move(page: Page, id: string, dx: number, dy: number, frame = fals
   await expect(page.getByRole('status').filter({ hasText: 'Waiting for editing access' })).toBeHidden();
   const selection = await page.locator('affine-edgeless-root').evaluate(element => { const gfx = (element as HTMLElement & { gfx: GfxController }).gfx; return { ids: gfx.selection.selectedIds, editing: gfx.selection.editing }; });
   await page.mouse.move(point.x + dx, point.y + dy, { steps: 8 }); await page.mouse.up();
-  await assertLifetimeAcknowledged(page);
+  if (acknowledge) await assertLifetimeAcknowledged(page);
   console.log('Native movement diagnostic', JSON.stringify({ id, point, before, selection, reservation: reservation.request().postDataJSON(), after: await bounds(page, id) }));
 }
 
@@ -157,7 +158,12 @@ test('@11-06-coexistence references, native comments and peer history stay indep
     expect(h.service.database.prepare('SELECT entity_id FROM comment_threads').all()).toEqual([{ entity_id: heading }]);
     await page.getByRole('button', { name: 'Close comments', exact: true }).click();
     const peerNoteBefore = await bounds(peer, note);
-    await Promise.all([move(page, frame.id, 20, -15, true), move(peer, note, -15, 10)]);
+    await Promise.all([move(page, frame.id, 20, -15, true, false), move(peer, note, -15, 10, false, false)]);
+    await expect.poll(async () => {
+      const [ownerGraph, peerGraph] = await Promise.all([templateGraph(page), templateGraph(peer)]);
+      return isDeepStrictEqual(ownerGraph.blocks, peerGraph.blocks);
+    }).toBe(true);
+    await Promise.all([assertLifetimeAcknowledged(page), assertLifetimeAcknowledged(peer)]);
     expect(await bounds(peer, note)).not.toBe(peerNoteBefore);
     await expect.poll(() => bounds(page, note)).toBe(await bounds(peer, note));
     await page.locator(`[data-comment-marker="${heading}"]`).click();

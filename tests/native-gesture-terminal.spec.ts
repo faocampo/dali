@@ -18,6 +18,7 @@ for (const terminal of ['pointerup', 'pointercancel'] as const) test(`@11-06-ter
     expect(created.status()).toBe(201); const board = (await created.json()).summary.id as string;
     const [first, second] = await seedCollaborationShapes(page, service.database, board);
     await page.goto(`/?board=${board}`); await expect(page.locator('affine-edgeless-root')).toBeVisible();
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
     const point = (id: string) => page.locator('affine-edgeless-root').evaluate((element, id) => {
       const gfx = (element as HTMLElement & { gfx: GfxController }).gfx, model = gfx.getElementById(id)!;
       if (!('elementBound' in model)) throw new Error('Missing native geometry');
@@ -33,6 +34,12 @@ for (const terminal of ['pointerup', 'pointercancel'] as const) test(`@11-06-ter
       }, at);
     }).toBe(first);
     const at = await point(first!); const before = await shapeBounds(page, first!);
+    console.log('Terminal fixture admission', await page.locator('affine-edgeless-root').evaluate((element, at) => {
+      const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+      return { at, tool: gfx.tool.currentToolName$.peek(), readonly: gfx.doc.readonly,
+        root: element.getBoundingClientRect().toJSON(), viewport: { top: gfx.viewport.top, left: gfx.viewport.left },
+        target: document.elementFromPoint(at.x, at.y)?.outerHTML.slice(0, 500), picked: gfx.getElementByPoint(...gfx.viewport.toModelCoordFromClientCoord([at.x, at.y]))?.id };
+    }, at));
     await page.mouse.move(at.x, at.y);
     await Promise.all([
       page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok() && response.request().postDataJSON().objectIds.includes(first), { timeout: 10000 }),
