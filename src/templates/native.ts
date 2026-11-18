@@ -32,6 +32,11 @@ function canonicalBaseline(bytes: Uint8Array) {
 }
 
 /** Explicit recovery checks the original operation and fences an uncommitted request. */
+async function readInsertionResponse(response: Response): Promise<unknown> {
+  try { return await response.json(); }
+  catch { throw new Error('The insertion response could not be read. Choose Check status to confirm whether it was added.'); }
+}
+
 export async function checkPendingTemplateInsertion(runtime: CanvasRuntime, fence = true) {
   if (!(runtime.workspace instanceof BoardWorkspace)) throw new Error('Account workspace is unavailable.');
   const workspace = runtime.workspace; workspace.assertCurrent();
@@ -41,7 +46,7 @@ export async function checkPendingTemplateInsertion(runtime: CanvasRuntime, fenc
   if (input.identity?.[1] !== runtime.scope.boardId || input.identity?.[2] !== workspace.options.descriptor.contentDocId || input.identity?.[3] !== epoch) throw new Error('The board recovery state changed. Check the original insertion in its original scope.');
   const response = await fetch(`/api/templates/insertions/${fence ? 'reconcile' : 'status'}`, {method:'POST',credentials:'same-origin',cache:'no-store',signal:workspace.options.signal,
     headers:{'Content-Type':'application/json','X-Dali-Request':'1','X-Dali-Account':runtime.scope.accountId,'X-Dali-Recovery-Epoch':epoch},body:JSON.stringify(input)});
-  const result: unknown = await response.json(); workspace.assertCurrent();
+  const result = await readInsertionResponse(response); workspace.assertCurrent();
   if (!response.ok) throw new Error('The original template insertion could not be checked.');
   const value = result as { operationId?: string; acknowledged?: boolean; code?: string; ids?: unknown[] };
   const known = value.operationId === input.operationId && (value.acknowledged === false && value.code === 'TEMPLATE_NOT_APPLIED' ||
@@ -242,7 +247,7 @@ export async function commitPreparedTemplateInsertion(prepared: PreparedTemplate
         try {
           const response = await fetch('/api/templates/insertions',{method:'POST',credentials:'same-origin',cache:'no-store',signal:workspace.options.signal,
             headers:{'Content-Type':'application/json','X-Dali-Request':'1','X-Dali-Account':runtime.scope.accountId,'X-Dali-Recovery-Epoch':epoch},body:JSON.stringify(body)});
-          result = await response.json();
+          result = await readInsertionResponse(response);
           if (!response.ok) throw new Error('Template insertion was not confirmed. Check its original operation.');
         } catch (error) {
           assertCurrent(host,runtime);

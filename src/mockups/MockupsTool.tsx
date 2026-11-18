@@ -281,6 +281,10 @@ function MockupsGallery({ host, runtime, browseMemory, visible, onPending, onInv
     setCategory(tab);
     setSelected(searchMockups(tab, query)[0] ?? MOCKUP_CATALOG.find(entry => entry.category === tab)!);
   };
+  const destinationView = category === 'components' && <div className="mockups-destination">
+    <p>Destination: {destination?.name ?? 'Canvas'}</p>
+    {destination && <><p>Choose Canvas to place this component beside existing content.</p><button type="button" disabled={busy} onClick={() => { setDestination(undefined); setCrowded(false); setError(''); }}>Use Canvas</button></>}
+  </div>;
   return createPortal(<dialog ref={dialog} className="template-capture mockups-gallery" aria-label="Mockups" data-action-state={unknown && !busy ? 'uncertain' : phase} onFocusCapture={event => { focused.current = event.target as HTMLElement; }} onCancel={event => { event.preventDefault(); onClose(); }} onKeyDown={event => {
     event.stopPropagation();
     if (event.key === 'Escape') { event.preventDefault(); onClose(); return; }
@@ -316,10 +320,7 @@ function MockupsGallery({ host, runtime, browseMemory, visible, onPending, onInv
             {preview ? <img src={preview.url} alt={`${selected.name} preview`} /> : <span>{failed.has(selected.id) ? 'Preview unavailable' : 'Preparing preview…'}</span>}
           </div>
           <p>{selected.description}</p>
-          {selected.category === 'components' && <div className="mockups-destination">
-            <p>Destination: {destination?.name ?? 'Canvas'}</p>
-            {destination && <><p>Choose Canvas to place this component beside existing content.</p><button type="button" disabled={busy} onClick={() => { setDestination(undefined); setCrowded(false); setError(''); }}>Use Canvas</button></>}
-          </div>}
+          {destinationView}
           {failed.has(selected.id) && <p role="alert">Preview unavailable. Choose another item or retry.</p>}
           {failed.has(selected.id) && <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry preview</button>}
         </div>
@@ -330,7 +331,7 @@ function MockupsGallery({ host, runtime, browseMemory, visible, onPending, onInv
           <span className="mockups-card-preview">{ready[previewKey(entry)] ? <img src={ready[previewKey(entry)]!.url} alt="" /> : <span>{failed.has(entry.id) ? 'Preview unavailable' : 'Preparing preview…'}</span>}</span>
           <span>{entry.name}</span><span className="mockups-dimensions">{entry.width} × {entry.height}</span>
         </button>)}</div>
-      </> : <p className="mockups-empty" role="status">No matching mockups. Try another search.</p>}
+      </> : <>{destinationView}<p className="mockups-empty" role="status">No matching mockups. Try another search.</p></>}
       {error && <p role="alert">{error}</p>}
       {!writable && <p role="status">{!host.store.readonly && !getPresentation()?.suspended && accessScopeCurrent(runtime.scope, true) ? 'Reconnect to add a mockup.' : 'Editing permission is required to add mockups.'}</p>}
       {busy && <p role="status">{phase === 'checking' ? 'Checking whether the mockup was added…' : phase === 'preparing' ? 'Preparing mockup…' : 'Adding to canvas…'}</p>}

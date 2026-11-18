@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
 import { fileAction } from './app-menu';
+import { mockupRow } from './mockups-ui-matrix-support';
 import { mockupFrames, mockupHeading, mockupPoint, mockupContent, setupMockupBoard, selectMockupFrame } from './mockups-fixtures';
 import { assertLifetimeAcknowledged, previewPersonalTemplate, saveSelectedTemplate, templateGraph } from './templates-fixtures';
 
@@ -15,14 +16,188 @@ async function insert(page: Page, name = 'Dashboard', component = false) {
 }
 
 async function editHeading(page: Page, id: string, value: string) {
+  await page.evaluate(() => {
+    const state = window as unknown as { mockupLastNativePointer?: number };
+    if (state.mockupLastNativePointer !== undefined) return;
+    state.mockupLastNativePointer = 0;
+    document.addEventListener('pointerdown', event => {
+      if (event.composedPath().some(node => node instanceof Element && node.matches('affine-edgeless-root'))) state.mockupLastNativePointer = event.timeStamp;
+    }, true);
+  });
   await page.getByRole('button', { name: 'Select', exact: true }).click(); await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Fit to screen', exact: true }).click();
-  const point = await mockupPoint(page, id);
+  const point = await page.locator('affine-edgeless-root').evaluate((element, id) => {
+    const gfx = (element as HTMLElement & { gfx: GfxController }).gfx, model = gfx.getElementById(id)!;
+    if (!('elementBound' in model)) throw new Error('Native text geometry unavailable');
+    const bounds = model.elementBound;
+    const [x, y] = gfx.viewport.toViewCoord(bounds.x + bounds.w / 2, bounds.y + bounds.h / 2);
+    const viewport = element.closest('.affine-edgeless-viewport')!.getBoundingClientRect();
+    return { x: x + viewport.left, y: y + viewport.top };
+  }, id);
+  // Native ClickController groups same-point clicks within 500 ms. A new
+  // editing gesture must start after that group, including instant paste edits.
+  await expect.poll(() => page.evaluate(() => performance.now() - (window as unknown as { mockupLastNativePointer: number }).mockupLastNativePointer)).toBeGreaterThanOrEqual(500);
+  await page.mouse.move(point.x, point.y);
   await page.mouse.dblclick(point.x, point.y);
   await expect(page.locator('edgeless-shape-text-editor [contenteditable="true"]')).toBeFocused();
   await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText(value); await page.keyboard.press('Escape');
   await assertLifetimeAcknowledged(page);
 }
+
+test('@11-08-matrix E7 long capture name remains actionable across capture, gallery and detail', async ({ browser, baseURL }, info) => {
+  const h = await setupMockupBoard(browser, baseURL!); const { page } = h; let failure: unknown;
+  try {
+    await insert(page); await selectMockupFrame(page, (await mockupFrames(page))[0]!.id);
+    const name = 'Synthetic reusable screen with detailed collaborative design decisions and accessible product navigation '.padEnd(120, 'x');
+    await mockupRow('E7-long-text', 'Full length capture name remains editable, readable and actionable in gallery and detail', async () => {
+      await page.getByRole('button', { name: 'Templates', exact: true }).click();
+      await page.getByRole('button', { name: 'Save as template', exact: true }).click();
+      const capture = page.getByRole('dialog', { name: 'Save selection as template', exact: true });
+      await capture.getByLabel('Template name', { exact: true }).fill(name);
+      await expect(capture.getByLabel('Template name', { exact: true })).toHaveValue(name);
+      await expect(capture.getByRole('button', { name: 'Save template', exact: true })).toBeEnabled();
+      await capture.getByRole('button', { name: 'Save template', exact: true }).click();
+      await capture.getByRole('button', { name: 'Open My templates', exact: true }).click();
+      const card = page.getByRole('button', { name: `Preview ${name}`, exact: true });
+      await expect(card).toBeVisible();
+      expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      await card.click();
+      const detail = page.getByRole('dialog');
+      await expect(detail.getByRole('heading', { name, exact: true })).toBeVisible();
+      await expect(detail.getByRole('button', { name: 'Insert template', exact: true })).toBeEnabled();
+      await page.screenshot({ path: info.outputPath('template-detail-long-name.png') });
+    });
+  } catch (error) { failure = error; throw error; }
+  finally { try { await h.identities.close(); } catch (error) { if (!failure) throw error; } finally { await h.service.close(); } }
+});
+
+test('@11-08-matrix E6 loading and unavailable board retain native content through recovery', async ({ browser, baseURL }) => {
+  const h = await setupMockupBoard(browser, baseURL!); const { page } = h; let failure: unknown; let release = () => {};
+  try {
+    await insert(page); const before = (await templateGraph(page)).blocks;
+    await expect.poll(async () => (await templateGraph(h.peer)).blocks).toEqual(before);
+    let writes = 0; page.on('request', request => { if (request.method() === 'POST' && request.url().includes('/docs/')) writes++; });
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let held = false;
+    await page.route(`**/api/boards/${h.board}`, async route => { held = true; await gate; await route.continue(); });
+    await page.reload();
+    await expect.poll(() => held).toBe(true);
+    const initialWrites = writes;
+    await mockupRow('E6-loading', 'Held board initialization hides native editing and insertion until authority is ready', async () => {
+      await expect(page.getByRole('status').filter({ hasText: /Opening board|Checking access|Recovering changes/ })).toBeVisible();
+      await expect(page.locator('affine-edgeless-root')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Mockups', exact: true })).toHaveCount(0);
+      await page.keyboard.press('ControlOrMeta+v');
+      expect(writes).toBe(initialWrites);
+    });
+    release(); await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(before);
+    await page.unroute(`**/api/boards/${h.board}`);
+    await page.route(`**/api/boards/${h.board}`, route => route.fulfill({ status: 503, json: { error: 'temporarily_unavailable' } }));
+    const unavailableUrl = new URL(`/api/boards/${h.board}`, page.url()).href;
+    const unavailableMessages: string[] = [];
+    page.on('console', message => {
+      if (message.type() === 'error' && message.location().url === unavailableUrl && /503/.test(message.text())) unavailableMessages.push(message.text());
+    });
+    const unavailableResponse = page.waitForResponse(response => response.url() === unavailableUrl && response.status() === 503);
+    await page.reload();
+    await unavailableResponse;
+    await mockupRow('E6-partial', 'Unavailable board exposes recovery and restores exact native content without an empty replacement', async () => {
+      await expect(page.getByRole('heading', { name: "We couldn't open this board.", exact: true })).toBeVisible();
+      await expect(page.locator('affine-edgeless-root')).toHaveCount(0);
+      expect((await templateGraph(h.peer)).blocks).toEqual(before);
+      await page.unroute(`**/api/boards/${h.board}`);
+      await page.getByRole('button', { name: 'Try again', exact: true }).click();
+      await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(before);
+    });
+    // Engines differ in whether HTTP failures emit console errors. Match only
+    // observed 503 messages from this exact injected descriptor response.
+    for (const message of unavailableMessages) {
+      const expectedErrorIndex = h.identities.runtimeErrors.indexOf(`owner: ${message}`);
+      expect(expectedErrorIndex).toBeGreaterThanOrEqual(0);
+      h.identities.runtimeErrors.splice(expectedErrorIndex, 1);
+    }
+  } catch (error) { failure = error; throw error; }
+  finally { release(); try { await h.identities.close(); } catch (error) { if (!failure) throw error; } finally { await h.service.close(); } }
+});
+
+test('@11-08-matrix E6 blank screen accepts native components and long text remains editable', async ({ browser, baseURL }, info) => {
+  const h = await setupMockupBoard(browser, baseURL!); const { page } = h; let failure: unknown;
+  try {
+    await insert(page, 'Blank Desktop'); const frame = (await mockupFrames(page))[0]!;
+    await mockupRow('E6-empty', 'Blank native screen is selectable and accepts a real component with explicit membership', async () => {
+      expect(frame.children).toEqual([]);
+      await selectMockupFrame(page, frame.id);
+      await insert(page, 'Button', true);
+      const updated = (await mockupFrames(page))[0]!;
+      expect(updated.id).toBe(frame.id); expect(updated.children).toHaveLength(1);
+    });
+    const child = (await mockupFrames(page))[0]!.children[0]!;
+    const longText = 'Explore detailed collaborative decisions with clear next actions — Café 東京. '.repeat(8).trimEnd();
+    await mockupRow('E6-long-text', 'Long native component text remains editable and selectable after wrapping or expansion', async () => {
+      await editHeading(page, child, longText);
+      await expect.poll(() => page.locator('affine-edgeless-root').evaluate((element, id) => {
+        const model = (element as HTMLElement & { gfx: GfxController }).gfx.getElementById(id)!;
+        return 'text' in model ? String(model.text) : '';
+      }, child)).toBe(longText);
+      await editHeading(page, child, longText + ' Revised');
+      await expect.poll(() => page.locator('affine-edgeless-root').evaluate((element, id) => {
+        const model = (element as HTMLElement & { gfx: GfxController }).gfx.getElementById(id)!;
+        return 'text' in model ? String(model.text) : '';
+      }, child)).toBe(longText + ' Revised');
+      const point = await mockupPoint(page, child);
+      expect(point.x).toBeGreaterThan(0); expect(point.x).toBeLessThan(page.viewportSize()!.width);
+      expect(point.y).toBeGreaterThan(0); expect(point.y).toBeLessThan(page.viewportSize()!.height);
+      expect((await mockupFrames(page))[0]!.children).toContain(child);
+    });
+    await mockupRow('E6-overflow', 'Native zoom and pan reach children while screen resize preserves child geometry and membership', async () => {
+      await page.getByRole('button', { name: 'Select', exact: true }).click();
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Fit to screen', exact: true }).click();
+      await selectMockupFrame(page, frame.id);
+      const content = await mockupContent(page, frame.id); const before = (await templateGraph(page)).blocks[frame.id]!['prop:xywh'];
+      const handle = page.locator('.handle[aria-label="bottom-right"] .resize').first();
+      await expect(handle).toBeVisible();
+      await page.screenshot({ path: info.outputPath('selected-screen-resize-handles.png') });
+      const box = (await handle.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down();
+      await expect(page.locator('.live-creation-preview rect')).toBeVisible();
+      const delta = await page.locator('affine-edgeless-root').evaluate((element, { frameId, childId }) => {
+        const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+        const frame = gfx.getElementById(frameId)!, child = gfx.getElementById(childId)!;
+        if (!('elementBound' in frame) || !('elementBound' in child)) throw new Error('Native geometry missing');
+        return [(child.x + child.w / 2 - frame.x - frame.w) * gfx.viewport.zoom, 0];
+      }, { frameId: frame.id, childId: child });
+      await page.mouse.move(box.x + box.width / 2 + delta[0]!, box.y + box.height / 2 + delta[1]!, { steps: 8 });
+      await Promise.all([page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok()), page.mouse.up()]);
+      await assertLifetimeAcknowledged(page);
+      expect((await templateGraph(page)).blocks[frame.id]!['prop:xywh']).not.toEqual(before);
+      expect(await mockupContent(page, frame.id)).toEqual(content);
+      expect((await mockupFrames(page))[0]!.children).toEqual([child]);
+      expect(await page.locator('affine-edgeless-root').evaluate((element, { frameId, childId }) => {
+        const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+        const frame = gfx.getElementById(frameId)!, child = gfx.getElementById(childId)!;
+        if (!('elementBound' in frame) || !('elementBound' in child)) throw new Error('Native geometry missing');
+        return child.x + child.w > frame.x + frame.w;
+      }, { frameId: frame.id, childId: child })).toBe(true);
+      const point = await mockupPoint(page, child); await page.mouse.move(point.x, point.y);
+      const viewport = () => page.locator('affine-edgeless-root').evaluate(element => {
+        const viewport = (element as HTMLElement & { gfx: GfxController }).gfx.viewport;
+        return { zoom: viewport.zoom, center: viewport.center };
+      });
+      const originalViewport = await viewport();
+      await page.keyboard.down('Control'); await page.mouse.wheel(0, 200); await page.keyboard.up('Control');
+      await expect.poll(async () => (await viewport()).zoom).not.toBe(originalViewport.zoom);
+      await page.mouse.wheel(120, 80);
+      await expect.poll(async () => (await viewport()).center).not.toEqual(originalViewport.center);
+      await page.getByRole('button', { name: 'Fit to screen', exact: true }).click();
+      const reachable = await mockupPoint(page, child);
+      expect(reachable.x).toBeGreaterThan(0); expect(reachable.x).toBeLessThan(page.viewportSize()!.width);
+      expect(reachable.y).toBeGreaterThan(0); expect(reachable.y).toBeLessThan(page.viewportSize()!.height);
+      expect(await mockupContent(page, frame.id)).toEqual(content);
+    });
+  } catch (error) { failure = error; throw error; }
+  finally { try { await h.identities.close(); } catch (error) { if (!failure) throw error; } finally { await h.service.close(); } }
+});
 
 test('@11-06-reuse screens retain exact independent content through two Templates copies, editing, reload and duplicate', async ({ browser, baseURL }) => {
   const h = await setupMockupBoard(browser, baseURL!); const { page } = h;
@@ -114,7 +289,9 @@ test('@11-06-reuse E7 empty, loading, definite error, partial content and long n
     await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
     await page.getByRole('tab', { name: 'My templates', exact: true }).click();
+    await mockupRow('E7-empty', 'Personal gallery exposes its empty state for a real mockup capture', async () => {
     await expect(page.getByText('No saved templates yet', { exact: true })).toBeVisible();
+    });
     await page.getByRole('button', { name: 'Close templates', exact: true }).click();
     await selectMockupFrame(page, frame.id);
     // Hold the real capture thumbnail encoder, leaving native source models intact.
@@ -146,9 +323,11 @@ test('@11-06-reuse E7 empty, loading, definite error, partial content and long n
       return route.fulfill({ status: 200, json: { status: 'rejected', result: { acknowledged: false, operationId: route.request().postDataJSON().operationId, code: 'TEMPLATE_NOT_APPLIED' } } });
     });
     await capture.getByRole('button', { name: 'Save template', exact: true }).click();
+    await mockupRow('E7-error', 'Rejected save retains the exact capture name and creates no saved template', async () => {
     await expect(capture.getByRole('alert')).toHaveText('This template was not saved. Review your capture and save again.');
     await expect(capture.getByLabel('Template name', { exact: true })).toHaveValue(name);
     expect(h.service.database.prepare('SELECT count(*) AS n FROM templates').get()).toEqual({ n: 0 });
+    });
     await page.unroute('**/api/templates');
     await capture.getByRole('button', { name: 'Save template', exact: true }).click();
     await expect(capture.getByText('Template saved', { exact: true })).toBeVisible();
@@ -160,8 +339,10 @@ test('@11-06-reuse E7 empty, loading, definite error, partial content and long n
     const held = new Promise<void>(resolve => { release = resolve; });
     await page.route(`**/api/templates/${row.id}`, async route => { await held; await route.continue(); });
     await card.click();
+    await mockupRow('E7-loading', 'Held native template content exposes loading and fences insertion', async () => {
     await expect(page.getByText('Content is being checked before use.', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Insert template', exact: true })).toBeDisabled();
+    });
     release(); await expect(page.getByRole('button', { name: 'Insert template', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Close templates', exact: true }).click();
     await page.unroute(`**/api/templates/${row.id}`);
@@ -172,9 +353,11 @@ test('@11-06-reuse E7 empty, loading, definite error, partial content and long n
     });
     const before = (await templateGraph(page)).blocks;
     const detail = await previewPersonalTemplate(page, name);
+    await mockupRow('E7-partial', 'Incomplete required native closure warns and preserves the board without insertion', async () => {
     await expect(detail.getByRole('alert')).toBeVisible();
     await expect(detail.getByRole('button', { name: 'Insert template', exact: true })).toBeDisabled();
     expect((await templateGraph(page)).blocks).toEqual(before);
+    });
   } catch (error) { failure = error; throw error; }
   finally { release(); try { await h.identities.close(); } catch (error) { if (!failure) throw error; } finally { await h.service.close(); } }
 });
