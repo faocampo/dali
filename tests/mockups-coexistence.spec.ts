@@ -68,8 +68,26 @@ async function move(page: Page, id: string, dx: number, dy: number, frame = fals
 test('@11-06-coexistence references, native comments and peer history stay independent beside editable screens', async ({ browser, baseURL }, info) => {
   const h = await setupMockupBoard(browser, baseURL!); const { page, peer } = h; let failure: unknown;
   const leases: unknown[] = [];
-  peer.on('response', response => {
-    if (/\/live\/(reserve|release)$/.test(response.url())) leases.push({ at: Date.now(), action: response.url().split('/').at(-1), status: response.status(), request: response.request().postDataJSON() });
+  for (const [participant, participantPage] of [['owner', page], ['peer', peer]] as const) participantPage.on('response', response => {
+    if (/\/live\/(reserve|release)$/.test(response.url())) leases.push({ participant, at: Date.now(), action: response.url().split('/').at(-1), status: response.status(), request: response.request().postDataJSON() });
+  });
+  await page.evaluate(() => {
+    const events: unknown[] = [];
+    (window as Window & { nativeInputTrace?: unknown[] }).nativeInputTrace = events;
+    const record = (phase: string, event: Event) => {
+      const gfx = (document.querySelector('affine-edgeless-root') as HTMLElement & { gfx: GfxController }).gfx;
+      const pointer = event as MouseEvent;
+      const point = gfx.viewport.toModelCoordFromClientCoord([pointer.clientX, pointer.clientY]);
+      const target = event.composedPath()[0] as Element;
+      events.push({ phase, at: Date.now(), type: event.type, trusted: event.isTrusted, x: pointer.clientX, y: pointer.clientY,
+        target: target.tagName, cls: target.className, block: target.closest('[data-block-id]')?.getAttribute('data-block-id'),
+        picked: gfx.getElementByPoint(...point)?.id, selected: gfx.selection.selectedIds, prevented: event.defaultPrevented });
+      if (events.length > 250) events.shift();
+    };
+    for (const type of ['pointerdown', 'pointerup', 'click']) {
+      document.addEventListener(type, event => record('document-capture', event), true);
+      document.querySelector('editor-host')!.addEventListener(type, event => record('host-bubble', event));
+    }
   });
   try {
     await Promise.all([
@@ -169,7 +187,8 @@ test('@11-06-coexistence references, native comments and peer history stay indep
   } catch (error) {
     failure = error;
     const leasePath = info.outputPath('native-note-leases-before-cleanup.json');
-    writeFileSync(leasePath, JSON.stringify({ leases, local: (await templateGraph(peer)).blocks, statuses: await peer.getByRole('status').allTextContents() }, null, 2));
+    writeFileSync(leasePath, JSON.stringify({ leases, local: (await templateGraph(peer)).blocks, statuses: await peer.getByRole('status').allTextContents(),
+      ownerStatuses: await page.getByRole('status').allTextContents(), ownerEvents: await page.evaluate(() => (window as Window & { nativeInputTrace?: unknown[] }).nativeInputTrace) }, null, 2));
     await info.attach('native-note-leases-before-cleanup', { contentType: 'application/json', path: leasePath });
     const diagnostic = await peer.evaluate(() => {
       const gfx = (document.querySelector('affine-edgeless-root') as HTMLElement & { gfx?: GfxController } | null)?.gfx;
