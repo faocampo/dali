@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import * as Y from 'yjs';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
@@ -451,11 +452,12 @@ test('@11-01-insert activates an ordinary board and returns to the chosen Mockup
   finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
 });
 
-for (const route of ['duplicate', 'clipboard', 'templates'] as const) test(`@11-01-roundtrip ${route} preserves renamed screen identity and independent native children`, async ({ browser, baseURL }) => {
+for (const route of ['duplicate', 'clipboard', 'templates'] as const) test(`@11-01-roundtrip ${route} preserves renamed screen identity and independent native children`, async ({ browser, browserName, baseURL }, info) => {
   const { service, identities, context, page, peer } = await setupMockupBoard(browser, baseURL!);
   let failure: unknown;
   try {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    if (route === 'clipboard' && browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    if (route === 'clipboard' && browserName === 'webkit') await context.grantPermissions(['clipboard-read']);
     await page.getByRole('button', { name: 'Mockups', exact: true }).click();
     const mockups = page.getByRole('dialog', { name: 'Mockups', exact: true });
     await expect(mockups.getByRole('img', { name: 'Dashboard preview', exact: true })).toBeVisible();
@@ -476,9 +478,28 @@ for (const route of ['duplicate', 'clipboard', 'templates'] as const) test(`@11-
     await selectMockupFrame(page, original.id);
     if (route === 'duplicate') await page.keyboard.press('ControlOrMeta+d');
     else if (route === 'clipboard') {
-      await page.evaluate(() => navigator.clipboard.writeText('Synthetic clipboard readiness'));
+      await page.evaluate(() => {
+        const events: { type: string; trusted: boolean; types: string[]; nativePayload: boolean; htmlLength: number }[] = [];
+        const writes: { completed: boolean; types: string[] }[] = [];
+        Object.assign(window, { mockupClipboardEvents: events, mockupClipboardWrites: writes });
+        const write = navigator.clipboard.write.bind(navigator.clipboard);
+        navigator.clipboard.write = async items => {
+          const observation = { completed: false, types: items.flatMap(item => [...item.types]) };
+          writes.push(observation);
+          await write(items);
+          observation.completed = true;
+        };
+        for (const type of ['copy', 'paste']) document.addEventListener(type, event => {
+          const clipboard = (event as ClipboardEvent).clipboardData;
+          const html = clipboard?.getData('text/html') ?? '';
+          events.push({ type, trusted: event.isTrusted, types: [...(clipboard?.types ?? [])], nativePayload: html.includes('data-blocksuite'), htmlLength: html.length });
+        }, true);
+      });
+      if (browserName === 'chromium') await page.evaluate(() => navigator.clipboard.writeText('Synthetic clipboard readiness'));
       await page.keyboard.press('ControlOrMeta+c');
-      await expect.poll(() => page.evaluate(async () => {
+      await expect.poll(() => page.evaluate(() => (window as unknown as { mockupClipboardWrites: { completed: boolean; types: string[] }[] }).mockupClipboardWrites
+        .some(write => write.completed && write.types.includes('text/html')))).toBe(true);
+      if (browserName === 'chromium') await expect.poll(() => page.evaluate(async () => {
         try {
           const items = await navigator.clipboard.read();
           const html = items.find(item => item.types.includes('text/html'));
@@ -489,6 +510,9 @@ for (const route of ['duplicate', 'clipboard', 'templates'] as const) test(`@11-
         }
       })).toBe(true);
       await page.keyboard.press('ControlOrMeta+v');
+      const clipboardEvidence = info.outputPath('native-clipboard-events.json');
+      await writeFile(clipboardEvidence, JSON.stringify(await page.evaluate(() => (window as unknown as { mockupClipboardEvents: unknown }).mockupClipboardEvents)));
+      await info.attach('native-clipboard-events', { path: clipboardEvidence, contentType: 'application/json' });
     } else {
       await page.getByRole('button', { name: 'Templates', exact: true }).click();
       await page.getByRole('button', { name: 'Save as template', exact: true }).click();
@@ -528,6 +552,13 @@ for (const route of ['duplicate', 'clipboard', 'templates'] as const) test(`@11-
     expect(JSON.stringify(edited.blocks)).toContain('Independent copy');
     await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(edited.blocks);
     await page.reload(); await expect.poll(async () => (await templateGraph(page)).blocks).toEqual(edited.blocks);
+    if (route === 'clipboard' && browserName === 'firefox') {
+      // Pinned native SVG detection parses the empty plain-text side of an HTML-only clipboard.
+      const expected = identities.runtimeErrors.filter(message => message.startsWith('owner: [JavaScript Error: "XML Parsing Error: no root element found\n')
+        && message.includes(`Location: ${page.url()}\nLine Number 1, Column 1:`));
+      expect(expected, 'only the known native empty-SVG probe warning accompanies a successful HTML clipboard roundtrip').toHaveLength(1);
+      identities.runtimeErrors.splice(identities.runtimeErrors.indexOf(expected[0]!), 1);
+    }
   } catch (error) { failure = error; throw error; }
   finally { try { await identities.close(); } catch (error) { if (!failure) throw error; } finally { await service.close(); } }
 });

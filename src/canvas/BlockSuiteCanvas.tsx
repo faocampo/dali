@@ -35,6 +35,7 @@ import { clearTemplateDraft, type TemplateDraftMemory, type TemplateGalleryHando
 import { TemplateGallery } from '../templates/TemplateGallery';
 import { announceBoardTool } from '../header/TimerControls';
 import { installMindmapCompatibility } from './mindmap-compatibility';
+import { installNativeClipboardCompatibility } from './native-clipboard';
 import { installMindmapShortcuts } from './mindmap-keyboard';
 import { MindMapInspector } from './MindMapInspector';
 import { widenResizeHandles } from './resize-affordance';
@@ -190,6 +191,7 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
 
     let handle: EdgelessEditorHandle | null = null;
     let disposeMindmaps: (() => void) | undefined;
+    let disposeClipboard: (() => void) | undefined;
     let cancelled = false;
     const controller = new AbortController();
 
@@ -204,6 +206,7 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
         }
         handle = h;
         disposeMindmaps = installMindmapCompatibility(h.host);
+        disposeClipboard = installNativeClipboardCompatibility(h.host);
         setHost(h.host);
         await callbacks.current.onReady?.();
       })
@@ -218,6 +221,7 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
     return () => {
       cancelled = true;
       controller.abort();
+      disposeClipboard?.();
       disposeMindmaps?.();
       handle?.destroy();
       // The host is about to be torn down; leaving it in state would let the
