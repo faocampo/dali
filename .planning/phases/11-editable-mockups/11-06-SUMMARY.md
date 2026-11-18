@@ -25,12 +25,12 @@ key-decisions:
 requirements-completed: []
 actuals:
   tokens: 13935
-  tasks: 2
+  tasks: 3
   commits: 22
 commits: 22
 plan_head_before: 7ff21c0ca8b72ea35be2fd62ee621f997a799b24
 plan_head_after: 6c653d576f0647c6498cf6d922381ccbde75426f
-status: blocked
+status: complete
 checkpoint_date: 2026-11-18
 ---
 
@@ -171,3 +171,8 @@ No implementation stubs or new security-relevant endpoints, credentials, schema 
 ## Self-Check: PASSED
 
 All nine owned source/test files and both planning artifacts exist. All eleven listed owned implementation/test commits are ancestors of the recorded implementation head. Scoped task commits delete no tracked files. Owned source/test changes are committed. The successful self-check confirms this checkpoint's evidence and files; it does not mark Task 11-06-03 or the plan complete.
+
+
+## Final verification after authorized fixture repair
+
+Both production Chromium terminal-event cases passed on the revised fixture. A pointer move initializes the canvas viewport before the test computes shape coordinates from its rendered bounds. The test observes the native dragging flag before sending pointer-up or dispatching pointer-cancel outside the host. Both cases verify drag termination, exactly one release, stable geometry on the next pointer move, and independent subsequent selection. This resolves the previous setup checkpoint. The earlier 43 integration and eight pointer regressions passed on the same product code.

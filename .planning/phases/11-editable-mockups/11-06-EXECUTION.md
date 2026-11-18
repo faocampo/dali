@@ -95,3 +95,8 @@ The full existing matrix subsequently passed **43/43** in 4.7 minutes, including
 ## Documentation lookup
 
 Context7's BlockSuite result did not expose the requested color method. The pinned installed 0.22.4 ThemeProvider implementation and native frame renderer establish the method signature and color semantics used here. BlockSuite documentation: https://github.com/toeverything/blocksuite/blob/main/docs/components/editors/edgeless-editor.md.
+
+
+## Final verification after authorized fixture repair
+
+Both production Chromium terminal-event cases passed on the revised fixture. A pointer move initializes the canvas viewport before the test computes shape coordinates from its rendered bounds. The test observes the native dragging flag before sending pointer-up or dispatching pointer-cancel outside the host. Both cases verify drag termination, exactly one release, stable geometry on the next pointer move, and independent subsequent selection. This resolves the previous setup checkpoint. The earlier 43 integration and eight pointer regressions passed on the same product code.
