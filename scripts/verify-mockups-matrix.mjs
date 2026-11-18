@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { MOCKUPS_UI_MATRIX } from '../tests/mockups-ui-matrix.ts';
@@ -10,7 +10,7 @@ export function sourceIdentity() {
   const visit = path => { for (const entry of readdirSync(path, { withFileTypes: true })) {
     const child = `${path}/${entry.name}`; if (entry.isDirectory()) visit(child); else if (entry.isFile()) paths.push(child);
   } };
-  for (const directory of ['src', 'server', 'tests', 'scripts', 'public']) visit(directory);
+  for (const directory of ['src', 'server', 'tests', 'scripts', 'public']) if (existsSync(directory)) visit(directory);
   for (const entry of readdirSync('.', { withFileTypes: true })) if (entry.isFile() && /\.(json|ts)$/.test(entry.name)) paths.push(entry.name);
   const hash = createHash('sha256');
   for (const path of paths.sort()) hash.update(path).update('\0').update(readFileSync(path));
@@ -18,8 +18,25 @@ export function sourceIdentity() {
 }
 
 export function validate(report, projects, source, required = MOCKUPS_UI_MATRIX.map(row => row.id)) {
-  void report; void projects; void source; void required;
-  return [];
+  const issues = [], known = MOCKUPS_UI_MATRIX.map(row => row.id);
+  if (report.version !== 1 || !report.run || report.status !== 'passed') issues.push('Invalid or nonpassing run');
+  if (report.source !== source || report.finalSource !== source) issues.push('Stale or changed source');
+  if (new Set(projects).size !== projects.length || projects.some(p => !['prod', 'prod-firefox', 'prod-webkit'].includes(p))) issues.push('Invalid requested projects');
+  if (JSON.stringify([...report.projects].sort()) !== JSON.stringify([...projects].sort())) issues.push('Project mismatch');
+  if (required.some(id => !known.includes(id))) issues.push('Unknown required row');
+  const keys = new Set(), assertions = new Set();
+  for (const row of report.rows) {
+    const key = `${row.project}:${row.id}`, assertionKey = `${row.project}:${row.test}:${row.assertion}`;
+    if (!known.includes(row.id) || !projects.includes(row.project)) issues.push(`Unknown row/project ${key}`);
+    if (keys.has(key)) issues.push(`Duplicate ${key}`); keys.add(key);
+    if (assertions.has(assertionKey)) issues.push(`Reused assertion ${key}`); assertions.add(assertionKey);
+    if (row.run !== report.run || row.source !== source) issues.push(`Mixed identity ${key}`);
+    if (row.status !== 'passed' || row.retry !== 0 || !row.annotation || !Number.isInteger(row.assertions) || row.assertions < 1 || row.assertion.trim().length < 12) issues.push(`Invalid runtime assertion ${key}`);
+    if (!report.tests.some(test => test.project === row.project && test.test === row.test && test.status === 'passed' && test.retry === 0)) issues.push(`Unbound test ${key}`);
+  }
+  for (const test of report.tests) if (test.status !== 'passed' || test.retry !== 0) issues.push(`Nonpassing test ${test.test}`);
+  for (const project of projects) for (const id of required) if (!keys.has(`${project}:${id}`)) issues.push(`Missing ${project}:${id}`);
+  return issues;
 }
 
 function selfTest() {

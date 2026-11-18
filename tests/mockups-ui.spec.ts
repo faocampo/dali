@@ -3,6 +3,22 @@ import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { setupMockupBoard } from './mockups-fixtures';
 import { templateGraph } from './templates-fixtures';
 import { writeFile } from 'node:fs/promises';
+import { mockupRow } from './mockups-ui-matrix-support';
+
+test('@11-08-tracer E2-populated binds a real named gallery preview to terminal evidence', async ({ browser, baseURL }) => {
+  const h = await setupMockupBoard(browser, baseURL!);
+  try {
+    await h.page.getByRole('button', { name: 'Mockups', exact: true }).click();
+    const gallery = h.page.getByRole('dialog', { name: 'Mockups', exact: true });
+    await gallery.getByRole('searchbox').fill('dashboard');
+    await mockupRow('E2-populated', 'Active Screens tab exposes the named Dashboard preview and preserves search', async () => {
+      await expect(gallery.getByRole('tab', { name: 'Screens', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(gallery.getByRole('button', { name: 'Preview Dashboard', exact: true })).toBeVisible();
+      await expect(gallery.getByRole('img', { name: 'Dashboard preview', exact: true })).toBeVisible();
+      await expect(gallery.getByRole('searchbox')).toHaveValue('dashboard');
+    });
+  } finally { await h.identities.close(); await h.service.close(); }
+});
 
 test('@11-05-states unreadable preview blocks insertion and deliberate retry retains search', async ({ browser, baseURL }) => {
   const h = await setupMockupBoard(browser, baseURL!);
