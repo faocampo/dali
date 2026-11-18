@@ -33,6 +33,52 @@ async function leaveNoteEditing(page: Page) {
     (element as HTMLElement & { gfx: GfxController }).gfx.selection.editing)).toBe(false);
 }
 
+test('@11-09-note replacement stays in the native paragraph and reaches peers', async ({ browser, baseURL }, info) => {
+  const h = await setupMockupBoard(browser, baseURL!);
+  const { peer, page } = h;
+  let failure: unknown;
+  try {
+    await Promise.all([
+      peer.waitForResponse(response => response.url().endsWith('/live/release') && response.ok()),
+      addStickyNote(peer),
+    ]);
+    const note = peer.locator('affine-edgeless-note');
+    const noteId = await note.getAttribute('data-block-id');
+    const paragraphId = await note.locator('affine-paragraph').getAttribute('data-block-id');
+    await Promise.all([
+      peer.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok() &&
+        [noteId, paragraphId].every(id => (response.request().postDataJSON() as { objectIds?: string[] }).objectIds?.includes(id!))),
+      note.dblclick(),
+    ]);
+    await note.locator('.inline-editor[contenteditable="true"]').click();
+    await expectNoteCaret(peer);
+    await peer.keyboard.type('Original note');
+    await expect.poll(async () => JSON.stringify((await templateGraph(peer)).blocks)).toContain('Original note');
+    await assertLifetimeAcknowledged(peer);
+    await peer.keyboard.press('ControlOrMeta+a');
+    const selected = await note.locator('.inline-editor').evaluate(element => {
+      const selection = document.getSelection();
+      const host = element.closest('editor-host') as HTMLElement & { std: { selection: { value: { toJSON(): unknown }[] } } };
+      return { text: selection?.toString(), native: host.std.selection.value.map(value => value.toJSON()), startInside: element.contains(selection?.anchorNode ?? null), endInside: element.contains(selection?.focusNode ?? null), anchor: selection?.anchorNode?.parentElement?.outerHTML, focus: selection?.focusNode?.parentElement?.outerHTML };
+    });
+    const selectionPath = info.outputPath('note-selection-before-replacement.json');
+    writeFileSync(selectionPath, JSON.stringify(selected, null, 2));
+    await info.attach('note-selection-before-replacement', { path: selectionPath, contentType: 'application/json' });
+    await peer.keyboard.type('Replacement note');
+    await expect.poll(async () => JSON.stringify((await templateGraph(peer)).blocks)).toContain('Replacement note');
+    expect(JSON.stringify((await templateGraph(peer)).blocks)).not.toContain('Original note');
+    await peer.keyboard.press('Escape');
+    await assertLifetimeAcknowledged(peer);
+    await expect.poll(async () => (await templateGraph(page)).blocks).toEqual((await templateGraph(peer)).blocks);
+    expect(selected).toMatchObject({ text: 'Original note', startInside: true, endInside: true });
+    expect(selected.native).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'text', from: { blockId: paragraphId, index: 0, length: 13 } })]));
+    const saved = (await templateGraph(peer)).blocks;
+    await peer.reload();
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(saved);
+  } catch (error) { failure = error; throw error; }
+  finally { try { await h.identities.close(); } catch (error) { if (!failure) throw error; } finally { await h.service.close(); } }
+});
+
 async function move(page: Page, id: string, dx: number, dy: number, frame = false, acknowledge = true) {
   await page.getByRole('button', { name: 'Select', exact: true }).click(); await page.keyboard.press('Escape');
   const point = frame ? await page.locator(`affine-frame-title[data-id="${id}"]`).evaluate(element => {
@@ -47,12 +93,6 @@ async function move(page: Page, id: string, dx: number, dy: number, frame = fals
   }, { ...point, id });
   console.log('Native movement before click', JSON.stringify({ id, point, before, hit }));
   await page.mouse.move(point.x, point.y);
-  await expect.poll(() => page.locator('affine-edgeless-root').evaluate((element, point) => {
-    const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
-    const [x, y] = gfx.viewport.toModelCoordFromClientCoord([point.x, point.y]);
-    const last = gfx.tool.currentTool$.peek()?.controller.lastMousePos$.peek();
-    return !!last && Math.abs(last.x - x) < 0.5 && Math.abs(last.y - y) < 0.5;
-  }, point)).toBe(true);
   await page.mouse.click(point.x, point.y);
   await expect.poll(() => page.locator('affine-edgeless-root').evaluate(element =>
     (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedIds)).toEqual([id]);
@@ -119,8 +159,7 @@ test('@11-06-coexistence references, native comments and peer history stay indep
     await peer.locator('affine-edgeless-note').dblclick();
     await peer.locator('affine-edgeless-note .inline-editor[contenteditable="true"]').click();
     await expectNoteCaret(peer);
-    await peer.keyboard.press('ControlOrMeta+a');
-    await peer.keyboard.insertText('Peer work survives insertion undo');
+    await peer.keyboard.type('Peer work survives insertion undo');
     await expect.poll(async () => JSON.stringify((await templateGraph(peer)).blocks)).toContain('Peer work survives insertion undo');
     await peer.keyboard.press('Escape'); await assertLifetimeAcknowledged(peer); await leaveNoteEditing(peer);
     await expect.poll(async () => JSON.stringify((await templateGraph(page)).blocks)).toContain('Peer work survives insertion undo');

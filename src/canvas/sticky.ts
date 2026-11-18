@@ -15,6 +15,32 @@ import { canvasReservationCovers } from './account/reservations';
 
 /** A sticky's Enter stays within its admitted text object, like a soft return. */
 export function installStickyNoteLineBreak(host: EditorHost) {
+  const beforeInput = (event: InputEvent) => {
+    if (event.inputType !== 'insertText' || event.isComposing || !event.composedPath().includes(host)) return;
+    const selection = host.std.selection.find(TextSelection);
+    if (!selection || (selection.to && selection.to.blockId !== selection.from.blockId)) return;
+    const paragraph = host.store.getBlock(selection.from.blockId)?.model;
+    const note = paragraph && host.store.getParent(paragraph);
+    if (paragraph?.flavour !== 'affine:paragraph' || note?.flavour !== 'affine:note') return;
+    const editor = getInlineEditorByModel(host.std, paragraph.id);
+    const root = editor?.rootElement;
+    const domSelection = document.getSelection();
+    if (!root || !domSelection?.rangeCount) return;
+    const range = domSelection.getRangeAt(0);
+    if (!root.contains(range.startContainer) || !root.contains(range.endContainer) || !editor.toInlineRange(range)) return;
+    const targets = event.getTargetRanges();
+    const browserTarget = targets[0];
+    if (targets.length !== 1 || !browserTarget || (root.contains(browserTarget.startContainer) && root.contains(browserTarget.endContainer))) return;
+    if (host.store.readonly || !host.isConnected || !canvasReservationCovers(host, [note.id, paragraph.id])) {
+      event.preventDefault(); event.stopImmediatePropagation(); return;
+    }
+    // Firefox can expand a full-text replacement into a sibling STYLE node.
+    // Preserve the actual caret range for this event; native input hooks and
+    // the admitted model mutation still run through BlockSuite unchanged.
+    const target = new StaticRange({ startContainer: range.startContainer, startOffset: range.startOffset,
+      endContainer: range.endContainer, endOffset: range.endOffset });
+    Object.defineProperty(event, 'getTargetRanges', { value: () => [target] });
+  };
   const key = (event: KeyboardEvent) => {
     const path = event.composedPath();
     if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || !path.includes(host) || !path.some(node => node instanceof HTMLElement && node.isContentEditable)) return;
@@ -32,7 +58,11 @@ export function installStickyNoteLineBreak(host: EditorHost) {
     editor.setInlineRange({ index: range.index + 1, length: 0 });
   };
   document.addEventListener('keydown', key, true);
-  return () => document.removeEventListener('keydown', key, true);
+  document.addEventListener('beforeinput', beforeInput, true);
+  return () => {
+    document.removeEventListener('keydown', key, true);
+    document.removeEventListener('beforeinput', beforeInput, true);
+  };
 }
 
 /**
