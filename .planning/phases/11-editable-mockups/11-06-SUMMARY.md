@@ -10,34 +10,35 @@ provides:
   - Exact marked-screen capture closure without adopting overlapping references
   - Required native template closure validation before preview readiness
   - Opaque designed screen backgrounds in frame and selection PNG exports
+  - Native gesture termination outside the editor host, with complete coexistence journey verification
 affects: [11-07, 11-08, 11-09]
 tech-stack:
   added: []
   patterns: [Required content validation precedes optional thumbnail rendering]
 key-files:
-  created: [src/templates/TemplateDetail.test.ts, tests/mockups-reuse.spec.ts, tests/mockups-coexistence.spec.ts]
-  modified: [src/templates/capture.ts, src/templates/capture.test.ts, src/templates/TemplateDetail.tsx, src/canvas/presentation-export.ts]
+  created: [src/templates/TemplateDetail.test.ts, tests/mockups-reuse.spec.ts, tests/mockups-coexistence.spec.ts, tests/native-gesture-terminal.spec.ts]
+  modified: [src/templates/capture.ts, src/templates/capture.test.ts, src/templates/TemplateDetail.tsx, src/canvas/presentation-export.ts, src/canvas/account/reservations.ts]
 key-decisions:
   - Preserve explicit screen membership and the inherited spatial behavior of ordinary frames.
   - Reject incomplete native references before readiness while retaining optional-thumbnail fallback for complete content.
   - Preserve all bounded repair cycles and retain all unreached acceptance assertions.
 requirements-completed: []
 actuals:
-  tokens: 11452
+  tokens: 13935
   tasks: 2
-  commits: 19
-commits: 19
+  commits: 22
+commits: 22
 plan_head_before: 7ff21c0ca8b72ea35be2fd62ee621f997a799b24
-plan_head_after: 41cf60fd3526e554212d13db66ec6bf8d3ca3608
+plan_head_after: 6c653d576f0647c6498cf6d922381ccbde75426f
 status: blocked
-checkpoint_date: 2026-11-17
+checkpoint_date: 2026-11-18
 ---
 
 # Phase 11 Plan 06: Mockup Reuse and Export Checkpoint Summary
 
-**Exact screen capture, independently editable reuse and native PNG backgrounds are verified; coexistence remains blocked because a correctly targeted note click retains the previous image selection.**
+**Native terminal delivery fixes the selection defect and the complete 43-case matrix passes; two new standalone terminal regressions remain blocked in fixture setup.**
 
-This is a checkpoint with **2/3 tasks complete**. DESIGN-01 and the plan remain open. Shared STATE, ROADMAP, REQUIREMENTS and WINDOWS updates belong to the parent executor; this checkpoint does not advance them.
+This is a verification checkpoint with **2/3 tasks complete**. Task 3's entire acceptance journey passes, while its two added regression fixtures remain unresolved. DESIGN-01 and the plan remain open. Shared STATE, ROADMAP, REQUIREMENTS and WINDOWS updates belong to the parent executor; this checkpoint does not advance them.
 
 ## Tasks and commits
 
@@ -45,9 +46,9 @@ This is a checkpoint with **2/3 tasks complete**. DESIGN-01 and the plan remain 
 | --- | --- | --- |
 | 11-06-01 — Independently editable Templates reuse | Complete | `70d86bc` capture RED; `e9c0c7a` independent reuse journeys; `83f9513` incomplete-content RED; `a5601e3` capture and required-content corrections. All three reuse cases pass. |
 | 11-06-02 — Frame and selection export backgrounds | Complete | `e9c0c7a` downloaded-pixel RED; `9d57d00` native background rendering. All three export cases and both ordinary-frame controls pass. |
-| 11-06-03 — Reference, comment and collaboration coexistence | Blocked | `d8a4fa0`, `5c9a0ad`, `2e30719` and `41cf60f` preserve the full incomplete journey and failure diagnostics. The latest focused run passes exact text-model checks, durable acknowledgement, editing exit, insertion history, screen movement and image movement, then fails exact note preselection. Later resize, native comments, concurrent movement and reopen remain unreached. |
+| 11-06-03 — Reference, comment and collaboration coexistence | Verification blocked | `d8a4fa0`, `5c9a0ad`, `2e30719` and `41cf60f` preserve earlier checkpoints; `b24f5c0` preserves classified native terminal RED and added regressions; `6c653d5` fixes terminal delivery. The full coexistence journey passes twice, including resize, comments, concurrent movement, reload and viewer access. Two new terminal fixtures still fail initial reservation setup. |
 
-The token actual is the character length of the realized diff across seven owned source/test files divided by four, rounded up. The measured nineteen-commit range includes nine owned implementation/test commits, five concurrent implementation/test commits and five earlier checkpoint-documentation commits. The base and end hashes define the exact range; subsequent documentation commits are outside it. Exact task-start duration was not recorded.
+The token actual is the character length of the realized diff across nine owned source/test files divided by four, rounded up. The measured twenty-two-commit range includes eleven owned implementation/test commits, five concurrent implementation/test commits and six earlier checkpoint-documentation commits. The base and end hashes define the exact range; subsequent documentation commits are outside it. Exact task-start duration was not recorded.
 
 ## Verified behavior
 
@@ -56,34 +57,48 @@ The token actual is the character length of the realized diff across seven owned
 - E7 exercises an empty personal gallery, delayed capture thumbnail and content reads, definite save rejection with retained name/content, over-limit name validation and a valid 120-character name, and missing required children with explicit error/disabled insertion.
 - Required native identity, parent, group, frame, connector and image-companion references are checked before readiness. Bounded traversal rejects cycles. Complete screens and blank screens remain usable without requiring an optional thumbnail.
 - Frame and selected-object PNGs preserve opaque screen backgrounds, navigation and text pixels at 1×/2× with white and transparent settings. Selection padding retains expected outside transparency. Editing a native heading and regenerating produces changed text pixels. Blank screens preserve their designed background.
+- Independent note/image movement, screen movement and both resize directions preserve explicit screen membership and independent-reference geometry. Peer text survives insertion undo/redo. Native comments anchor to the actual heading, survive concurrent frame/note movement and reload, and remain readable without a composer for a viewer. Timer, Voting and Templates controls remain reachable.
+- A current admitted pointer-up outside the editor host now reaches native gesture handling before the lease finishes, preventing later hover movement from continuing the previous drag. Existing pointer timing, cancellation, disconnect and dependency revalidation cases pass.
 
 ## Frozen verification
 
-The latest focused coexistence candidate failed exact note preselection with all **504** input fingerprints unchanged. Its manifest is `.gsd/11-06-cycle4-pointer-manifest.json`; report, log and copied results remain in ignored local evidence under the corresponding cycle4-pointer prefix. Both TypeScript checks and the 33 owned unit tests pass on this candidate. No full regression was rerun after that focused failure.
+The latest full existing candidate finished **43/43 passed**, zero skipped, in 4.7 minutes. The additional existing pointer/cancellation regression slice passed **8/8** in 1 minute. All **505** source/server/test/script/root-configuration fingerprints matched after both runs. Manifests, reports, logs and copied results remain in ignored evidence under `.gsd/11-06-cycle5-full` and `.gsd/11-06-cycle5-pointer-regression` prefixes. Both TypeScript checks and 44 focused unit tests pass on this candidate.
 
-The preceding authorized continuation's full candidate finished **42/43 passed**, zero skipped, in 4.3 minutes. All **504** source/server/test/script/root-configuration fingerprints matched after that run. The preserved manifest is `.gsd/11-07-resume-final-manifest.json`; the full report, log and copied results are retained under the corresponding resume-final prefix. The table below describes that earlier full candidate, before the latest fixture corrections. The earlier 39/42 checkpoint and every intervening failure remain preserved.
+The preceding focused three-case run passed coexistence and failed the two newly added standalone terminal fixtures at initial reservation setup. Those failures remain unresolved and retained under the cycle5-concurrent prefix. They are excluded from the existing 43-case matrix by file selection and are explicitly counted below; no full-green claim includes them. All previous 39/42, 42/43 and diagnostic failures remain preserved.
 
 | Slice | Result |
 | --- | --- |
 | Owned reuse cases | 3/3 passed |
 | Owned export cases | 3/3 passed |
-| Owned coexistence case | 0/1; first-note durable acknowledgement failed |
+| Owned coexistence case | 1/1 passed, entire journey |
 | Inherited ordinary-frame export | 2/2 passed |
 | Inherited native template capture | 2/2 passed |
 | Related access cases, owned by 11-07 | 9/9 passed |
 | Related recovery cases, owned by 11-07 | 14/14 passed |
 | Related gallery UI cases | 9/9 passed |
-| Focused capture/detail/export unit tests | 33/33 passed |
+| Existing pointer/cancellation/authority regressions | 8/8 passed |
+| New outside-host terminal regression fixtures | 0/2; initial reservation setup fails |
+| Focused capture/detail/export and mutation-guard unit tests | 44/44 passed |
 | Client and server TypeScript | Passed |
 | Scoped diff/privacy review | Passed |
 
-All six owned reuse/export cases passed again on the preceding full frozen candidate. The latest focused candidate changed only the coexistence fixture and has fresh unit/static checks. The tests use real native/UI mutations and synthetic service fixtures. This is local shared-checkout evidence, with preserved unrelated changes; no clean-checkout CI or release claim is made.
+All original seven owned reuse/export/coexistence cases pass on the full frozen candidate. The native terminal implementation changed only the existing reservation adapter; all source/test inputs were frozen through the two regression runs. The tests use real native/UI mutations and synthetic service fixtures. The new cancellation fixture dispatches a programmatic pointercancel event and is labeled accordingly. This is local shared-checkout evidence, with preserved unrelated changes; no clean-checkout CI or release claim is made.
 
-Rendered visual review inspected the saved long-name gallery PNG at 1280×800: bounded preview loading area, reachable search/tabs/close/actions and inherited two-line title clamp. The native-note diagnostic PNG was also inspected. A completed coexistence presentation image could not be produced because that journey did not reach its final screenshot.
+Rendered visual review inspected the saved long-name gallery PNG at 1280×800: bounded preview loading area, reachable search/tabs/close/actions and inherited two-line title clamp. The completed coexistence journey now produces its screenshot. The inspected image contains the native screen, independent image/note and anchored comment marker, but its immediate post-reload/Fit state still shows a loading indicator and a note partly covered by the left rail. This is transitional visual evidence, not a finished-layout claim.
 
 ## Deferred Issues — Blocking checkpoint
 
 ### Latest authorized cycle
+
+The user authorized fixing native selection. Event tracing proved that an image's trusted pointerup over a portalled quick-actions overlay never reached editor-host, while its lease was released. Subsequent hover continued the native image drag and moved the image under the intended note click. The unchanged coexistence selection failure was classified RED_EVIDENCE_OK. Commit `6c653d5` routes terminal input for the current admitted pointer through native handling before finishing; pending outside-host terminal replay also falls back to the host. Exact pointer identity, replay guards, active token and existing authority/generation protections remain.
+
+The whole coexistence journey now passes. Its concurrent acknowledgement checks were moved after both real gestures and exact current-graph convergence; both participants still receive the original exact durable acknowledgement assertions. The full 43-case matrix and eight existing pointer/cancellation regressions pass.
+
+The remaining blocker is limited to two new standalone terminal regression fixtures. Three setup adjustments failed to reach their intended pointer-up/cancel assertions. Current evidence shows native viewport.top=132 while the rendered root.top=64 before the first pointer interaction; their initial correlated reservation wait times out. A possible next fixture step is to establish native viewport freshness through a real pointer interaction before computing the gesture coordinates, but that is unexecuted after the bound. The two cases remain failed, with no skipped or relaxed assertions. Their failed setup runs are INVALID_RED and never justified the production fix. The parent owns the continuation decision and shared defect register.
+
+The following sections preserve historical checkpoints; their formerly unreached coexistence assertions are now covered by the passing current journey above.
+
+### Historical native-selection cycle
 
 The user authorized correcting the reservation wait and continuing. Three corrections were exercised:
 
@@ -136,6 +151,7 @@ The failed reports and explicit before-cleanup JSON/PNG are retained at `.gsd/11
 - **[Rule 1 — Bug] Capture closure:** excluded spatial inference for marked screens after a failing unit assertion proved unrelated-reference adoption.
 - **[Rule 2 — Missing required validation] Template readiness:** the parent authorized the scoped extension to TemplateDetail and its new unit test file after genuine browser RED proved incomplete screen references were treated as optional preview failure. Required-content validation now precedes readiness; complete content retains the inherited optional-thumbnail fallback.
 - **[Rule 1 — Bug] Export background:** exact downloaded-pixel assertions proved transparent screen backgrounds. Marked native frame backgrounds now render below constituents using the pinned native theme color resolver; ordinary-frame behavior remains covered by unchanged controls.
+- **[Rule 1 — Bug] Native terminal delivery:** the parent authorized the narrow reservation-adapter extension after event tracing proved a portalled pointer-up released its lease without ending native dragging. Classified coexistence RED preceded the fix; the full journey, 43-case matrix and eight existing pointer regressions pass. New standalone terminal fixtures remain blocked in setup and are documented separately.
 - **[Rule 3 — Fixture corrections] E7 and coexistence:** the initial long-name fixture exceeded the existing 120-character limit. It now explicitly verifies that boundary before saving a valid long name. Coexistence readiness corrections and their failures remain recorded above.
 - Independent export work was verified during the ongoing E7 tracer investigation to share serialized build slots. The reuse task was not marked complete until the full E7 state sequence passed; all production corrections had genuine target-assertion RED first.
 
@@ -143,7 +159,9 @@ The failed reports and explicit before-cleanup JSON/PNG are retained at `.gsd/11
 
 Capture membership, missing export background and incomplete required-template references each have actual failed target assertions with `RED_EVIDENCE_OK` classification. The first capture TAP record was rejected by the parser; the unchanged target was rerun with JUnit and classified successfully. The initial evidence-record creation syntax failure is retained and never treated as RED. The partial-content browser failure and seven focused unit failures preceded the validation implementation.
 
-No implementation stubs or new security-relevant endpoints, credentials, schema changes or external dependencies were introduced. Required unrun coexistence assertions must remain visible in the parent's defect ledger; they are not accepted deferrals.
+The native terminal correction has classified RED_EVIDENCE_OK from the unchanged coexistence selection assertion and exact event trace. The newly added standalone terminal fixture setup failures are INVALID_RED and did not authorize the production correction.
+
+No implementation stubs or new security-relevant endpoints, credentials, schema changes or external dependencies were introduced. The two unresolved standalone terminal regression fixtures must remain visible in the parent's defect ledger; they are not accepted deferrals. All original coexistence assertions have now executed successfully.
 
 ## References
 
@@ -152,4 +170,4 @@ No implementation stubs or new security-relevant endpoints, credentials, schema 
 
 ## Self-Check: PASSED
 
-All seven owned source/test files and both planning artifacts exist. All nine listed owned implementation/test commits are ancestors of the recorded implementation head. Scoped task commits delete no tracked files. Owned source/test changes are committed. The successful self-check confirms this checkpoint's evidence and files; it does not mark Task 11-06-03 or the plan complete.
+All nine owned source/test files and both planning artifacts exist. All eleven listed owned implementation/test commits are ancestors of the recorded implementation head. Scoped task commits delete no tracked files. Owned source/test changes are committed. The successful self-check confirms this checkpoint's evidence and files; it does not mark Task 11-06-03 or the plan complete.
