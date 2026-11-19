@@ -1,6 +1,6 @@
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
-import { mockupFrames, mockupPoint, setupMockupBoard, selectMockupFrame } from './mockups-fixtures';
+import { mockupFrames, doubleClickMockup, setupMockupBoard, selectMockupFrame } from './mockups-fixtures';
 import { assertLifetimeAcknowledged, templateGraph } from './templates-fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
 
@@ -39,8 +39,7 @@ for (const name of ['Blank Desktop', 'Blank Tablet', 'Blank Phone', 'Dashboard',
           const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
           return gfx.gfxElements.find(model => 'text' in model && ['Project overview', 'Welcome back', 'Product collection'].includes(String(model.text)))!.id;
         });
-        const point = await mockupPoint(page, heading);
-        await page.mouse.dblclick(point.x, point.y);
+        await doubleClickMockup(page, heading);
         await expect(page.locator('edgeless-shape-text-editor [contenteditable="true"]')).toBeFocused();
         await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText('Edited starter heading'); await page.keyboard.press('Escape');
         await expect.poll(async () => JSON.stringify((await templateGraph(page)).blocks)).toContain('Edited starter heading');
@@ -75,8 +74,7 @@ for (const [name, text] of [['Screen shell', 'Screen title'], ['Navigation', 'St
         const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
         return gfx.gfxElements.find(model => 'text' in model && String(model.text).startsWith(text!))!.id;
       }, text);
-      const point = await mockupPoint(page, target);
-      await page.mouse.dblclick(point.x, point.y);
+      await doubleClickMockup(page, target);
       await expect(page.locator('edgeless-shape-text-editor [contenteditable="true"]')).toBeFocused();
       await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText(`Edited ${name}`); await page.keyboard.press('Escape');
       await expect.poll(async () => JSON.stringify((await templateGraph(page)).blocks)).toContain(`Edited ${name}`);

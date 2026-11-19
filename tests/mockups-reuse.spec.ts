@@ -3,7 +3,7 @@ import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
 import { fileAction } from './app-menu';
 import { mockupRow } from './mockups-ui-matrix-support';
-import { mockupFrames, mockupHeading, mockupPoint, mockupContent, setupMockupBoard, selectMockupFrame } from './mockups-fixtures';
+import { mockupFrames, mockupHeading, mockupPoint, mockupContent, doubleClickMockup, setupMockupBoard, selectMockupFrame } from './mockups-fixtures';
 import { assertLifetimeAcknowledged, previewPersonalTemplate, saveSelectedTemplate, templateGraph } from './templates-fixtures';
 
 async function insert(page: Page, name = 'Dashboard', component = false) {
@@ -26,19 +26,10 @@ async function editHeading(page: Page, id: string, value: string) {
   });
   await page.getByRole('button', { name: 'Select', exact: true }).click(); await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Fit to screen', exact: true }).click();
-  const point = await page.locator('affine-edgeless-root').evaluate((element, id) => {
-    const gfx = (element as HTMLElement & { gfx: GfxController }).gfx, model = gfx.getElementById(id)!;
-    if (!('elementBound' in model)) throw new Error('Native text geometry unavailable');
-    const bounds = model.elementBound;
-    const [x, y] = gfx.viewport.toViewCoord(bounds.x + bounds.w / 2, bounds.y + bounds.h / 2);
-    const viewport = element.closest('.affine-edgeless-viewport')!.getBoundingClientRect();
-    return { x: x + viewport.left, y: y + viewport.top };
-  }, id);
   // Native ClickController groups same-point clicks within 500 ms. A new
   // editing gesture must start after that group, including instant paste edits.
   await expect.poll(() => page.evaluate(() => performance.now() - (window as unknown as { mockupLastNativePointer: number }).mockupLastNativePointer)).toBeGreaterThanOrEqual(500);
-  await page.mouse.move(point.x, point.y);
-  await page.mouse.dblclick(point.x, point.y);
+  await doubleClickMockup(page, id);
   await expect(page.locator('edgeless-shape-text-editor [contenteditable="true"]')).toBeFocused();
   await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText(value); await page.keyboard.press('Escape');
   await assertLifetimeAcknowledged(page);

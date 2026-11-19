@@ -78,6 +78,23 @@ export async function mockupPoint(page: Page, id: string, offset = { x: 0.5, y: 
   }, { id, offset });
 }
 
+/** Preserve native hover initialization and ordered pointer events for editing. */
+export async function doubleClickMockup(page: Page, id: string) {
+  const point = await mockupPoint(page, id);
+  await page.mouse.move(point.x, point.y);
+  await expect.poll(() => page.locator('affine-edgeless-root').evaluate((element, point) => {
+    const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+    const coords = gfx.viewport.toModelCoordFromClientCoord([point.x, point.y]);
+    const pointer = gfx.tool.lastMouseViewPos$.peek();
+    const rect = element.getBoundingClientRect();
+    return { target: gfx.getElementByPoint(...coords)?.id,
+      pointerReady: Math.abs(pointer.x - (point.x - rect.left)) < 1 && Math.abs(pointer.y - (point.y - rect.top)) < 1 };
+  }, point)).toEqual({ target: id, pointerReady: true });
+  // Playwright's zero-delay path sends move/down/up concurrently. A positive
+  // event cadence awaits each native event; it does not retry the gesture.
+  await page.mouse.dblclick(point.x, point.y, { delay: 50 });
+}
+
 /** Read actual compositor pixels in unused screen padding, including overlapping layers. */
 export async function mockupBackgroundPixels(page: Page) {
   const bounds = await page.locator('affine-frame').first().boundingBox();

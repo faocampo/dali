@@ -23,6 +23,24 @@ async function insertGestureScreen(page: Page) {
   return (await mockupFrames(page))[0]!;
 }
 
+async function mouseDownForCancellation(page: Page, gesture: 'resize' | 'drag') {
+  const [pointer] = await Promise.all([
+    page.evaluate(() => new Promise<{ pointerId: number; pointerType: string; isPrimary: boolean }>(resolve => {
+      const down = (event: PointerEvent) => {
+        if (!event.isTrusted) return;
+        window.removeEventListener('pointerdown', down, true);
+        resolve({ pointerId: event.pointerId, pointerType: event.pointerType, isPrimary: event.isPrimary });
+      };
+      window.addEventListener('pointerdown', down, true);
+    })),
+    page.mouse.down(),
+  ]);
+  const path = test.info().outputPath(`cancelled-${gesture}-pointer.json`);
+  await writeFile(path, JSON.stringify(pointer));
+  await test.info().attach(`cancelled-${gesture}-pointer`, { path, contentType: 'application/json' });
+  return pointer;
+}
+
 async function resizeScreen(page: Page, id: string, handle: string, dx: number, dy: number, cancel: boolean | 'pointer' = false) {
   await selectGestureObjects(page, [id]);
   const target = page.locator(`.handle[aria-label="${handle}"] .resize`).first();
@@ -31,7 +49,8 @@ async function resizeScreen(page: Page, id: string, handle: string, dx: number, 
   const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
   const original = await gestureModel(page, id);
   await page.mouse.move(x, y);
-  await page.mouse.down();
+  const pointer = cancel === 'pointer' ? await mouseDownForCancellation(page, 'resize') : undefined;
+  if (!pointer) await page.mouse.down();
   const preview = page.locator('.live-creation-preview rect');
   await expect(preview).toBeVisible();
   const start = await preview.evaluate(element => element.outerHTML);
@@ -39,8 +58,10 @@ async function resizeScreen(page: Page, id: string, handle: string, dx: number, 
   await expect.poll(() => preview.evaluate(element => element.outerHTML)).not.toBe(start);
   expect((await gestureModel(page, id)).xywh, 'frame preview is private until complete targets are reserved on release').toBe(original.xywh);
   if (cancel) {
-    if (cancel === 'pointer') await page.locator('editor-host').dispatchEvent('pointercancel', { pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: x + dx, clientY: y + dy });
+    if (cancel === 'pointer') await page.locator('editor-host').dispatchEvent('pointercancel', { ...pointer!, clientX: x + dx, clientY: y + dy });
     else await page.keyboard.press('Escape');
+    await expect(preview, 'cancellation removes the private preview before mouse release').toHaveCount(0);
+    expect((await gestureModel(page, id)).xywh).toBe(original.xywh);
     await page.mouse.up();
   } else {
     await Promise.all([page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok(), { timeout: 10000 }), page.mouse.up()]);
@@ -72,11 +93,14 @@ async function dragScreen(page: Page, id: string, cancel: boolean | 'pointer' = 
   const x = title.x + title.width / 2, y = title.y + title.height / 2;
   const original = await gestureModel(page, id);
   await page.mouse.move(x, y);
-  await Promise.all([page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok(), { timeout: 10000 }), page.mouse.down()]);
+  const [, pointer] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok(), { timeout: 10000 }),
+    cancel === 'pointer' ? mouseDownForCancellation(page, 'drag') : page.mouse.down(),
+  ]);
   await page.mouse.move(x + 55, y + 35, { steps: 8 });
   if (cancel) {
     await expect.poll(async () => (await gestureModel(page, id)).xywh).not.toBe(original.xywh);
-    if (cancel === 'pointer') await page.locator('editor-host').dispatchEvent('pointercancel', { pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: x + 55, clientY: y + 35 });
+    if (cancel === 'pointer') await page.locator('editor-host').dispatchEvent('pointercancel', { ...pointer!, clientX: x + 55, clientY: y + 35 });
     else await page.keyboard.press('Escape');
   }
   await page.mouse.up(); await assertLifetimeAcknowledged(page);
@@ -251,12 +275,16 @@ test('@11-02-handles cancellation discards an active screen resize without histo
   let failure: unknown;
   try {
     const frame = await insertGestureScreen(page), before = await templateGraph(page);
+    await expect.poll(async () => (await templateGraph(peer)).blocks).toEqual(before.blocks);
     await observeTemplateGraph(page); await observeTemplateGraph(peer);
     for (const cancel of [true, 'pointer'] as const) {
       await resizeScreen(page, frame.id, 'top-left', 60, 40, cancel);
       expect((await templateGraph(page)).blocks, `${cancel} abandons the complete temporary resize`).toEqual(before.blocks);
+      expect((await templateGraph(peer)).blocks).toEqual(before.blocks);
+      expect((await templateGraph(page)).undo).toBe(before.undo);
       await dragScreen(page, frame.id, cancel);
       expect((await templateGraph(page)).blocks, `${cancel} abandons the complete temporary movement`).toEqual(before.blocks);
+      expect((await templateGraph(peer)).blocks).toEqual(before.blocks);
       expect((await templateGraph(page)).undo).toBe(before.undo);
     }
     expect(await templateEmissions(page)).toEqual([]);

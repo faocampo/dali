@@ -203,13 +203,17 @@ test('@11-04-races renamed destination refreshes its label and personal Undo pre
       const child = peerShape('peer-outside', '[2000,2000,10,10]');
       ((surface.get('prop:elements') as Y.Map<unknown>).get('value') as Y.Map<unknown>).set('peer-outside', child);
     });
+    const surface = Object.keys(before.blocks).find(id => before.blocks[id]?.['sys:flavour'] === 'affine:surface')!;
+    // The authenticated peer push can finish before the owner's next live update.
+    // Snapshot the graph for the durability comparison after that update arrives.
+    await expect.poll(async () => (await templateGraph(page)).blocks[surface]?.['prop:elements'].value['peer-outside'])
+      .toMatchObject({ id: 'peer-outside', xywh: '[2000,2000,10,10]' });
     await assertLifetimeAcknowledged(page);
     const withPeer = await templateGraph(page);
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect.poll(async () => (await mockupFrames(page))[0]!.children).toEqual([]);
     const undone = await templateGraph(page);
     expect(undone.blocks[frame.id]).toEqual(before.blocks[frame.id]);
-    const surface = Object.entries(withPeer.blocks).find(([, value]) => value['sys:flavour'] === 'affine:surface')![0];
     expect(undone.blocks[surface]!['prop:elements'].value['peer-outside']).toEqual(withPeer.blocks[surface]!['prop:elements'].value['peer-outside']);
     await assertLifetimeAcknowledged(page);
   } catch (error) { failure = error; throw error; }
