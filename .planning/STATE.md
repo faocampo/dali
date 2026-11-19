@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 11 — Editable Mockups
-current_plan: 2
-status: in_progress
-stopped_at: Completed 11-01-PLAN.md; continue 11-02 movement and non-scaling resize
-last_updated: "2026-11-16T02:40:12.822Z"
-last_activity: 2026-11-16
-last_activity_desc: Plan 11-01 native mockup insertion and roundtrip verified; continue 11-02
-state_head: 0dcf332f6826f6d08d8626bc85aeb7717b64ca92
+current_phase: 12 — Technical Diagram Palettes
+current_plan: null
+status: discussing
+stopped_at: Phase 12 diagram palette discussion
+last_updated: "2026-11-19T02:30:15.683Z"
+last_activity: 2026-11-18
+last_activity_desc: Closed Phase 11 and opened the Phase 12 palette discussion
+state_head: da93861401660d3d78c3687047f8c69513ad2417
 progress:
   total_phases: 16
-  completed_phases: 9
+  completed_phases: 10
   total_plans: 108
-  completed_plans: 99
-  percent: 56
-current_phase_name: Editable Mockups
+  completed_plans: 107
+  percent: 63
+current_phase_name: Technical Diagram Palettes
 ---
 
 # Project State
@@ -24,7 +24,7 @@ current_phase_name: Editable Mockups
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-11-10).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 11 Editable Mockups execution. Plan 11-01 is complete; continue 11-02 movement and non-scaling resize. Phase 10 was accepted with explicit native/runtime deferrals on 2026-11-14; see the authoritative transition below.
+**Current focus:** Phase 12 Technical Diagram Palettes. The first product decision covers the shapes and connectors available for each diagram family.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -40,15 +40,15 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: 2
-Total Plans in Phase: 9
+Current Plan: Awaiting product decisions
+Total Plans in Phase: To be planned
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
-Current phase: 11 — Editable Mockups
-Status: Plan 11-01 complete; ready for Plan 11-02
-Progress: [██████░░░░] 56%
+Current phase: 12 — Technical Diagram Palettes
+Status: Discussing palette contents
+Progress: 10 of 16 phases complete (63%)
 
 ## Historical prerequisite verification
 
@@ -75,6 +75,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | 7 | 10 | - | - |
 | 8 | 6 | - | - |
 | 9 | 12 | - | - |
+| 11 | 9 | - | - |
 
 **Recent Trend:**
 
@@ -221,11 +222,11 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 **Resume file:** None
 
-Last session: 2026-11-16T02:40:11.816Z
-Stopped at: Completed 11-01-PLAN.md; continue 11-02 movement and non-scaling resize
+Last session: 2026-11-19T02:30:15.683Z
+Stopped at: Phase 12 palette discussion, awaiting the first product decision
 
 Handoff file: [HANDOFF.md](../HANDOFF.md) (historical handoff).
-Next action: Execute approved Plan 11-02 movement and non-scaling resize. Preserve all recorded verification deferrals.
+Next action: Record the palette decisions, then continue Phase 12 discussion, research and planning.
 Previous session routing recorded Plan 10-05 complete and Plan 10-06 next; later completion records below supersede that historical pointer.
 
 ## Phase 1 verification outcome
@@ -238,7 +239,7 @@ Complete: nine plans, four requirements (MIND-01 through MIND-04), five accepted
 
 ### Quick Tasks Completed
 
-Last activity: 2026-11-10 — Phase 9 scoped complete, transitioned to Phase 10 by user authorization
+Last activity: 2026-11-18 — Phase 11 closed and Phase 12 discussion started
 
 | # | Description | Date | Commit | Status | Directory |
 | --- | ------------- | ------ | -------- | -------- | ----------- |
@@ -465,3 +466,73 @@ All twelve discussion choices and the complete UI contract/state coverage are ap
 ## Plan 11-01 complete — 2026-11-16
 
 Native Dashboard insertion and marker roundtrip are committed in `57ff2df` and `0dcf332`, with retained RED commits `c556cca` and `5a7716e`. Final production Chromium 6/6, capture 22/22, affected template server 22/22 and both TypeScript checks pass. Actual screenshot pixels and rendered inspection verify the white screen surface after Undo/Redo and editing. Verification used the shared candidate with unrelated comments/collaboration work preserved. See [11-01-SUMMARY.md](phases/11-editable-mockups/11-01-SUMMARY.md) (implementation, fingerprint and scoped evidence) and [11-01-EXECUTION.md](phases/11-editable-mockups/11-01-EXECUTION.md) (retained failures and repairs). One of nine Phase 11 plans is complete. Continue 11-02; DESIGN-01 and full-phase acceptance remain open.
+
+
+## Phase 11 Wave 2 checkpoint
+
+Plan 11-03 is complete: six screens, seven component families and searchable coordinated gallery. Final Chromium 16/16 with zero skips/retries, client 37/37, server 22/22 and both static checks pass. Independent visual review confirmed the two preview fixes. See [11-03-SUMMARY.md](phases/11-editable-mockups/11-03-SUMMARY.md) (implementation and scoped evidence).
+
+Plan 11-02 task 1 remains verified; task 2 reached its bounded fixture repair limit. Combined gate was 9/16: catalog 8/8, native gestures 1/8. Five cases stalled before geometry assertions, nested-group setup timed out, and ordinary-frame setup encountered an unexplained durable graph mismatch. No task 2 production fix or completion is claimed. User disposition requested for another bounded setup repair and retry; no deferral inferred. See [11-02-EXECUTION.md](phases/11-editable-mockups/11-02-EXECUTION.md) (retained failures and proposed repair). DESIGN-01 and Phase 11 remain open; next wave waits for this checkpoint.
+
+
+## Plan 11-02 authorized retry complete
+
+User authorized fixture repair and retry. Corrected preview/release timing exposed locked-child movement; the scoped fix is committed in `4a4584c`. Final native Chromium 14/14, geometry 2/2 and both static checks pass. Evidence and failed attempts remain in [11-02-EXECUTION.md](phases/11-editable-mockups/11-02-EXECUTION.md) (diagnosis and regression results). Three of nine plans complete; continue 11-04. The earlier nested ordinary-frame setup mismatch remains an unresolved observation; DESIGN-01 remains open.
+
+
+## Plan 11-04 complete
+
+Atomic selected-screen insertion and explicit placement/race protections are verified in `dec051d`, documented in `5dd6d72`. Browser 43/43 (target13, gallery16, native14), client40/40, server30/30 and both static checks pass. Four of nine plans complete; continue 11-05. See [11-04-SUMMARY.md](phases/11-editable-mockups/11-04-SUMMARY.md) (scope, evidence and retained limits). DESIGN-01 remains open.
+
+
+## Plan 11-05 checkpoint
+
+Task1 initially passed2/2 and is committed; the expanded candidate has unresolved fullscreen replay. Final mixed-candidate browser run48/52, zero skipped: gallery16/16,target13/13,native13/14,UI6/9. Four failures remain: reference resize preview, applied recovery selection, fullscreen tab readiness and delayed-thumbnail timeout. Source/tests changed across build/run boundary; current candidate is not fully verified. Final notice pointer fix remains unverified. Both statics and client40/40 passed within scope. User disposition requested after three repairs; no completion or deferral inferred. See [11-05-EXECUTION.md](phases/11-editable-mockups/11-05-EXECUTION.md) (exact run boundaries, failures and retry proposal). Presentation-inhibition UI remains required in11-07; native browser zoom remains unverified.
+
+
+## Plan 11-05 authorized retry checkpoint
+
+User authorized fixing all four cases and a frozen rerun. Three repair passes resolved confirmed recovery focus/selection and fullscreen in the final focused2/3 run; resize passed the earlier two frozen candidates. Delayed preview now completes error, retry and insertion, but subsequent Enter on the Mockups trigger fails to reopen. Current candidate full52 rerun remains unrun. Source/tests were frozen and hashes verified. New user disposition requested after the renewed three-repair limit. Evidence committed in `f1e6ac2`; source remains uncommitted and preserved. See [11-05-EXECUTION.md](phases/11-editable-mockups/11-05-EXECUTION.md) (exact candidate boundaries and remaining keyboard investigation). No phase advancement or deferral inferred.
+
+
+## Plan 11-05 complete after authorized retry
+
+The user authorized resolving reopening and full-suite verification. The reservation capture handler intercepted native Enter activation; the scoped navigation exemption fixes it without weakening mutation leases. Final frozen Chromium66/66 (mockups52, reservation4, keyboard10), client89/89, server30/30 and both statics pass. All499 source/test/config hashes matched after execution. Source037288f; documentation7ff21c0. Five of nine plans complete; proceed11-06/11-07. Actual native200% zoom remains unverified; presentation-inhibition UI is mandatory11-07 work. See [11-05-SUMMARY.md](phases/11-editable-mockups/11-05-SUMMARY.md) (complete verification and boundaries).
+
+
+## Phase 11 Wave 5 checkpoint
+
+Plan11-06 tasks1/2 complete: independent capture/reuse and export pixels pass6/6 plus4 inherited regressions,33units,bothstatics. Task3 remains unreached beyond an incorrect inner-note-focus fixture assertion; observed outerfocus+innercaret is saved. Plan11-07 task1 complete with9/9 postcommit access checks; task2 recovery12/13 and inheritedUI8/9. Final combined39/42, zero skips,504 inputhashes unchanged. Confirmed recovery waiting message persists intermittently despite content; exact earlier exception unresolved. Both executors reached bounded repair limits; new user disposition requested, no deferrals or plan completion inferred. See [11-06-SUMMARY.md](phases/11-editable-mockups/11-06-SUMMARY.md) (reuse/export completion and coexistence checkpoint) and [11-07-SUMMARY.md](phases/11-editable-mockups/11-07-SUMMARY.md) (access completion and recovery checkpoint).
+
+
+## Authorized Wave 5 retry outcome
+
+User authorized fixing both and automatic continuation after passing. Plan11-07 complete: captured receipt-before-Gfx readiness race fixed by bounded1.5s wait with current-scope checks and explicit delayed recovery retained. Access9/9,recovery14/14,inheritedUI9/9,units56/56,bothstatics passed; fix3a272a0/documentationc5d531a. Final combined42/43,504 inputhashes unchanged. Sole failure:11-06 coexistence note durable acknowledgement. Renewed three fixture corrections exhausted; next proposed sequence combines previously observed native Escape-to-save and explicit editing exit, retaining all downstream assertions. New continuation decision requested. Six of nine plans complete; DESIGN-01 remains open. See [11-06-EXECUTION.md](phases/11-editable-mockups/11-06-EXECUTION.md) (remaining lifecycle checkpoint) and [11-07-SUMMARY.md](phases/11-editable-mockups/11-07-SUMMARY.md) (recovery completion).
+
+
+## Plan 11-06 renewed coexistence checkpoint
+
+User authorized fixing the remaining case and continuation. Native note entry, reentry, durable acknowledgement and explicit editing exit now pass, along with peer history and screen/image movement in focused runs. Current failure is note movement: pointer hits note mask but the generic reservation waiter accepts a response for the previous image, so requested gesture admission is unproven. Three fixture corrections exhausted; next target-correlated waiter remains unexecuted. Latest focused failure used504unchanged inputs; bothstatics33units pass. Historical42/43fullmatrix predates these latest fixture edits. Commits2e30719/e190075 retain evidence. Further user direction requested; downstream resize/comments/reload/viewer assertions remain open.
+
+
+## Plan 11-06 target-reservation retry checkpoint
+
+User authorized reservation-wait correction and continuation. Exact object-ID reservation matching, creation-release, local text/ack/exit and pointer readiness checks are implemented. Current focused failure is earlier native note preselection: DOM mask, native hit test, viewport and native pointer all identify the note, but click retains previous image selection. Native click/reservation replay remains uninvestigated. Three renewed corrections exhausted; no fourth applied. Current504hashes unchanged,bothstatics33units pass; historical42/43 predates latesttests. Commits41cf60f/56665dd retain evidence. Further user direction requested; downstream coexistence assertions remain open.
+
+
+## Plan 11-06 native selection fixed; added regressions checkpoint
+
+User authorized native selection repair and automatic continuation. Captured cause: portalled image-action overlay receives admitted pointerup outsidehost, leaving native drag active after lease release. Fix6c653d5 delivers terminalevent tohost before finishinglease. Full43/43 and existingpointer8/8 pass,44units,bothstatics;505inputhashes unchanged. Completecoexistence journey passes twice including all downstream assertions. Two added standalone up/cancel tests still timeout duringinitialreservation due staleviewport setup; threefixtureadjustments exhausted. No completion/deferral inferred; renewed directionrequested for those2tests. Docs3e6d84a retain exactevidence and transitionalvisualartifact limit.
+
+
+## Plan 11-06 complete
+
+Both production Chromium terminal-event cases passed on the revised fixture. A pointer move initializes the canvas viewport before the test computes shape coordinates from its rendered bounds. The test observes the native dragging flag before sending pointer-up or dispatching pointer-cancel outside the host. Both cases verify drag termination, exactly one release, stable geometry on the next pointer move, and independent subsequent selection. This resolves the previous setup checkpoint. The earlier 43 integration and eight pointer regressions passed on the same product code. Seven of nine plans complete. Continue 11-08.
+
+## Phase 11 UI verification complete
+
+Plan 11-08 passed all 54 UI scenarios across Chromium, Firefox and WebKit. Backlog 999.22 records the user-approved native zoom and physical accessibility exceptions. Plan 11-09 continues with final capability verification. See the [UI checklist](phases/11-editable-mockups/11-UI-CHECK-RESULTS.md) (42 states by browser).
+
+## Phase 11 closure and Phase 12 discussion
+
+All nine mockup plans are complete. The same production build passed 91 scenarios in each of Chromium, Firefox and WebKit without retries. Backlog 999.22 records the deferred native zoom and physical accessibility observations. The [final verification](phases/11-editable-mockups/11-VERIFICATION.md) records DESIGN-01 and the two verified roadmap outcomes. Work continues with the Phase 12 diagram palette decisions.

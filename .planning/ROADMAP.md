@@ -31,13 +31,13 @@ Phase 5 remains incomplete. Eight of its nine plans are complete; the remaining 
 
 Phase 9 voting was accepted on 2026-11-10 after all twelve plans and scoped verification were complete. Native follow-up remains tracked in backlog 999.17.
 
-### In progress: reusable templates and roadmaps
+### Completed: reusable templates and roadmaps
 
-Phase 10 is accepted within the user-approved scope as of 2026-11-14. Remaining native checks and timer-cleanup uncertainty are deferred to 999.21; earlier exceptions remain 999.18–999.19. Next: Phase 11 Editable Mockups.
+Phase 10 is accepted within the user-approved scope as of 2026-11-14. Remaining native checks and timer-cleanup uncertainty are deferred to 999.21; earlier exceptions remain 999.18–999.19.
 
 ### Planned work
 
-The remaining v1 roadmap covers editable mockups, technical diagram palettes, and a manual task-and-date Gantt widget. Their phase goals and acceptance criteria below define the approved scope.
+Phase 11 editable mockups is complete. All 273 final browser scenarios passed. Backlog 999.22 holds the deferred native zoom and physical accessibility checks. Work continues with technical diagram palettes, followed by the manual task-and-date Gantt widget. Their phase goals and acceptance criteria below define the approved scope.
 
 All 42 v1 requirements and the phase order are approved. The plan is to deliver phases sequentially, verifying each capability before moving on.
 
@@ -55,7 +55,7 @@ All 42 v1 requirements and the phase order are approved. The plan is to deliver 
 - [x] **Phase 8: Shared Timer** - Run a timer that remains consistent across participants, refreshes, and late joins. (completed 2026-11-06)
 - [x] **Phase 9: Voting** - Invite participants to vote on selected cards with individual allowances and reveal results. (completed 2026-11-10)
 - [x] **Phase 10: Reusable Product and Roadmap Templates** - Reuse product exercises and ordinary-object roadmap compositions.
-- [ ] **Phase 11: Editable Mockups** - Compose editable mockup screens alongside reference images and notes.
+- [x] **Phase 11: Editable Mockups** - Compose editable mockup screens alongside reference images and notes. (completed 2026-11-18)
 - [ ] **Phase 12: Technical Diagram Palettes** - Build product flows, sequence diagrams, swimlanes, and C4-style diagrams with connected objects.
 - [ ] **Phase 13: Manual Gantt Widget** - Turn manually entered tasks and dates into a navigable, persistent Gantt timeline.
 - [ ] **Phase 14: AI agent canvas editing through an MCP server**
@@ -573,17 +573,17 @@ Plans:
   1. A user can create a mockup screen on the canvas and edit its constituent content and arrangement. (DESIGN-01)
   2. A user can arrange editable mockup screens alongside imported reference images and notes to compare and discuss screen ideas. (DESIGN-01)
 
-**Plans**: 1/9 plans executed; independent planning check passed on 2026-11-15.
+**Plans**: 9/9 complete. The [final verification](phases/11-editable-mockups/11-VERIFICATION.md) records both roadmap outcomes, the three-browser results and backlog 999.22.
 
 - [x] 11-01-PLAN.md — Native editable mockup tracer
-- [ ] 11-02-PLAN.md — Screen movement and resize
-- [ ] 11-03-PLAN.md — Polished screen and component catalog
-- [ ] 11-04-PLAN.md — Atomic selected-screen insertion
-- [ ] 11-05-PLAN.md — Accessible responsive gallery
-- [ ] 11-06-PLAN.md — Template reuse, export and reference coexistence
-- [ ] 11-07-PLAN.md — Access and uncertain-operation recovery
-- [ ] 11-08-PLAN.md — Rendered state and browser matrix
-- [ ] 11-09-PLAN.md — Final verification and visual UX audit
+- [x] 11-02-PLAN.md — Screen movement and resize
+- [x] 11-03-PLAN.md — Polished screen and component catalog
+- [x] 11-04-PLAN.md — Atomic selected-screen insertion
+- [x] 11-05-PLAN.md — Accessible responsive gallery
+- [x] 11-06-PLAN.md — Template reuse, export and reference coexistence
+- [x] 11-07-PLAN.md — Access and uncertain-operation recovery
+- [x] 11-08-PLAN.md — Rendered state and browser matrix
+- [x] 11-09-PLAN.md — Final verification and visual UX audit
 **UI hint**: yes
 
 ### Phase 12: Technical Diagram Palettes
@@ -707,13 +707,13 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 8. Shared Timer | 6/6 | Complete    | 2026-11-06 |
 | 9. Voting | 12/12 | Complete    | 2026-11-10 |
 | 10. Reusable Product and Roadmap Templates | 12/12 | Accepted with explicit deferrals | 2026-11-14 |
-| 11. Editable Mockups | 1/9 | In Progress | - |
-| 12. Technical Diagram Palettes | 0/TBD | Not started | - |
+| 11. Editable Mockups | 9/9 | Complete    | 2026-11-18 |
+| 12. Technical Diagram Palettes | 0/TBD | Discussing palette contents | - |
 | 13. Manual Gantt Widget | 0/TBD | Not started | - |
 
 ## Coverage and Sources
 
-**Coverage:** 42 of 42 approved v1 requirements assigned exactly once; 0 unmapped; 0 duplicated. 25 requirements are accepted across Phases 1–4 and 6–9 within their recorded scope and deferrals; 17 remain pending in Phases 5 and 10–13. Phase allocation is approved.
+**Coverage:** 42 of 42 approved v1 requirements assigned exactly once; 0 unmapped; 0 duplicated. 30 requirements are accepted across Phases 1–4 and 6–11 within their recorded scope and deferrals. 12 remain pending in Phases 5, 12 and 13. Phase allocation is approved.
 
 - [PROJECT.md](PROJECT.md) (core value, user workflows, constraints, and execution preferences).
 - [REQUIREMENTS.md](REQUIREMENTS.md) (42 approved v1 requirements, validation expectations, exclusions, and phase traceability).
@@ -948,3 +948,12 @@ Plans:
 
 Plans:
 - [ ] TBD (promote with $gsd-review-backlog when ready)
+
+### Phase 999.22 — Mockups native zoom and physical accessibility checks (BACKLOG)
+
+The user deferred these Phase 11 observations on 2026-11-18.
+
+- Verify actual 200% browser zoom in Firefox and WebKit on the Mockups gallery, screen and component lists, and insertion recovery controls. Record the browser zoom setting and whether every action remains reachable.
+- Exercise those surfaces with physical touch, spoken screen-reader output, and operating-system accessibility scaling. Record the device, operating system, browser, and observed result.
+
+Chromium's measured 200% browser zoom and automated narrow-layout checks have separate evidence in the [Phase 11 UI checklist](phases/11-editable-mockups/11-UI-CHECK-RESULTS.md) (results by surface and browser).

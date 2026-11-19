@@ -56,7 +56,7 @@ Initial release includes the capabilities below. Delivery proceeds through small
 
 - [x] **TPL-01**: Users can start from reusable customer-role, PMF/pains-and-gains, assumptions/findings, and design-sprint templates.
 - [x] **TPL-02**: Users can create reusable templates from canvas content and instantiate independently editable copies.
-- [ ] **DESIGN-01**: Users can create editable mockup screens on the canvas and arrange them alongside reference images and notes.
+- [x] **DESIGN-01**: Users can create editable mockup screens on the canvas and arrange them alongside reference images and notes.
 - [ ] **DIAG-01**: Users can choose from expanded icon and shape palettes to create product flows, UML-style sequence diagrams, swimlanes, and C4-style diagrams.
 - [ ] **DIAG-02**: Users can move connected diagram objects while retaining their connector relationships.
 
@@ -157,7 +157,7 @@ The phase allocation below is approved in [ROADMAP.md](ROADMAP.md) (sequential M
 | VOTE-04 | Phase 9 | Complete |
 | TPL-01 | Phase 10 | Accepted with explicit deferrals |
 | TPL-02 | Phase 10 | Accepted with explicit deferrals |
-| DESIGN-01 | Phase 11 | Pending |
+| DESIGN-01 | Phase 11 | Complete |
 | DIAG-01 | Phase 12 | Pending |
 | DIAG-02 | Phase 12 | Pending |
 | ROAD-01 | Phase 10 | Accepted with explicit deferrals |

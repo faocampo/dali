@@ -1,8 +1,8 @@
 # Phase 11 UI verification
 
-All **54 scenarios passed**, 18 per browser, on the same production build. Chromium passed all 42 UI states. Firefox and WebKit each passed 38 in full and the narrow-layout portions of the remaining four. Those four rows in each browser carry the explicit native 200% zoom deferral. Chromium's native zoom was measured. Physical touch, spoken screen-reader output and operating-system accessibility scaling remain deferred in backlog 999.22.
+The complete Phase 11 run passed **273/273 scenarios** on the same build. Each browser passed all 91. Chromium verified every one of the 42 UI states, including actual 200% browser zoom. Firefox and WebKit each verified 38 states in full and the narrow-layout portions of the other four. Their native zoom portions remain deferred. The standalone 54-scenario UI run also passed.
 
-Run `702b6baf-b8a6-4e11-a8b0-5954670df36b` finished with matching starting and ending source digest `83e7448fe8b17e154cb39c094c350fdbc28c7b50220b31025c722b0f0d0d1e2e`. The integrity checker accepted exactly eight partial zoom results. The report includes separate fullscreen focus and keyboard insertion tests.
+Run `1d08d0a9-70eb-465b-985b-72b02595ce6a` retained source digest `be93a7011e487c2ea043cbe74d97ce5f0277ac17745ae5d13779ef329e94fda6` throughout. The integrity checker accepted exactly eight partial zoom results. Physical touch, spoken screen-reader output and operating-system accessibility scaling remain deferred in backlog 999.22.
 
 | UI state | Chromium | Firefox | WebKit |
 |---|---|---|---|

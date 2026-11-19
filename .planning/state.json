@@ -26,7 +26,7 @@
     {
       "number": "5",
       "name": "Real-Time Collaborative Editing",
-      "status": "in_progress"
+      "status": "pending"
     },
     {
       "number": "6",
@@ -36,32 +36,32 @@
     {
       "number": "7",
       "name": "Entity Comments",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "8",
       "name": "Shared Timer",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "9",
       "name": "Voting",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "10",
       "name": "Reusable Product and Roadmap Templates",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "11",
       "name": "Editable Mockups",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "12",
       "name": "Technical Diagram Palettes",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "13",
@@ -70,9 +70,9 @@
     }
   ],
   "next": {
-    "command": "$gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 7 of 13 · 38% · executing"
+    "command": "$gsd-discuss-phase 12",
+    "label": "Continue the diagram palette discussion",
+    "reason": "Phase 11 is complete. Phase 12 palette choices are awaiting the first decision."
   },
-  "updated_at": "2026-10-24T23:35:13.686Z"
+  "updated_at": "2026-11-19T02:30:15.683Z"
 }
