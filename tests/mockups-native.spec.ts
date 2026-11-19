@@ -24,21 +24,26 @@ async function insertGestureScreen(page: Page) {
 }
 
 async function mouseDownForCancellation(page: Page, gesture: 'resize' | 'drag') {
-  const [pointer] = await Promise.all([
-    page.evaluate(() => new Promise<{ pointerId: number; pointerType: string; isPrimary: boolean }>(resolve => {
+  const capture = await page.evaluateHandle(() => ({
+    pointer: new Promise<{ pointerId: number; pointerType: string; isPrimary: boolean }>(resolve => {
       const down = (event: PointerEvent) => {
         if (!event.isTrusted) return;
         window.removeEventListener('pointerdown', down, true);
         resolve({ pointerId: event.pointerId, pointerType: event.pointerType, isPrimary: event.isPrimary });
       };
       window.addEventListener('pointerdown', down, true);
-    })),
-    page.mouse.down(),
-  ]);
-  const path = test.info().outputPath(`cancelled-${gesture}-pointer.json`);
-  await writeFile(path, JSON.stringify(pointer));
-  await test.info().attach(`cancelled-${gesture}-pointer`, { path, contentType: 'application/json' });
-  return pointer;
+    }),
+  }));
+  try {
+    await page.mouse.down();
+    const pointer = await capture.evaluate(value => value.pointer);
+    const path = test.info().outputPath(`cancelled-${gesture}-pointer.json`);
+    await writeFile(path, JSON.stringify(pointer));
+    await test.info().attach(`cancelled-${gesture}-pointer`, { path, contentType: 'application/json' });
+    return pointer;
+  } finally {
+    await capture.dispose();
+  }
 }
 
 async function resizeScreen(page: Page, id: string, handle: string, dx: number, dy: number, cancel: boolean | 'pointer' = false) {
