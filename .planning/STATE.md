@@ -2,11 +2,11 @@
 gsd_state_version: "1.0"
 current_phase: 12 — Technical Diagram Palettes
 current_plan: null
-status: discussing
-stopped_at: Phase 12 diagram palette discussion
-last_updated: "2026-11-19T02:30:15.683Z"
-last_activity: 2026-11-18
-last_activity_desc: Closed Phase 11 and opened the Phase 12 palette discussion
+status: designing
+stopped_at: Phase 12 UI contract
+last_updated: "2026-11-23T19:21:47.928Z"
+last_activity: 2026-11-23
+last_activity_desc: Completed Phase 12 product discussion and advanced to the UI contract
 state_head: da93861401660d3d78c3687047f8c69513ad2417
 progress:
   total_phases: 16
@@ -24,7 +24,7 @@ current_phase_name: Technical Diagram Palettes
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-11-10).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 12 Technical Diagram Palettes. The first product decision covers the shapes and connectors available for each diagram family.
+**Current focus:** All twelve Phase 12 diagram decisions are recorded. Review the interface surfaces and state coverage before planning.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -40,14 +40,14 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: Awaiting product decisions
+Current Plan: Preparing the Phase 12 UI contract
 Total Plans in Phase: To be planned
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Current phase: 12 — Technical Diagram Palettes
-Status: Discussing palette contents
+Status: Phase 12 UI contract
 Progress: 10 of 16 phases complete (63%)
 
 ## Historical prerequisite verification
@@ -222,11 +222,11 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 **Resume file:** None
 
-Last session: 2026-11-19T02:30:15.683Z
-Stopped at: Phase 12 palette discussion, awaiting the first product decision
+Last session: 2026-11-23T19:21:47.928Z
+Stopped at: Phase 12 UI contract
 
 Handoff file: [HANDOFF.md](../HANDOFF.md) (historical handoff).
-Next action: Record the palette decisions, then continue Phase 12 discussion, research and planning.
+Next action: Verify the interface contract against the twelve accepted decisions, then confirm its surface and state coverage.
 Previous session routing recorded Plan 10-05 complete and Plan 10-06 next; later completion records below supersede that historical pointer.
 
 ## Phase 1 verification outcome
@@ -239,7 +239,7 @@ Complete: nine plans, four requirements (MIND-01 through MIND-04), five accepted
 
 ### Quick Tasks Completed
 
-Last activity: 2026-11-18 — Phase 11 closed and Phase 12 discussion started
+Last activity: 2026-11-23 — All Phase 12 diagram decisions accepted
 
 | # | Description | Date | Commit | Status | Directory |
 | --- | ------------- | ------ | -------- | -------- | ----------- |
@@ -536,3 +536,25 @@ Plan 11-08 passed all 54 UI scenarios across Chromium, Firefox and WebKit. Backl
 ## Phase 11 closure and Phase 12 discussion
 
 All nine mockup plans are complete. The same production build passed 91 scenarios in each of Chromium, Firefox and WebKit without retries. Backlog 999.22 records the deferred native zoom and physical accessibility observations. The [final verification](phases/11-editable-mockups/11-VERIFICATION.md) records DESIGN-01 and the two verified roadmap outcomes. Work continues with the Phase 12 diagram palette decisions.
+
+## Phase 12 palette decisions
+
+| Palette | Confirmed contents |
+| --- | --- |
+| Product flow | Start/end, action, decision, input/output and labeled arrows. Entity or concept shapes also include trapezoid, oval, pentagon and rounded rectangle. |
+| Sequence | Participant, lifeline, activation, call and return. Conditional blocks use a labeled rectangle divided into sections for `if` conditions. Messages use labeled solid arrows and responses use labeled dashed arrows. |
+| Swimlane | Named horizontal lanes, activities and cross-lane arrows. Users can add and remove lanes. |
+| C4 | Person, software system, container, component, boundary and labeled relationships. |
+
+## Phase 12 sequence and swimlane editing decisions
+
+The user accepted all four editing rules on 2026-11-19.
+
+- A new conditional frame has two labeled sections, `if` and `else`. Users can rename, add and remove sections.
+- Moving a sequence participant carries its lifeline horizontally. Attached message and response arrows retain their vertical order.
+- Dropping an activity into another swimlane assigns it to that lane. Moving a lane carries its activities and preserves their attached arrows.
+- When removing a populated lane, users can choose a remaining lane for its activities or keep them on the canvas. One Undo restores the lane and its contents.
+
+## Phase 12 creation and connection decisions
+
+The user accepted one Diagrams tool with four palettes and an editable example in each. Choosing a symbol and clicking the canvas places one selected symbol. Dragging a connection highlights its target before release. Either endpoint can be reattached while retaining the label and style. Deleting a connected symbol removes its attached arrows in the same action. One Undo restores the symbol and the labeled connections. See the [phase context](phases/12-technical-diagram-palettes/12-CONTEXT.md) (all twelve decisions).

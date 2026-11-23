@@ -70,9 +70,9 @@
     }
   ],
   "next": {
-    "command": "$gsd-discuss-phase 12",
-    "label": "Continue the diagram palette discussion",
-    "reason": "Phase 11 is complete. Phase 12 palette choices are awaiting the first decision."
+    "command": "$gsd-ui-phase 12",
+    "label": "Review the diagram UI contract",
+    "reason": "All twelve product decisions are confirmed. Review the proposed surfaces and state coverage."
   },
-  "updated_at": "2026-11-19T02:30:15.683Z"
+  "updated_at": "2026-11-23T19:21:47.928Z"
 }
