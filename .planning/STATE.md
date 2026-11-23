@@ -2,11 +2,11 @@
 gsd_state_version: "1.0"
 current_phase: 12 — Technical Diagram Palettes
 current_plan: null
-status: designing
-stopped_at: Phase 12 UI contract
-last_updated: "2026-11-23T19:21:47.928Z"
+status: awaiting_ui_review
+stopped_at: Phase 12 UI contract and state coverage awaiting user review
+last_updated: "2026-11-23T19:27:48.192Z"
 last_activity: 2026-11-23
-last_activity_desc: Completed Phase 12 product discussion and advanced to the UI contract
+last_activity_desc: Verified the Phase 12 UI contract and submitted its state coverage for review
 state_head: da93861401660d3d78c3687047f8c69513ad2417
 progress:
   total_phases: 16
@@ -40,14 +40,14 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: Preparing the Phase 12 UI contract
+Current Plan: Awaiting review of the Phase 12 UI contract
 Total Plans in Phase: To be planned
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Current phase: 12 — Technical Diagram Palettes
-Status: Phase 12 UI contract
+Status: UI contract reviewed and awaiting user decision
 Progress: 10 of 16 phases complete (63%)
 
 ## Historical prerequisite verification
@@ -222,11 +222,11 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 **Resume file:** None
 
-Last session: 2026-11-23T19:21:47.928Z
-Stopped at: Phase 12 UI contract
+Last session: 2026-11-23T19:27:48.192Z
+Stopped at: Awaiting user review of the Phase 12 UI contract and 68 state checks
 
 Handoff file: [HANDOFF.md](../HANDOFF.md) (historical handoff).
-Next action: Verify the interface contract against the twelve accepted decisions, then confirm its surface and state coverage.
+Next action: Record the UI decision, then continue to Phase 12 research and planning.
 Previous session routing recorded Plan 10-05 complete and Plan 10-06 next; later completion records below supersede that historical pointer.
 
 ## Phase 1 verification outcome
@@ -558,3 +558,5 @@ The user accepted all four editing rules on 2026-11-19.
 ## Phase 12 creation and connection decisions
 
 The user accepted one Diagrams tool with four palettes and an editable example in each. Choosing a symbol and clicking the canvas places one selected symbol. Dragging a connection highlights its target before release. Either endpoint can be reattached while retaining the label and style. Deleting a connected symbol removes its attached arrows in the same action. One Undo restores the symbol and the labeled connections. See the [phase context](phases/12-technical-diagram-palettes/12-CONTEXT.md) (all twelve decisions).
+
+The [UI contract](phases/12-technical-diagram-palettes/12-UI-SPEC.md) (ten surfaces and 68 state checks) passed the design checker. The user is reviewing the proposed UI details. Existing connector label regressions passed 21/21 across three browsers.

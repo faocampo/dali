@@ -72,7 +72,7 @@
   "next": {
     "command": "$gsd-ui-phase 12",
     "label": "Review the diagram UI contract",
-    "reason": "All twelve product decisions are confirmed. Review the proposed surfaces and state coverage."
+    "reason": "The diagram contract passed its design review. User approval of the ten surfaces and 68 proposed states is pending."
   },
-  "updated_at": "2026-11-23T19:21:47.928Z"
+  "updated_at": "2026-11-23T19:27:48.192Z"
 }

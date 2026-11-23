@@ -708,7 +708,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 9. Voting | 12/12 | Complete    | 2026-11-10 |
 | 10. Reusable Product and Roadmap Templates | 12/12 | Accepted with explicit deferrals | 2026-11-14 |
 | 11. Editable Mockups | 9/9 | Complete    | 2026-11-18 |
-| 12. Technical Diagram Palettes | 0/TBD | UI contract | - |
+| 12. Technical Diagram Palettes | 0/TBD | UI contract awaiting user review | - |
 | 13. Manual Gantt Widget | 0/TBD | Not started | - |
 
 ## Coverage and Sources
