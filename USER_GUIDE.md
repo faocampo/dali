@@ -30,6 +30,10 @@ Open **Main Menu → Help** for the shortcuts shown by the application. The curr
 
 Use **Main Menu → View → Fit to screen** to fit the canvas in view, or **Reset zoom to 100%** to return to normal scale. The **Layers** menu is available to people with write access.
 
+## Templates and mockups
+
+Open **Templates → Browse templates** for workshop boards, or **Mockups** for device frames, example screens and individual controls. The [workshop and mockup catalog](docs/workshop-and-mockup-catalog.md) lists the exercises, their source frameworks and the added web and mobile controls.
+
 ## Share a board and collaborate
 
 Only a board's owner can manage its access. Choose **Share board** from the board card's **Actions** menu or the board header. Find an internal member, or enter their internal email address, choose **Viewer** or **Editor**, and select **Grant access**. The owner can later change the role with **Save access** or revoke it with **Remove access**.

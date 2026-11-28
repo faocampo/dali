@@ -277,6 +277,7 @@ Last activity: 2026-11-23 — All Phase 12 diagram decisions accepted
 | 20 | Polish comments drawer with compact icons, floating action menu and composer hierarchy; typecheck and desktop/390px UI plus Escape focus passed | 2026-10-28 | 8c4bdf0 | complete | — |
 | 20 | Keep resolved comment history visible with status badge; remove resolved filter. Typecheck and focused browser lifecycle test passed (21f2eb5). | 2026-10-30 | 21f2eb5 | complete | — |
 | 20 | Add View menu full screen toggle with icon; six browser cases and both static checks passed | 2026-11-13 | f112179 | — | — |
+| 20261128-workshop | Workshop templates, mockup controls and shared-board side arrows | 2026-11-28 | 54c904b, 4a69359, 8cbe471 | Complete | [Verification](quick/20261128-workshop-templates-and-mockup-controls/SUMMARY.md) |
 
 Phase 2 was tested and approved on 2026-09-15. Canonical phase verification records the acceptance revision; subsequent quick tasks retain separate validation provenance. Quick task 260915-s9s passed 79 unit tests and 51 distinct browser/project cases across focused runs, with TypeScript checks and production build passing.
 
