@@ -6,6 +6,7 @@ import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { accessScopeCurrent } from '../canvas/account/mutation-guard';
 import { subscribeAccessScope, type CanvasRuntime } from '../canvas/runtime';
+import { MenuIcon } from '../header/MenuIcon';
 import { useBoardToolSlot } from '../header/TimerControls';
 import { BUILTIN_TEMPLATES } from './catalog';
 import { checkPendingTemplateInsertion, commitPreparedTemplateInsertion, hasPendingTemplateInsertion, prepareTemplateInsertion } from './native';
@@ -110,7 +111,11 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
     target.focus(); if (document.activeElement === target) setManagementFocus(undefined);
   }, [managementFocus, management, personal, listState, tab, query, portal]);
   useEffect(() => { if (dialog.current && !dialog.current.open) dialog.current.showModal(); }, [portal]);
-  const items = (tab === 'builtin' ? builtins : personal).filter(item => `${item.name} ${item.description}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+  const terms = query.trim().toLocaleLowerCase().split(/\s+/);
+  const items = (tab === 'builtin' ? builtins : personal).filter(item => {
+    const searchable = [item.name, item.description, item.category].join(' ').toLocaleLowerCase();
+    return terms.every(term => searchable.includes(term));
+  });
   useEffect(() => { const timer = setTimeout(() => setCount(`${items.length} template${items.length === 1 ? '' : 's'}`), 180); return () => clearTimeout(timer); }, [items.length, query, tab]);
   const locked = busy || unknown;
   const focusManagementOrigin = (id: string) => requestAnimationFrame(() => {
@@ -192,22 +197,34 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
     onCancel={event => { event.preventDefault(); event.stopPropagation(); dismissTop(); }} onKeyUp={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}
     onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
     onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape' && (composing.current || event.nativeEvent.isComposing)) event.preventDefault(); if (event.key === 'Tab') { const nodes = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled):not([tabindex="-1"]),input:not(:disabled),[tabindex="0"]')].filter(node => node.getClientRects().length > 0); const first = nodes[0], last = nodes.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } } }}>
-    <header>{detail && <button type="button" disabled={locked} onClick={back}>Back to templates</button>}<h2 ref={heading} tabIndex={-1}>{detail?.name ?? (tab === 'mine' ? 'My templates' : 'Templates')}</h2><button type="button" disabled={locked} onClick={close}>Close templates</button></header>
+    <header className="template-gallery__header">
+      {detail && <button className="template-gallery__icon" type="button" aria-label="Back to templates" title="Back to templates" disabled={locked} onClick={back}><MenuIcon name="chevron-left" /></button>}
+      <div className="template-gallery__heading">
+        <h2 ref={heading} tabIndex={-1}>{detail?.name ?? (tab === 'mine' ? 'My templates' : 'Templates')}</h2>
+        {!detail && <p className="template-gallery__summary">{newBoard ? 'Create a private board' : 'Insert into ' + runtime!.descriptor.summary.title}</p>}
+      </div>
+      <button className="template-gallery__icon" type="button" aria-label="Close templates" title="Close templates" disabled={locked} onClick={close}><MenuIcon name="close" /></button>
+    </header>
     {detail ? <TemplateDetail item={detail} accountId={accountId} destination={newBoard ? 'New private board' : runtime!.descriptor.summary.title} assertCurrent={read} onReady={setReviewed} /> : <>
-      <div className="template-gallery__filters"><p className="template-gallery__summary">{newBoard ? 'Create a private board' : 'Insert into ' + runtime!.descriptor.summary.title}</p>
+      <div className="template-gallery__filters">
         <div role="tablist" aria-label="Template catalog">{(['builtin', 'mine'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={tab === value} tabIndex={tab === value ? 0 : -1} onClick={() => { setTab(value); setMenu(undefined); }} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const next = event.key === 'Home' ? 'builtin' : event.key === 'End' ? 'mine' : value === 'builtin' ? 'mine' : 'builtin'; setTab(next); (event.currentTarget.parentElement?.children[next === 'builtin' ? 0 : 1] as HTMLElement)?.focus(); } }}>{value === 'builtin' ? 'Built-in' : 'My templates'}</button>)}</div>
-        {tab === 'mine' && <p className="template-gallery__summary">Private to you</p>}
-        {tab === 'mine' && pendingManagement.length > 0 && <div className="template-gallery__summary"><p>Some template actions are unconfirmed. Check their status before making another change.</p>{pendingManagement.map(pending => <button key={pending.operationId} type="button" disabled={busy || managementOpen.current} onClick={() => void checkManagement(pending)}>Check pending template {pending.kind === 'delete' ? 'deletion' : pending.kind === 'rename' ? 'rename' : 'replacement'}</button>)}</div>}
-        <label>Search templates<input ref={search} type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
-        {query && <button type="button" onClick={() => { setQuery(''); search.current?.focus(); }}>Clear search</button>}
-        <p className="template-gallery__summary" role="status" aria-live="polite">{tab === 'mine' && listState !== 'ready' ? listState === 'loading' ? 'Loading templates…' : 'Templates unavailable' : count}</p>
+        <div className="template-gallery__search">
+          <MenuIcon name="search" />
+          <input type="search" ref={search} aria-label="Search templates" placeholder="Search templates" value={query} onChange={event => setQuery(event.target.value)} />
+          {query && <button className="template-gallery__icon" type="button" aria-label="Clear search" title="Clear search" onClick={() => { setQuery(''); search.current?.focus(); }}><MenuIcon name="close" /></button>}
+        </div>
       </div>
       <div className="template-gallery__body" role="tabpanel" aria-label={tab === 'builtin' ? 'Built-in' : 'My templates'}>
+        <div className="template-gallery__list-meta">
+          <p className="template-gallery__summary" role="status" aria-live="polite">{tab === 'mine' && listState !== 'ready' ? listState === 'loading' ? 'Loading templates…' : 'Templates unavailable' : count}</p>
+          {tab === 'mine' && <p className="template-gallery__summary">Private to you</p>}
+        </div>
+        {tab === 'mine' && pendingManagement.length > 0 && <div className="template-gallery__summary"><p>Some template actions are unconfirmed. Check their status before making another change.</p>{pendingManagement.map(pending => <button key={pending.operationId} type="button" disabled={busy || managementOpen.current} onClick={() => void checkManagement(pending)}>Check pending template {pending.kind === 'delete' ? 'deletion' : pending.kind === 'rename' ? 'rename' : 'replacement'}</button>)}</div>}
         {tab === 'mine' && listState === 'loading' ? <div className="template-gallery__grid" aria-label="Loading templates"><div className="template-gallery__preview" /><div className="template-gallery__preview" /></div> : tab === 'mine' && listState === 'error' ? <div className="template-gallery__empty"><p role="alert">Templates could not be loaded. Retry loading to get the latest list.</p><button type="button" onClick={() => void load()}>Retry loading</button></div> : items.length ? <div className="template-gallery__grid">{items.map(item => <article key={item.id} className="template-gallery__card">
           <button type="button" aria-label={`Preview ${item.name}`} data-template-id={item.id} onClick={() => { setBoardName(item.name); setDetail(item); setReviewed(undefined); setNotice(''); setError(''); requestAnimationFrame(() => dialog.current?.querySelector<HTMLButtonElement>('header button')?.focus()); }}>
             <TemplateThumbnail item={item} accountId={accountId} assertCurrent={read} /><strong title={item.name}>{item.name}</strong><span>{item.description || 'Saved canvas content'}</span>
           </button>
-          {item.kind === 'mine' && <><button type="button" data-template-action={item.id} disabled={locked} aria-label={`Actions for ${item.name}`} aria-expanded={menu === item.id} onClick={() => setMenu(menu === item.id ? undefined : item.id)}>Actions</button>{menu === item.id && <div className="template-gallery__actions">{(['rename', 'replace', 'delete'] as const).map(action => <button key={action} type="button" disabled={locked || action === 'replace' && (newBoard || !writable)} aria-describedby={action === 'replace' && newBoard ? 'template-replace-guidance' : undefined} onClick={() => void manage(action, item)}>{action === 'rename' ? 'Rename template' : action === 'replace' ? 'Replace content' : 'Delete template'}</button>)}{newBoard && <p id="template-replace-guidance">Open an editable board to replace this template’s content.</p>}</div>}</>}
+          {item.kind === 'mine' && <><button type="button" data-template-action={item.id} disabled={locked} aria-label={`Actions for ${item.name}`} aria-expanded={menu === item.id} title={`Actions for ${item.name}`} onClick={() => setMenu(menu === item.id ? undefined : item.id)}><MenuIcon name="more" /></button>{menu === item.id && <div className="template-gallery__actions">{(['rename', 'replace', 'delete'] as const).map(action => <button key={action} type="button" disabled={locked || action === 'replace' && (newBoard || !writable)} aria-describedby={action === 'replace' && newBoard ? 'template-replace-guidance' : undefined} onClick={() => void manage(action, item)}>{action === 'rename' ? 'Rename template' : action === 'replace' ? 'Replace content' : 'Delete template'}</button>)}{newBoard && <p id="template-replace-guidance">Open an editable board to replace this template’s content.</p>}</div>}</>}
         </article>)}</div> : <div className="template-gallery__empty">{query ? <p>No templates match your search. Clear search to see this tab’s templates.</p> : <><h3>No saved templates yet</h3><p>{writable ? 'Open a board you can edit, select content, then choose Save as template.' : 'Saved templates appear here. Capture requires permission to edit an eligible board.'}</p></>}</div>}
       </div>
     </>}

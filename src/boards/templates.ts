@@ -2,7 +2,7 @@ import type { Store } from "@blocksuite/affine/store";
 import { BUILTIN_TEMPLATES, builtinEnvelope, type BoardTemplate } from "../templates/catalog";
 import { materializeTemplateObjects } from "../templates/native";
 export type TemplateId = typeof BUILTIN_TEMPLATES[number]["id"];
-export type { BoardTemplate, TemplatePrimitive } from "../templates/catalog";
+export type { BoardTemplate } from "../templates/catalog";
 export const BOARD_TEMPLATES = BUILTIN_TEMPLATES;
 
 export function boardTemplate(id: TemplateId): BoardTemplate {
@@ -24,6 +24,9 @@ export function applyBoardTemplate(store: Store, template: BoardTemplate): void 
 
 export function templatePreviewKinds(template: BoardTemplate) {
   const kinds = new Set<'sticky' | 'shape' | 'text'>();
-  for (const primitive of template.primitives) kinds.add(primitive.kind);
+  for (const object of template.compose()) {
+    if (object.kind === 'text' || object.kind === 'shape') kinds.add(object.kind);
+    if (object.kind === 'affine:note') kinds.add('sticky');
+  }
   return [...kinds];
 }

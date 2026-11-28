@@ -496,12 +496,10 @@ function BoardControls({ host, runtime, mockupsSlot, onOpenLayers, onCapture, on
       <div className="mockups-toolbar-slot" ref={mockupsSlot} />
       <TemplateTool>
       <ControlButton label="Save as template" disabled={templateChecking || store.readonly || !accessScopeCurrent(runtime.scope,true)} onClick={() => {
-        document.querySelector<HTMLButtonElement>('.template-tool')?.focus();
         openTemplates(host.std.get(GfxControllerIdentifier).selection.selectedElements.map(model => model.id));
       }}><path d="M5 3h12l3 3v15H4V3h1Zm3 0v6h8V3M8 21v-8h8v8" stroke="currentColor" strokeWidth="1.6" /></ControlButton>
 
       <ControlButton label={templatePending ? 'Check template insertion' : 'Browse templates'} disabled={templateChecking || (!templatePending && store.readonly)} onClick={() => {
-        document.querySelector<HTMLButtonElement>('.template-tool')?.focus();
         if (templatePending) {
           setTemplateChecking(true);
           void checkPendingTemplateInsertion(runtime).then(async result => {

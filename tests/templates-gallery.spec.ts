@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 import { acceptanceService, createIdentityContexts } from './access-fixtures';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
 import { templateGraph } from './templates-fixtures';
-import { builtinEnvelope, templateWireContent } from '../src/templates/catalog';
+import { BUILTIN_TEMPLATES, builtinEnvelope, templateWireContent } from '../src/templates/catalog';
 
 test('@10-06 gallery opens without writes and retains search through detail review', async ({ browser, baseURL }) => {
   const service = await acceptanceService(baseURL!);
@@ -22,7 +22,14 @@ test('@10-06 gallery opens without writes and retains search through detail revi
     await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Templates', exact: true })).toBeVisible();
     expect(await templateGraph(page)).toEqual(before);
-    await page.getByRole('searchbox', { name: 'Search templates', exact: true }).fill('ROAD');
+    const search = page.getByRole('searchbox', { name: 'Search templates', exact: true });
+    await search.fill(' design thinking ');
+    await expect(page.getByRole('button', { name: 'Preview Double Diamond', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Preview Roadmap', exact: true })).toHaveCount(0);
+    const dismiss = page.getByRole('button', { name: 'Close templates', exact: true });
+    await expect(dismiss).toHaveText('');
+    await expect(dismiss.locator('svg')).toBeVisible();
+    await search.fill('ROAD');
     await expect(page.getByRole('button', { name: /^Preview / })).toHaveCount(1);
     await page.evaluate(() => {
       const original = HTMLCanvasElement.prototype.toBlob;
@@ -46,7 +53,7 @@ test('@10-06 gallery opens without writes and retains search through detail revi
     await page.getByRole('button', { name: 'Browse templates', exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Built-in', exact: true })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('searchbox', { name: 'Search templates', exact: true })).toHaveValue('');
-    await expect(page.getByRole('img', { name: /^Template preview:/ })).toHaveCount(8);
+    await expect(page.getByRole('img', { name: /^Template preview:/ })).toHaveCount(BUILTIN_TEMPLATES.filter(item => item.id !== 'blank').length);
     await page.screenshot({ path: '/tmp/dali-10-06-gallery-desktop.png' });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: '/tmp/dali-10-06-gallery-narrow.png' });

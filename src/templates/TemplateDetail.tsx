@@ -3,7 +3,7 @@ import type { TemplateEnvelope } from './types';
 import { BUILTIN_TEMPLATES, builtinEnvelope, templateContentDigest } from './catalog';
 import { templatePreview } from './preview';
 
-export type GalleryTemplate = { id: string; name: string; description: string; revision: number; kind: 'builtin' | 'mine' };
+export type GalleryTemplate = { id: string; name: string; description: string; category?: string; revision: number; kind: 'builtin' | 'mine' };
 export type ReviewedTemplate = GalleryTemplate & { envelope: TemplateEnvelope; digest: string };
 export class TemplateUnavailable extends Error {}
 

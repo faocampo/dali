@@ -4,7 +4,7 @@ import type { GfxController } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
 import { acceptanceService, createIdentityContexts } from './access-fixtures';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
-import { builtinEnvelope, templateWireContent } from '../src/templates/catalog';
+import { BUILTIN_TEMPLATES, builtinEnvelope, templateWireContent } from '../src/templates/catalog';
 import { templateGraph, publishProofTemplate } from './templates-fixtures';
 import { TEMPLATE_UI_MATRIX, TEMPLATE_UI_VIEWPORTS } from './templates-ui-matrix';
 
@@ -171,7 +171,7 @@ test.describe('Template UI obligations', () => {
             await page.unroute('**/api/templates'); await dialog.getByRole('button', { name: 'Retry loading' }).click();
             await expect(dialog.getByRole('button', { name: 'Preview Synthetic exercise', exact: true })).toBeVisible(); break;
           }
-          case 8: await fixture.open(); await expect(dialog.getByRole('button', { name: /^Preview / })).toHaveCount(8); await expect(dialog.getByRole('button', { name: /^Actions for / })).toHaveCount(0); await expect(dialog.getByRole('img', { name: /^Template preview:/ })).toHaveCount(8); await contrastAndFocus(dialog, page, info); break;
+          case 8: await fixture.open(); await expect(dialog.getByRole('button', { name: /^Preview / })).toHaveCount(BUILTIN_TEMPLATES.filter(item => item.id !== 'blank').length); await expect(dialog.getByRole('button', { name: /^Actions for / })).toHaveCount(0); await expect(dialog.getByRole('img', { name: /^Template preview:/ })).toHaveCount(BUILTIN_TEMPLATES.filter(item => item.id !== 'blank').length); await contrastAndFocus(dialog, page, info); break;
           case 9: await thumbnailFailure(page); await fixture.mine(); await expect(dialog.getByText('Preview unavailable', { exact: true })).toBeVisible(); await expect(dialog.getByRole('button', { name: 'Preview Synthetic exercise' })).toBeEnabled(); break;
           case 10: {
             await fixture.open();
