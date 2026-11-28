@@ -957,3 +957,12 @@ The user deferred these Phase 11 observations on 2026-11-18.
 - Exercise those surfaces with physical touch, spoken screen-reader output, and operating-system accessibility scaling. Record the device, operating system, browser, and observed result.
 
 Chromium's measured 200% browser zoom and automated narrow-layout checks have separate evidence in the [Phase 11 UI checklist](phases/11-editable-mockups/11-UI-CHECK-RESULTS.md) (results by surface and browser).
+
+### Phase 999.23: Shape shadow controls (BACKLOG)
+
+**Goal:** Add a **Shadow** option to the shape format menu so users can choose the shadow angle, color, blur, and transparency.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with $gsd-review-backlog when ready)
