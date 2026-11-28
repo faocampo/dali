@@ -258,6 +258,7 @@ export function regenerateSurfaceIdentities<T>(snapshot: T, exported?: Map<strin
     const elements = block.props!.elements as Record<string, Record<string, unknown>>;
     block.props!.elements = Object.fromEntries(Object.entries(elements).map(([id, element]) => {
       if ('id' in element) element.id = replace(element.id);
+      if (typeof element.daliDiagramOwner === 'string') element.daliDiagramOwner = replace(element.daliDiagramOwner);
       if (element.type === 'connector') for (const end of ['source', 'target']) { const value = element[end] as { id?: string }; if (value?.id) value.id = replace(value.id) as string; }
       if (element.type === 'group' || element.type === 'mindmap') {
         const children = element.children as { json?: Record<string, unknown> };

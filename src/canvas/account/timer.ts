@@ -67,7 +67,9 @@ export function installTimer(options: Options) {
     try {
       if (pendingOperation) await reconcile();
       if (!current()) return;
-      const response = await fetch(path, { headers, credentials: 'same-origin', cache: 'no-store', signal: signal() });
+      // WebKit can retire a document's loader before pagehide disposes this controller.
+      // Allow its final read to settle during navigation, still bounded by the scope signal.
+      const response = await fetch(path, { headers, credentials: 'same-origin', cache: 'no-store', keepalive: true, signal: signal() });
       if ([401, 403, 404, 409].includes(response.status)) { revoke(); return; }
       if (!response.ok) throw new Error('Timer unavailable');
       const payload = await response.json();

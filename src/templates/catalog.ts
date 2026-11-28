@@ -1,3 +1,4 @@
+import { diagramEnvelope } from '../diagrams/catalog.js';
 import { mockupEnvelope } from '../mockups/catalog.js';
 import { creativeStarters, discoveryWorkshops } from './creative-workshops.js';
 import { frameworkWorkshops } from './framework-workshops.js';
@@ -20,6 +21,7 @@ export const BUILTIN_TEMPLATES: readonly BoardTemplate[] = [blank, ...EXERCISE_T
 
 /** Browser previews, board creation and server admission resolve the same fresh graph. */
 export function builtinEnvelope(id: string): TemplateEnvelope | undefined {
+  if (id.startsWith('diagram-')) return diagramEnvelope(id);
   if (id.startsWith('mockup-')) return mockupEnvelope(id);
   const objects = BUILTIN_TEMPLATES.find(item => item.id === id)?.compose();
   if (!objects?.length) return;

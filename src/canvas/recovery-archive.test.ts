@@ -211,3 +211,14 @@ test.each(['account', 'expiry'] as const)('a delayed asset read rechecks %s auth
   if (reason === 'account') fixture.accountId = 'other'; else fixture.expiresAt = 0;
   release(); await rejected; expect(fixture.handed).not.toHaveBeenCalled();
 });
+
+test('board copies regenerate diagram owners alongside native endpoint IDs', () => {
+ const source = { blocks: { flavour: 'affine:surface', props: { elements: {
+   lane: { id: 'lane', type: 'shape', daliDiagramRole: 'lane' },
+   card: { id: 'card', type: 'shape', daliDiagramRole: 'activity', daliDiagramOwner: 'lane' },
+ } } } };
+ const ids = new Map<string, string>();
+ const copy = recoveryArchive.regenerateSurfaceIdentities(source, ids);
+ expect(Reflect.get(copy.blocks.props.elements, ids.get('card')!).daliDiagramOwner).toBe(ids.get('lane'));
+ expect(source.blocks.props.elements.card.daliDiagramOwner).toBe('lane');
+});

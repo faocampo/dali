@@ -93,7 +93,7 @@ test('@09-02 mixed native selection preserves an explicit draft across close and
     [h.shapeIds[0]!, native.note, native.topic]);
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
     await expect(page.getByText('3 cards selected', { exact: true })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Voting controls' }).locator('summary').filter({ hasText: 'Synthetic sticky' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Voting controls' }).getByText('Synthetic sticky', { exact: true })).toBeVisible();
     await expect(page.getByText('1 unsupported object was excluded. Choose sticky notes, shapes with text, or mind-map topics.', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close voting controls' }).click();
     await select([]);
@@ -133,7 +133,7 @@ test('@09-01 selected native card starts a durable invitation without joining', 
     await page.mouse.click(point.x, point.y);
     await expect(page.getByRole('button', { name: 'Voting', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Voting controls' }).locator('summary').filter({ hasText: 'Synthetic voting card' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Voting controls' }).getByText('Synthetic voting card', { exact: true })).toBeVisible();
     const invite = page.getByRole('checkbox', { name: 'Invite Synthetic Owner', exact: true });
     await expect(invite).not.toBeChecked();
     await invite.check();
@@ -180,7 +180,7 @@ test('@09-03 invited Editor joins, repeats, refunds and resumes while Owner and 
     await page.mouse.click(point.x, point.y);
     await expect(page.getByRole('button', { name: 'Voting', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Voting controls' }).locator('summary').filter({ hasText: 'Synthetic voting card' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Voting controls' }).getByText('Synthetic voting card', { exact: true })).toBeVisible();
     await page.getByRole('checkbox', { name: 'Invite Synthetic Editor', exact: true }).check();
     await page.getByRole('button', { name: 'Start voting', exact: true }).click();
     await expect(page.getByText('You are observing this vote', { exact: true })).toBeVisible();
@@ -236,7 +236,7 @@ test('@09-06 private live state converges across tabs and observer DOM stays ide
     await page.mouse.click(point.x, point.y);
     await expect(page.getByRole('button', { name: 'Voting', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Voting controls' }).locator('summary').filter({ hasText: 'Synthetic voting card' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Voting controls' }).getByText('Synthetic voting card', { exact: true })).toBeVisible();
     await page.getByRole('checkbox', { name: 'Invite Synthetic Editor', exact: true }).check();
     await page.getByRole('button', { name: 'Start voting', exact: true }).click();
     await expect(page.getByText('You are observing this vote', { exact: true })).toBeVisible();
@@ -297,7 +297,7 @@ test('@09-07 confirmed end retains results through refresh and deliberate fresh 
     await expect.poll(nativeSelection).toEqual({ ids: [h.shapeIds[0]], editing: false });
     await expect(page.getByRole('button', { name: 'Voting', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Voting', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Voting controls' }).locator('summary').filter({ hasText: 'Synthetic voting card' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Voting controls' }).getByText('Synthetic voting card', { exact: true })).toBeVisible();
     await page.getByRole('checkbox', { name: 'Invite Synthetic Editor', exact: true }).check();
     await page.getByRole('button', { name: 'Start voting', exact: true }).click();
     await expect(page.getByText('You are observing this vote', { exact: true })).toBeVisible();

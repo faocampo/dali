@@ -117,7 +117,8 @@ export function checkTemplateSource(doc: Y.Doc, source: TemplateEnvelope, ids: s
       if (key === 'children') expected = Object.fromEntries(Object.entries(raw as Record<string, unknown>).map(([id,value]) => [remap.get(id),value && typeof value === 'object' && 'parent' in value ? {...value,parent:remap.get(String(value.parent))} : value]));
       if (key === 'childElementIds') expected = Object.fromEntries(Object.keys(raw as object).map(id => [remap.get(id),true]));
       if (['source','target'].includes(key) && object.kind === 'connector') expected = {...raw as object,id:remap.get((raw as {id:string}).id)};
-      if (key === 'imageId') expected = remap.get(String(raw));
+      if (key === 'imageId' || key === 'daliDiagramOwner') expected = remap.get(String(raw));
+      if (key === 'labelXYWH' && Array.isArray(raw)) expected = [raw[0] + (offset?.[0] ?? 0), raw[1] + (offset?.[1] ?? 0), raw[2], raw[3]];
       if (key === 'baseX') expected = Number(raw) + (offset?.[0] ?? 0);
       if (key === 'baseY') expected = Number(raw) + (offset?.[1] ?? 0);
       if (key === 'title' && typeof expected === 'string' && Array.isArray(actual)) expected = [{insert:expected}];

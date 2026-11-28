@@ -22,7 +22,13 @@ let barrier: () => Promise<void>;
 const origin = 'http://127.0.0.1:5499';
 const headers = (actor = 'owner') => ({ cookie: actors[actor]!.cookie, 'x-dali-account': actors[actor]!.accountId,
   'x-dali-request': '1', origin, 'x-dali-recovery-epoch': board?.recoveryEpoch ?? readRecoveryEpoch(database) });
-const startApp = () => buildApp({ database, config, now: () => now, storagePolicy: { kind: 'fixture' }, beforeCommit: () => barrier() });
+const startApp = async () => {
+  const app = await buildApp({ database, config, now: () => now, storagePolicy: { kind: 'fixture' }, beforeCommit: () => barrier() });
+  // Node supplies the HTTP Date from its own clock. Use the fixture clock for
+  // that default too, so full-header equality isolates the effect of a vote.
+  app.addHook('onRequest', async (_request, reply) => { reply.header('Date', new Date(now).toUTCString()); });
+  return app;
+};
 export async function signInVotingActor(target: FastifyInstance, identity: string) {
   const cookieOf = (v: string | string[] | undefined) => (Array.isArray(v) ? v.at(-1) : v)!.split(';')[0]!;
   const start = await target.inject('/auth/start');

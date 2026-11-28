@@ -62,7 +62,9 @@ export function installVoting(options: Options) {
     const turn = ++serial, ownershipTurn = ++ownershipSerial;
     emit({ loading: true, ...(!view.snapshot ? { message: undefined } : {}) });
     try {
-      const response = await fetch(path, { headers, cache: 'no-store', signal: signal() });
+      // Projection reads can start while the outgoing document still owns this scope.
+      // WebKit needs keepalive in that interval; scope disposal still aborts the request.
+      const response = await fetch(path, { headers, cache: 'no-store', keepalive: true, signal: signal() });
       if (!current() || ownershipTurn !== ownershipSerial) return;
       const superseded = turn !== serial;
       if (!superseded && [401,403,404,409].includes(response.status)) { emit({ snapshot: undefined, participants: undefined, connected: false }); return; }
@@ -88,7 +90,7 @@ export function installVoting(options: Options) {
       let participants: Participant[] | undefined;
       if (options.canWrite() && snapshot.session?.state !== 'active') {
         emit({ snapshot, participants: undefined, connected: false });
-        const roster = await fetch(path + '/participants', { headers, cache: 'no-store', signal: signal() });
+        const roster = await fetch(path + '/participants', { headers, cache: 'no-store', keepalive: true, signal: signal() });
         if (!roster.ok) throw new Error('Roster unavailable');
         const value = await roster.json();
         if (!Array.isArray(value.participants) || value.participants.some((p: Participant) => !p || typeof p.accountId !== 'string' || typeof p.name !== 'string')) throw new Error('Invalid roster');

@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+import { diagramMetadata, isDiagramConnector, validDiagramOwner } from '../../src/diagrams/metadata.js';
 import { validateMindmapState, type MindmapTopicSnapshot } from '../../src/canvas/mindmap-state.js';
 function nativeValue(value: unknown): unknown {
   if (value instanceof Y.Text) return value.toDelta().map((part: { insert: unknown; attributes?: Record<string, unknown> }) => ({ ...part, insert: nativeValue(part.insert) }));
@@ -63,6 +64,12 @@ function snapshot(doc: Y.Doc): NativeSnapshot {
   }
   for (const [id, object] of result.objects) {
     if (id.startsWith('$dali:')) throw new Error('Reserved object identifier');
+    if ('daliDiagramRole' in object || 'daliDiagramOwner' in object) {
+      const diagram = diagramMetadata(object.daliDiagramRole, object.daliDiagramOwner);
+      if (!diagram || object.type !== (isDiagramConnector(diagram.role) ? 'connector' : 'shape')) throw new Error('Invalid diagram symbol');
+      if ('daliDiagramOwner' in object && (!diagram.ownerId || !validDiagramOwner(diagram.role, result.objects.get(diagram.ownerId)?.daliDiagramRole)))
+        throw new Error('Invalid diagram membership');
+    }
     for (const child of children(object)) {
       if (!result.objects.has(child)) throw new Error('Missing native child');
       if (result.parents.has(child)) throw new Error('Ambiguous parent');
@@ -108,6 +115,9 @@ export function changedNativeObjects(before: Y.Doc, after: Y.Doc): string[] | nu
       if (stable(previous) === stable(current)) continue;
       if (!valid(previous) || !valid(current) || (previous && current && (previous.type !== current.type || previous['sys:flavour'] !== current['sys:flavour']))) return null;
       affected.add(id);
+      if (previous?.daliDiagramOwner !== current?.daliDiagramOwner) {
+        for (const owner of [previous?.daliDiagramOwner, current?.daliDiagramOwner]) if (typeof owner === 'string') affected.add(owner);
+      }
       if (children(previous).length || children(current).length) { descendants(old, id, affected); descendants(next, id, affected); }
       // Text blocks are part of the note/text object rather than independently editable canvas objects.
       for (const state of [old, next]) {
@@ -153,6 +163,8 @@ export function nativeReservationTargets(doc: Y.Doc, ids: string[], structural =
     for (const id of ids) {
       if (!state.objects.has(id) || !valid(state.objects.get(id))) return null;
       descendants(state, id, affected);
+      const owner = state.objects.get(id)?.daliDiagramOwner;
+      if (structural && typeof owner === 'string') affected.add(owner);
       let parent = state.parents.get(id); const visited = new Set<string>();
       while (parent) {
         if (visited.has(parent)) return null; visited.add(parent);
@@ -161,10 +173,29 @@ export function nativeReservationTargets(doc: Y.Doc, ids: string[], structural =
         descendants(state, parent, affected); parent = state.parents.get(parent);
       }
     }
+    // Diagram owners are editable symbols themselves, independent of native group membership.
+    // Structural native commands such as Cut and the eraser must claim the complete owned graph.
+    if (structural) {
+      const byOwner = new Map<string, string[]>();
+      for (const [id, object] of state.objects) if (typeof object.daliDiagramOwner === 'string') {
+        const members = byOwner.get(object.daliDiagramOwner) ?? [];
+        members.push(id); byOwner.set(object.daliDiagramOwner, members);
+      }
+      const queue = [...ids], visited = new Set<string>();
+      while (queue.length) {
+        const id = queue.pop()!;
+        if (visited.has(id)) continue;
+        visited.add(id);
+        for (const member of byOwner.get(id) ?? []) { affected.add(member); queue.push(member); }
+      }
+    }
+    // Given a connector, include its endpoints. Given a shape, include its attached
+    // connectors. Derived dependencies must not grow with a native map's iteration order.
+    const connectorSeeds = new Set(affected);
     for (const [id, object] of state.objects) if (object.type === 'connector') {
       const endpoints = [object.source, object.target].map(endpoint => (endpoint as { id?: unknown } | undefined)?.id).filter((id): id is string => typeof id === 'string');
-      if (affected.has(id)) endpoints.forEach(endpoint => affected.add(endpoint));
-      else if (endpoints.some(endpoint => affected.has(endpoint))) affected.add(id);
+      if (connectorSeeds.has(id)) endpoints.forEach(endpoint => affected.add(endpoint));
+      else if (endpoints.some(endpoint => connectorSeeds.has(endpoint))) affected.add(id);
     }
     for (const [id, object] of state.objects) if (object['sys:flavour'] === 'djai:image-visual-edit') {
       const owner = object['prop:imageId'];

@@ -1,3 +1,4 @@
+import { createCopiedDiagramElement, diagramCopyClosure, prepareDiagramCopy } from '../diagrams/clipboard';
 import { fitContent } from '@blocksuite/affine/gfx/shape';
 import { createElementsFromClipboardDataCommand } from '@blocksuite/affine/blocks/root';
 import { EdgelessCRUDIdentifier } from '@blocksuite/affine/blocks/surface';
@@ -119,13 +120,18 @@ function installCopyBoundary(host: EditorHost): () => void {
           } finally { crud.addElement = add; }
         }, validateMindmapCopyData);
         if (branch) return [true, { std: host.std, createdElementsPromise: branch }];
+        const data = input as { elementsRawData: Record<string, unknown>[]; pasteCenter?: unknown };
+        if (data.elementsRawData.some(record => record.daliDiagramRole)) {
+          const records = data.pasteCenter && copySources.has(host) ? diagramCopyClosure(host, data.elementsRawData) : data.elementsRawData;
+          return nativeExec(command, { ...input, elementsRawData: prepareDiagramCopy(records) } as typeof input);
+        }
       } catch { return [false, { std: host.std }]; }
     }
     return nativeExec(command, input);
   }) as typeof manager.exec;
   crud.addElement = ((...args: Parameters<typeof crud.addElement>) => {
     if (!current()) throw new Error('The copy destination is no longer editable.');
-    return nativeAdd.apply(crud, args);
+    return createCopiedDiagramElement(host, args[1] ?? {}, () => nativeAdd.apply(crud, args));
   }) as typeof crud.addElement;
   crud.removeElement = value => {
     if (removing) { nativeRemove.call(crud, value); return; }

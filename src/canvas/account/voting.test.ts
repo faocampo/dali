@@ -232,3 +232,25 @@ it('@09-05 a stale journal read cannot retire a newer command ownership', async 
   release(undefined); await reading;
   expect(controller.get().uncertain).toBe(true); expect(stored).toEqual(pending);
 });
+
+it('retiring the board aborts the pending voting roster and preserves the closed scope', async () => {
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('navigator', { onLine: true });
+  const idle = { epoch: 'epoch', revision: 0, session: null, invitation: null };
+  const fetcher = vi.fn<typeof fetch>(async (url, init) => {
+    if (!String(url).endsWith('/participants')) return Response.json(idle);
+    return new Promise<Response>((_resolve, reject) => {
+      init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason), { once: true });
+    });
+  });
+  vi.stubGlobal('fetch', fetcher);
+  const controller = installVoting({ boardId: 'board', docId: 'doc', accountId: 'actor', epoch: 'epoch', isCurrent: () => true, canWrite: () => true });
+  await vi.waitFor(() => expect(fetcher.mock.calls).toHaveLength(2));
+  const requests = fetcher.mock.calls.map(([, request]) => request!);
+  expect(requests.every(request => request.keepalive && !request.signal?.aborted)).toBe(true);
+  controller.dispose();
+  await flush();
+  expect(requests.every(request => request.signal?.aborted)).toBe(true);
+  expect(controller.get().participants).toBeUndefined();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});

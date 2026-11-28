@@ -1,3 +1,4 @@
+import { installConnectorLabelReflow } from './connector-labels';
 import { installPresence } from './account/presence';
 import { installFollowNavigation } from './account/follow';
 import { installLiveShapeGesture } from './account/reservations';
@@ -119,6 +120,7 @@ export async function mountEdgelessEditor(
 
   let destroyed = false;
   let disposeEditing = () => {};
+  let disposeLabelReflow = () => {};
   let disposeTextFormatting = () => {};
   let disposePointer = () => {};
   let disposeLiveGesture = () => {};
@@ -129,6 +131,7 @@ export async function mountEdgelessEditor(
     destroyed = true;
     mountSignal.removeEventListener('abort', destroy);
     disposeEditing();
+    disposeLabelReflow();
     disposeTextFormatting();
     disposePointer();
     disposeLiveGesture();
@@ -148,6 +151,7 @@ export async function mountEdgelessEditor(
     // Keep native Select: Space/middle-drag pan, ordinary gestures edit.
     await host.updateComplete;
     mountSignal.throwIfAborted();
+    disposeLabelReflow = installConnectorLabelReflow(host);
     if (!accessScopeCurrent(scope)) throw new Error('Board access changed');
     disposeEditing = installEditingInteractions(host);
     disposeTextFormatting = installTextFormattingMemory(host);

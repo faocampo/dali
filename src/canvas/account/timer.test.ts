@@ -186,3 +186,20 @@ it('does not announce an existing timer on late join', async () => {
   await flush();
   expect(controller.get().startedId).toBeUndefined();
 });
+
+it('retiring the board aborts the outstanding timer projection', async () => {
+  const fetcher = vi.fn<typeof fetch>().mockImplementation(async (_url, init) =>
+    new Promise<Response>((_resolve, reject) => {
+      init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason), { once: true });
+    }));
+  vi.stubGlobal('fetch', fetcher);
+  const controller = installTimer({ boardId: 'board', accountId: 'account', epoch: idle.epoch, isCurrent: () => true, canWrite: () => true });
+  const request = fetcher.mock.calls[0]![1]!;
+  expect(request.keepalive).toBe(true);
+  expect(request.signal?.aborted).toBe(false);
+  controller.dispose();
+  await flush();
+  expect(request.signal?.aborted).toBe(true);
+  expect(controller.get().connected).toBe(false);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});

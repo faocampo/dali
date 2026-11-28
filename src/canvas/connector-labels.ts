@@ -1,3 +1,4 @@
+import { readDiagramMetadata } from '../diagrams/metadata';
 import { connectorTextAngle } from './connector-text-orientation';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
@@ -9,8 +10,26 @@ import type { LitElement } from 'lit';
 import { ConnectorPathGenerator } from '@blocksuite/affine/gfx/connector';
 
 const LAYOUT_ORIGIN = 'dali:connector-label-layout';
+const localLabelModels = new WeakSet<ConnectorElementModel>();
+
+// Diagram label bounds and wrapping depend on the routed path and loaded font.
+// Each renderer measures its own copy. Native label text, style, offset and
+// endpoints still use their normal shared fields and personal history.
+function useLocalDiagramLabelLayout(model: ConnectorElementModel) {
+  if (localLabelModels.has(model)) return true;
+  if (!readDiagramMetadata(model)) return false;
+  model.stash('labelXYWH');
+  model.stash('labelConstraints');
+  const pop = model.pop.bind(model);
+  model.pop = key => {
+    if (key !== 'labelXYWH' && key !== 'labelConstraints') pop(key);
+  };
+  localLabelModels.add(model);
+  return true;
+}
+
 let pathHistoryInstalled = false;
-function installPathHistory() {
+export function installConnectorPathLayout() {
   if (pathHistoryInstalled) return;
   pathHistoryInstalled = true;
   const updatePath = ConnectorPathGenerator.updatePath;
@@ -18,6 +37,11 @@ function installPathHistory() {
   // derived writes need the same history boundary as our width calculation.
   ConnectorPathGenerator.updatePath = (connector, path, getElement) => {
     if (!(connector instanceof ConnectorElementModel)) return updatePath(connector, path, getElement);
+    if (useLocalDiagramLabelLayout(connector)) {
+      updatePath(connector, path, getElement);
+      updateLabelLayout(connector);
+      return;
+    }
     connector.surface.store.doc.spaceDoc.transact(() => updatePath(connector, path, getElement), LAYOUT_ORIGIN);
   };
 }
@@ -41,6 +65,19 @@ export function connectorLabelLayout(model: ConnectorElementModel) {
   const bound = normalizeTextBound({ yText: model.text, ...model.labelStyle, hasMaxWidth: true, maxWidth }, new Bound(0, 0, width, 0), true);
   bound.center = model.getPointByOffsetDistance(model.labelOffset.distance);
   return { maxWidth, bound };
+}
+
+function updateLabelLayout(model: ConnectorElementModel) {
+  const layout = connectorLabelLayout(model);
+  if (!layout) return;
+  const { bound, maxWidth } = layout;
+  if (!model.labelConstraints.hasMaxWidth || model.labelConstraints.maxWidth !== maxWidth) {
+    model.labelConstraints = { hasMaxWidth: true, maxWidth };
+  }
+  if (!model.labelEditing && (!model.labelXYWH || bound.toXYWH().some((value, index) => Math.abs(value - model.labelXYWH![index]!) > .5))) {
+    model.labelXYWH = bound.toXYWH();
+    if (localLabelModels.has(model)) model.propsUpdated.next({ key: 'labelXYWH' });
+  }
 }
 
 type LabelEditor = LitElement & { connector?: ConnectorElementModel; richText?: HTMLElement };
@@ -71,7 +108,6 @@ function installLabelEditorLayout() {
 }
 
 export function installConnectorLabelReflow(host: EditorHost) {
-  installPathHistory();
   installLabelEditorLayout();
   const gfx = host.std.get(GfxControllerIdentifier);
   const surface = gfx.surface!;
@@ -84,22 +120,12 @@ export function installConnectorLabelReflow(host: EditorHost) {
       const angle = connectorTextAngle(local.creator);
       if (local.rotate !== angle) local.rotate = angle;
     }
-    if (host.store.readonly) return;
     // Derived geometry must never clear redo or add an undo step. The outer
     // Yjs origin is deliberately excluded from the native user undo manager.
     host.store.doc.spaceDoc.transact(() => {
       for (const model of surface.elementModels) {
         if (!(model instanceof ConnectorElementModel)) continue;
-        const layout = connectorLabelLayout(model);
-        if (!layout) continue;
-        const { bound, maxWidth } = layout;
-        if (!model.labelConstraints.hasMaxWidth || model.labelConstraints.maxWidth !== maxWidth) {
-          model.labelConstraints = { hasMaxWidth: true, maxWidth };
-        }
-        // While editing, the native DOM observer owns the measured bounds.
-        if (!model.labelEditing && (!model.labelXYWH || bound.toXYWH().some((n, i) => Math.abs(n - model.labelXYWH![i]!) > .5))) {
-          model.labelXYWH = bound.toXYWH();
-        }
+        if (useLocalDiagramLabelLayout(model) || !host.store.readonly) updateLabelLayout(model);
       }
     }, LAYOUT_ORIGIN);
   };

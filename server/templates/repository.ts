@@ -1,3 +1,4 @@
+import { diagramMetadata, isDiagramConnector, validDiagramOwner } from '../../src/diagrams/metadata.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { TemplateEnvelope, TemplateObject } from '../../src/templates/types.js';
 import { validateMindmapState } from '../../src/canvas/mindmap-state.js';
@@ -60,9 +61,9 @@ function finiteJson(value: unknown, depth = 0): void {
   }
 }
 const fields: Record<TemplateObject['kind'], string> = {
-  shape: 'shapeType shapeStyle radius filled fillColor strokeColor strokeWidth strokeStyle roughness shadow text fontFamily fontSize fontWeight fontStyle color textAlign textHorizontalAlign textVerticalAlign textDisplay textResizing padding maxWidth',
+  shape: 'daliDiagramRole daliDiagramOwner shapeType shapeStyle radius filled fillColor strokeColor strokeWidth strokeStyle roughness shadow text fontFamily fontSize fontWeight fontStyle color textAlign textHorizontalAlign textVerticalAlign textDisplay textResizing padding maxWidth',
   text: 'text fontFamily fontSize fontWeight fontStyle color textAlign hasMaxWidth', brush: 'points color lineWidth', group: 'children title showTitle', mindmap: 'children layoutType style',
-  connector: 'source target mode stroke strokeWidth strokeStyle rough roughness frontEndpointStyle rearEndpointStyle text labelXYWH labelOffset labelStyle labelDisplay labelConstraints controllers',
+  connector: 'daliDiagramRole source target mode stroke strokeWidth strokeStyle rough roughness frontEndpointStyle rearEndpointStyle text labelXYWH labelOffset labelStyle labelDisplay labelConstraints controllers',
   'affine:frame': 'title childElementIds background daliMockupScreen', 'affine:note': 'background displayMode edgeless', 'affine:paragraph': 'text type collapsed',
   'affine:image': 'sourceId width height size caption',
   'djai:image-visual-edit': 'imageId sourceId processedSourceId brightness contrast cropLeft cropTop cropRight cropBottom baseX baseY baseWidth baseHeight basePixelWidth basePixelHeight baseSize',
@@ -127,6 +128,12 @@ export function validateTemplateEnvelope(input: unknown, staged = false): Templa
     if (!templateIdentity(object.id) || seen.has(object.id) || !Object.hasOwn(fields, object.kind)) throw new Error('Invalid template identity or kind');
     keys(object.props, 'xywh rotate index ' + fields[object.kind]);
     if (object.kind === 'affine:frame' && Object.hasOwn(object.props, 'daliMockupScreen') && object.props.daliMockupScreen !== 1) throw new Error('Unsupported mockup screen marker');
+    const role = object.props.daliDiagramRole, owner = object.props.daliDiagramOwner;
+    if (role !== undefined || owner !== undefined) {
+      const metadata = diagramMetadata(role, owner);
+      if (!metadata || isDiagramConnector(metadata.role) !== (object.kind === 'connector')) throw new Error('Invalid diagram role');
+      if (owner !== undefined && (typeof owner !== 'string' || !validDiagramOwner(metadata.role, seen.get(owner)?.props.daliDiagramRole))) throw new Error('Invalid diagram membership');
+    }
     nativeProperties(object.props);
     const dependencies: string[] = [];
     if (object.parentId !== undefined) {

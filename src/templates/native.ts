@@ -1,7 +1,7 @@
 import * as Y from 'yjs';
 import { Text, type Store } from '@blocksuite/affine/store';
 import type { EditorHost } from '@blocksuite/affine/std';
-import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
+import { generateKeyBetweenV2, GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { Bound } from '@blocksuite/global/gfx';
 import { BoardWorkspace, createStagingWorkspace } from '../canvas/account/board-workspace';
 import { finishCanvasEditing, withCanvasReservation } from '../canvas/account/reservations';
@@ -102,7 +102,7 @@ function assertTarget(host: EditorHost, runtime: CanvasRuntime, target?: Templat
 
 /** Shared native conversion for detached insertion and isolated previews. */
 export function materializeTemplateObjects(store: Store, envelope: TemplateEnvelope, dx = 0, dy = 0): string[] {
-  const surface = store.getBlocksByFlavour('affine:surface')[0]?.model as unknown as { addElement(props: Record<string, unknown>): string };
+  const surface = store.getBlocksByFlavour('affine:surface')[0]?.model as unknown as { elementModels: { index: string }[]; addElement(props: Record<string, unknown>): string };
   const surfaceId = store.getBlocksByFlavour('affine:surface')[0]?.model.id;
   if (!surface || !surfaceId || !store.root) throw new Error('Canvas structure is unavailable.');
   const identities = new Map<string, string>();
@@ -111,14 +111,32 @@ export function materializeTemplateObjects(store: Store, envelope: TemplateEnvel
     if (typeof id !== 'string' || !identities.has(id)) throw new Error('Template has an unresolved object reference.');
     return identities.get(id)!;
   };
+  const diagramLayers = new Map<string, string>();
+  if (envelope.objects.some(object => object.props.daliDiagramRole)) {
+    let layer: string | null = surface.elementModels.map(model => model.index).sort().at(-1) ?? null;
+    const ordered = [...envelope.objects].sort((a, b) => {
+      const x = String(a.props.index ?? ''), y = String(b.props.index ?? '');
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+    for (const object of ordered) {
+      layer = generateKeyBetweenV2(layer, null);
+      diagramLayers.set(object.id, layer);
+    }
+  }
   for (const object of envelope.objects) {
     if (!object.id || identities.has(object.id)) throw new Error('Template object identities are invalid.');
     const props = { ...object.props };
+    if (diagramLayers.has(object.id)) props.index = diagramLayers.get(object.id);
+    if (object.kind === 'connector' && Array.isArray(props.labelXYWH)) {
+      const [x, y, w, h] = props.labelXYWH as number[];
+      props.labelXYWH = [x! + dx, y! + dy, w, h];
+    }
     if (props.xywh !== undefined) {
       const bounds: unknown = JSON.parse(String(props.xywh));
       if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(Number.isFinite) || bounds[2] < 0 || bounds[3] < 0) throw new Error('Template geometry is invalid.');
       props.xywh = JSON.stringify([bounds[0] + dx, bounds[1] + dy, bounds[2], bounds[3]]);
     }
+    if (props.daliDiagramOwner !== undefined) props.daliDiagramOwner = remap(props.daliDiagramOwner);
     if (object.kind === 'brush') {
       // Native snapshots store relative points; creation converts absolute
       // points back to relative coordinates and derives the stroke bounds.
@@ -165,7 +183,7 @@ export function materializeTemplateObjects(store: Store, envelope: TemplateEnvel
 }
 
 /** All fallible native conversion happens in an isolated workspace. */
-export async function prepareTemplateInsertion(host: EditorHost, runtime: CanvasRuntime, source: TemplateEnvelope, identity: TemplateInsertionSource, target?: TemplateInsertionTarget, allowOverlap = false): Promise<PreparedTemplateInsertion> {
+export async function prepareTemplateInsertion(host: EditorHost, runtime: CanvasRuntime, source: TemplateEnvelope, identity: TemplateInsertionSource, target?: TemplateInsertionTarget, allowOverlap = false, center?: { x: number; y: number }): Promise<PreparedTemplateInsertion> {
   assertCurrent(host, runtime);
   assertTarget(host, runtime, target);
   const envelope = structuredClone(source);
@@ -187,7 +205,8 @@ export async function prepareTemplateInsertion(host: EditorHost, runtime: Canvas
   if (!bounds) throw new Error('Template geometry is invalid.');
   const [viewX, viewY] = gfx.viewport.toModelCoord(88, 60);
   const targetModel = target ? gfx.getElementById(target.id) : undefined;
-  const placement = isMockupScreen(targetModel) ? screenComponentPlacement(targetModel.elementBound, bounds, targetModel.descendantElements.map(child => child.elementBound)) : templatePlacement({ x: viewX, y: viewY, w: Math.max(1, gfx.viewport.width - 112) / gfx.viewport.zoom, h: Math.max(1, gfx.viewport.height - 140) / gfx.viewport.zoom }, bounds,
+  if (center && (!Number.isFinite(center.x) || !Number.isFinite(center.y) || target)) throw new Error('Diagram placement is unavailable.');
+  const placement = center ? { fallback: false, rect: { x: center.x - bounds.w / 2, y: center.y - bounds.h / 2, w: bounds.w, h: bounds.h } } : isMockupScreen(targetModel) ? screenComponentPlacement(targetModel.elementBound, bounds, targetModel.descendantElements.map(child => child.elementBound)) : templatePlacement({ x: viewX, y: viewY, w: Math.max(1, gfx.viewport.width - 112) / gfx.viewport.zoom, h: Math.max(1, gfx.viewport.height - 140) / gfx.viewport.zoom }, bounds,
     gfx.gfxElements.filter(canvasModelVisible).map(model => model.elementBound).filter(validRect));
   if ('crowded' in placement && placement.crowded && !allowOverlap) throw new Error(crowdedTemplateTarget);
   const dx = placement.rect.x - bounds.x; const dy = placement.rect.y - bounds.y;

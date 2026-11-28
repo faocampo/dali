@@ -1,3 +1,5 @@
+import '../diagrams/native-fields';
+import { installConnectorPathLayout } from './connector-labels';
 import { ConnectorTextOrientationExtension } from './connector-text-orientation';
 /**
  * The canvas primitive set, composed explicitly.
@@ -89,6 +91,9 @@ import {
   ImageVisualEditStoreExtension,
   ImageVisualEditViewExtension,
 } from './image-visual-edits';
+
+// Hydration opens the native surface store before the board view is mounted.
+installConnectorPathLayout();
 
 /** Block schemas + document behaviour. Undo/redo lives in the foundation. */
 export const storeExtensions = [

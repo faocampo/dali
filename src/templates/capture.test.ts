@@ -1,3 +1,4 @@
+import { diagramEnvelope } from '../diagrams/catalog';
 import { expect, it, vi } from 'vitest';
 import { captureTemplateContent, captureTemplateSnapshot, type CaptureBlock } from './capture';
 import type { EditorHost } from '@blocksuite/affine/std';
@@ -166,4 +167,14 @@ it('blocks missing pixels before attempting an optional thumbnail', async () => 
   const render = vi.fn(async () => new Blob(['thumbnail'], { type: 'image/png' }));
   await expect(templatePreview(capture, render)).rejects.toThrow('missing');
   expect(render).not.toHaveBeenCalled();
+});
+
+it('preserves owned children during selected capture, and detaches activities captured alone', () => {
+  const source = diagramEnvelope('diagram-swimlanes-example')!;
+  const elements = Object.fromEntries(source.objects.map(object => [object.id, { ...object.props, type: object.kind }]));
+  const root: CaptureBlock = { id: 'surface', flavour: 'affine:surface', props: { elements }, children: [] };
+  const capture = captureTemplateSnapshot(root, ['design']);
+  expect(capture.objects.map(object => object.id)).toEqual(['design', 'draft']);
+  expect(capture.objects[1]!.props.daliDiagramOwner).toBe('design');
+  expect(captureTemplateSnapshot(root, ['draft']).objects[0]!.props).not.toHaveProperty('daliDiagramOwner');
 });

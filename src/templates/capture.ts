@@ -7,12 +7,12 @@ export type CaptureBlock = { id: string; flavour: string; version?: number; prop
 export type CaptureFinding = { kind: string; count: number; reason: 'unsupported' | 'external-connection'; message: string };
 export type TemplateCapture = TemplateEnvelope & { scope: 'selection' | 'whole-board'; counts: Record<string, number>; findings: CaptureFinding[]; requiresAcknowledgement: boolean };
 const fields: Record<TemplateObject['kind'], string> = {
-  shape: 'shapeType shapeStyle radius filled fillColor strokeColor strokeWidth strokeStyle roughness shadow text fontFamily fontSize fontWeight fontStyle color textAlign textHorizontalAlign textVerticalAlign textDisplay textResizing padding maxWidth',
+  shape: 'daliDiagramRole daliDiagramOwner shapeType shapeStyle radius filled fillColor strokeColor strokeWidth strokeStyle roughness shadow text fontFamily fontSize fontWeight fontStyle color textAlign textHorizontalAlign textVerticalAlign textDisplay textResizing padding maxWidth',
   text: 'text fontFamily fontSize fontWeight fontStyle color textAlign hasMaxWidth',
   brush: 'points color lineWidth',
   group: 'children title showTitle',
   mindmap: 'children layoutType style',
-  connector: 'source target mode stroke strokeWidth strokeStyle rough roughness frontEndpointStyle rearEndpointStyle text labelXYWH labelOffset labelStyle labelDisplay labelConstraints controllers',
+  connector: 'daliDiagramRole source target mode stroke strokeWidth strokeStyle rough roughness frontEndpointStyle rearEndpointStyle text labelXYWH labelOffset labelStyle labelDisplay labelConstraints controllers',
   'affine:frame': 'title childElementIds background daliMockupScreen',
   'affine:note': 'background displayMode edgeless',
   'affine:paragraph': 'text type collapsed',
@@ -85,7 +85,7 @@ export function captureTemplateSnapshot(root: CaptureBlock, selection: readonly 
         if (cx >= x && cy >= y && cx + cw <= x + w && cy + ch <= y + h && (cw < w || ch < h)) include(candidate.id, depth + 1);
       }
     }
-    for (const child of all.values()) if (child.parentId === id || (child.kind === 'djai:image-visual-edit' && child.props.imageId === id)) include(child.id, depth + 1);
+    for (const child of all.values()) if (child.parentId === id || child.props.daliDiagramOwner === id || (child.kind === 'djai:image-visual-edit' && child.props.imageId === id)) include(child.id, depth + 1);
     active.delete(id); included.add(id);
   };
   for (const id of selection.length ? selection : all.keys()) include(id);
@@ -119,11 +119,13 @@ export function captureTemplateSnapshot(root: CaptureBlock, selection: readonly 
     for (const id of pending) {
       const object = all.get(id)!; const kind = object.kind as TemplateObject['kind'];
       if (object.parentId && pending.has(object.parentId)) continue;
+      if (typeof object.props.daliDiagramOwner === 'string' && pending.has(object.props.daliDiagramOwner)) continue;
       if ((kind === 'group' || kind === 'mindmap') && Object.keys(object.props.children as object).some(id => pending.has(id))) continue;
       if (kind === 'connector' && ['source', 'target'].some(key => pending.has((object.props[key] as { id: string }).id))) continue;
       if (kind === 'djai:image-visual-edit' && pending.has(String(object.props.imageId))) continue;
       const props = Object.fromEntries(('xywh rotate index ' + fields[kind]).split(' ').filter(key => Object.hasOwn(object.props, key)).map(key => [key, structuredClone(object.props[key])]));
       if (props.xywh !== undefined) rect(props.xywh);
+      if (typeof props.daliDiagramOwner === 'string' && !included.has(props.daliDiagramOwner)) delete props.daliDiagramOwner;
       if (kind === 'group' || kind === 'mindmap') props.children = Object.fromEntries(Object.entries(props.children as Record<string, unknown>).filter(([id]) => included.has(id)).map(([id, detail]) => {
         if (kind === 'mindmap') { const value = { ...(detail as Record<string, unknown>) }; if (!included.has(String(value.parent))) delete value.parent; return [id, value]; }
         return [id, detail];
