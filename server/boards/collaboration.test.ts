@@ -436,8 +436,10 @@ describe('authenticated live collaboration', () => {
   it('keeps an open authorized poll alive across a delayed server heartbeat', async () => {
     const open = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/connect`, headers: headers('viewer'), payload: { tabId: randomUUID() } });
     const state = open.json();
-    const pending = app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/poll`, headers: headers('viewer'), payload: { connectionId: state.connectionId, revision: state.revision, epoch: state.epoch, waitMs: 1000 } }).then(r => r);
+    let settled = false;
+    const pending = app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/poll`, headers: headers('viewer'), payload: { connectionId: state.connectionId, revision: state.revision, commentRevision: state.commentRevision, epoch: state.epoch, waitMs: 1000 } }).then(r => { settled = true; return r; });
     await new Promise(resolve => setTimeout(resolve, 50));
+    expect(settled, 'The complete native/comment cursor keeps this poll pending').toBe(false);
     // The server has not serviced its heartbeat while this HTTP request stays open.
     clock += 31000;
     expect((await pending).statusCode).toBe(200);
@@ -445,8 +447,10 @@ describe('authenticated live collaboration', () => {
   it('@05-01-02 reauthorizes a held response after access revocation', async () => {
     const open = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/connect`, headers: headers('viewer'), payload: { tabId: randomUUID() } });
     const state = open.json();
-    const pending = app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/poll`, headers: headers('viewer'), payload: { connectionId: state.connectionId, revision: state.revision, epoch: state.epoch, waitMs: 1000 } }).then(r => r);
+    let settled = false;
+    const pending = app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/poll`, headers: headers('viewer'), payload: { connectionId: state.connectionId, revision: state.revision, commentRevision: state.commentRevision, epoch: state.epoch, waitMs: 1000 } }).then(r => { settled = true; return r; });
     await new Promise(resolve => setTimeout(resolve, 50));
+    expect(settled, 'The complete native/comment cursor keeps this poll pending').toBe(false);
     database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(board.summary.id, actors.viewer!.accountId);
     const response = await pending;
     expect(response.statusCode).toBe(404); expect(response.json()).toEqual({ code: 'BOARD_UNAVAILABLE' });
@@ -492,7 +496,7 @@ describe('authenticated live collaboration', () => {
     expect(failed.statusCode).toBe(500); expect(bytes()).toEqual(persisted);
     expect((database.prepare('SELECT count(*) AS n FROM document_receipts').get() as { n: number }).n).toBe(1);
     const unchanged = await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/poll`, headers: headers('editor'), payload: { connectionId, revision: response.json().revision, epoch: readRecoveryEpoch(database), waitMs: 0 } });
-    expect(unchanged.statusCode).toBe(200); expect(unchanged.json()).toEqual({ role: 'editor', revision: response.json().revision, epoch: readRecoveryEpoch(database), timer: { epoch: readRecoveryEpoch(database), revision: 0, serverNow: expect.any(Number), timer: null }, voting: { epoch: readRecoveryEpoch(database), invitation: null, revision: 0, session: null }, presence: [{ accountId: actors.editor!.accountId, name: 'Synthetic Editor', role: 'editor', idle: false, activity: 0, cursor: null, selection: [], cameraSessions: [{ connectionId, camera: null, independentNavigationRank: 0, intentSequence: -1, requestId: null, targetConnectionId: null }] }], presenceVersion: expect.stringMatching(/^[a-f0-9]{64}$/), presentation: { active: null, enrollments: [], version: 0 } });
+    expect(unchanged.statusCode).toBe(200); expect(unchanged.json()).toEqual({ role: 'editor', revision: response.json().revision, epoch: readRecoveryEpoch(database), timer: { epoch: readRecoveryEpoch(database), revision: 0, serverNow: expect.any(Number), timer: null }, voting: { epoch: readRecoveryEpoch(database), invitation: null, revision: 0, session: null }, commentRevision: 0, commentThreads: [], commentReset: false, presence: [{ accountId: actors.editor!.accountId, name: 'Synthetic Editor', role: 'editor', idle: false, activity: 0, cursor: null, selection: [], cameraSessions: [{ connectionId, camera: null, independentNavigationRank: 0, intentSequence: -1, requestId: null, targetConnectionId: null }] }], presenceVersion: expect.stringMatching(/^[a-f0-9]{64}$/), presentation: { active: null, enrollments: [], version: 0 } });
     database.exec('DROP TRIGGER fail_receipt');
 
     shape.set('xywh', '[25,30,100,100]');

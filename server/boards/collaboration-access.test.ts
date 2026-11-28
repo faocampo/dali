@@ -90,9 +90,11 @@ describe('active access transitions', () => {
   it('@05-07-02 reauthorizes a held poll before delivering a subsequent update', async () => {
     const connected = (await app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/connect`, headers: headers('editor'), payload: { tabId: 'editor-held' } })).json();
     let started!: () => void; const admitted = new Promise<void>(resolve => { started = resolve; });
-    const poll = app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/poll`, headers: headers('editor'), payload: { connectionId: connected.connectionId, revision: connected.revision, epoch: connected.epoch, waitMs: 1000 } }).then(response => response);
+    let settled = false;
+    const poll = app.inject({ method: 'POST', url: `/api/boards/${board.summary.id}/live/poll`, headers: headers('editor'), payload: { connectionId: connected.connectionId, revision: connected.revision, commentRevision: connected.commentRevision, epoch: connected.epoch, waitMs: 1000 } }).then(response => { settled = true; return response; });
     // Yield once so the live handler enters its bounded polling wait.
     setTimeout(started, 50); await admitted;
+    expect(settled, 'The complete cursor must hold until the subsequent access change').toBe(false);
     database.prepare('DELETE FROM board_grants WHERE board_id=? AND member_id=?').run(board.summary.id, actors.editor!.accountId);
     expect((await requestDoc('push', edit('Protected new revision'))).statusCode).toBe(200);
     const response = await poll; expect(response.statusCode).toBe(404); expect(response.json()).not.toHaveProperty('content');

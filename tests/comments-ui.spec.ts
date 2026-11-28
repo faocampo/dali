@@ -3,6 +3,7 @@ import type { Browser, Page } from '@playwright/test';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { test, expect } from './fixtures';
+import { annotateCommentCriteria as criterion } from './comments-ui-matrix-support';
 import { createIdentityContexts } from './access-fixtures';
 import { createDurabilityService } from './durability-fixtures';
 import { seedCollaborationShapes } from './collaboration-fixtures';

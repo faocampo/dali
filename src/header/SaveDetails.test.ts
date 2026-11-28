@@ -4,6 +4,7 @@ import type { LocalSaveStatus } from '../canvas/save-status';
 
 vi.mock('../canvas/runtime', () => ({ getActiveAccessScope: vi.fn(), getRecoveryRuntime: vi.fn(), retryRecovery: vi.fn() }));
 vi.mock('../canvas/recovery-archive', () => ({ downloadRecoveryCopy: vi.fn() }));
+vi.mock('../canvas/RecoveryStateView', () => ({ RecoveryCommentDetails: () => null }));
 vi.mock('@blocksuite/affine/std/gfx', () => ({ GfxControllerIdentifier: Symbol('synthetic-gfx') }));
 import { saveDetailsCopy } from './SaveDetails';
 
