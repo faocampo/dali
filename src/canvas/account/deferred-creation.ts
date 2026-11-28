@@ -1,9 +1,9 @@
 import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier, InteractivityIdentifier, type GfxModel } from '@blocksuite/affine/std/gfx';
-import { Bound, linePolygonIntersects } from '@blocksuite/global/gfx';
+import { Bound, linePolygonIntersects, Vec, type IVec } from '@blocksuite/global/gfx';
 import { isTopLevelBlock } from '@blocksuite/affine/shared/utils';
 import { EdgelessCRUDIdentifier, OverlayIdentifier } from '@blocksuite/affine/blocks/surface';
-import { ConnectorElementModel, FrameBlockModel, MindmapElementModel } from '@blocksuite/affine/model';
+import { ConnectorElementModel, FrameBlockModel, MindmapElementModel, ShapeElementModel } from '@blocksuite/affine/model';
 import { NODE_HORIZONTAL_SPACING, NODE_VERTICAL_SPACING } from '@blocksuite/affine-gfx-mindmap';
 import { mindmapOwner } from '../selection-summary';
 import type { ConnectionOverlay } from '@blocksuite/affine/gfx/connector';
@@ -23,7 +23,7 @@ type Hooks = {
 /** Preview dependent gestures privately until their complete affected set is known. */
 export function installDeferredCreation(host: EditorHost, hooks: Hooks) {
   const gfx = host.std.get(GfxControllerIdentifier);
-  let active: { tool: string; start: Input; move?: Input; points: Input[]; connector?: Retarget; frame?: FrameResize; topic?: string } | undefined;
+  let active: { tool: string; start: Input; move?: Input; points: Input[]; connector?: Retarget; frame?: FrameResize; topic?: string; sideArrow?: ShapeElementModel } | undefined;
   let preview: SVGSVGElement | undefined;
   let generation = 0;
   const stop = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
@@ -111,9 +111,13 @@ export function installDeferredCreation(host: EditorHost, hooks: Hooks) {
     if (hooks.replaying() || host.store.readonly || event.button !== 0) return;
     const tool = gfx.tool.currentToolName$.peek();
     const path = event.composedPath();
+    const selected = gfx.selection.selectedElements;
+    const sideArrow = tool === 'default' && selected.length === 1 && selected[0] instanceof ShapeElementModel &&
+      path.some(node => node instanceof Element && node.matches('.edgeless-auto-complete-arrow-wrapper:not(.mindmap) .edgeless-auto-complete-arrow'))
+      ? selected[0] : undefined;
     const hit = tool === 'default' && !gfx.selection.editing ? gfx.getElementByPoint(...gfx.viewport.toModelCoordFromClientCoord([event.clientX, event.clientY])) : undefined;
     const map = hit && mindmapOwner(hit);
-    const topic = map && hit && map.children.has(hit.id) && !path.some(node => node instanceof Element && node.matches('.handle')) ? hit.id : undefined;
+    const topic = !sideArrow && map && hit && map.children.has(hit.id) && !path.some(node => node instanceof Element && node.matches('.handle')) ? hit.id : undefined;
     const handle = path.find(node => node instanceof HTMLElement && node.matches('edgeless-connector-handle')) as (HTMLElement & { connector: ConnectorElementModel }) | undefined;
     const endpoint = path.find(node => node instanceof Element && node.matches('.line-start,.line-end')) as Element | undefined;
     let connector: Retarget | undefined;
@@ -122,17 +126,17 @@ export function installDeferredCreation(host: EditorHost, hooks: Hooks) {
       const opposite = handle.shadowRoot?.querySelector(end === 'source' ? '.line-end' : '.line-start')?.getBoundingClientRect();
       if (opposite && !handle.connector.isLocked()) connector = { model: handle.connector, end, snapshot: JSON.stringify([handle.connector.source, handle.connector.target]), anchor: { clientX: opposite.x + opposite.width / 2, clientY: opposite.y + opposite.height / 2 } };
     }
-    const selected = gfx.selection.selectedElements;
     const resizeHandle = path.find(node => node instanceof HTMLElement && node.matches('.handle')) as HTMLElement | undefined;
     const frameModel = selected.length === 1 && selected[0] instanceof FrameBlockModel ? selected[0] : undefined;
     const frame = tool === 'default' && frameModel && !frameModel.isLocked() && resizeHandle && path.some(node => node instanceof Element && node.matches('.resize'))
       ? { model: frameModel, snapshot: frameModel.xywh, bounds: Bound.deserialize(frameModel.xywh), corner: resizeHandle.getAttribute('aria-label') ?? '' } : undefined;
-    if (!topic && !connector && !frame && !['frame', 'connector', 'eraser'].includes(tool)) return;
+    if (!sideArrow && !topic && !connector && !frame && !['frame', 'connector', 'eraser'].includes(tool)) return;
     if (event.composedPath().some(node => node instanceof Element && node.matches('editor-toolbar,editor-menu-content,input,textarea,button'))) return;
     stop(event);
-    if (!topic && hooks.busy()) { hooks.message('Finish the current action, then draw again.'); return; }
+    if (!sideArrow && !topic && hooks.busy()) { hooks.message('Finish the current action, then draw again.'); return; }
     host.focus();
-    generation++; active = { tool, start: input(event), points: [input(event)], connector, frame, topic }; if (!topic) render(event);
+    generation++; active = { tool, start: input(event), points: [input(event)], connector, frame, topic, sideArrow };
+    if (!topic && !sideArrow) render(event);
   };
   const move = (event: PointerEvent) => {
     if (hooks.replaying() || !active || event.pointerId !== active.start.event.pointerId) return;
@@ -144,6 +148,50 @@ export function installDeferredCreation(host: EditorHost, hooks: Hooks) {
     if (hooks.replaying() || !active || event.pointerId !== active.start.event.pointerId) return;
     stop(event); const gesture = active; const version = generation; const last = input(event); clear();
     if (event.type === 'pointercancel') return;
+    if (gesture.sideArrow) {
+      const source = gesture.sideArrow;
+      // Side handles lie outside their source. A click creates both a shape and
+      // a connector; a drag can end on another existing shape.
+      const start = gfx.viewport.toModelCoordFromClientCoord([gesture.start.event.clientX, gesture.start.event.clientY]);
+      const end = gfx.viewport.toModelCoordFromClientCoord([event.clientX, event.clientY]);
+      const moved = (point: IVec) => Vec.dist(point, start) > 8; // Native side-handle drag threshold, in model units.
+      const firstDrag = gesture.points.find(({ event }) => moved(gfx.viewport.toModelCoordFromClientCoord([event.clientX, event.clientY])));
+      const dragging = !!firstDrag || moved(end);
+      const destination = () => {
+        if (!dragging) return undefined;
+        const overlay = host.std.get(OverlayIdentifier('connection')) as ConnectionOverlay;
+        try { return overlay.renderConnector(end, [source.id]); }
+        finally { overlay.clear(); }
+      };
+      const target = destination()?.id;
+      void hooks.run(target ? [source.id, target] : [source.id], true, () => {
+        const endpoint = destination();
+        if (generation !== version || gfx.tool.currentToolName$.peek() !== gesture.tool ||
+            gfx.selection.selectedElements[0] !== source || gfx.selection.selectedElements.length !== 1 ||
+            source.isLocked() || !(gesture.start.target instanceof Element) || !gesture.start.target.isConnected ||
+            target !== endpoint?.id) throw new Error('The selection changed. Try connecting the shape again.');
+        if (endpoint?.id) {
+          // A completed drop already has both endpoints. Create the native
+          // connector with both bindings in its initial, reserved mutation.
+          const ports: IVec[] = [[1, .5], [.5, 1], [0, .5], [.5, 0]];
+          const distance = (port: IVec) => Vec.dist(start, source.getRelativePointLocation(port));
+          const position = ports.reduce((best, port) => distance(port) < distance(best) ? port : best);
+          host.std.get(EdgelessCRUDIdentifier).addElement('connector', { source: { id: source.id, position }, target: endpoint });
+          return;
+        }
+        // The native handle owns document-level move/up listeners. Dispatch
+        // the terminal position to them even when a canvas child ate its move.
+        const documentTarget = document.documentElement;
+        const inputs: Input[] = [gesture.start];
+        if (dragging) {
+          if (firstDrag && !moved(end)) inputs.push({ event: firstDrag.event, target: documentTarget });
+          inputs.push({ event: new PointerEvent('pointermove', event), target: documentTarget });
+        }
+        inputs.push({ event, target: documentTarget });
+        hooks.replay(inputs);
+      }).catch(() => {});
+      return;
+    }
     if (gesture.topic && (!gesture.move || Math.hypot(event.clientX - gesture.start.event.clientX, event.clientY - gesture.start.event.clientY) < 4)) {
       void hooks.runTopic(gesture.topic, () => hooks.replay([gesture.start, last])).catch(() => {});
       return;

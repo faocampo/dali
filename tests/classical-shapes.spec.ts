@@ -1,7 +1,8 @@
-import { test, expect } from './fixtures';
+import { randomUUID } from 'node:crypto';
+import { test, expect, fixtureRecoveryEpoch } from './fixtures';
 import type { Page } from '@playwright/test';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
-import type { ShapeElementModel } from '@blocksuite/affine/model';
+import type { ConnectorElementModel, ShapeElementModel } from '@blocksuite/affine/model';
 import { classicalShapes } from '../src/canvas/classical-shape-geometry';
 import { fileAction } from './app-menu';
 
@@ -23,6 +24,119 @@ async function draw(page: Page, name: string, x = 400, y = 250, drag = true) {
   await page.mouse.move(x, y); await page.mouse.down();
   await page.mouse.move(x + 140, y + 110, { steps: 6 }); await page.mouse.up();
 }
+
+const sideArrows = (page: Page) => page.locator('edgeless-auto-complete .edgeless-auto-complete-arrow-wrapper:not(.mindmap) .edgeless-auto-complete-arrow');
+async function openLiveBoard(page: Page) {
+  await page.goto('/');
+  await expect(page.locator('affine-edgeless-root')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
+  const { accountId } = await (await page.request.get('/api/session')).json();
+  const url = new URL(page.url());
+  const headers = { Origin: url.origin, 'X-Dali-Account': accountId, 'X-Dali-Request': '1', 'X-Dali-Recovery-Epoch': await fixtureRecoveryEpoch(page.request, accountId) };
+  const live = `/api/boards/${url.searchParams.get('board')}/live`;
+  const response = await page.request.post(live + '/connect', { headers, data: { tabId: randomUUID(), activate: true } });
+  expect(response.status()).toBe(200);
+  const { connectionId } = await response.json();
+  await page.reload();
+  await expect(page.locator('affine-edgeless-root')).toBeVisible();
+  return { live, headers, connectionId };
+}
+const connections = (page: Page) => page.locator('affine-edgeless-root').evaluate(el => {
+  const gfx = (el as HTMLElement & { gfx: GfxController }).gfx;
+  return gfx.gfxElements.filter((model): model is ConnectorElementModel => 'type' in model && model.type === 'connector')
+    .map(line => ({ source: line.source.id, target: line.target.id }));
+});
+
+for (const [index, direction] of ['right', 'bottom', 'left', 'top'].entries()) {
+  test(`selected square side arrow creates one attached shape to the ${direction} and supports Undo`, async ({ page }) => {
+    await openLiveBoard(page);
+    await draw(page, 'Square / rectangle', 550, 340);
+    await expect.poll(async () => (await shapes(page)).length).toBe(1);
+    const [source] = await shapes(page);
+    await page.mouse.click(1100, 700);
+    await page.mouse.click(620, 395);
+    await expect(sideArrows(page)).toHaveCount(4);
+    await sideArrows(page).nth(index).click();
+    await expect.poll(async () => (await shapes(page)).length, { timeout: 7000 }).toBe(2);
+    const next = (await shapes(page)).find(shape => shape.id !== source!.id)!;
+    expect(next.shape).toBe(source!.shape);
+    const [x, y] = JSON.parse(source!.xywh);
+    const [nx, ny] = JSON.parse(next.xywh);
+    expect([Math.sign(nx - x), Math.sign(ny - y)]).toEqual([[1, 0], [0, 1], [-1, 0], [0, -1]][index]);
+    await expect.poll(() => connections(page)).toEqual([{ source: source!.id, target: next.id }]);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(() => shapes(page)).toEqual([source]);
+    await expect.poll(() => connections(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
+    await expect.poll(() => connections(page)).toEqual([{ source: source!.id, target: next.id }]);
+    await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
+    await page.reload();
+    await expect.poll(() => connections(page)).toEqual([{ source: source!.id, target: next.id }]);
+  });
+}
+
+test('dragging a selected square side arrow connects two existing shapes', async ({ page }) => {
+  await openLiveBoard(page);
+  await draw(page, 'Square / rectangle', 350, 340);
+  await expect.poll(async () => (await shapes(page)).length).toBe(1);
+  await draw(page, 'Square / rectangle', 830, 340);
+  await expect.poll(async () => (await shapes(page)).length).toBe(2);
+  const before = await shapes(page);
+  const points = await page.locator('affine-edgeless-root').evaluate(element => {
+    const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+    const rect = element.getBoundingClientRect();
+    return gfx.gfxElements.filter(model => 'type' in model && model.type === 'shape').map(model => {
+      const [x, y] = gfx.viewport.toViewCoord(model.x + model.w / 2, model.y + model.h / 2);
+      return { x: rect.x + x, y: rect.y + y };
+    });
+  });
+  await page.mouse.click(points[0]!.x, points[0]!.y);
+  await expect.poll(() => page.locator('affine-edgeless-root').evaluate(element =>
+    (element as HTMLElement & { gfx: GfxController }).gfx.selection.selectedElements.map(model => model.id))).toEqual([before[0]!.id]);
+  const arrow = sideArrows(page).first();
+  await arrow.hover();
+  await page.mouse.down();
+  await page.mouse.move(points[1]!.x, points[1]!.y, { steps: 12 });
+  const [admission] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith('/live/reserve') && response.ok()),
+    page.mouse.up(),
+  ]);
+  expect(admission.request().postDataJSON().objectIds).toEqual(expect.arrayContaining(before.map(model => model.id)));
+  await expect.poll(() => connections(page)).toEqual([{ source: before[0]!.id, target: before[1]!.id }]);
+  expect(await shapes(page)).toEqual(before);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.poll(() => connections(page)).toEqual([]);
+  expect(await shapes(page)).toEqual(before);
+});
+
+test.describe('a reserved source shape', () => {
+  test.use({ expectErrors: ['409 (Conflict)'] });
+  test('selected square side arrow respects a competing live reservation and requires a fresh click', async ({ page }) => {
+    const { live, headers, connectionId } = await openLiveBoard(page);
+    const released = () => page.waitForResponse(r => r.url().endsWith('/live/release') && r.ok());
+    await Promise.all([released(), draw(page, 'Square / rectangle', 550, 340)]);
+    await expect.poll(async () => (await shapes(page)).length).toBe(1);
+    const [source] = await shapes(page);
+    await page.mouse.click(1100, 700);
+    await Promise.all([released(), page.mouse.click(620, 395)]);
+    const reserve = await page.request.post(live + '/reserve', { headers, data: { connectionId, objectIds: [source!.id] } });
+    expect(reserve.status(), await reserve.text()).toBe(200);
+    const { token } = await reserve.json();
+    const [denied] = await Promise.all([
+      page.waitForResponse(r => r.url().endsWith('/live/reserve') && r.status() === 409),
+      sideArrows(page).first().click(),
+    ]);
+    expect((await denied.json()).code).toBe('OBJECT_RESERVED');
+    await expect(page.getByRole('status').filter({ hasText: 'is editing this object' })).toBeVisible();
+    const release = await page.request.post(live + '/release', { headers, data: { connectionId, token } });
+    expect(release.status()).toBe(200);
+    expect(await shapes(page)).toEqual([source]);
+    expect(await connections(page)).toEqual([]);
+    await sideArrows(page).first().click();
+    await expect.poll(() => connections(page)).toHaveLength(1);
+  });
+});
 
 test('classical palette creates editable native shapes and restores all geometries', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1400, height: 1000 });
