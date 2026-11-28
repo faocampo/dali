@@ -19,9 +19,9 @@ import './templates.css';
 
 const builtins: GalleryTemplate[] = BUILTIN_TEMPLATES.filter(item => item.id !== 'blank').map(item => ({ ...item, revision: 1, kind: 'builtin' }));
 export type TemplateManagementAction = 'rename' | 'replace' | 'delete';
-export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, onManage, accountId: libraryAccount, draftMemory }: {
+export function TemplateGallery({ host, runtime, handoff, onClose, onManage, accountId: libraryAccount, draftMemory }: {
   host?: EditorHost; runtime?: CanvasRuntime; accountId?: string; handoff?: TemplateGalleryHandoff;
-  onClose(): void; onInserted(message: string): void;
+  onClose(): void;
   onManage?(action: TemplateManagementAction, item: GalleryTemplate): void;
   draftMemory?: TemplateDraftMemory;
 }) {
@@ -162,9 +162,9 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onInserted, o
       if (newBoard) { setNotice('Creating board…'); const result = await createTemplateBoard(accountId, latest, boardName); read(); navigate(result.summary.id); return; }
       const prepared = await prepareTemplateInsertion(host!, runtime!, latest.envelope, { templateId: latest.id, templateRevision: latest.revision, sourceDigest: latest.digest }); write();
       setNotice('Inserting template…');
-      const result = await commitPreparedTemplateInsertion(prepared); read();
+      await commitPreparedTemplateInsertion(prepared); read();
       focusAfterClose.current = host!;
-      onInserted(result.fallback ? 'Template placed beside existing content. Board save status is shown separately.' : 'Template inserted. Board save status is shown separately.'); onClose();
+      onClose();
     } catch (cause) {
       if (!alive.current || (!newBoard && !accessScopeCurrent(runtime!.scope))) return;
       if (cause instanceof TemplateUnavailable) { setPersonal(rows => rows.filter(item => item.id !== reviewed.id)); back(); setNotice(cause.message); void load().then(() => requestAnimationFrame(() => search.current?.focus())); }

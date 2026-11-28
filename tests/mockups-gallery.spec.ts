@@ -26,6 +26,7 @@ for (const name of ['Blank Desktop', 'Blank Tablet', 'Blank Phone', 'Dashboard',
       await gallery.getByRole('button', { name: 'Insert screen', exact: true }).click();
       expect((await response).status()).toBe(201);
       await expect(gallery).toHaveCount(0);
+      await expect(page.locator('.canvas-feedback[role="status"]')).toHaveCount(0);
       await assertLifetimeAcknowledged(page);
       const screen = (await mockupFrames(page))[0]!;
       expect(screen.title).toBe(name); expect(screen.marker).toBe(1);
@@ -70,6 +71,7 @@ for (const [name, text] of [['Screen shell', 'Screen title'], ['Navigation', 'St
       await gallery.getByRole('button', { name: 'Add component', exact: true }).click();
       expect((await response).status()).toBe(201);
       await expect(gallery).toHaveCount(0);
+      await expect(page.locator('.canvas-feedback[role="status"]')).toHaveCount(0);
       await assertLifetimeAcknowledged(page);
       expect(await mockupFrames(page)).toEqual([]);
       await page.getByRole('button', { name: 'Select', exact: true }).click(); await page.keyboard.press('Escape');

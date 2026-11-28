@@ -536,8 +536,7 @@ test('@11-05-states delayed and missing thumbnails remain explicit until a delib
     await expect(gallery.getByRole('button', { name: 'Insert screen', exact: true })).toBeEnabled();
     await gallery.getByRole('button', { name: 'Insert screen', exact: true }).click();
     await expect(gallery).toHaveCount(0);
-    await expect(page.getByText('Added beside existing content.', { exact: true })).toBeVisible();
-    expect(await page.getByText('Added beside existing content.', { exact: true }).evaluate(element => getComputedStyle(element).pointerEvents)).toBe('none');
+    await expect(page.locator('.canvas-feedback[role="status"]')).toHaveCount(0);
     await expect(page.locator('editor-host')).toBeFocused();
     let navigationReservations = 0;
     page.on("request", request => { if (request.url().endsWith("/live/reserve")) navigationReservations++; });

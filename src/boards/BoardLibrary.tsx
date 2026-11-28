@@ -194,7 +194,7 @@ function AccountBoardLibrary({ member, signOut }: { member: SessionDescriptor; s
         {hasPending(board.id) && <div className="board-card__pending" id={'pending-' + board.id}><span aria-hidden="true">◷</span><div><span>Changes waiting to save</span><p>Open this board in this browser to recover changes that have not reached the server.</p></div></div>}
       </article>)}
     </div>}
-    {templatesOpen && <TemplateGallery accountId={member.accountId} onClose={() => setTemplatesOpen(false)} onInserted={setNotice} />}
+    {templatesOpen && <TemplateGallery accountId={member.accountId} onClose={() => setTemplatesOpen(false)} />}
     {importOpen && <BoardImportDialog key={member.accountId} member={member} onClose={() => setImportOpen(false)} onImported={() => { setFilter('all'); setRefresh(value => value + 1); }} />}
     {action && <BoardActionDialog board={action.board} kind={action.kind} onClose={() => setAction(undefined)} onComplete={result => {
       const remaining = boards.filter(row => row.id !== action.board.id);

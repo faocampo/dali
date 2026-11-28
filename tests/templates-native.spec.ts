@@ -55,6 +55,8 @@ test('@10-01 inserts a complete native composition through the authenticated Tem
     await invalidDetail.getByRole('button', { name: 'Close templates', exact: true }).click();
     await owner.unroute(media);
     await insertPersonalTemplate(owner);
+    await expect(owner.getByRole('dialog')).toHaveCount(0);
+    await expect(owner.locator('.canvas-feedback[role="status"]')).toHaveCount(0);
     await expect.poll(async () => {
       const alerts = await owner.getByRole('alert').allTextContents();
       expect(alerts, 'native preparation and commit feedback').toEqual([]);
@@ -140,7 +142,7 @@ test('@10-01 places a template beside occupied content and preserves peer work t
     expect(selected.length).toBeGreaterThan(0);
     expect(selected).not.toContain(first); expect(selected).not.toContain(second);
     expect(await shapeBounds(owner, second!)).toBe(originalSecond);
-    await expect(owner.getByRole('status').filter({ hasText: 'Template placed beside existing content' })).toBeVisible();
+    await expect(owner.locator('.canvas-feedback[role="status"]')).toHaveCount(0);
     await owner.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect.poll(async () => (await templateGraph(owner)).blocks).toEqual(baseline.blocks);
     await owner.getByRole('button', { name: 'Redo', exact: true }).click();

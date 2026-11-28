@@ -31,21 +31,15 @@ export function MockupsTool({ host, runtime, triggerContainer, browseMemory }: {
   const [error, setError] = useState('');
   const [activating, setActivating] = useState(false);
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState('');
   const opened = useRef(open); opened.current = open;
   const focusGeneration = useRef(0);
   useLayoutEffect(() => {
     if (browseMemory && accessScopeCurrent(runtime.scope)) browseMemory.current = { ...browseState(runtime, browseMemory), open };
   }, [open, runtime, browseMemory]);
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(''), 6000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
   useBoardToolSlot('mockups', runtime.scope.boardId, runtime.scope.generation, () => { ++focusGeneration.current; setOpen(false); });
   useEffect(() => { if (open && accessScopeCurrent(runtime.scope)) announceBoardTool('mockups', runtime.scope); }, [open, runtime]);
   useEffect(() => {
-    setOpen(browseState(runtime, browseMemory).open); setError(''); setPending(false); setNotice('');
+    setOpen(browseState(runtime, browseMemory).open); setError(''); setPending(false);
     const resume = () => {
       if (runtime.explicitTemplateEntry?.kind !== 'mockups' || !host.isConnected || !runtime.workspace.live?.connected || !accessScopeCurrent(runtime.scope, true)) return;
       runtime.explicitTemplateEntry = undefined; setOpen(true);
@@ -70,21 +64,18 @@ export function MockupsTool({ host, runtime, triggerContainer, browseMemory }: {
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.6" /><path d="M3 9h18M9 9v11M12 12h6M12 16h4" stroke="currentColor" strokeWidth="1.6" /></svg>
     </button>, triggerContainer)}
     {error && <p role="alert" className="canvas-feedback">{error}</p>}
-    {!open && notice && <p role="status" className="canvas-feedback mockups-notice">{notice}</p>}
     {!open && pending && <button type="button" className="canvas-feedback" onClick={() => setOpen(true)}>Check status</button>}
-    {(open || pending) && <MockupsGallery key={`${runtime.scope.accountId}:${runtime.scope.boardId}:${runtime.scope.generation}`} host={host} runtime={runtime} browseMemory={browseMemory} visible={open} onPending={setPending} onInvalid={() => { setOpen(false); setPending(false); setNotice(''); }} onClose={(inserted, fallback, ids) => {
+    {(open || pending) && <MockupsGallery key={`${runtime.scope.accountId}:${runtime.scope.boardId}:${runtime.scope.generation}`} host={host} runtime={runtime} browseMemory={browseMemory} visible={open} onPending={setPending} onInvalid={() => { setOpen(false); setPending(false); }} onClose={insertedIds => {
       if (!host.isConnected || !accessScopeCurrent(runtime.scope)) return;
       const restore = opened.current;
       const generation = ++focusGeneration.current;
-      setOpen(false); if (inserted) setNotice(fallback ? 'Added beside existing content.' : 'Mockup added.');
+      setOpen(false);
       if (restore) void previewQueue.then(() => requestAnimationFrame(() => {
         if (generation !== focusGeneration.current || !host.isConnected || !accessScopeCurrent(runtime.scope)) return;
-        if (inserted) {
+        if (insertedIds) {
           host.focus();
-          if (ids) {
-            const gfx = host.std.get(GfxControllerIdentifier);
-            gfx.selection.set({ elements: ids.filter(id => { const model = gfx.getElementById(id); return !!model && 'xywh' in model && 'isLocked' in model; }), editing: false });
-          }
+          const gfx = host.std.get(GfxControllerIdentifier);
+          gfx.selection.set({ elements: insertedIds.filter(id => { const model = gfx.getElementById(id); return !!model && 'xywh' in model && 'isLocked' in model; }), editing: false });
         } else trigger.current?.focus();
       }));
     }} />}
@@ -110,11 +101,11 @@ async function mockupThumbnail(entry: MockupEntry, envelope: TemplateEnvelope, t
   } finally { bitmap.close(); canvas.width = 0; canvas.height = 0; }
 }
 
-function MockupsGallery({ host, runtime, browseMemory, visible, onPending, onInvalid, onClose: notifyClose }: { host: EditorHost; runtime: CanvasRuntime; browseMemory?: MockupsBrowseMemory; visible: boolean; onPending(value: boolean): void; onInvalid(): void; onClose(inserted?: boolean, fallback?: boolean, ids?: string[]): void }) {
+function MockupsGallery({ host, runtime, browseMemory, visible, onPending, onInvalid, onClose: notifyClose }: { host: EditorHost; runtime: CanvasRuntime; browseMemory?: MockupsBrowseMemory; visible: boolean; onPending(value: boolean): void; onInvalid(): void; onClose(insertedIds?: string[]): void }) {
   const dialog = useRef<HTMLDialogElement>(null), detail = useRef<HTMLDivElement>(null);
-  const onClose = (inserted?: boolean, fallback?: boolean, ids?: string[]) => {
+  const onClose = (insertedIds?: string[]) => {
     dialog.current?.close();
-    notifyClose(inserted, fallback, ids);
+    notifyClose(insertedIds);
   };
   const alive = useRef(false), flight = useRef(false);
   const previewEnabled = useRef(false);
@@ -251,7 +242,7 @@ function MockupsGallery({ host, runtime, browseMemory, visible, onPending, onInv
       const prepared = await prepareTemplateInsertion(host, runtime, builtinEnvelope(selected.id)!, { templateId: selected.id, templateRevision: selected.revision, sourceDigest: preview.digest }, selected.category === 'components' ? destination : undefined, allowOverlap);
       if (alive.current) setPhase('submitting');
       const result = await commitPreparedTemplateInsertion(prepared);
-      if (alive.current && accessScopeCurrent(runtime.scope)) onClose(true, result.fallback, result.ids);
+      if (alive.current && accessScopeCurrent(runtime.scope)) onClose(result.ids);
     } catch (error) {
       if (alive.current && accessScopeCurrent(runtime.scope)) {
         const pending = await hasPendingTemplateInsertion(runtime).catch(() => true);
@@ -289,7 +280,7 @@ function MockupsGallery({ host, runtime, browseMemory, visible, onPending, onInv
         if (!ids.length || ids.some(id => !gfx.getElementById(id))) throw new Error('Confirmed insertion is still synchronizing.');
         gfx.selection.set({ elements: ids.filter(id => { const model = gfx.getElementById(id)!; return 'xywh' in model && 'isLocked' in model; }), editing: false });
         confirmed.current = undefined; setUnknown(false);
-        onClose(true, false, ids);
+        onClose(ids);
       } else { setUnknown(pending); setError(pending ? 'Checking whether the mockup was added…' : 'The mockup could not be added. Your selection is still available. Choose Insert screen or Add component to try again.'); }
     } catch { if (alive.current) setError(confirmed.current ? 'The mockup was added. Waiting for canvas content. Choose Check status to try again.' : 'The original insertion could not be checked. Choose Check status to try again.'); }
     finally { flight.current = false; if (alive.current) setPhase('idle'); }

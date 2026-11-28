@@ -73,7 +73,6 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
     return undefined;
   });
   const [gallery, setGallery] = useState<{ runtime: CanvasRuntime; handoff?: TemplateGalleryHandoff }>();
-  const [galleryNotice, setGalleryNotice] = useState('');
   useEffect(() => {
     if (!host || !runtime.explicitTemplateEntry) return;
     const open = () => {
@@ -88,7 +87,7 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
     return runtime.workspace.live?.subscribeConnection(open);
   }, [host, runtime]);
   useEffect(() => {
-    const open = (event: Event) => { if (accessScopeCurrent(runtime.scope)) { setGalleryNotice(''); setGallery({ runtime, handoff: (event as CustomEvent<TemplateGalleryHandoff>).detail }); } };
+    const open = (event: Event) => { if (accessScopeCurrent(runtime.scope)) setGallery({ runtime, handoff: (event as CustomEvent<TemplateGalleryHandoff>).detail }); };
     window.addEventListener('dali:open-template-gallery', open);
     return () => window.removeEventListener('dali:open-template-gallery', open);
   }, [runtime]);
@@ -237,13 +236,12 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
       <h1 ref={canvasHeading} tabIndex={-1} className="share-sr-only">Canvas: {runtime.descriptor.summary.title}</h1>
       {host && <PresentationControls fullscreen />}
       {!host && <p role="status" className="mindmap-opening">Opening board…</p>}
-      {host && gallery?.runtime === runtime && <TemplateGallery host={host} runtime={runtime} draftMemory={templateDraft} handoff={gallery.handoff} onClose={() => setGallery(undefined)} onInserted={setGalleryNotice} />}
-      {galleryNotice && <div className="canvas-feedback" role="status">{galleryNotice}</div>}
+      {host && gallery?.runtime === runtime && <TemplateGallery host={host} runtime={runtime} draftMemory={templateDraft} handoff={gallery.handoff} onClose={() => setGallery(undefined)} />}
       {host && templateCapture?.runtime===runtime && <TemplateCaptureDialog host={host} runtime={runtime} draftMemory={templateDraft} replacement={templateDraft?.current?.replacement} onReplaced={() => setTemplateCapture(undefined)} selection={templateCapture.selection} onClose={() => setTemplateCapture(undefined)} onOpenGallery={(handoff:TemplateGalleryHandoff) => {
         window.dispatchEvent(new CustomEvent<TemplateGalleryHandoff>('dali:open-template-gallery',{detail:handoff}));setTemplateCapture(undefined);
       }} />}
       {host && <MockupsTool host={host} runtime={runtime} triggerContainer={mockupsSlot} browseMemory={mockupsBrowse} />}
-      {host && (writable ? <BoardControls host={host} runtime={runtime} mockupsSlot={setMockupsSlot} onOpenLayers={() => setLayersOpen(true)} onOpenGallery={() => { setGalleryNotice(''); setGallery({runtime}); }} onCapture={selection => setTemplateCapture({runtime,selection})} /> : <><ViewportControls host={host} />{!presentation?.suspended && <div className="mockups-readonly-slot" ref={setMockupsSlot} />}</>)}
+      {host && (writable ? <BoardControls host={host} runtime={runtime} mockupsSlot={setMockupsSlot} onOpenLayers={() => setLayersOpen(true)} onOpenGallery={() => setGallery({ runtime })} onCapture={selection => setTemplateCapture({runtime,selection})} /> : <><ViewportControls host={host} />{!presentation?.suspended && <div className="mockups-readonly-slot" ref={setMockupsSlot} />}</>)}
       {host && <AccountImagesAndPreview host={host} runtime={runtime} />}
       {host && <Tooltips />}
       {host && writable && <ConnectorQuickAdd host={host} />}
