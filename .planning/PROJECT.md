@@ -58,8 +58,8 @@ These are the agreed capabilities to scope into requirements and phases, rather 
 
 #### Canvas and product design
 
-- [ ] Expand the icon palette for product and technical diagrams. Core editable primitives shipped in Phase 1.
-- [ ] Expanded diagram palettes support product flows, UML-style sequence diagrams, swimlanes, and C4-style system diagrams.
+- [x] Expand the icon palette for product and technical diagrams. Core primitives shipped in Phase 1 and the four technical palettes in Phase 12.
+- [x] Expanded diagram palettes support product flows, UML-style sequence diagrams, swimlanes, and C4-style system diagrams. See [Phase 12 verification](phases/12-technical-diagram-palettes/12-VERIFICATION.md) (editing and portability checks).
 - [x] Users create mockups on the canvas and discuss imported screenshots alongside them.
 - [ ] Users create and reuse product-ideation and design-sprint templates with frames, notes, structured layouts, and images.
 - [ ] Templates support customer-role maps, product-market-fit discovery, pains/gains, and assumptions/findings layouts.

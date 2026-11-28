@@ -37,7 +37,7 @@ Phase 10 is accepted within the user-approved scope as of 2026-11-14. Remaining 
 
 ### Planned work
 
-Phase 11 editable mockups is complete. All 273 final browser scenarios passed. Backlog 999.22 holds the deferred native zoom and physical accessibility checks. Work continues with technical diagram palettes, followed by the manual task-and-date Gantt widget. Their phase goals and acceptance criteria below define the approved scope.
+Phase 11 editable mockups is complete. All 273 final browser scenarios passed. Backlog 999.22 holds the deferred native zoom and physical accessibility checks. Phase 12 delivers product flows, sequence diagrams, swimlanes and C4 diagrams. See [Phase 12 verification](phases/12-technical-diagram-palettes/12-VERIFICATION.md) (editing, durability and portability results). The manual task-and-date Gantt widget is next.
 
 All 42 v1 requirements and the phase order are approved. The plan is to deliver phases sequentially, verifying each capability before moving on.
 
@@ -56,7 +56,7 @@ All 42 v1 requirements and the phase order are approved. The plan is to deliver 
 - [x] **Phase 9: Voting** - Invite participants to vote on selected cards with individual allowances and reveal results. (completed 2026-11-10)
 - [x] **Phase 10: Reusable Product and Roadmap Templates** - Reuse product exercises and ordinary-object roadmap compositions.
 - [x] **Phase 11: Editable Mockups** - Compose editable mockup screens alongside reference images and notes. (completed 2026-11-18)
-- [ ] **Phase 12: Technical Diagram Palettes** - Build product flows, sequence diagrams, swimlanes, and C4-style diagrams with connected objects.
+- [x] **Phase 12: Technical Diagram Palettes** - Build product flows, sequence diagrams, swimlanes, and C4-style diagrams with connected objects.
 - [ ] **Phase 13: Manual Gantt Widget** - Turn manually entered tasks and dates into a navigable, persistent Gantt timeline.
 - [ ] **Phase 14: AI agent canvas editing through an MCP server**
 - [ ] **Phase 15: Apply Astryx Design System**
@@ -588,7 +588,7 @@ Plans:
 
 ### Phase 12: Technical Diagram Palettes
 
-**Goal**: Users can explain product interactions and technical systems with editable diagram compositions whose connections survive object movement.
+**Goal**: As a board editor, I want to create and move editable technical diagrams so that I can explain product interactions and technical systems while keeping their connections intact.
 **Mode:** mvp
 **Depends on**: Phase 11
 **Requirements**: DIAG-01, DIAG-02
@@ -598,7 +598,7 @@ Plans:
   2. A user can use the palettes to compose editable swimlanes and C4-style system diagrams. (DIAG-01)
   3. A user can move connected diagram objects while their connector relationships remain attached to the intended objects. (DIAG-02)
 
-**Plans**: TBD
+**Plans**: 4/4 complete. See [Phase 12 verification](phases/12-technical-diagram-palettes/12-VERIFICATION.md) (all three roadmap outcomes and verification scope).
 **UI hint**: yes
 
 ### Phase 13: Manual Gantt Widget
@@ -708,12 +708,12 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 9. Voting | 12/12 | Complete    | 2026-11-10 |
 | 10. Reusable Product and Roadmap Templates | 12/12 | Accepted with explicit deferrals | 2026-11-14 |
 | 11. Editable Mockups | 9/9 | Complete    | 2026-11-18 |
-| 12. Technical Diagram Palettes | 0/TBD | UI contract awaiting user review | - |
+| 12. Technical Diagram Palettes | 4/4 | Complete | 2026-11-28 |
 | 13. Manual Gantt Widget | 0/TBD | Not started | - |
 
 ## Coverage and Sources
 
-**Coverage:** 42 of 42 approved v1 requirements assigned exactly once; 0 unmapped; 0 duplicated. 30 requirements are accepted across Phases 1–4 and 6–11 within their recorded scope and deferrals. 12 remain pending in Phases 5, 12 and 13. Phase allocation is approved.
+**Coverage:** 42 of 42 approved v1 requirements assigned exactly once; 0 unmapped; 0 duplicated. 32 requirements are complete across Phases 1–4 and 6–12 within their recorded scope and deferrals. 10 remain pending in Phases 5 and 13. Phase allocation is approved.
 
 - [PROJECT.md](PROJECT.md) (core value, user workflows, constraints, and execution preferences).
 - [REQUIREMENTS.md](REQUIREMENTS.md) (42 approved v1 requirements, validation expectations, exclusions, and phase traceability).

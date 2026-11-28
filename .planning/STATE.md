@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 12 — Technical Diagram Palettes
-current_plan: null
-status: awaiting_ui_review
-stopped_at: Phase 12 UI contract and state coverage awaiting user review
-last_updated: "2026-11-23T19:27:48.192Z"
-last_activity: 2026-11-23
-last_activity_desc: Verified the Phase 12 UI contract and submitted its state coverage for review
-state_head: da93861401660d3d78c3687047f8c69513ad2417
+current_phase: 13 — Manual Gantt Widget
+current_plan: Phase 13 product decisions
+status: awaiting_decisions
+stopped_at: Phase 13 calendar and date decisions
+last_updated: "2026-11-28T23:19:34+00:00"
+last_activity: 2026-11-28
+last_activity_desc: Technical diagram palettes verified. Manual Gantt calendar decisions are next.
+state_head: d57737866e9bb36c90c9775c756e4d6fba2065ef
 progress:
   total_phases: 16
-  completed_phases: 10
-  total_plans: 108
-  completed_plans: 107
-  percent: 63
-current_phase_name: Technical Diagram Palettes
+  completed_phases: 11
+  total_plans: 112
+  completed_plans: 111
+  percent: 69
+current_phase_name: Manual Gantt Widget
 ---
 
 # Project State
@@ -24,7 +24,7 @@ current_phase_name: Technical Diagram Palettes
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-11-10).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** All twelve Phase 12 diagram decisions are recorded. Review the interface surfaces and state coverage before planning.
+**Current focus:** Define date boundaries, timezone interpretation, range validation and calendar navigation for the manual Gantt widget.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -40,15 +40,14 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current Plan: Awaiting review of the Phase 12 UI contract
-Total Plans in Phase: To be planned
+Current plan: Phase 13 product decisions. Planning follows review of the calendar and editing behavior.
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
-Current phase: 12 — Technical Diagram Palettes
-Status: UI contract reviewed and awaiting user decision
-Progress: 10 of 16 phases complete (63%)
+Current phase: 13 — Manual Gantt Widget
+Status: Awaiting calendar decisions
+Progress: 11 of 16 phases complete (69%)
 
 ## Historical prerequisite verification
 
@@ -76,6 +75,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | 8 | 6 | - | - |
 | 9 | 12 | - | - |
 | 11 | 9 | - | - |
+| 12 | 4 | - | - |
 
 **Recent Trend:**
 
@@ -222,11 +222,11 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 **Resume file:** None
 
-Last session: 2026-11-23T19:27:48.192Z
-Stopped at: Awaiting user review of the Phase 12 UI contract and 68 state checks
+Last session: 2026-11-28T23:19:34+00:00
+Current work: Phase 13 calendar and date decisions.
 
 Handoff file: [HANDOFF.md](../HANDOFF.md) (historical handoff).
-Next action: Record the UI decision, then continue to Phase 12 research and planning.
+Next action: Confirm the manual Gantt calendar behavior. See [Phase 12 verification](phases/12-technical-diagram-palettes/12-VERIFICATION.md) (browser journeys, automatic checks and platform scope).
 Previous session routing recorded Plan 10-05 complete and Plan 10-06 next; later completion records below supersede that historical pointer.
 
 ## Phase 1 verification outcome
@@ -239,7 +239,7 @@ Complete: nine plans, four requirements (MIND-01 through MIND-04), five accepted
 
 ### Quick Tasks Completed
 
-Last activity: 2026-11-23 — All Phase 12 diagram decisions accepted
+Last activity: 2026-11-28 — Technical diagram palettes verified.
 
 | # | Description | Date | Commit | Status | Directory |
 | --- | ------------- | ------ | -------- | -------- | ----------- |
@@ -560,4 +560,8 @@ The user accepted all four editing rules on 2026-11-19.
 
 The user accepted one Diagrams tool with four palettes and an editable example in each. Choosing a symbol and clicking the canvas places one selected symbol. Dragging a connection highlights its target before release. Either endpoint can be reattached while retaining the label and style. Deleting a connected symbol removes its attached arrows in the same action. One Undo restores the symbol and the labeled connections. See the [phase context](phases/12-technical-diagram-palettes/12-CONTEXT.md) (all twelve decisions).
 
-The [UI contract](phases/12-technical-diagram-palettes/12-UI-SPEC.md) (ten surfaces and 68 state checks) passed the design checker. The user is reviewing the proposed UI details. Existing connector label regressions passed 21/21 across three browsers.
+The [UI contract](phases/12-technical-diagram-palettes/12-UI-SPEC.md) (ten surfaces and 68 state checks) passed the design checker. The user approved the UI details on 2026-11-28. Existing connector label regressions passed 21/21 across three browsers.
+
+## Phase 12 closure
+
+All four plans and both diagram requirements are complete. The release candidate passed 140 applicable browser checks, 654 client tests and 768 server tests. Independent re-verification closed the three native editing findings. See the [verification report](phases/12-technical-diagram-palettes/12-VERIFICATION.md) (decision coverage, runtime evidence and platform scope). The next decision covers calendar dates in the manual Gantt widget.

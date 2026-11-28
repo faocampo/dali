@@ -1,7 +1,8 @@
 ---
 phase: "12"
 slug: technical-diagram-palettes
-status: awaiting-user-review
+status: approved
+approved: "2026-11-28"
 shadcn_initialized: false
 preset: none
 created: "2026-11-23"
@@ -12,7 +13,7 @@ created: "2026-11-23"
 
 Deliver DIAG-01 and DIAG-02 from [REQUIREMENTS.md](../../REQUIREMENTS.md) (approved acceptance requirements) and [ROADMAP.md](../../ROADMAP.md) (phase outcome and sequence). All D-01–D-12 decisions in [12-CONTEXT.md](12-CONTEXT.md) (accepted palette and editing decisions) remain binding. [PROJECT.md](../../PROJECT.md) (project scope and constraints) supplies the inherited collaboration and recovery boundaries.
 
-D-01 through D-12 are accepted. The proposed UI details include the keyboard placement and connection controls, the behavior of Escape in each surface, and how to remove a section from a conditional frame. The contract and state coverage await user review.
+D-01 through D-12 are accepted. The proposed UI details include the keyboard placement and connection controls, the behavior of Escape in each surface, and how to remove a section from a conditional frame. The user approved the contract and state coverage on 2026-11-28.
 
 ## Design System
 
@@ -212,6 +213,6 @@ Use the existing local control styles, icons and editable definitions to render 
 
 The independent contract review passed all seven dimensions on 2026-11-23, covering copy, visual hierarchy, color, typography, spacing, registry safety and component inventory. The state check classified all ten surfaces and matched each of the 68 applicable states to an explicit behavior.
 
-**User review pending.** The proposed exact-center placement can overlap existing content. Arrow-key placement and named endpoint selectors allow keyboard-only editing. Escape closes the palette, cancels an uncommitted placement or finishes native text editing according to focus. Removing a conditional section keeps its contents on the canvas and requires one section to remain. These choices and the surface inventory are ready for review.
+**User approved the interface and state coverage on 2026-11-28.** The proposed exact-center placement can overlap existing content. Arrow-key placement and named endpoint selectors allow keyboard-only editing. Escape closes the palette, cancels an uncommitted placement or finishes native text editing according to focus. Removing a conditional section keeps its contents on the canvas and requires one section to remain. These choices and the surface inventory are approved.
 
 Existing connector label behavior passed 21 browser checks across Chromium, Firefox and WebKit on 2026-11-23. The checks exercised wrapping on three path shapes, typed labels near a viewport edge, explicit line breaks under zoom and font loading after a reload. See the [regression suite](../../../tests/connector-labels.spec.ts) (existing connector label behavior). Phase 12 implementation and its acceptance tests follow UI review.

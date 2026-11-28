@@ -4,11 +4,30 @@
 
 An open-source canvas for visual thinking and planning, built on [DJAI Open Canvas](https://github.com/DJAI-Academy/djai-open-canvas/tree/27f8bb97b10984e04e48d7650d954d0a7ecd212c).
 
-Dali is for people who want to organize ideas, maps, and visual plans on an editable canvas. It combines the upstream canvas editor with signed-in accounts and boards whose owners can grant editor or viewer access. The pinned upstream source and its applicable notices are preserved.
+Dali is a shared infinite canvas for product and engineering teams. Run a discovery workshop, sketch an interface, or trace a request across services on the same board.
+
+![A Dali board showing an opportunity solution tree. The outcome of more first-time pickups branches into two customer needs, four possible solutions and two assumption tests.](imgs/png/opportunity-solution-tree.png)
+
+*The built-in Opportunity solution tree uses editable shapes and arrows. This example follows two questions a customer might ask when picking up an order.*
+
+## What you can do
+
+| Work on a board | Capabilities |
+| --- | --- |
+| Draw and arrange | Pan and zoom, draw freehand, and add frames, sticky notes, formatted text, shapes and labeled connectors. Select, resize, group, align, duplicate and layer objects. |
+| Work with images | Import reference images and screenshots. Crop them, adjust their appearance, or restore their source dimensions. Export the whole canvas, a frame or a selection as a PNG with scale and background controls. |
+| Map ideas | Build hierarchical mind maps with child and sibling topics, collapse or expand a branch, and style its text and connections. The layout adapts as the map grows. |
+| Run a workshop | Start from or insert an editable roadmap, Opportunity solution tree, Business Model Canvas, Double Diamond, sprint plan, 4Ls retrospective or another workshop template. Capture a selection or board as a private template, then rename, replace or reuse it. |
+| Mock up an interface | Combine editable web and mobile controls inside desktop, tablet, phone and browser frames. Start from a worked screen such as registration or notification settings and change its labels, layout and controls. |
+| Explain a technical system | Open **Diagrams** for product flows, sequence diagrams, swimlanes and C4 architecture. Place individual symbols or an editable example. Label and reconnect arrows, edit conditional sections, or transfer activities between lanes. |
+| Collaborate and facilitate | See participants and shared edits, follow a presenter or navigate independently, and attach comments to canvas objects. Run a shared timer or invite people to vote on selected cards with private ballots and ranked aggregate results. |
+| Manage and recover work | Sign in using OIDC. Create, find, rename and duplicate boards, and grant Editor or Viewer access. Check save status, recover interrupted work, and import or export an editable board archive. PDF export and fullscreen presentation are also available. Operators can back up and restore boards and images. |
+
+The [catalog](docs/workshop-and-mockup-catalog.md) lists the workshop frameworks, device frames and component examples. The [user guide](USER_GUIDE.md) covers board access, editing, sharing and export.
 
 ## Project status
 
-Canvas editing, mind maps, authenticated board access, durable recovery, Follow Me, entity comments, shared timers, and voting have been accepted with documented limits. Phase 10 is now developing reusable product and roadmap templates; five of its twelve plans are complete. Phase 5 real-time collaboration remains open, with its 20-participant load validation deferred. Editable mockups, technical diagram palettes, and a manual Gantt widget remain planned. See the [roadmap](.planning/ROADMAP.md) for status and acceptance details.
+Templates and editable mockups are available. The collaboration implementation includes per-user Undo and reconnect handling. Its 20-participant validation remains open. The manual task-and-date Gantt widget is planned. See the [roadmap](.planning/ROADMAP.md) for phase verification, deferred checks and upcoming capabilities.
 
 ## Explore and contribute
 

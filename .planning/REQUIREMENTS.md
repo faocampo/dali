@@ -57,8 +57,8 @@ Initial release includes the capabilities below. Delivery proceeds through small
 - [x] **TPL-01**: Users can start from reusable customer-role, PMF/pains-and-gains, assumptions/findings, and design-sprint templates.
 - [x] **TPL-02**: Users can create reusable templates from canvas content and instantiate independently editable copies.
 - [x] **DESIGN-01**: Users can create editable mockup screens on the canvas and arrange them alongside reference images and notes.
-- [ ] **DIAG-01**: Users can choose from expanded icon and shape palettes to create product flows, UML-style sequence diagrams, swimlanes, and C4-style diagrams.
-- [ ] **DIAG-02**: Users can move connected diagram objects while retaining their connector relationships.
+- [x] **DIAG-01**: Users can choose from expanded icon and shape palettes to create product flows, UML-style sequence diagrams, swimlanes, and C4-style diagrams.
+- [x] **DIAG-02**: Users can move connected diagram objects while retaining their connector relationships.
 
 ### Roadmap compositions and Gantt widget
 
@@ -158,8 +158,8 @@ The phase allocation below is approved in [ROADMAP.md](ROADMAP.md) (sequential M
 | TPL-01 | Phase 10 | Accepted with explicit deferrals |
 | TPL-02 | Phase 10 | Accepted with explicit deferrals |
 | DESIGN-01 | Phase 11 | Complete |
-| DIAG-01 | Phase 12 | Pending |
-| DIAG-02 | Phase 12 | Pending |
+| DIAG-01 | Phase 12 | Complete |
+| DIAG-02 | Phase 12 | Complete |
 | ROAD-01 | Phase 10 | Accepted with explicit deferrals |
 | ROAD-02 | Phase 10 | Accepted with explicit deferrals |
 | GANTT-01 | Phase 13 | Pending |
