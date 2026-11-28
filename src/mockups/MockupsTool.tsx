@@ -129,6 +129,14 @@ function MockupsGallery({ host, runtime, browseMemory, visible, onPending, onInv
     if (browseMemory && accessScopeCurrent(runtime.scope)) browseMemory.current = { ...browseState(runtime, browseMemory), category, selectedId: selected.id, query };
   }, [category, selected.id, query, runtime, browseMemory]);
   const items = searchMockups(category, query);
+  const previewOrder = useRef<readonly MockupEntry[]>([]);
+  const schedulePreviews = useRef<() => void>(() => {});
+  useLayoutEffect(() => {
+    const matching = searchMockups(category, query);
+    previewOrder.current = matching.some(entry => entry.id === selected.id)
+      ? [selected, ...matching.filter(entry => entry.id !== selected.id)] : matching;
+    schedulePreviews.current();
+  }, [category, query, selected]);
   useEffect(() => {
     if (items.length && !items.some(entry => entry.id === selected.id)) setSelected(items[0]!);
   }, [category, query]);
@@ -193,12 +201,18 @@ function MockupsGallery({ host, runtime, browseMemory, visible, onPending, onInv
     if (!visible || busy) { previewEnabled.current = false; return; }
     previewEnabled.current = true;
     let active = true; setFailed(new Set());
-    const entries = [MOCKUP_CATALOG.find(entry => entry.id === 'mockup-dashboard')!, ...MOCKUP_CATALOG.filter(entry => entry.id !== 'mockup-dashboard')];
-    void (async () => {
-      for (const entry of entries) {
-        if (!previewEnabled.current) break;
+    const attempted = new Set<string>();
+    let running = false;
+    const renderVisible = async () => {
+      if (running) return;
+      running = true;
+      while (active && previewEnabled.current) {
+        // Read the current tab and selection between renders, even if the
+        // user changes the search while a native canvas export is in flight.
+        const entry = previewOrder.current.find(item => !attempted.has(item.id) && !previews.current.has(previewKey(item)));
+        if (!entry) break;
+        attempted.add(entry.id);
         const key = `${entry.id}:${entry.revision}`;
-        if (!active || previews.current.has(key)) continue;
         const job = previewQueue.then(async () => {
           if (!active || !previewEnabled.current) return;
           const envelope = builtinEnvelope(entry.id)!;
@@ -220,8 +234,11 @@ function MockupsGallery({ host, runtime, browseMemory, visible, onPending, onInv
         previewQueue = job.catch(() => {});
         try { await job; } catch { if (active) setFailed(value => new Set([...value, entry.id])); }
       }
-    })();
-    return () => { active = false; };
+      running = false;
+    };
+    schedulePreviews.current = () => { void renderVisible(); };
+    schedulePreviews.current();
+    return () => { active = false; schedulePreviews.current = () => {}; };
   }, [attempt, visible, busy]);
   useEffect(() => () => { for (const preview of previews.current.values()) URL.revokeObjectURL(preview.url); previews.current.clear(); }, []);
   const insert = async (allowOverlap = false) => {

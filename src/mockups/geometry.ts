@@ -16,12 +16,16 @@ export function screenComponentPlacement(screen: Rect, size: { w: number; h: num
     !Number.isFinite(size.w) || !Number.isFinite(size.h) || size.w <= 0 || size.h <= 0) throw new Error('Screen placement geometry is invalid.');
   const padding = Math.min(24, screen.w / 4, screen.h / 4);
   const view = { x: screen.x + padding, y: screen.y + padding, w: screen.w - 2 * padding, h: screen.h - 2 * padding };
-  const rect = findInsertionRect(view, size, occupied, 16, { x: view.x + size.w / 2, y: view.y + size.h / 2 });
+  // Chrome on a screen edge can be outside the padded view while its
+  // clearance still reaches inside. Include that clearance in the search.
+  const gap = 16;
+  const obstacles = occupied.map(({ x, y, w, h }) => ({ x: x - gap, y: y - gap, w: w + gap * 2, h: h + gap * 2 }));
+  const rect = findInsertionRect(view, size, obstacles, 0, { x: view.x + size.w / 2, y: view.y + size.h / 2 });
   if (size.w > view.w) rect.x = view.x;
   if (size.h > view.h) rect.y = view.y;
   if (![rect.x, rect.y, rect.x + rect.w, rect.y + rect.h].every(Number.isFinite)) throw new Error('Screen placement geometry is invalid.');
   const crowded = rect.x + rect.w > screen.x + screen.w || rect.y + rect.h > screen.y + screen.h || occupied.some(other =>
-    rect.x < other.x + other.w + 16 && rect.x + rect.w + 16 > other.x && rect.y < other.y + other.h + 16 && rect.y + rect.h + 16 > other.y);
+    rect.x < other.x + other.w + gap && rect.x + rect.w + gap > other.x && rect.y < other.y + other.h + gap && rect.y + rect.h + gap > other.y);
   return { rect, crowded, fallback: false };
 }
 

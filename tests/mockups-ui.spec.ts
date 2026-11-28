@@ -126,19 +126,23 @@ test('@11-08-matrix screen and component catalog cardinality and destination are
       });
       const counts = [await cards.count()];
       await search.fill(category === 'Screens' ? 'dashboard' : 'button'); await expect(cards).toHaveCount(1); counts.push(await cards.count());
-      await search.fill(''); const total = category === 'Screens' ? 6 : 7; await expect(cards).toHaveCount(total); counts.push(await cards.count());
+      await search.fill(''); const total = category === 'Screens' ? 12 : 25; await expect(cards).toHaveCount(total); counts.push(await cards.count());
       await mockupRow(category === 'Screens' ? 'E3-zero-one-many' : 'E4-zero-one-many', `${category} result counts follow zero, one and complete catalog with keyboard selection`, async () => {
         expect(counts).toEqual([0, 1, total]);
         await cards.first().focus(); await page.keyboard.press('Enter'); await expect(cards.first()).toHaveAttribute('aria-pressed', 'true');
         if (category === 'Components') await expect(gallery.locator('.mockups-destination')).toContainText('Destination: Blank Desktop');
       });
       if (category === 'Screens') await mockupRow('E2-zero-one-many', 'Catalog result count label, aligned grid and keyboard reachability follow exact cardinality', async () => {
-        expect(counts).toEqual([0, 1, 6]); await expect(gallery.getByRole('status')).toHaveText('6 screens');
+        expect(counts).toEqual([0, 1, 12]); await expect(gallery.getByRole('status')).toHaveText('12 screens');
         const first = (await cards.nth(0).boundingBox())!, second = (await cards.nth(1).boundingBox())!;
         expect(first.y).toBe(second.y); expect(first.width).toBeCloseTo(second.width, 0); await expect(cards.first()).toBeFocused();
       });
       await mockupRow(category === 'Screens' ? 'E3-populated' : 'E4-populated', `${category} complete named catalog displays real thumbnails and dimensions or explicit destination`, async () => {
-        const names = category === 'Screens' ? ['Blank Desktop', 'Blank Tablet', 'Blank Phone', 'Dashboard', 'Sign-in', 'Product list'] : ['Screen shell', 'Navigation', 'Panel', 'Button', 'Text input', 'Label', 'Image placeholder'];
+        const names = category === 'Screens' ? ['Blank Desktop', 'Blank Tablet', 'Blank Phone', 'Dashboard', 'Sign-in', 'Product list',
+          'Browser window', 'Mobile phone', 'Tablet frame', 'Workshop registration', 'Notification settings', 'Field checklist']
+          : ['Screen shell', 'Navigation', 'Panel', 'Button', 'Text input', 'Label', 'Image placeholder', 'Checkbox', 'Radio group',
+            'Toggle switch', 'Select menu', 'Text area', 'Search field', 'Date picker', 'Slider', 'Number stepper', 'File upload',
+            'Segmented control', 'Bottom navigation', 'List row', 'Bottom sheet', 'Alert banner', 'Progress bar', 'Filter chips', 'Breadcrumbs'];
         for (const name of names) {
           const card = gallery.getByRole('button', { name: `Preview ${name}`, exact: true }); await expect(card.locator('img')).toBeVisible();
         }

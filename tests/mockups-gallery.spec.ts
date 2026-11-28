@@ -4,7 +4,8 @@ import { mockupFrames, doubleClickMockup, setupMockupBoard, selectMockupFrame } 
 import { assertLifetimeAcknowledged, templateGraph } from './templates-fixtures';
 import { setupFollowBoard } from './follow-me-fixtures';
 
-for (const name of ['Blank Desktop', 'Blank Tablet', 'Blank Phone', 'Dashboard', 'Sign-in', 'Product list']) {
+for (const name of ['Blank Desktop', 'Blank Tablet', 'Blank Phone', 'Dashboard', 'Sign-in', 'Product list',
+  'Browser window', 'Mobile phone', 'Tablet frame', 'Workshop registration', 'Notification settings', 'Field checklist']) {
   test(`@11-03-screens ${name} inserts from its canonical preview and remains editable`, async ({ browser, baseURL }) => {
     const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
     try {
@@ -37,7 +38,9 @@ for (const name of ['Blank Desktop', 'Blank Tablet', 'Blank Phone', 'Dashboard',
         await page.getByRole('button', { name: 'Select', exact: true }).click(); await page.keyboard.press('Escape');
         const heading = await page.locator('affine-edgeless-root').evaluate(element => {
           const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
-          return gfx.gfxElements.find(model => 'text' in model && ['Project overview', 'Welcome back', 'Product collection'].includes(String(model.text)))!.id;
+          const headings = ['Project overview', 'Welcome back', 'Product collection', 'Reserve your seat', 'Notifications', 'Morning survey'];
+          const target = (values: string[]) => gfx.gfxElements.find(model => 'text' in model && values.includes(String(model.text)));
+          return (target(headings) ?? target(['Workspace', '9:41']))!.id;
         });
         await doubleClickMockup(page, heading);
         await expect(page.locator('edgeless-shape-text-editor [contenteditable="true"]')).toBeFocused();
@@ -53,7 +56,7 @@ for (const name of ['Blank Desktop', 'Blank Tablet', 'Blank Phone', 'Dashboard',
   });
 }
 
-for (const [name, text] of [['Screen shell', 'Screen title'], ['Navigation', 'Studio'], ['Panel', 'Panel title'], ['Button', 'Continue'], ['Text input', 'Enter text'], ['Label', 'Text label'], ['Image placeholder', 'Image placeholder']]) {
+for (const [name, text] of [['Screen shell', 'Screen title'], ['Navigation', 'Studio'], ['Panel', 'Panel title'], ['Button', 'Continue'], ['Text input', 'Enter text'], ['Label', 'Text label'], ['Image placeholder', 'Image placeholder'], ['Toggle switch', 'Push notifications'], ['Date picker', 'Friday, June 12']]) {
   test(`@11-03-components ${name} inserts on Canvas and supports native text editing`, async ({ browser, baseURL }) => {
     const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
     try {
@@ -83,6 +86,28 @@ for (const [name, text] of [['Screen shell', 'Screen title'], ['Navigation', 'St
     } finally { await identities.close(); await service.close(); }
   });
 }
+
+test('a 320px toggle fits inside a selected mobile phone bezel on the first insertion', async ({ browser, baseURL }) => {
+  const { service, identities, page, peer } = await setupMockupBoard(browser, baseURL!);
+  try {
+    const tool = page.getByRole('button', { name: 'Mockups', exact: true });
+    const gallery = page.getByRole('dialog', { name: 'Mockups', exact: true });
+    await tool.click();
+    await gallery.getByRole('button', { name: 'Preview Mobile phone', exact: true }).click();
+    await gallery.getByRole('button', { name: 'Insert screen', exact: true }).click();
+    await expect(gallery).toHaveCount(0); await assertLifetimeAcknowledged(page);
+    const phone = (await mockupFrames(page))[0]!;
+    await selectMockupFrame(page, phone.id);
+    await tool.click(); await gallery.getByRole('tab', { name: 'Components', exact: true }).click();
+    await gallery.getByRole('button', { name: 'Preview Toggle switch', exact: true }).click();
+    await expect(gallery.getByText('Destination: Mobile phone', { exact: true })).toBeVisible();
+    await gallery.getByRole('button', { name: 'Add component', exact: true }).click();
+    await expect(gallery).toHaveCount(0); await assertLifetimeAcknowledged(page);
+    await expect.poll(async () => (await mockupFrames(page))[0]!.children.length).toBe(phone.children.length + 1);
+    const children = (await mockupFrames(page))[0]!.children;
+    await expect.poll(async () => (await mockupFrames(peer))[0]?.children).toEqual(children);
+  } finally { await identities.close(); await service.close(); }
+});
 
 test('@11-03-components preserves a selected screen destination until Canvas is chosen explicitly', async ({ browser, baseURL }) => {
   const { service, identities, page } = await setupMockupBoard(browser, baseURL!);
@@ -114,7 +139,7 @@ test('@11-03-gallery preserves search across selection and category changes with
     const gallery = page.getByRole('dialog', { name: 'Mockups', exact: true });
     const search = gallery.getByRole('searchbox', { name: 'Search mockups' });
     await expect(search).toBeVisible({ timeout: 3000 });
-    await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(6);
+    await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(12);
     await search.fill('nothing matches');
     await expect(gallery.getByText('No matching mockups. Try another search.', { exact: true })).toBeVisible();
     await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(0);
@@ -126,15 +151,15 @@ test('@11-03-gallery preserves search across selection and category changes with
     await gallery.getByRole('tab', { name: 'Components', exact: true }).click();
     await expect(search).toHaveValue('login'); await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(0);
     await search.fill('');
-    await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(7);
+    await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(25);
     await gallery.getByRole('button', { name: 'Preview Button', exact: true }).click();
     await expect(gallery.getByRole('img', { name: 'Button preview', exact: true })).toBeVisible();
-    await expect(gallery.locator('.mockups-card-preview img')).toHaveCount(7);
+    await expect(gallery.locator('.mockups-card-preview img')).toHaveCount(25);
     await page.screenshot({ path: info.outputPath('components-desktop.png') });
     await gallery.getByRole('tab', { name: 'Screens', exact: true }).click();
     await search.fill('blank'); await expect(gallery.getByRole('button', { name: /^Preview / })).toHaveCount(3);
     await search.fill('');
-    for (const name of ['Dashboard', 'Sign-in', 'Product list']) {
+    for (const name of ['Dashboard', 'Sign-in', 'Product list', 'Workshop registration', 'Notification settings', 'Field checklist']) {
       await gallery.getByRole('button', { name: `Preview ${name}`, exact: true }).click();
       await expect(gallery.getByRole('img', { name: `${name} preview`, exact: true })).toBeVisible();
       await gallery.locator('.mockups-detail').scrollIntoViewIfNeeded();

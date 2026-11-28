@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { builtinEnvelope, templateContentDigest } from '../templates/catalog';
 import { MOCKUP_CATALOG, mockupEnvelope, searchMockups } from './catalog';
+import { screenComponentPlacement } from './geometry';
 
 const screens = [
   ['mockup-blank-desktop', 'Blank Desktop', 1280, 800],
@@ -9,6 +10,12 @@ const screens = [
   ['mockup-dashboard', 'Dashboard', 1280, 800],
   ['mockup-sign-in', 'Sign-in', 1280, 800],
   ['mockup-product-list', 'Product list', 1280, 800],
+  ['mockup-browser-window', 'Browser window', 1280, 800],
+  ['mockup-phone-frame', 'Mobile phone', 390, 844],
+  ['mockup-tablet-frame', 'Tablet frame', 768, 1024],
+  ['mockup-workshop-registration', 'Workshop registration', 1280, 800],
+  ['mockup-notification-settings', 'Notification settings', 390, 844],
+  ['mockup-field-checklist', 'Field checklist', 768, 1024],
 ] as const;
 
 describe('canonical mockup screens', () => {
@@ -30,6 +37,9 @@ describe('canonical mockup screens', () => {
       expect(bounds).toHaveLength(4);
       expect(bounds.every(Number.isFinite)).toBe(true);
       expect(bounds[2]).toBeGreaterThan(0); expect(bounds[3]).toBeGreaterThan(0);
+      expect(bounds[0]).toBeGreaterThanOrEqual(0); expect(bounds[1]).toBeGreaterThanOrEqual(0);
+      expect(bounds[0]! + bounds[2]!).toBeLessThanOrEqual(width);
+      expect(bounds[1]! + bounds[3]!).toBeLessThanOrEqual(height);
       for (const value of [object.props.text, object.props.title].filter(Boolean)) {
         expect(Array.isArray(value)).toBe(true);
         expect((value as { insert: string }[]).every(delta => typeof delta.insert === 'string')).toBe(true);
@@ -44,11 +54,34 @@ describe('canonical mockup screens', () => {
     expect(builtinEnvelope('unknown-mockup')).toBeUndefined();
     expect(builtinEnvelope('roadmap')!.objects.some(object => object.kind === 'connector')).toBe(true);
   });
+  it.each(['mockup-browser-window', 'mockup-phone-frame', 'mockup-tablet-frame'])('%s leaves a usable component destination inside its chrome', id => {
+    const { width, height } = MOCKUP_CATALOG.find(entry => entry.id === id)!;
+    const occupied = builtinEnvelope(id)!.objects.filter(part => part.kind !== 'affine:frame').map(part => {
+      const [x, y, w, h] = JSON.parse(String(part.props.xywh)) as [number, number, number, number];
+      return { x, y, w, h };
+    });
+    const placement = screenComponentPlacement({ x: 0, y: 0, w: width, h: height }, { w: 320, h: 56 }, occupied);
+    expect(placement.crowded).toBe(false);
+  });
+  it.each([
+    ['mockup-workshop-registration', 'mockup-date-picker', 'date'],
+    ['mockup-notification-settings', 'mockup-toggle-switch', 'push'],
+    ['mockup-field-checklist', 'mockup-filter-chips', 'filters'],
+  ])('%s includes a separately editable instance of %s', (screenId, componentId, instance) => {
+    const scene = builtinEnvelope(screenId)!.objects;
+    for (const part of builtinEnvelope(componentId)!.objects.filter(part => part.kind !== 'group')) {
+      const installed = scene.find(object => object.id === instance + '-' + part.id)!;
+      const { xywh: originalBounds, ...originalProps } = part.props;
+      const { xywh: installedBounds, ...installedProps } = installed.props;
+      expect(installedProps).toEqual(originalProps);
+      expect(JSON.parse(String(installedBounds)).slice(2)).toEqual(JSON.parse(String(originalBounds)).slice(2));
+    }
+  });
 });
 
 it('shares immutable revisioned metadata, native previews and authoritative admission for every catalog entry', async () => {
-  expect(MOCKUP_CATALOG).toHaveLength(13);
-  expect(new Set(MOCKUP_CATALOG.map(entry => entry.id)).size).toBe(13);
+  expect(MOCKUP_CATALOG).toHaveLength(37);
+  expect(new Set(MOCKUP_CATALOG.map(entry => entry.id)).size).toBe(37);
   expect(Object.isFrozen(MOCKUP_CATALOG)).toBe(true);
   for (const entry of MOCKUP_CATALOG) {
     expect(Object.isFrozen(entry)).toBe(true); expect(Object.isFrozen(entry.keywords)).toBe(true);
@@ -58,12 +91,17 @@ it('shares immutable revisioned metadata, native previews and authoritative admi
   expect(searchMockups('screens', 'nothing matches')).toEqual([]);
   expect(searchMockups('screens', 'LOGIN').map(entry => entry.name)).toEqual(['Sign-in']);
   expect(searchMockups('screens', 'blank')).toHaveLength(3);
-  expect(searchMockups('components', 'form')).toHaveLength(1);
-  expect(searchMockups('components', '')).toHaveLength(7);
+  expect(searchMockups('components', 'form').map(entry => entry.name)).toEqual([
+    'Text input', 'Checkbox', 'Radio group', 'Toggle switch', 'Select menu', 'Text area', 'Date picker', 'Slider', 'Number stepper', 'File upload',
+  ]);
+  expect(searchMockups('components', '')).toHaveLength(25);
 });
 
 describe('canonical mockup components', () => {
-  for (const name of ['Screen shell', 'Navigation', 'Panel', 'Button', 'Text input', 'Label', 'Image placeholder']) it(`${name} resolves to editable native component roots with unambiguous parents`, async () => {
+  for (const name of ['Screen shell', 'Navigation', 'Panel', 'Button', 'Text input', 'Label', 'Image placeholder',
+    'Checkbox', 'Radio group', 'Toggle switch', 'Select menu', 'Text area', 'Search field', 'Date picker', 'Slider',
+    'Number stepper', 'File upload', 'Segmented control', 'Bottom navigation', 'List row', 'Bottom sheet',
+    'Alert banner', 'Progress bar', 'Filter chips', 'Breadcrumbs']) it(`${name} resolves to editable native component roots with unambiguous parents`, async () => {
     const envelope = builtinEnvelope(`mockup-${name.toLowerCase().replaceAll(' ', '-')}`);
     expect(envelope, 'canonical admission resolves the named component').toBeDefined();
     expect(envelope!.assets).toEqual([]);

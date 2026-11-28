@@ -1,4 +1,6 @@
 import type { TemplateEnvelope, TemplateObject } from '../templates/types.js';
+import { controlEntries, controlObjects } from './control-kit.js';
+import { deviceScreenEntries, deviceScreenObjects } from './device-screens.js';
 
 export type MockupEntry = Readonly<{
   id: string;
@@ -26,6 +28,7 @@ export const MOCKUP_CATALOG: readonly MockupEntry[] = Object.freeze([
   { id: 'mockup-text-input', revision: 1, name: 'Text input', category: 'components', device: 'Component', width: 320, height: 56, description: 'An editable visual field for forms.', keywords: ['field', 'form', 'entry'] },
   { id: 'mockup-label', revision: 1, name: 'Label', category: 'components', device: 'Component', width: 224, height: 44, description: 'Simple text for names, captions and guidance.', keywords: ['text', 'caption', 'heading'] },
   { id: 'mockup-image-placeholder', revision: 1, name: 'Image placeholder', category: 'components', device: 'Component', width: 320, height: 200, description: 'An editable visual space for a future image.', keywords: ['media', 'picture', 'image'] },
+  ...deviceScreenEntries, ...controlEntries,
 ].map(entry => Object.freeze({ ...entry, keywords: Object.freeze(entry.keywords) })) as MockupEntry[]);
 
 export function searchMockups(category: MockupEntry['category'], query: string) {
@@ -58,9 +61,13 @@ export function mockupEnvelope(id: string): TemplateEnvelope | undefined {
   if (!entry) return;
   if (id === 'mockup-dashboard') return dashboardEnvelope();
   if (id.startsWith('mockup-blank-')) return screen(entry, []);
+  const deviceScreen = deviceScreenObjects(id);
+  if (deviceScreen) return screen(entry, deviceScreen);
   if (entry.category === 'components') {
     let objects: TemplateObject[];
-    if (id === 'mockup-screen-shell') objects = [
+    const kit = controlObjects(id);
+    if (kit) objects = kit;
+    else if (id === 'mockup-screen-shell') objects = [
       shape('outline', [0, 0, 480, 320], '', '#ffffff', '#272038', 20, { strokeColor: '#91859f', strokeWidth: 2, radius: 0.025 }),
       shape('toolbar', [1, 1, 478, 48], '', '#eee8ff'),
       shape('indicator', [20, 18, 12, 12], '', '#6840c7', '#ffffff', 20, { shapeType: 'ellipse' }),
