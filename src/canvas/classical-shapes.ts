@@ -10,6 +10,8 @@ import { ThemeProvider, EditPropsStore } from '@blocksuite/affine/shared/service
 import { Bound, PointLocation, getPointsFromBoundWithRotation, linePolygonIntersects, pointInPolygon, pointOnPolygonStoke, polygonNearestPoint, polygonGetPointTangent, type IBound, type IVec } from '@blocksuite/global/gfx';
 import { createIdentifier } from '@blocksuite/global/di';
 import { classicalShape, classicalShapes, polygonPoints } from './classical-shape-geometry';
+import { paintDomUmlActor, paintUmlActor } from '../diagrams/uml-actor';
+import { drawDomLaneTitleBand, drawLaneTitleBand, laneTitleHeight } from '../diagrams/lane-title';
 
 type DomElementRenderer<T = ShapeElementModel> = (model: T, element: HTMLElement, renderer: DomRenderer) => void;
 const shapeDomIdentifier = createIdentifier<DomElementRenderer>('affine.surface.dom-element-renderer.shape');
@@ -53,8 +55,10 @@ function trace(ctx: CanvasRenderingContext2D, points: IVec[]) {
 
 const renderClippedText: ElementRenderer<ShapeElementModel> = (model, ctx, matrix, renderer, rc, viewportBound) => {
   if (!model.textDisplay) return;
+  const textHeight = model.yMap?.get('daliDiagramRole') === 'lane' ? laneTitleHeight(model) : model.h;
   const textModel = new Proxy(model, { get(target, key) {
     if (key === 'shapeType') return ShapeType.Rect;
+    if (key === 'h') return textHeight;
     if (key === 'filled') return false;
     if (key === 'strokeStyle') return StrokeStyle.None;
     if (key === 'shadow') return undefined;
@@ -62,16 +66,23 @@ const renderClippedText: ElementRenderer<ShapeElementModel> = (model, ctx, matri
   } });
   ctx.save();
   ctx.setTransform(DOMMatrix.fromMatrix(matrix).translateSelf(model.w / 2, model.h / 2).rotateSelf(model.rotate).translateSelf(-model.w / 2, -model.h / 2));
-  ctx.beginPath(); ctx.rect(0, 0, model.w, model.h); ctx.clip();
+  ctx.beginPath(); ctx.rect(0, 0, model.w, textHeight); ctx.clip();
   renderNativeShape(textModel, ctx, DOMMatrix.fromMatrix(matrix), renderer, rc, viewportBound);
   ctx.restore();
 };
 
 const renderShape: ElementRenderer<ShapeElementModel> = (model, ctx, matrix, renderer, rc, viewportBound) => {
+  if (model.yMap?.get('daliDiagramRole') === 'uml-actor') {
+    paintUmlActor(model, ctx, matrix, renderer.getColorValue(model.strokeColor, DefaultTheme.shapeStrokeColor, true));
+    return renderClippedText(model, ctx, matrix, renderer, rc, viewportBound);
+  }
   if (!classicalShape(model.shapeType)) {
     if (model.group instanceof MindmapElementModel) return renderNativeShape(model, ctx, matrix, renderer, rc, viewportBound);
     const silhouette = new Proxy(model, { get(target, key) { return key === 'textDisplay' ? false : Reflect.get(target, key, target); } });
     renderNativeShape(silhouette, ctx, DOMMatrix.fromMatrix(matrix), renderer, rc, viewportBound);
+    if (model.yMap?.get('daliDiagramRole') === 'lane') {
+      drawLaneTitleBand(model, ctx, matrix, renderer.getColorValue(model.strokeColor, DefaultTheme.shapeStrokeColor, true));
+    }
     return renderClippedText(model, ctx, matrix, renderer, rc, viewportBound);
   }
   const inset = Math.max(0, model.strokeWidth) / 2;
@@ -98,7 +109,19 @@ const renderShape: ElementRenderer<ShapeElementModel> = (model, ctx, matrix, ren
 
 function domShape(native: DomElementRenderer<ShapeElementModel>): DomElementRenderer<ShapeElementModel> {
   return (model, element, renderer) => {
-    if (!classicalShape(model.shapeType)) return native(model, element, renderer);
+    if (model.yMap?.get('daliDiagramRole') === 'uml-actor') {
+      native(model, element, renderer);
+      return paintDomUmlActor(model, element, renderer.getColorValue(model.strokeColor, DefaultTheme.shapeStrokeColor, true));
+    }
+    if (!classicalShape(model.shapeType)) {
+      native(model, element, renderer);
+      if (model.yMap?.get('daliDiagramRole') === 'lane') {
+        drawDomLaneTitleBand(model, element, renderer.viewport.zoom,
+          renderer.getColorValue(model.strokeColor, DefaultTheme.shapeStrokeColor, true),
+          renderer.getColorValue(model.color, DefaultTheme.shapeTextColor, true));
+      }
+      return;
+    }
     const zoom = renderer.viewport.zoom;
     Object.assign(element.style, { width: `${model.w * zoom}px`, height: `${model.h * zoom}px`, transform: `rotate(${model.rotate}deg)`, transformOrigin: 'center', zIndex: String(renderer.layerManager.getZIndex(model)), border: 'none', background: 'transparent', clipPath: '', borderRadius: '' });
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

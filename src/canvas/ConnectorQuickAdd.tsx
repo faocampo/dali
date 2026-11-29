@@ -4,6 +4,7 @@ import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { ConnectorElementModel, ShapeType } from '@blocksuite/affine/model';
 import { EdgelessCRUDIdentifier } from '@blocksuite/affine/blocks/surface';
+import { swimlaneAt } from '../diagrams/swimlane';
 
 /** Complete either end of a free connector with an editable shape. */
 export function ConnectorQuickAdd({ host }: { host: EditorHost }) {
@@ -32,14 +33,17 @@ export function ConnectorQuickAdd({ host }: { host: EditorHost }) {
     if (adding || model.isLocked() || host.store.readonly || model[end].id) return;
     setAdding(true);
     const previous = JSON.stringify(model[end]);
-    try {
-      await withCanvasReservation(host, [model.id], true, () => {
-        if (gfx.getElementById(model.id) !== model || model.isLocked() || JSON.stringify(model[end]) !== previous) throw new Error('The line changed. Add the shape again.');
     const [px, py] = model[end].position ?? [model.x, model.y];
     const x = px! + (end === 'source' ? -180 : 20);
+    const lane = swimlaneAt(gfx, x + 80, py!);
+    try {
+      await withCanvasReservation(host, lane ? [model.id, lane.id] : [model.id], true, () => {
+        if (gfx.getElementById(model.id) !== model || model.isLocked() || JSON.stringify(model[end]) !== previous ||
+            swimlaneAt(gfx, x + 80, py!) !== lane || lane?.isLocked()) throw new Error('The drawing changed. Add the shape again.');
     host.store.captureSync();
     host.store.transact(() => {
-      const id = host.std.get(EdgelessCRUDIdentifier).addElement('shape', { shapeType: ShapeType.Rect, xywh: `[${x},${py! - 40},160,80]`, text: 'New shape' });
+      const id = host.std.get(EdgelessCRUDIdentifier).addElement('shape', { shapeType: ShapeType.Rect, xywh: `[${x},${py! - 40},160,80]`, text: 'New shape',
+        ...(lane ? {daliDiagramOwner:lane.id} : {}) });
       if (!id) return;
       model[end] = { id, position: end === 'source' ? [1, 0.5] : [0, 0.5] };
       gfx.selection.set({ elements: [id], editing: false });

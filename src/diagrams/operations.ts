@@ -7,7 +7,8 @@ import { ConnectorElementModel, ShapeElementModel } from '@blocksuite/affine/mod
 import { withCanvasReservation } from '../canvas/account/reservations';
 import type { CanvasRuntime } from '../canvas/runtime';
 import { accessScopeCurrent } from '../canvas/account/mutation-guard';
-import { readDiagramMetadata } from './metadata';
+import { diagramConnectorStyle, readDiagramMetadata } from './metadata';
+import { umlActorPort } from './uml-actor';
 import { changedDiagramItem, laneSnapshot, planDiagramEdit, type DiagramEdit, type DiagramObject } from './edit-plan';
 
 export type { DiagramEdit, DiagramObject } from './edit-plan';
@@ -37,7 +38,7 @@ function graph(host: EditorHost, includeExternal = true): DiagramObject[] {
     const label = native(model) ? model.text?.toString() ?? '' : '';
     rows.push({ id: model.id, family: meta?.family ?? '', role, ownerId: meta?.ownerId, nativeParent:model.group?.id,
       label, displayName: label || role.replaceAll('-', ' '), selected: selected.has(model.id), x: model.x, y: model.y,
-      w: model.w, h: model.h, connector: line, external: !meta, sourceId: line ? model.source.id : undefined, targetId: line ? model.target.id : undefined });
+      w: model.w, h: model.h, rotate: model.rotate, connector: line, external: !meta, sourceId: line ? model.source.id : undefined, targetId: line ? model.target.id : undefined });
   }
   return rows;
 }
@@ -66,7 +67,8 @@ export function subscribeDiagramObjects(host: EditorHost, callback: () => void) 
 }
 export function selectDiagramObject(host: EditorHost, id: string) {
   const gfx = host.std.get(GfxControllerIdentifier);
-  if (!readDiagramMetadata(gfx.getElementById(id))) return;
+  const model = gfx.getElementById(id);
+  if (!(model instanceof ShapeElementModel) && !readDiagramMetadata(model)) return;
   gfx.tool.setTool(DefaultTool);
   gfx.selection.set({ elements: [id], editing: false });
 }
@@ -80,10 +82,16 @@ type Ports = { source: { id: string; position: Point }; target: { id: string; po
 function connectorPorts(source: GfxModel, target: GfxModel, old?: ConnectorElementModel): Ports {
   const dx = target.x + target.w / 2 - source.x - source.w / 2, dy = target.y + target.h / 2 - source.y - source.h / 2;
   const horizontal = Math.abs(dx) >= Math.abs(dy);
-  const port = (first: boolean): Point => horizontal ? [(dx >= 0) === first ? 1 : 0, 0.5] : [0.5, (dy >= 0) === first ? 1 : 0];
+  const port = (model: GfxModel, first: boolean, previous?: ConnectorElementModel['source']): Point => {
+    const side: Point = horizontal ? [(dx >= 0) === first ? 1 : 0, 0.5] : [0.5, (dy >= 0) === first ? 1 : 0];
+    if (model instanceof ShapeElementModel && readDiagramMetadata(model)?.role === 'uml-actor') {
+      return previous?.id === model.id && previous.position ? previous.position : umlActorPort(model, side);
+    }
+    return previous?.position ?? side;
+  };
   return {
-    source: { id: source.id, position: old?.source.position ?? port(true) },
-    target: { id: target.id, position: old?.target.position ?? port(false) },
+    source: { id: source.id, position: port(source, true, old?.source) },
+    target: { id: target.id, position: port(target, false, old?.target) },
   };
 }
 function writeLabel(model: Native, label: string) {
@@ -172,12 +180,12 @@ export async function applyDiagramEdit(host: EditorHost, cmd: DiagramEdit): Prom
               const [a, b] = item.endpoints;
               created = surface.addElement({ type: 'connector', ...data,
                 ...connectorPorts(identities.get(a)!, identities.get(b)!), mode: 0, stroke: '#65518C', strokeWidth: 2,
-                strokeStyle: item.role === 'return' ? 'dash' : 'solid', rearEndpointStyle: 'Arrow', text: new Y.Text(item.label) });
+                ...diagramConnectorStyle(item.role), text: new Y.Text(item.label) });
             } else {
               const reference = item.prototype ? identities.get(item.prototype) : undefined;
               const style: Record<string, unknown> = {};
               if (reference instanceof ShapeElementModel) {
-                for (const field of ['shapeType','shapeStyle','strokeColor','strokeWidth','strokeStyle','filled','fillColor','radius','color','fontSize','fontFamily','textHorizontalAlign','textVerticalAlign','textAlign','padding'] as const)
+                for (const field of ['shapeType','shapeStyle','strokeColor','strokeWidth','strokeStyle','filled','fillColor','radius','color','fontSize','fontFamily','fontWeight','textHorizontalAlign','textVerticalAlign','textAlign','padding'] as const)
                   style[field] = reference[field];
               }
               created = surface.addElement({ type: 'shape', ...data, ...style, xywh: JSON.stringify(item.bounds), text: new Y.Text(item.label) });
@@ -193,7 +201,7 @@ export async function applyDiagramEdit(host: EditorHost, cmd: DiagramEdit): Prom
       } finally { host.store.spaceDoc.off('update', observe); host.store.captureSync(); }
       if (created && cmd.type !== 'add-section') gfx.selection.set({ elements: [created], editing: false });
       else if (plan.removed.length) gfx.selection.set({ elements: gfx.selection.selectedIds.filter(id => !plan.removed.includes(id)), editing: false });
-    });
+    }, true, 'caller');
   } catch (error) {
     if (submitted.length) {
       uncertainEdits.set(host, Y.mergeUpdates(submitted));

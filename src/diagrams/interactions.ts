@@ -5,9 +5,11 @@ import { EdgelessCRUDIdentifier } from '@blocksuite/affine/blocks/surface';
 import type { CanvasRuntime } from '../canvas/runtime';
 import { accessScopeCurrent } from '../canvas/account/mutation-guard';
 import { subscribeAccessScope } from '../canvas/runtime';
-import { applyDiagramEdit, bindDiagramRuntime, diagramSelectionRows, listDiagramObjects, selectDiagramObject, type DiagramEdit, type DiagramObject } from './operations';
+import { applyDiagramEdit, bindDiagramRuntime, diagramSelectionRows, hasUncertainDiagramEdit, listDiagramObjects, selectDiagramObject, type DiagramEdit, type DiagramObject } from './operations';
 import { laneSnapshot, planDiagramEdit } from './edit-plan';
-import { diagramMetadata, isDiagramConnector, readDiagramMetadata } from './metadata';
+import { swimlaneAt, swimlanes } from './swimlane';
+import { canJoinLane, diagramMetadata, isDiagramConnector, isUmlCompartment, readDiagramMetadata } from './metadata';
+import { diagramRoleNames } from './catalog';
 
 type Point = [number, number];
 type Gesture = {
@@ -20,6 +22,7 @@ const nativeControl = (node: EventTarget) => node instanceof Element && node.mat
 const stop = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
 const defaultConnection = (family: string) => ({
   flow: ['flow-arrow', 'Flow'], sequence: ['call', 'Message'], swimlanes: ['crossing-arrow', 'Hand off'], c4: ['relationship', 'Uses'],
+  uml: ['uml-association', 'Association'],
 }[family] ?? ['flow-arrow', 'Flow']) as [string, string];
 
 /** Stage dependent drags locally. The destination and all affected IDs are reserved together on release. */
@@ -41,7 +44,8 @@ export function installDiagramInteractions(host: EditorHost, runtime: CanvasRunt
   const chooseConnection = (event: Event) => {
     const meta = diagramMetadata((event as CustomEvent<{ role?: string }>).detail?.role, undefined);
     if (meta && isDiagramConnector(meta.role)) connectionRoles.set(meta.family,
-      meta.role === 'return' ? ['return', 'Response'] : defaultConnection(meta.family));
+      meta.family === 'uml' ? [meta.role, diagramRoleNames[meta.role]] :
+        meta.role === 'return' ? ['return', 'Response'] : defaultConnection(meta.family));
   };
   const canWrite = () => host.isConnected && !host.store.readonly && accessScopeCurrent(runtime.scope, true) &&
     (!runtime.workspace.live || (runtime.workspace.live.connected && runtime.workspace.live.canEdit));
@@ -50,7 +54,10 @@ export function installDiagramInteractions(host: EditorHost, runtime: CanvasRunt
     clearTimeout(timer); status.hidden = !message; status.textContent = message;
     timer = win.setTimeout(() => { status.hidden = true; }, 4000);
   };
-  const fail = (error: unknown) => notice(error instanceof Error ? error.message : 'The diagram change could not be applied.');
+  const fail = (error: unknown) => {
+    // The persistent recovery panel handles unconfirmed writes from native gestures too.
+    if (!hasUncertainDiagramEdit(host)) notice(error instanceof Error ? error.message : 'The diagram change could not be applied.');
+  };
   const edit = (cmd: DiagramEdit) => { void applyDiagramEdit(host, cmd).catch(fail); };
   const clientToModel = (p: Point) => gfx.viewport.toModelCoordFromClientCoord(p);
   const clientPoint = (x: number, y: number): Point => {
@@ -67,9 +74,10 @@ export function installDiagramInteractions(host: EditorHost, runtime: CanvasRunt
     const target = gesture ? gesture.candidate : keyboardTarget;
     const model = target && gfx.getElementById(target);
     if (model && 'elementBound' in model) {
-      const bound = model.elementBound;
-      const [x, y] = clientPoint(bound.x, bound.y);
-      draw('rect', { x: x-2, y: y-2, width: bound.w * gfx.viewport.zoom+4, height: bound.h * gfx.viewport.zoom+4, rx: 4, fill:'rgba(104,64,232,.12)' });
+      const [x, y] = clientPoint(model.x, model.y);
+      const w = model.w * gfx.viewport.zoom, h = model.h * gfx.viewport.zoom;
+      draw('rect', { x: x-2, y: y-2, width: w+4, height: h+4, rx: 4, fill:'rgba(104,64,232,.12)',
+        transform: `rotate(${model.rotate} ${x + w/2} ${y + h/2})` });
     }
     if (!gesture?.end || !gesture.moved) return;
     const [x2, y2] = gesture.end;
@@ -101,9 +109,13 @@ export function installDiagramInteractions(host: EditorHost, runtime: CanvasRunt
     if (!model || model.isLocked()) return;
     const multiple = selected.length > 1 && selected.includes(model);
     if (multiple && (end || side)) return;
-    if (multiple ? !selected.some(n => readDiagramMetadata(n)) : !metadata) return;
-    if (!end && !side && !multiple && !['lane','activity','participant','condition','boundary','lifeline'].includes(metadata!.role)) return;
-    const rows = multiple ? diagramSelectionRows(host) : listDiagramObjects(host);
+    const ordinary = isPrimitiveModel(model) && model.type === 'shape' && !model.group && (!metadata || metadata.role === 'shape');
+    if (ordinary && (end || side)) return;
+    const laneMove = !end && !side && (ordinary || metadata && canJoinLane(metadata.role)) && swimlanes(gfx).length > 0;
+    if (!laneMove && (multiple ? !selected.some(n => readDiagramMetadata(n)) : !metadata)) return;
+    if (!end && !side && !multiple && !laneMove && !isUmlCompartment(metadata!.role) &&
+        !['lane','activity','participant','condition','boundary','lifeline','uml-class'].includes(metadata!.role)) return;
+    const rows = multiple || ordinary ? diagramSelectionRows(host) : listDiagramObjects(host);
     const original = rows.find(n => n.id === model.id);
     if (!original || (end && !original.connector)) return;
     const moving = multiple ? selected.map(n => n.id).filter(id => id !== model.id) : undefined;
@@ -134,6 +146,18 @@ export function installDiagramInteractions(host: EditorHost, runtime: CanvasRunt
       if (gesture.candidate !== target?.id) {
         gesture.candidate = target?.id;
         if (target) notice(listDiagramObjects(host).find(n => n.id === target.id)?.displayName ?? '');
+      }
+    } else if (canJoinLane(gesture.original.role) && !gesture.original.nativeParent) {
+      const original = gesture.original;
+      const parent = original.ownerId && gfx.getElementById(original.ownerId);
+      if (!parent || readDiagramMetadata(parent)?.role === 'lane') {
+        const from = clientToModel(gesture.start), to = clientToModel(gesture.end);
+        const target = swimlaneAt(gfx, original.x + original.w / 2 + to[0] - from[0], original.y + original.h / 2 + to[1] - from[1]);
+        if (stationary && gesture.candidateModel !== target) {
+          clear(); notice('The lane changed. Drop the shape again.'); return;
+        }
+        gesture.candidateModel = target;
+        gesture.candidate = target?.id;
       }
     }
     render();
@@ -264,6 +288,8 @@ export function installDiagramInteractions(host: EditorHost, runtime: CanvasRunt
   crud.deleteElements = guardedDelete;
   const highlight = (event: Event) => { keyboardTarget = (event as CustomEvent<{id?:string}>).detail?.id; render(); };
   const viewport = gfx.viewport.viewportUpdated.subscribe(render);
+  const localNotice = (event: Event) => notice((event as CustomEvent<string>).detail);
+  host.addEventListener('dali:diagram-notice', localNotice);
   host.addEventListener('dali:diagram-target', highlight);
   host.addEventListener('dali:diagram-connection-role', chooseConnection);
   win.addEventListener('pointerdown',pointerDown,true); win.addEventListener('pointermove',move,true); win.addEventListener('pointerup',release,true);
@@ -273,6 +299,7 @@ export function installDiagramInteractions(host: EditorHost, runtime: CanvasRunt
     if (crud.deleteElements === guardedDelete) crud.deleteElements = originalDelete;
     disposed = true; unbind(); unobserve(); live?.(); viewport.unsubscribe(); clearTimeout(timer); svg.remove(); status.remove();
     host.removeEventListener('dali:diagram-target',highlight);
+    host.removeEventListener('dali:diagram-notice',localNotice);
     host.removeEventListener('dali:diagram-connection-role',chooseConnection);
     win.removeEventListener('pointerdown',pointerDown,true); win.removeEventListener('pointermove',move,true); win.removeEventListener('pointerup',release,true);
     win.removeEventListener('pointercancel',release,true); win.removeEventListener('keydown',key,true);

@@ -219,7 +219,7 @@ const structuralProperties = new Set(['children', 'sys:children', 'prop:childEle
  * The supplied candidate starts from the authoritative `before` snapshot.
  * Neither paths nor values supplied separately by a browser grant authority.
  */
-export function applyNativeUpdate(before: Y.Doc, candidate: Y.Doc, update: Uint8Array): NativeChanges | null {
+export function applyNativeUpdate(before: Y.Doc, candidate: Y.Doc, update: Uint8Array, directlyWritten?: Set<string>): NativeChanges | null {
   const old = snapshot(before);
   const effects = new Map<string, Set<string>>(); const rootChildren = new Set<string>();
   let supported = true; let structural = false;
@@ -280,6 +280,7 @@ export function applyNativeUpdate(before: Y.Doc, candidate: Y.Doc, update: Uint8
     }
     const objectIds = new Set(semantic);
     for (const id of effects.keys()) {
+      directlyWritten?.add(id);
       objectIds.add(id);
       if (id === '$dali:metadata') continue;
       if (!old.objects.has(id) && !next.objects.has(id)) return null;

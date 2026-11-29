@@ -4,7 +4,7 @@ import type { EditorHost } from '@blocksuite/affine/std';
 import { generateKeyBetweenV2, GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { Bound } from '@blocksuite/global/gfx';
 import { BoardWorkspace, createStagingWorkspace } from '../canvas/account/board-workspace';
-import { finishCanvasEditing, withCanvasReservation } from '../canvas/account/reservations';
+import { finishCanvasEditing, withCanvasReservation, type ReservationFeedback } from '../canvas/account/reservations';
 import { getActiveAccessScope, type CanvasRuntime } from '../canvas/runtime';
 import { validateImage } from '../canvas/image-input';
 import { validateMindmapDocument } from '../canvas/mindmap-compatibility';
@@ -17,6 +17,8 @@ import { validDocumentRevisionReceipt } from '../canvas/account/title-intent';
 import { TemplatePendingStore, type TemplatePending } from './pending';
 import { isMockupScreen } from '../mockups/frame';
 import { screenComponentPlacement } from '../mockups/geometry';
+import { swimlaneAt } from '../diagrams/swimlane';
+import { canJoinLane } from '../diagrams/metadata';
 export type TemplateInsertionSource = { templateId: string; templateRevision: number; sourceDigest: string };
 const digest = async (bytes: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))].map(byte => byte.toString(16).padStart(2,'0')).join('');
 const insertionStore = new TemplatePendingStore();
@@ -37,10 +39,11 @@ async function readInsertionResponse(response: Response): Promise<unknown> {
   catch { throw new Error('The insertion response could not be read. Choose Check status to confirm whether it was added.'); }
 }
 
-export async function checkPendingTemplateInsertion(runtime: CanvasRuntime, fence = true) {
+export async function checkPendingTemplateInsertion(runtime: CanvasRuntime, fence = true, original?: TemplatePending) {
   if (!(runtime.workspace instanceof BoardWorkspace)) throw new Error('Account workspace is unavailable.');
   const workspace = runtime.workspace; workspace.assertCurrent();
-  const saved = await insertionStore.read(runtime.scope.accountId,'insert',runtime.scope.boardId); workspace.assertCurrent(); if (!saved) return;
+  const saved = original ?? await insertionStore.read(runtime.scope.accountId,'insert',runtime.scope.boardId); workspace.assertCurrent(); if (!saved) return;
+  if (saved.accountId !== runtime.scope.accountId) throw new Error('Open the original account to check this insertion.');
   const input = { operationId:saved.operationId, identity:['template-insert',saved.targetId,saved.docId,saved.epoch,saved.sourceBoardId,saved.sourceRevision,saved.digest] };
   const epoch = workspace.options.getRecoveryEpoch?.() ?? workspace.options.descriptor.recoveryEpoch;
   if (input.identity?.[1] !== runtime.scope.boardId || input.identity?.[2] !== workspace.options.descriptor.contentDocId || input.identity?.[3] !== epoch) throw new Error('The board recovery state changed. Check the original insertion in its original scope.');
@@ -48,10 +51,15 @@ export async function checkPendingTemplateInsertion(runtime: CanvasRuntime, fenc
     headers:{'Content-Type':'application/json','X-Dali-Request':'1','X-Dali-Account':runtime.scope.accountId,'X-Dali-Recovery-Epoch':epoch},body:JSON.stringify(input)});
   const result = await readInsertionResponse(response); workspace.assertCurrent();
   if (!response.ok) throw new Error('The original template insertion could not be checked.');
-  const value = result as { operationId?: string; acknowledged?: boolean; code?: string; ids?: unknown[] };
-  const known = value.operationId === input.operationId && (value.acknowledged === false && value.code === 'TEMPLATE_NOT_APPLIED' ||
+  const value = result as { operationId?: string; acknowledged?: boolean; code?: string; ids?: unknown[]; status?: string } | null;
+  const known = value?.operationId === input.operationId && (value.acknowledged === false && value.code === 'TEMPLATE_NOT_APPLIED' ||
     value.acknowledged === true && validDocumentRevisionReceipt(value) && Array.isArray(value.ids) && value.ids.length > 0 && value.ids.every(id => typeof id === 'string'));
-  if (fence && known) await insertionStore.resolve(saved);
+  if (!known && (fence || value?.status !== 'unknown' || value.acknowledged !== undefined)) {
+    throw new Error('The board could not confirm this insertion. Check its status again.');
+  }
+  // An in-flight commit still needs its local receipt until it has applied the
+  // acknowledged IDs. A fenced rejection can be released immediately.
+  if (fence && known && (!original || value.acknowledged === false)) await insertionStore.resolve(saved);
   return result;
 }
 
@@ -76,6 +84,7 @@ export type PreparedTemplateInsertion = {
   placement: ReturnType<typeof templatePlacement>;
   source: TemplateInsertionSource; operationId: string;
   target?: TemplateInsertionTarget;
+  laneId?: string;
 };
 
 export const changedTemplateTarget = 'The selected screen changed. Select a screen again or choose Canvas.';
@@ -210,6 +219,12 @@ export async function prepareTemplateInsertion(host: EditorHost, runtime: Canvas
     gfx.gfxElements.filter(canvasModelVisible).map(model => model.elementBound).filter(validRect));
   if ('crowded' in placement && placement.crowded && !allowOverlap) throw new Error(crowdedTemplateTarget);
   const dx = placement.rect.x - bounds.x; const dy = placement.rect.y - bounds.y;
+  // Explicit palette placement uses the pointer as the center of the whole symbol.
+  // A compound's existing internal links stay intact. Only its root joins the lane.
+  const root = envelope.objects[0]!;
+  const lane = center && root.kind === 'shape' && canJoinLane(String(root.props.daliDiagramRole))
+    ? swimlaneAt(gfx, center.x, center.y) : undefined;
+  if (lane?.isLocked()) throw new Error('Unlock this lane before adding a shape.');
   const baseline = Y.encodeStateAsUpdate(host.store.spaceDoc);
   const vector = Y.encodeStateVector(host.store.spaceDoc);
   if (!(runtime.workspace instanceof BoardWorkspace)) throw new Error('Account workspace is unavailable.');
@@ -219,6 +234,12 @@ export async function prepareTemplateInsertion(host: EditorHost, runtime: Canvas
     Y.applyUpdate(store.spaceDoc, baseline);
     store.load();
     const ids = materializeTemplateObjects(store, envelope, dx, dy);
+    if (lane) {
+      const surface = store.getBlocksByFlavour('affine:surface')[0]!.model as unknown as {
+        updateElement(id: string, props: Record<string, unknown>): void;
+      };
+      surface.updateElement(ids[0]!, { daliDiagramOwner: lane.id });
+    }
     if (target) {
       const frame = store.getModelById(target.id);
       if (!isMockupScreen(frame)) throw new Error(changedTemplateTarget);
@@ -230,20 +251,35 @@ export async function prepareTemplateInsertion(host: EditorHost, runtime: Canvas
     }
     assertCurrent(host, runtime);
     assertTarget(host, runtime, target);
-    return { runtime, host, baseline, delta: Y.encodeStateAsUpdate(store.spaceDoc, vector), ids, assets, committed: false, placement, source: identity, operationId: crypto.randomUUID(), target };
+    return { runtime, host, baseline, delta: Y.encodeStateAsUpdate(store.spaceDoc, vector), ids, assets, committed: false, placement, source: identity, operationId: crypto.randomUUID(), target, laneId: lane?.id };
   } finally { workspace.dispose(); }
 }
 
-export async function commitPreparedTemplateInsertion(prepared: PreparedTemplateInsertion) {
+/** Reasons the insertion service can definitively reject before writing any board content. */
+const rejectionMessages = new Map([
+  ['TEMPLATE_BASELINE_CHANGED', 'The board changed before the item could be added.'],
+  ['TEMPLATE_DELTA_MISMATCH', 'The board could not place this item.'],
+  ['TEMPLATE_REVISION_CONFLICT', 'This item was updated. Open its latest preview.'],
+  ['TEMPLATE_SOURCE_CHANGED', 'This item was updated. Reload the board to use its latest version.'],
+  ['TEMPLATE_UNAVAILABLE', 'This item is no longer available. Choose another item.'],
+  ['RESERVATION_REQUIRED', 'Editing access changed before the item could be added.'],
+]);
+export class TemplateInsertionRejected extends Error {}
+
+export async function commitPreparedTemplateInsertion(prepared: PreparedTemplateInsertion, feedback: ReservationFeedback = 'canvas') {
   const { host, runtime } = prepared;
   assertCurrent(host, runtime);
   if (prepared.committed) throw new Error('This template insertion has already been applied.');
   await finishCanvasEditing(host);
   assertTarget(host, runtime, prepared.target);
-  return withCanvasReservation(host, prepared.target ? [prepared.target.id] : [], true, async () => {
+  const targets = prepared.target ? [prepared.target.id] : prepared.laneId ? [prepared.laneId] : [];
+  return withCanvasReservation(host, targets, true, async () => {
     assertCurrent(host, runtime);
     assertTarget(host, runtime, prepared.target);
-    if (prepared.committed || !sameBytes(prepared.baseline, Y.encodeStateAsUpdate(host.store.spaceDoc))) throw new Error('The board changed. Prepare the template again.');
+    if (prepared.committed) throw new Error('This template insertion has already been applied.');
+    if (!sameBytes(prepared.baseline, Y.encodeStateAsUpdate(host.store.spaceDoc))) {
+      throw new TemplateInsertionRejected('The board changed before the item could be added.');
+    }
     const apply = () => { prepared.committed = true; Y.applyUpdate(host.store.spaceDoc, prepared.delta, host.store.spaceDoc.clientID); };
     {
       const workspace = runtime.workspace as BoardWorkspace;
@@ -267,10 +303,17 @@ export async function commitPreparedTemplateInsertion(prepared: PreparedTemplate
           const response = await fetch('/api/templates/insertions',{method:'POST',credentials:'same-origin',cache:'no-store',signal:workspace.options.signal,
             headers:{'Content-Type':'application/json','X-Dali-Request':'1','X-Dali-Account':runtime.scope.accountId,'X-Dali-Recovery-Epoch':epoch},body:JSON.stringify(body)});
           result = await readInsertionResponse(response);
-          if (!response.ok) throw new Error('Template insertion was not confirmed. Check its original operation.');
+          if (!response.ok) {
+            const code = result && typeof result === 'object' && 'code' in result ? result.code : undefined;
+            const reason = typeof code === 'string' && response.status >= 400 && response.status < 500 ? rejectionMessages.get(code) : undefined;
+            if (reason) throw new TemplateInsertionRejected(reason);
+            throw new Error('Template insertion was not confirmed. Check its original operation.');
+          }
         } catch (error) {
           assertCurrent(host,runtime);
-          result = await checkPendingTemplateInsertion(runtime,false);
+          // Fence a known rejection before allowing a new attempt. An unreadable
+          // response may belong to a submission that is still in flight.
+          result = await checkPendingTemplateInsertion(runtime, error instanceof TemplateInsertionRejected, pending);
           if (!validDocumentRevisionReceipt(result)) throw error;
         }
         assertCurrent(host,runtime);
@@ -297,5 +340,5 @@ export async function commitPreparedTemplateInsertion(prepared: PreparedTemplate
     }
     host.focus();
     return { ids: prepared.ids, fallback: prepared.placement.fallback };
-  });
+  }, true, feedback);
 }

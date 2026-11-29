@@ -1,19 +1,16 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { EditorHost } from '@blocksuite/affine/std';
-import { diagramFamilies, diagramItems } from './catalog';
+import { diagramFamilies, diagramRoleNames } from './catalog';
 import { type DiagramEdit, type DiagramObject, laneRemovalSnapshot, selectDiagramObject } from './operations';
 import { DiagramDialog } from './DiagramDialog';
-import type { DiagramRole } from './metadata';
-
-export const relationshipRoles = ['flow-arrow', 'call', 'return', 'crossing-arrow', 'relationship'] as const;
-export const isRelationship = (role?: string) => relationshipRoles.some(value => value === role);
+import { isDiagramConnector as isRelationship, type DiagramRole } from './metadata';
 type Edit = (command: DiagramEdit) => Promise<boolean>;
 
 function ObjectOptions({ objects }: { objects: DiagramObject[] }) {
   return <>{diagramFamilies.flatMap(family => {
     const members = objects.filter(item => item.family === family.id);
     return [...new Set(members.map(item => item.role))].map(role => {
-      const typeName = diagramItems.find(item => item.role === role)?.name ?? 'Section';
+      const typeName = diagramRoleNames[role as DiagramRole] ?? role;
       return <optgroup key={role} label={`${family.name} · ${typeName}`}>
         {members.filter(item => item.role === role).map(item => <option key={item.id} value={item.id}>{item.displayName}</option>)}
       </optgroup>;
@@ -94,10 +91,10 @@ function ConnectionForm({ objects, current, role, disabled, edit, onTarget, onCo
 
 function defaultRelationshipLabel(role: string) {
   const names: Record<string, string> = { 'flow-arrow': 'Next', call: 'Message', return: 'Response', 'crossing-arrow': 'Handoff', relationship: 'Uses' };
-  return names[role] ?? 'Relationship';
+  return names[role] ?? diagramRoleNames[role as DiagramRole] ?? 'Relationship';
 }
 function relationshipFor(family?: string): DiagramRole {
-  return family === 'sequence' ? 'call' : family === 'c4' ? 'relationship' : family === 'swimlanes' ? 'crossing-arrow' : 'flow-arrow';
+  return family === 'sequence' ? 'call' : family === 'c4' ? 'relationship' : family === 'swimlanes' ? 'crossing-arrow' : family === 'uml' ? 'uml-association' : 'flow-arrow';
 }
 
 export function DiagramProperties({ host, objects, disabled, edit, connectRole, onConnectionDone, onTarget, onRemoveLane }: {
@@ -151,7 +148,10 @@ export function RemoveLane({ host, lane, objects, alsoDelete, edit, disabled, cl
   const [changed, setChanged] = useState(false);
   const [choice, setChoice] = useState<'' | 'move' | 'keep'>('');
   const [target, setTarget] = useState('');
-  const count = objects.filter(item => item.role === 'activity' && item.ownerId === lane.id).length;
+  const members = objects.filter(item => item.ownerId === lane.id);
+  const activities = members.every(item => item.role === 'activity');
+  const plural = activities ? 'activities' : 'shapes';
+  const count = members.length;
   const siblings = objects.filter(item => item.role === 'lane' && item.id !== lane.id && !alsoDelete.includes(item.id));
   const targetItem = siblings.find(item => item.id === target);
   const formId = useId();
@@ -163,15 +163,15 @@ export function RemoveLane({ host, lane, objects, alsoDelete, edit, disabled, cl
     setChoice(''); setTarget(''); targetBase.current = ''; setSeen(snapshot); setChanged(true);
   }, [isStale, snapshot]);
   return <DiagramDialog title={`Remove ${lane.label}?`} confirmation onClose={close}>
-    <div className="diagram-body"><p>This lane contains {count} {count === 1 ? 'activity' : 'activities'}. Choose where to keep them.</p>
+    <div className="diagram-body"><p>This lane contains {count} {count === 1 ? (activities ? 'activity' : 'shape') : plural}. Choose where to keep {count === 1 ? 'it' : 'them'}.</p>
       {alsoDelete.length > 0 && <p>Also removes {alsoDelete.length} other selected {alsoDelete.length === 1 ? 'object' : 'objects'}.</p>}
-      {changed && <p role="alert">This lane or its destination changed. Review the activities and choose again.</p>}
-      <fieldset disabled={disabled}><legend className="share-sr-only">Activities destination</legend>
-        <label className="diagram-choice"><input type="radio" name={formId} disabled={!siblings.length} checked={choice === 'move'} onChange={() => { setChoice('move'); setChanged(false); }}/>Move activities to another lane</label>
+      {changed && <p role="alert">This lane or its destination changed. Review the {plural} and choose again.</p>}
+      <fieldset disabled={disabled}><legend className="share-sr-only">Destination</legend>
+        <label className="diagram-choice"><input type="radio" name={formId} disabled={!siblings.length} checked={choice === 'move'} onChange={() => { setChoice('move'); setChanged(false); }}/>Move {plural} to another lane</label>
         {choice === 'move' && <label className="diagram-form">Destination lane<select value={target} onChange={event => { const id = event.target.value; targetBase.current = id ? laneRemovalSnapshot(host, id) : ''; setTarget(id); }}>
           <option value="">Choose lane</option>{siblings.map(item => <option key={item.id} value={item.id}>{item.displayName}</option>)}</select></label>}
-        {!siblings.length && <p>Add another lane to move these activities, or keep them on the canvas.</p>}
-        <label className="diagram-choice"><input type="radio" name={formId} checked={choice === 'keep'} onChange={() => { setChoice('keep'); setTarget(''); setChanged(false); }}/>Keep activities on canvas</label>
+        {!siblings.length && <p>Add another lane to move these {plural}, or keep them on the canvas.</p>}
+        <label className="diagram-choice"><input type="radio" name={formId} checked={choice === 'keep'} onChange={() => { setChoice('keep'); setTarget(''); setChanged(false); }}/>Keep {plural} on canvas</label>
       </fieldset>
     </div>
     <footer className="diagram-footer"><button type="button" data-initial-focus onClick={close}>Keep lane</button>

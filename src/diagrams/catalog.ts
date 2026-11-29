@@ -1,26 +1,31 @@
 import type { TemplateEnvelope, TemplateObject } from '../templates/types.js';
 import { tile, link, type Bounds } from '../templates/workshop-canvas.js';
-import { diagramRoles, isDiagramConnector, type DiagramFamily, type DiagramRole } from './metadata.js';
+import { diagramRoles, diagramConnectorStyle, isDiagramConnector, type DiagramFamily, type DiagramRole } from './metadata.js';
 
 export { type DiagramFamily, type DiagramRole } from './metadata.js';
 export const diagramFamilies: { id: DiagramFamily; name: string }[] = [
   { id: 'flow', name: 'Product flow' }, { id: 'sequence', name: 'Sequence' },
   { id: 'swimlanes', name: 'Swimlanes' }, { id: 'c4', name: 'C4' },
+  { id: 'uml', name: 'UML' },
 ];
 
-const names: Record<DiagramRole, string> = {
+export const diagramRoleNames: Record<DiagramRole, string> = {
   'start-end': 'Start / end', action: 'Action', decision: 'Decision', 'input-output': 'Input / output', 'flow-arrow': 'Labeled arrow',
   trapezoid: 'Trapezoid', oval: 'Oval', pentagon: 'Pentagon', 'rounded-rectangle': 'Rounded rectangle',
   participant: 'Participant', lifeline: 'Lifeline', activation: 'Activation', call: 'Call', return: 'Return',
   condition: 'Conditional frame', section: 'Section', lane: 'Lane', activity: 'Activity', 'crossing-arrow': 'Crossing arrow',
   person: 'Person', 'software-system': 'Software system', container: 'Container', component: 'Component',
   boundary: 'Boundary', relationship: 'Relationship',
+  'uml-class': 'Class', 'uml-interface': 'Interface', 'uml-actor': 'Actor', 'uml-use-case': 'Use case',
+  'uml-association': 'Association', 'uml-dependency': 'Dependency', 'uml-composition': 'Composition',
+  'uml-attributes': 'Attributes', 'uml-operations': 'Operations',
 };
-const examples: Record<DiagramFamily, string> = { flow: 'Request approval', sequence: 'Client and service', swimlanes: 'Design handoff', c4: 'System architecture' };
+const names = diagramRoleNames;
+const examples: Record<DiagramFamily, string> = { flow: 'Request approval', sequence: 'Client and service', swimlanes: 'Design handoff', c4: 'System architecture', uml: 'Library checkout' };
 
 export type DiagramItem = { id: string; family: DiagramFamily; kind: 'symbol' | 'example'; name: string; role?: DiagramRole };
 export const diagramItems: DiagramItem[] = diagramFamilies.flatMap(({ id }) => [
-  ...diagramRoles[id].filter(role => role !== 'section').map(role => ({ id: 'diagram-' + id + '-' + role, family: id, kind: 'symbol' as const, name: names[role], role })),
+  ...diagramRoles[id].filter(role => !['section', 'uml-attributes', 'uml-operations'].includes(role)).map(role => ({ id: 'diagram-' + id + '-' + role, family: id, kind: 'symbol' as const, name: names[role], role })),
   { id: 'diagram-' + id + '-example', family: id, kind: 'example' as const, name: examples[id] },
 ]);
 
@@ -42,7 +47,7 @@ export function diagramShape(id: string, role: DiagramRole, bounds: Bounds, text
 type Port = [number, number];
 export function diagramLink(id: string, role: DiagramRole, from: string, to: string, text: string, source: Port = [1, .5], target: Port = [0, .5]): TemplateObject {
   const arrow = link(id, from, to, stroke, source, target);
-  Object.assign(arrow.props, { daliDiagramRole: role, strokeStyle: role === 'return' ? 'dash' : 'solid',
+  Object.assign(arrow.props, { daliDiagramRole: role, ...diagramConnectorStyle(role),
     ...(text ? { text: [{ insert: text }], labelDisplay: true } : {}) });
   return arrow;
 }
@@ -69,8 +74,8 @@ function sequence() {
 }
 function swimlanes() {
   const handoff = diagramLink('handoff', 'crossing-arrow', 'draft', 'implement', 'Hand off');
-  // Keep the handoff label clear of the two adjacent lane outlines.
-  handoff.props.labelOffset = { distance: .7, anchor: 'center' };
+  // Keep the label in the first lane's body, clear of both title bands.
+  handoff.props.labelOffset = { distance: .32, anchor: 'center' };
   return [diagramShape('design', 'lane', [0, 0, 720, 156], 'Design'), diagramShape('engineering', 'lane', [0, 160, 720, 156], 'Engineering'),
     diagramShape('draft', 'activity', [100, 54, 180, 64], 'Draft', 'design'), diagramShape('implement', 'activity', [430, 208, 180, 64], 'Implement', 'engineering'),
     handoff];
@@ -83,8 +88,43 @@ function c4() {
     diagramLink('uses', 'relationship', 'user', 'portal', 'Uses'), diagramLink('requests', 'relationship', 'portal', 'api', 'Requests'),
     diagramLink('handles', 'relationship', 'api', 'handler', 'Handles')];
 }
-const graphs = { flow, sequence, swimlanes, c4 };
+function umlClass(id: string, name: string, attribute: string, operation: string, x: number, y: number) {
+  const width = 220, row = 42;
+  const nameBox = diagramShape(id, 'uml-class', [x, y, width, row * 3], name);
+  Object.assign(nameBox.props, { fillColor: blue, textVerticalAlign: 'top', padding: [10, 6], fontWeight: '700', radius: 0 });
+  const compartments = (['uml-attributes', 'uml-operations'] as const).map((role, index) => {
+    const value = diagramShape(id + '-' + role, role, [x, y + row * (index + 1), width, row], index ? operation : attribute, id);
+    Object.assign(value.props, { radius: 0, fillColor: '#fcfbff', textAlign: 'left', textHorizontalAlign: 'left', fontSize: 15 });
+    return value;
+  });
+  return [nameBox, ...compartments];
+}
+
+function umlFigure(id: string, role: 'uml-interface' | 'uml-actor' | 'uml-use-case', name: string, x = 0, y = 0) {
+  if (role === 'uml-actor') {
+    const actor = diagramShape(id, role, [x, y, 134, 126], name);
+    Object.assign(actor.props, { filled: false, strokeStyle: 'none', textVerticalAlign: 'bottom', padding: [4, 2] });
+    return actor;
+  }
+  const useCase = role === 'uml-use-case';
+  const shape = diagramShape(id, role, [x, y, 218, 84], useCase ? name : '«interface»\n' + name);
+  Object.assign(shape.props, { shapeType: useCase ? 'ellipse' : 'rect', fillColor: useCase ? gold : mint, radius: 0 });
+  return shape;
+}
+
+function uml() {
+  return [
+    ...umlClass('loan', 'Loan', '− dueDate: Date', '+ renew(): void', 0, 24),
+    ...umlClass('entry', 'Loan entry', '− itemId: String', '+ returnItem(): void', 420, 24),
+    umlFigure('catalog', 'uml-interface', 'Catalog', 421, 260),
+    diagramLink('contains', 'uml-composition', 'loan', 'entry', 'contains'),
+    diagramLink('lookup', 'uml-dependency', 'entry', 'catalog', 'lookup', [.5, 1], [.5, 0]),
+  ];
+}
+const graphs = { flow, sequence, swimlanes, c4, uml };
 function symbol(item: DiagramItem, role: DiagramRole): TemplateObject[] {
+  if (role === 'uml-class') return umlClass('class', 'Class', '− field: Type', '+ operation(): Type', 0, 0);
+  if (role === 'uml-actor' || role === 'uml-use-case' || role === 'uml-interface') return [umlFigure('symbol', role, names[role])];
   if (role === 'participant') return participant('participant', names[role], 0);
   if (role === 'condition') return condition('condition', 0, 0);
   if (isDiagramConnector(role)) {

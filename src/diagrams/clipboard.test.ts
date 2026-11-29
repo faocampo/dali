@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import type { EditorHost } from '@blocksuite/affine/std';
-import { createCopiedDiagramElement, diagramCopyClosure, prepareDiagramCopy } from './clipboard';
+import { copyLaneDestinations, createCopiedDiagramElement, diagramCopyClosure, prepareDiagramCopy } from './clipboard';
 
 vi.mock('@blocksuite/affine/std/gfx', () => ({ GfxControllerIdentifier: Symbol('gfx') }));
 
@@ -32,4 +32,23 @@ it('resolves a child copied before its owner and detaches a child pasted alone',
   const [alone] = prepareDiagramCopy([members[1]!]);
   createCopiedDiagramElement(host, alone!, () => 'standalone');
   expect(alone).not.toHaveProperty('daliDiagramOwner');
+});
+it('detaches a standalone native shape and rebinds a native shape included with its lane', () => {
+  const { host, members } = board();
+  const ordinary = { id: 'square', type: 'shape', daliDiagramOwner: 'lane' };
+  const [detached] = prepareDiagramCopy([ordinary]);
+  expect(detached).not.toHaveProperty('daliDiagramOwner');
+  const copied = prepareDiagramCopy([members[0]!,ordinary]);
+  for (const row of copied) createCopiedDiagramElement(host,row,() => 'new-' + row.id);
+  expect(copied[1]?.daliDiagramOwner).toBe('new-lane');
+  expect(ordinary.daliDiagramOwner).toBe('lane');
+});
+it('assigns translated roots to separate lanes while preserving copied lane, group and map children', () => {
+  const shape = (id:string,y:number,props = {}) => ({id,type:'shape',xywh:JSON.stringify([0,y,20,20]),...props});
+  const a = {id:'north',x:100,y:200,w:100,h:50}, b = {...a,id:'south',y:250};
+  const records = [shape('first',0),shape('second',60,{daliDiagramOwner:'outside'}),
+    shape('copied',0,{daliDiagramRole:'lane'}),shape('member',0,{daliDiagramOwner:'copied'}),
+    shape('topic',0),{id:'map',type:'mindmap',xywh:'[0,0,20,20]',children:{topic:{}}},
+    shape('child',0),{id:'group',type:'group',xywh:'[0,0,20,20]',children:{child:true}}];
+  expect([...copyLaneDestinations([a,b],records,[150,250])]).toEqual([['first','north'],['second','south']]);
 });

@@ -10,6 +10,7 @@ type NativeDiagramElement = {
   id: string; type: string; xywh: string; text?: string;
   daliDiagramRole: string; daliDiagramOwner?: string;
   source?: { id?: string }; target?: { id?: string }; strokeStyle?: string;
+  frontEndpointStyle?: string; rearEndpointStyle?: string;
 };
 
 async function elements(page: Page) {
@@ -43,6 +44,7 @@ const examples = [
   { family: 'sequence', roles: ['participant', 'lifeline', 'condition', 'section', 'call', 'return'], labels: ['Submit request', 'Result', 'if', 'else'] },
   { family: 'swimlanes', roles: ['lane', 'activity', 'crossing-arrow'], labels: ['Design', 'Engineering', 'Draft', 'Implement'] },
   { family: 'c4', roles: ['person', 'software-system', 'container', 'component', 'boundary', 'relationship'], labels: ['Uses', 'Requests', 'Handles'] },
+  { family: 'uml', roles: ['uml-class', 'uml-attributes', 'uml-operations', 'uml-interface', 'uml-dependency', 'uml-composition'], labels: ['Loan', 'renew()', 'Catalog', 'contains'] },
 ];
 for (const { family, roles, labels } of examples) {
   test(family + ' example persists native objects, labels and attachments for both editors', async ({ browser, baseURL }) => {
@@ -114,7 +116,7 @@ for (const width of [390, 768, 1456]) test('viewer browses the palette at ' + wi
     await viewer.setViewportSize({ width, height: 820 });
     const initial = await templateGraph(viewer);
     const dialog = await openPalette(viewer);
-    await expect(dialog.getByRole('tab')).toHaveCount(4);
+    await expect(dialog.getByRole('tab')).toHaveCount(diagramFamilies.length);
     const bounds = await dialog.boundingBox();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width + 1);
@@ -142,6 +144,43 @@ async function chooseObject(page: Page, id: string) {
   await select.selectOption(id);
   return dialog;
 }
+
+test('UML actors and use cases can be placed, renamed and associated', async ({ browser, baseURL }, info) => {
+  const board = await setupFollowBoard(browser, baseURL!, ['owner', 'editor']);
+  try {
+    const page = board.pages.owner;
+    for (const [name, x] of [['Actor', 560], ['Use case', 840]] as const) {
+      const dialog = await openPalette(page);
+      await dialog.getByRole('tab', { name: 'UML', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Preview ' + name, exact: true }).click();
+      await dialog.getByRole('button', { name: 'Choose symbol', exact: true }).click();
+      await page.mouse.click(x, 360);
+      await expect.poll(async () => (await elements(page)).some(item => item.text === name)).toBe(true);
+      await assertLifetimeAcknowledged(page);
+    }
+    const current = await elements(page);
+    const actor = current.find(item => item.daliDiagramRole === 'uml-actor')!;
+    const useCase = current.find(item => item.daliDiagramRole === 'uml-use-case')!;
+    const dialog = await chooseObject(page, actor.id);
+    await dialog.getByLabel('Name', { exact: true }).fill('Library member');
+    await dialog.getByRole('button', { name: 'Save name', exact: true }).click();
+    await expect.poll(async () => (await elements(page)).find(item => item.id === actor.id)?.text).toBe('Library member');
+    await assertLifetimeAcknowledged(page);
+    await dialog.getByLabel('Target', { exact: true }).selectOption(useCase.id);
+    await dialog.getByLabel('Arrow label', { exact: true }).fill('Borrows');
+    await dialog.getByRole('button', { name: 'Connect objects', exact: true }).click();
+    const association = () => elements(page).then(items => items.find(item => item.daliDiagramRole === 'uml-association'));
+    await expect.poll(association).toMatchObject({
+      text: 'Borrows', source: { id: actor.id }, target: { id: useCase.id }, strokeStyle: 'solid', rearEndpointStyle: 'None',
+    });
+    await assertLifetimeAcknowledged(page);
+    await expect.poll(() => elements(board.pages.editor)).toEqual(await elements(page));
+    await page.keyboard.press('Escape');
+    await page.screenshot({ path: info.outputPath('uml-use-case.png') });
+    await page.reload();
+    await expect.poll(association).toMatchObject({ source: { id: actor.id }, target: { id: useCase.id } });
+  } finally { await board.close(); }
+});
 
 test('retarget a labeled flow branch, delete its target, and restore the attachments with one undo', async ({ browser, baseURL }) => {
   const board = await setupFollowBoard(browser, baseURL!, ['owner', 'editor']);

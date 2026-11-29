@@ -72,9 +72,30 @@
 .diagram-footer .diagram-row-actions button { flex: 1; }
 .diagram-dialog .diagram-primary { color: white; background: var(--dali-accent); border-color: var(--dali-accent); }
 .diagram-dialog .diagram-primary:hover:not(:disabled) { background: var(--dali-accent-hover); }
-.diagram-empty, .diagram-props, .diagram-form, .diagram-status:not(:empty) { display: grid; gap: 8px; }
-.diagram-status:empty { display: none; }
-.diagram-status [role=alert], .diagram-form [role=alert] { color: var(--dali-danger); }
+.diagram-empty, .diagram-props, .diagram-form { display: grid; gap: 8px; }
+.diagram-form [role=alert] { color: var(--dali-danger); }
+.diagram-recovery {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 4px 10px;
+  padding: 12px; border-radius: var(--dali-radius-control);
+  color: var(--dali-ink); background: var(--dali-warning-soft);
+}
+.diagram-recovery > svg { margin-top: 1px; color: var(--dali-warning); }
+.diagram-recovery strong { font: 600 13px/1.4 var(--dali-font); }
+.diagram-recovery p { margin: 2px 0 0; font: 400 13px/1.45 var(--dali-font); color: var(--dali-ink); }
+.diagram-recovery button {
+  grid-column: 2; justify-self: start; min-height: 32px; padding: 4px 0; border: 0;
+  background: transparent; color: var(--dali-warning); font: 600 13px/1.4 var(--dali-font);
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.diagram-recovery button:hover:not(:disabled) { background: transparent; color: var(--dali-ink); }
+.diagram-add-lane {
+  position: absolute; z-index: 15; display: grid; place-items: center;
+  translate: -50% -50%; width: 32px; height: 32px; border: 1px solid var(--dali-field-line);
+  border-radius: 50%; background: var(--dali-surface); color: var(--dali-accent-ink); cursor: pointer;
+}
+.diagram-add-lane:is(:hover, :focus-visible) { border-color: var(--dali-accent); background: var(--dali-accent-soft); }
+.diagram-add-lane:focus-visible, .diagram-canvas-status button:focus-visible { outline: 2px solid var(--dali-accent); outline-offset: 2px; }
+.diagram-add-lane:disabled { opacity: .55; cursor: default; }
 .diagram-connection, .diagram-sections, .diagram-section, .diagram-props > .diagram-form { border-top: 1px solid var(--dali-line); padding-top: 16px; margin-top: 8px; }
 .diagram-section { display: grid; gap: 8px; padding-bottom: 8px; }
 .diagram-dialog .diagram-danger { color: var(--dali-danger); border-color: var(--dali-line); }
@@ -121,7 +142,7 @@
   .diagram-dialog:not(.diagram-confirm) .diagram-footer {
     grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px 12px;
   }
-  .diagram-footer .diagram-status { grid-column: 1 / -1; }
+  .diagram-footer :is(.diagram-status, .diagram-recovery) { grid-column: 1 / -1; }
   .diagram-footer .diagram-row-actions { flex-wrap: nowrap; }
 }
 @media (max-height: 540px) and (min-width: 330px) {

@@ -1,7 +1,7 @@
 import { nativeReservationTargets } from '../../../server/boards/change-footprint';
 import { ClipboardEventState, UIEventStateContext, type EditorHost } from '@blocksuite/affine/std';
 import { EdgelessClipboardController } from '@blocksuite/affine/blocks/root';
-import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
+import { GfxControllerIdentifier, type GfxModel } from '@blocksuite/affine/std/gfx';
 import type { CanvasRuntime } from '../runtime';
 import { historyActionId, historyReservationTargets, trackHistoryFootprints } from './history-footprint';
 import { installDeferredCreation } from './deferred-creation';
@@ -9,8 +9,12 @@ import { capturePersonalHistorySessions, discardPersonalHistoryStep, runPersonal
 import { derivedMindmapLayoutOrigin, installMindmapLayoutGate } from './mindmap-layout';
 import { mindmapOwner } from '../selection-summary';
 import { retainsNativeNoteLease } from './note-focus-lease';
+import { accessScopeCurrent } from './mutation-guard';
+import { copyLaneDestinations, withPastePoint } from '../../diagrams/clipboard';
+import { swimlanes } from '../../diagrams/swimlane';
 
-type ReservationAction = <T>(ids: string[], create: boolean, operation: () => T | Promise<T>, structural?: boolean) => Promise<T>;
+export type ReservationFeedback = 'canvas' | 'caller';
+type ReservationAction = <T>(ids: string[], create: boolean, operation: () => T | Promise<T>, structural?: boolean, feedback?: ReservationFeedback) => Promise<T>;
 const actions = new WeakMap<EditorHost, ReservationAction>();
 const busyHistory = new WeakSet<EditorHost>();
 const liveAvailability = new WeakMap<EditorHost, () => boolean>();
@@ -22,15 +26,34 @@ export async function finishCanvasEditing(host: EditorHost) {
 }
 export const canvasReservationCovers = (host: EditorHost, ids: string[]) => coverage.get(host)?.(ids) ?? true;
 export const isPersonalHistoryBusy = (host: EditorHost) => busyHistory.has(host) || liveAvailability.get(host)?.() === false;
-export async function withCanvasReservation<T>(host: EditorHost, ids: string[], create: boolean, operation: () => T | Promise<T>, structural = true): Promise<T> {
+export async function withCanvasReservation<T>(host: EditorHost, ids: string[], create: boolean, operation: () => T | Promise<T>, structural = true, feedback: ReservationFeedback = 'canvas'): Promise<T> {
   const action = actions.get(host);
-  return action ? action(ids, create, operation, structural) : operation();
+  return action ? action(ids, create, operation, structural, feedback) : operation();
 }
 
 /** Acquire before replaying native input; a denial never queues a later action. */
 export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime) {
   const live = runtime.workspace.live;
-  if (!live || host.store.readonly) return () => {};
+  if (host.store.readonly) return () => {};
+  // A private copy/import can already contain lanes before live collaboration is enabled.
+  if (!live) {
+    let replaying = false;
+    const run = async (_ids: string[], _create: boolean, operation: () => void) => {
+      if (!host.isConnected || host.store.readonly || !accessScopeCurrent(runtime.scope, true)) return;
+      try { operation(); } catch (error) {
+        host.dispatchEvent(new CustomEvent('dali:diagram-notice',{detail:error instanceof Error ? error.message : 'Place the shape again.'}));
+      }
+    };
+    return installDeferredCreation(host, {
+      replaying: () => replaying, busy: () => false, run, runTopic: (id, action) => run([id],false,action),
+      message: text => host.dispatchEvent(new CustomEvent('dali:diagram-notice',{ detail: text })),
+      replay: inputs => {
+        replaying = true;
+        try { for (const { target, event } of inputs) (target ?? host).dispatchEvent(new PointerEvent(event.type, event)); }
+        finally { replaying = false; }
+      },
+    }, true);
+  }
   liveAvailability.set(host, () => live.connected);
   coverage.set(host, ids => ids.every(id => live.allowsObject(id)));
   const gfx = host.std.get(GfxControllerIdentifier);
@@ -276,7 +299,7 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
     const path = event.composedPath();
     // Dialogs and local tools own keyboard navigation; their explicit mutations
     // acquire any required lease through the command boundary.
-    if (event instanceof KeyboardEvent && !path.includes(host) && path.some(node => node instanceof Element && node.matches('dialog, .voting-tool, .mockups-tool, .diagrams-tool, .diagram-placement, .diagram-properties-shortcut, .diagram-canvas-status, .comment-entry, .comment-marker'))) return;
+    if (event instanceof KeyboardEvent && !path.includes(host) && path.some(node => node instanceof Element && node.matches('dialog, .voting-tool, .mockups-tool, .diagrams-tool, .diagram-placement, .diagram-properties-shortcut, .diagram-add-lane, .diagram-canvas-status, .comment-entry, .comment-marker'))) return;
     const nativeButton = path.find(node => node instanceof HTMLElement && node.matches('editor-menu-action[data-testid],editor-icon-button[data-testid]')) as HTMLElement | undefined;
     const nativeAction = nativeButton?.dataset.testid;
     // Opening a conversation only reads; its mutations acquire their own scoped lease.
@@ -366,7 +389,7 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
   // or releasing. Serialize those new intents, then acquire a fresh lease for
   // each. A rejected command settles once; it is never placed back in the queue.
   let actionTail: Promise<void> = Promise.resolve();
-  const runAction: ReservationAction = async (ids, create, operation, structural = true) => {
+  const runAction: ReservationAction = async (ids, create, operation, structural = true, feedback = 'canvas') => {
     if (releaseWork) await releaseWork;
     // A derived arrangement is already admitted work. Preserve the explicit
     // command across its acknowledgment/release, then acquire a fresh lease.
@@ -378,7 +401,7 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
     if (!required) throw new Error('This action is not yet available during live editing.');
     if (ids.includes('$dali:metadata')) required.push('$dali:metadata');
     if (create) required.push(live.creationScope);
-    pendingAction = true; message('Waiting for editing access');
+    pendingAction = true; message(feedback === 'canvas' ? 'Waiting for editing access' : '');
     let acquired: string | undefined;
     try {
       acquired = await live.acquire(required);
@@ -397,7 +420,8 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
       const editor = error && typeof error === 'object' && 'editor' in error ? error.editor : undefined;
       const explanation = typeof editor === 'string' ? `${editor} is editing this object. You can edit it when they finish.`
         : error instanceof Error ? error.message : 'The action could not be completed. Try again.';
-      if (!disposed) message(explanation, ids);
+      if (!disposed && feedback === 'canvas') message(explanation, ids);
+      if (feedback === 'caller' && typeof editor !== 'string' && error instanceof Error) throw error;
       throw new Error(explanation, { cause: error });
     } finally {
       try { if (acquired && !textSession) await live.release(acquired); }
@@ -407,9 +431,9 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
       }
     }
   };
-  actions.set(host, (ids, create, operation, structural) => {
+  actions.set(host, (ids, create, operation, structural, feedback) => {
     const targets = [...ids];
-    const work = actionTail.then(() => runAction(targets, create, operation, structural));
+    const work = actionTail.then(() => runAction(targets, create, operation, structural, feedback));
     actionTail = work.then(() => {}, () => {});
     return work;
   });
@@ -478,9 +502,28 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
     // Pasting a branch into a selected topic mutates its existing map as well
     // as creating shapes. Capture and revalidate that destination across admission.
     const destination = gfx.selection.selectedElements.filter(model => mindmapOwner(model)).map(model => model.id).sort();
-    try { await withCanvasReservation(host, destination, true, () => {
+    const pointer = gfx.tool.lastMousePos$.peek();
+    const point: [number, number] = [pointer.x, pointer.y];
+    const lanes = swimlanes(gfx);
+    let records: Record<string, unknown>[] | undefined;
+    if (lanes.length && data.getData('text/html').includes('data-blocksuite-snapshot')) {
+      try {
+        const encoded = host.std.clipboard.readFromClipboard(data)['blocksuite/surface'];
+        const snapshot = typeof encoded === 'string' && JSON.parse(encoded).snapshot;
+        if (Array.isArray(snapshot)) records = snapshot;
+      } catch { /* Other native clipboard formats are handled by the editor. */ }
+    }
+    const placements = records ? copyLaneDestinations(lanes,records,point) : new Map<string,string>();
+    const targets = [...new Set([...destination,...placements.values()])];
+    try { await withCanvasReservation(host, targets, true, () => {
       const current = gfx.selection.selectedElements.filter(model => mindmapOwner(model)).map(model => model.id).sort();
       if (JSON.stringify(current) !== JSON.stringify(destination)) throw new Error('Selection changed. Try pasting again.');
+      if (records) {
+        const fresh = copyLaneDestinations(swimlanes(gfx),records,point);
+        if (fresh.size !== placements.size || [...placements].some(([id,lane]) => fresh.get(id) !== lane || gfx.getElementById<GfxModel>(lane)?.isLocked()))
+          throw new Error('The destination lane changed. Paste again.');
+        return withPastePoint(host,point,() => nativePaste(copied));
+      }
       return nativePaste(copied);
     }); }
     catch { /* Reservation helper presents the failure without losing clipboard data. */ }

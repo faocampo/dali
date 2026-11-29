@@ -7,6 +7,8 @@ import { ConnectorElementModel, FrameBlockModel, MindmapElementModel, ShapeEleme
 import { NODE_HORIZONTAL_SPACING, NODE_VERTICAL_SPACING } from '@blocksuite/affine-gfx-mindmap';
 import { mindmapOwner } from '../selection-summary';
 import type { ConnectionOverlay } from '@blocksuite/affine/gfx/connector';
+import { SHAPE_OVERLAY_HEIGHT, SHAPE_OVERLAY_WIDTH } from '@blocksuite/affine/gfx/shape';
+import { createInSwimlane, swimlaneAt, swimlanes } from '../../diagrams/swimlane';
 
 type Input = { event: PointerEvent; target: EventTarget | undefined };
 type Retarget = { model: ConnectorElementModel; end: 'source' | 'target'; snapshot: string; anchor: { clientX: number; clientY: number } };
@@ -21,14 +23,29 @@ type Hooks = {
 };
 
 /** Preview dependent gestures privately until their complete affected set is known. */
-export function installDeferredCreation(host: EditorHost, hooks: Hooks) {
+export function installDeferredCreation(host: EditorHost, hooks: Hooks, laneShapesOnly = false) {
   const gfx = host.std.get(GfxControllerIdentifier);
   let active: { tool: string; start: Input; move?: Input; points: Input[]; connector?: Retarget; frame?: FrameResize; topic?: string; sideArrow?: ShapeElementModel } | undefined;
   let preview: SVGSVGElement | undefined;
   let generation = 0;
   const stop = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
   const input = (event: PointerEvent): Input => ({ event, target: event.composedPath()[0] });
-  const clear = () => { active = undefined; preview?.remove(); preview = undefined; };
+  const isShapeTool = (tool: string) => tool === 'shape' || tool === 'dali-shape';
+  const highlight = (id?: string) => host.dispatchEvent(new CustomEvent('dali:diagram-target', {detail: {id}}));
+  const clear = () => { if (active && isShapeTool(active.tool)) highlight(); active = undefined; preview?.remove(); preview = undefined; };
+  const shapeLane = (start: PointerEvent, end: PointerEvent) => {
+    const [x, y] = gfx.viewport.toModelCoordFromClientCoord([start.clientX, start.clientY]);
+    const [ex, ey] = gfx.viewport.toModelCoordFromClientCoord([end.clientX, end.clientY]);
+    let dx = ex - x, dy = ey - y;
+    if (Math.hypot(start.clientX - end.clientX, start.clientY - end.clientY) < 3) {
+      dx = SHAPE_OVERLAY_WIDTH + (gfx.tool.currentTool$.peek()?.activatedOption?.shapeName === 'roundedRect' ? 40 : 0);
+      dy = SHAPE_OVERLAY_HEIGHT;
+    } else if (end.shiftKey) {
+      const side = Math.max(Math.abs(dx), Math.abs(dy));
+      dx = dx > 0 ? side : -side; dy = dy > 0 ? side : -side;
+    }
+    return swimlaneAt(gfx, x + dx / 2, y + dy / 2);
+  };
   const resizedBound = (frame: FrameResize, start: PointerEvent, end: PointerEvent) => {
     const a = gfx.viewport.toModelCoordFromClientCoord([start.clientX, start.clientY]);
     const b = gfx.viewport.toModelCoordFromClientCoord([end.clientX, end.clientY]);
@@ -45,11 +62,13 @@ export function installDeferredCreation(host: EditorHost, hooks: Hooks) {
       preview = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       preview.setAttribute('aria-hidden', 'true'); preview.classList.add('live-creation-preview');
       preview.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9;';
-      document.body.append(preview);
+      (document.fullscreenElement ?? document.body).append(preview);
     }
     const start = active.connector?.anchor ?? active.start.event;
-    const shape = document.createElementNS('http://www.w3.org/2000/svg', active.tool === 'frame' || active.frame ? 'rect' : active.tool === 'eraser' ? 'polyline' : 'line');
-    const values = active.tool === 'frame'
+    const drawingShape = isShapeTool(active.tool);
+    if (drawingShape) highlight(shapeLane(active.start.event, end)?.id);
+    const shape = document.createElementNS('http://www.w3.org/2000/svg', drawingShape || active.tool === 'frame' || active.frame ? 'rect' : active.tool === 'eraser' ? 'polyline' : 'line');
+    const values = drawingShape || active.tool === 'frame'
       ? { x: Math.min(start.clientX, end.clientX), y: Math.min(start.clientY, end.clientY), width: Math.abs(end.clientX - start.clientX), height: Math.abs(end.clientY - start.clientY) }
       : { x1: start.clientX, y1: start.clientY, x2: end.clientX, y2: end.clientY };
     if (active.frame) {
@@ -130,10 +149,12 @@ export function installDeferredCreation(host: EditorHost, hooks: Hooks) {
     const frameModel = selected.length === 1 && selected[0] instanceof FrameBlockModel ? selected[0] : undefined;
     const frame = tool === 'default' && frameModel && !frameModel.isLocked() && resizeHandle && path.some(node => node instanceof Element && node.matches('.resize'))
       ? { model: frameModel, snapshot: frameModel.xywh, bounds: Bound.deserialize(frameModel.xywh), corner: resizeHandle.getAttribute('aria-label') ?? '' } : undefined;
-    if (!sideArrow && !topic && !connector && !frame && !['frame', 'connector', 'eraser'].includes(tool)) return;
+    const drawingNearLanes = isShapeTool(tool) && swimlanes(gfx).length > 0;
+    if (laneShapesOnly && !drawingNearLanes && !(sideArrow && swimlanes(gfx).length)) return;
+    if (!sideArrow && !topic && !connector && !frame && !drawingNearLanes && !['frame', 'connector', 'eraser'].includes(tool)) return;
     if (event.composedPath().some(node => node instanceof Element && node.matches('editor-toolbar,editor-menu-content,input,textarea,button'))) return;
     stop(event);
-    if (!sideArrow && !topic && hooks.busy()) { hooks.message('Finish the current action, then draw again.'); return; }
+    if (!sideArrow && !topic && !drawingNearLanes && hooks.busy()) { hooks.message('Finish the current action, then draw again.'); return; }
     host.focus();
     generation++; active = { tool, start: input(event), points: [input(event)], connector, frame, topic, sideArrow };
     if (!topic && !sideArrow) render(event);
@@ -148,6 +169,15 @@ export function installDeferredCreation(host: EditorHost, hooks: Hooks) {
     if (hooks.replaying() || !active || event.pointerId !== active.start.event.pointerId) return;
     stop(event); const gesture = active; const version = generation; const last = input(event); clear();
     if (event.type === 'pointercancel') return;
+    if (isShapeTool(gesture.tool)) {
+      const lane = shapeLane(gesture.start.event, event);
+      void hooks.run(lane ? [lane.id] : [], true, () => {
+        if (generation !== version || gfx.tool.currentToolName$.peek() !== gesture.tool || shapeLane(gesture.start.event, event) !== lane)
+          throw new Error('The lane changed. Draw the shape again.');
+        createInSwimlane(gfx, lane, () => hooks.replay([...gesture.points, last]));
+      }).catch(() => {});
+      return;
+    }
     if (gesture.sideArrow) {
       const source = gesture.sideArrow;
       // Side handles lie outside their source. A click creates both a shape and
@@ -164,12 +194,28 @@ export function installDeferredCreation(host: EditorHost, hooks: Hooks) {
         finally { overlay.clear(); }
       };
       const target = destination()?.id;
-      void hooks.run(target ? [source.id, target] : [source.id], true, () => {
+      // Read the native preview geometry: it accounts for rotation and adjacent connected shapes.
+      const nextLane = () => {
+        if (dragging || !swimlanes(gfx).length || !(gesture.start.target instanceof Element)) return;
+        const arrow = gesture.start.target.closest('.edgeless-auto-complete-arrow');
+        const root = arrow?.getRootNode();
+        const widget = (root instanceof ShadowRoot ? root.host : arrow?.closest('edgeless-auto-complete')) as
+          (HTMLElement & { _computeNextBound(direction: number): Bound }) | undefined;
+        if (!widget || !arrow || typeof widget._computeNextBound !== 'function') return;
+        const direction = Array.from((widget.shadowRoot ?? widget).querySelectorAll('.edgeless-auto-complete-arrow')).indexOf(arrow);
+        if (direction < 0 || direction > 3) return;
+        const [x, y] = widget._computeNextBound(direction).center;
+        return swimlaneAt(gfx, x, y);
+      };
+      const lane = nextLane();
+      const ids = target ? [source.id, target] : [source.id];
+      if (lane) ids.push(lane.id);
+      void hooks.run(ids, true, () => {
         const endpoint = destination();
         if (generation !== version || gfx.tool.currentToolName$.peek() !== gesture.tool ||
             gfx.selection.selectedElements[0] !== source || gfx.selection.selectedElements.length !== 1 ||
             source.isLocked() || !(gesture.start.target instanceof Element) || !gesture.start.target.isConnected ||
-            target !== endpoint?.id) throw new Error('The selection changed. Try connecting the shape again.');
+            target !== endpoint?.id || nextLane() !== lane) throw new Error('The selection changed. Try connecting the shape again.');
         if (endpoint?.id) {
           // A completed drop already has both endpoints. Create the native
           // connector with both bindings in its initial, reserved mutation.
@@ -188,7 +234,7 @@ export function installDeferredCreation(host: EditorHost, hooks: Hooks) {
           inputs.push({ event: new PointerEvent('pointermove', event), target: documentTarget });
         }
         inputs.push({ event, target: documentTarget });
-        hooks.replay(inputs);
+        createInSwimlane(gfx, lane, () => hooks.replay(inputs));
       }).catch(() => {});
       return;
     }

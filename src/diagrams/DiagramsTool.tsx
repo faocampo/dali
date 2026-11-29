@@ -7,9 +7,9 @@ import { getPresentation, subscribePresentation } from '../canvas/account/presen
 import { finishCanvasEditing } from '../canvas/account/reservations';
 import { subscribeAccessScope, type CanvasRuntime } from '../canvas/runtime';
 import { announceBoardTool, useBoardToolSlot } from '../header/TimerControls';
-import { checkPendingTemplateInsertion, hasPendingTemplateInsertion } from '../templates/native';
+import { checkPendingTemplateInsertion, hasPendingTemplateInsertion, TemplateInsertionRejected } from '../templates/native';
 import { diagramFamilies, diagramItems, type DiagramFamily, type DiagramItem, type DiagramRole } from './catalog';
-import { isDiagramConnector, readDiagramMetadata } from './metadata';
+import { canJoinLane, isDiagramConnector, readDiagramMetadata } from './metadata';
 import { insertDiagram } from './insert';
 import { applyDiagramEdit, checkUncertainDiagramEdit, hasUncertainDiagramEdit, laneRemovalSnapshot, listDiagramObjects, selectDiagramObject, subscribeDiagramObjects, type DiagramEdit } from './operations';
 import { DiagramDialog } from './DiagramDialog';
@@ -18,8 +18,8 @@ import { finishDiagramPreviews, useDiagramPreviews } from './DiagramPreviews';
 import { DiagramProperties, RemoveLane } from './DiagramProperties';
 import './diagrams.css';
 
-const uncertainMessage = 'Checking whether the diagram change was applied…';
-const failedMessage = 'The diagram change could not be applied. Your selection is still available.';
+const uncertainMessage = 'Check the board to see whether your change was saved.';
+const failedMessage = 'Your selection is ready to try again.';
 type PendingAction = { item: DiagramItem; point?: DiagramPoint } | { edit: DiagramEdit };
 
 function diagramAccess(host: EditorHost, runtime: CanvasRuntime) {
@@ -46,6 +46,7 @@ export function DiagramsTool({ host, runtime, triggerContainer }: { host: Editor
   const [feedback, setFeedback] = useState(''), [retry, setRetry] = useState<PendingAction>();
   const flight = useRef(false), session = useRef(0);
   const receipt = useRef<string[]>();
+  const unconfirmedAction = useRef<PendingAction>();
   const [activating, setActivating] = useState(false);
   const current = () => host.isConnected && accessScopeCurrent(runtime.scope);
   const selectedObject = objects.find(item => item.selected);
@@ -76,6 +77,16 @@ export function DiagramsTool({ host, runtime, triggerContainer }: { host: Editor
       if (runtime.explicitTemplateEntry?.kind === 'diagrams' && !next) {
         const entry = runtime.explicitTemplateEntry;
         runtime.explicitTemplateEntry = undefined;
+        if (entry.addLaneId) {
+          const id = entry.addLaneId;
+          void hasPendingTemplateInsertion(runtime).catch(() => true).then(pending => {
+            if (!current()) return;
+            if (pending || hasUncertainDiagramEdit(host)) {
+              setUnknown(true); setFeedback(uncertainMessage); openSurface('properties');
+            } else void apply({ edit: { type: 'add-lane', id, label: 'New lane', below: true } });
+          });
+          return;
+        }
         if (!entry.removeLaneId) openSurface(entry.objectId ? 'properties' : 'palette');
         if (entry.objectId) selectDiagramObject(host, entry.objectId);
         if (entry.removeLaneId) {
@@ -148,7 +159,7 @@ export function DiagramsTool({ host, runtime, triggerContainer }: { host: Editor
       if (available.length) { host.focus({ preventScroll: true }); gfx.selection.set({ elements: available, editing: false }); }
     });
   };
-  const apply = async (action: PendingAction): Promise<boolean> => {
+  const apply = async (action: PendingAction, retrying = false): Promise<boolean> => {
     if (flight.current || unknown || diagramAccess(host, runtime)) return false;
     flight.current = true; setBusy(true); setFeedback(''); setRetry(undefined);
     try {
@@ -156,7 +167,7 @@ export function DiagramsTool({ host, runtime, triggerContainer }: { host: Editor
         setPlacement(undefined);
         await finishDiagramPreviews();
         await finishCanvasEditing(host);
-        const ids = await insertDiagram(host, runtime, action.item.id, action.point);
+        const ids = await insertDiagram(host, runtime, action.item.id, action.point, retrying);
         if (current()) { focusInserted(action.item.kind === 'symbol' ? ids.slice(0, 1) : ids); setFeedback('Diagram added.'); }
       } else {
         await applyDiagramEdit(host, action.edit);
@@ -171,7 +182,8 @@ export function DiagramsTool({ host, runtime, triggerContainer }: { host: Editor
         const outstanding = 'item' in action ? await hasPendingTemplateInsertion(runtime).catch(() => true) : hasUncertainDiagramEdit(host);
         if (!current()) return false;
         setUnknown(outstanding);
-        const message = error instanceof Error && 'edit' in action ? error.message : '';
+        const message = error instanceof TemplateInsertionRejected || error instanceof Error && 'edit' in action ? error.message : '';
+        unconfirmedAction.current = outstanding ? action : undefined;
         setFeedback(outstanding ? uncertainMessage : message || failedMessage);
         if (!outstanding) setRetry(action);
         if ('item' in action) setOpen(true);
@@ -182,7 +194,7 @@ export function DiagramsTool({ host, runtime, triggerContainer }: { host: Editor
   const edit = (command: DiagramEdit) => apply({ edit: command });
   const check = async () => {
     if (flight.current || diagramAccess(host, runtime)) return;
-    flight.current = true; setBusy(true); setFeedback(uncertainMessage);
+    flight.current = true; setBusy(true); setFeedback('');
     try {
       if (hasUncertainDiagramEdit(host)) {
         const confirmed = await checkUncertainDiagramEdit(host);
@@ -202,17 +214,23 @@ export function DiagramsTool({ host, runtime, triggerContainer }: { host: Editor
         if (result.ids.some(id => !gfx.getElementById(id))) {
           setFeedback('The change was confirmed. Waiting for canvas content.'); return;
         }
-        receipt.current = undefined; setUnknown(false); setFeedback('Diagram added.'); focusInserted(result.ids);
+        receipt.current = undefined; unconfirmedAction.current = undefined; setUnknown(false); setFeedback('Diagram added.'); focusInserted(result.ids);
       } else {
         const pending = await hasPendingTemplateInsertion(runtime);
-        if (current()) { setUnknown(pending); setFeedback(pending ? uncertainMessage : failedMessage); }
+        if (current()) {
+          setUnknown(pending);
+          const rejected = result?.acknowledged === false;
+          if (!pending) setRetry(rejected ? unconfirmedAction.current : undefined);
+          if (!pending) unconfirmedAction.current = undefined;
+          setFeedback(pending ? uncertainMessage : rejected ? 'The diagram was not added.' : 'Review the canvas before inserting again.');
+        }
       }
-    } catch { if (current()) setFeedback('The change could not be checked. Choose Check status to try again.'); }
+    } catch { if (current()) setFeedback('The board hasn’t confirmed this change yet. Check again in a moment.'); }
     finally { flight.current = false; if (current()) setBusy(false); }
   };
   const remove = (id: string) => {
     setAlsoDelete([]);
-    if (objects.some(item => item.ownerId === id && item.role === 'activity')) setRemovalId(id);
+    if (objects.some(item => item.ownerId === id)) setRemovalId(id);
     else void edit({ type: 'remove-lane', id, expected: laneRemovalSnapshot(host, id), destination: null });
   };
   const choose = () => {
@@ -224,16 +242,34 @@ export function DiagramsTool({ host, runtime, triggerContainer }: { host: Editor
     if (selected.kind === 'example') { void apply({ item: selected }); return; }
     close(false); setPlacement(selected); setFeedback('');
   };
-  const chooseFamily = (which: DiagramFamily) => { setFamily(which); setFeedback(''); setConnectRole(undefined); };
+  const chooseFamily = (which: DiagramFamily) => { setFamily(which); setFeedback(''); setRetry(undefined); setConnectRole(undefined); };
   const onTarget = useCallback((id: string) => setTarget(id), []);
   const activeTarget = objects.find(object => object.id === target);
-  const status = <div className="diagram-status">
-    {access && <p role="status">{access}</p>}
-    {busy && <p role="status">Applying diagram change…</p>}
-    {feedback && <p role={retry || unknown ? 'alert' : 'status'}>{feedback}</p>}
-    {unknown && <button type="button" disabled={!!access || busy} onClick={() => void check()}>Check status</button>}
-    {retry && !unknown && <button type="button" disabled={disabled} onClick={() => void apply(retry)}>Retry change</button>}
-  </div>;
+  const recovery = unknown || !!retry;
+  const status = access ? <p className="diagram-status" role="status">{access}</p> : recovery ?
+    <div className="diagram-recovery">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="8.5"/>{unknown ? <path d="M12 7v5l3 2"/> : <path d="M12 7.5v5M12 16h.01"/>}
+      </svg>
+      <div role="status" aria-atomic="true">
+        <strong>{busy ? 'Checking the board…' : receipt.current ? 'Waiting for the canvas' : unknown ? 'Awaiting confirmation' : 'Change couldn’t be saved'}</strong>
+        <p>{feedback || (unknown ? uncertainMessage : failedMessage)}</p>
+      </div>
+      <button type="button" disabled={busy} onClick={() => unknown ? void check() : retry && void apply(retry, true)}>
+        {unknown ? 'Check status' : 'Try again'}
+      </button>
+    </div> : busy || feedback ? <p className="diagram-status" role="status">{busy ? 'Saving change…' : feedback}</p> : null;
+  const lane = selectedObject?.role === 'lane' && host.std.get(GfxControllerIdentifier).selection.selectedIds.length === 1 ? selectedObject : undefined;
+  const addBelow = async (id: string) => {
+    if (runtime.workspace.live) { await edit({ type: 'add-lane', id, label: 'New lane', below: true }); return; }
+    if (activating || !runtime.activateTemplateEntry) return;
+    setActivating(true);
+    try {
+      await finishCanvasEditing(host);
+      if (current()) await runtime.activateTemplateEntry({ kind: 'diagrams', addLaneId: id });
+    } catch { if (current()) { setFeedback('Reconnect to add a lane.'); openSurface('properties'); } }
+    finally { if (current()) setActivating(false); }
+  };
   return <>
     {triggerContainer && createPortal(<button type="button" ref={trigger} className="board-control template-tool diagrams-tool" title="Diagrams" aria-label="Diagrams"
       aria-haspopup="dialog" aria-expanded={open} aria-busy={activating} disabled={activating} onKeyDown={event => event.stopPropagation()} onKeyUp={event => event.stopPropagation()} onKeyPress={event => event.stopPropagation()} onClick={() => void enter()}>
@@ -265,7 +301,7 @@ export function DiagramsTool({ host, runtime, triggerContainer }: { host: Editor
           })}
           {selected && previews[selected.id]?.status === 'error' && <button type="button" onClick={() => retryPreview(selected.id)}>Retry preview</button>}
         </div>
-        <footer className="diagram-footer">{status}{selected && <>
+        <footer className="diagram-footer">{status}{selected && !recovery && <>
           <strong>{selected.name}</strong>
           <div className="diagram-row-actions">{selected.kind === 'symbol' && !isDiagramConnector(selected.role!) && <button type="button" disabled={disabled || previews[selected.id]?.status !== 'ready'} onClick={() => void apply({ item: selected, point: viewCenter(host) })}>Insert at view center</button>}
             <button type="button" className="diagram-primary" disabled={disabled || previews[selected.id]?.status !== 'ready'} onClick={choose}>
@@ -274,7 +310,7 @@ export function DiagramsTool({ host, runtime, triggerContainer }: { host: Editor
       </> : <><div className="diagram-body"><DiagramProperties host={host} objects={objects} disabled={disabled} edit={edit} connectRole={connectRole} onConnectionDone={() => setConnectRole(undefined)} onTarget={onTarget} onRemoveLane={remove}/></div>
         {(feedback || access || busy || unknown) && <footer className="diagram-footer">{status}</footer>}</>}
     </DiagramDialog>}
-    {placement && <DiagramPlacement host={host} name={placement.name} thumbnail={previews[placement.id]?.status === 'ready' ? previews[placement.id]!.url : undefined}
+    {placement && <DiagramPlacement host={host} name={placement.name} joinsLane={!!placement.role && canJoinLane(placement.role)} thumbnail={previews[placement.id]?.status === 'ready' ? previews[placement.id]!.url : undefined}
       onPlace={point => void apply({ item: placement, point })} onCancel={() => close(true)}/>}
     {removeLane && <RemoveLane key={removeLane.id} host={host} lane={removeLane} objects={objects} alsoDelete={alsoDelete} edit={edit} disabled={disabled} close={() => {
       setRemovalId('');
@@ -283,9 +319,30 @@ export function DiagramsTool({ host, runtime, triggerContainer }: { host: Editor
     {activeTarget && open && mode === 'properties' && <DiagramTarget host={host} target={activeTarget}/>}
     {!open && !placement && (busy || unknown || retry) && <div className="diagram-canvas-status">{status}</div>}
     {!open && !placement && feedback && !busy && !unknown && !retry && <span role="status" className="share-sr-only">{feedback}</span>}
-    {!open && !placement && selectedObject && <button type="button" disabled={activating || busy || unknown} className="diagram-properties-shortcut" aria-label="Diagram properties"
+    {!open && !placement && lane && !removeLane && accessScopeCurrent(runtime.scope, true) && !getPresentation()?.suspended &&
+      <AddLaneHandle host={host} id={lane.id} disabled={busy || unknown || activating || !!access && !!runtime.workspace.live}
+        onAdd={() => void addBelow(lane.id)}/>}
+    {!open && !placement && !recovery && selectedObject && <button type="button" disabled={activating || busy || unknown} className="diagram-properties-shortcut" aria-label="Diagram properties"
       onClick={() => void enter('properties', selectedObject.id)} title="Diagram properties">Properties</button>}
   </>;
+}
+
+function AddLaneHandle({ host, id, disabled, onAdd }: { host: EditorHost; id: string; disabled: boolean; onAdd(): void }) {
+  const gfx = host.std.get(GfxControllerIdentifier);
+  const [, redraw] = useState(0);
+  useLayoutEffect(() => {
+    const subscription = gfx.viewport.viewportUpdated.subscribe(() => redraw(value => value + 1));
+    return () => subscription.unsubscribe();
+  }, [gfx]);
+  const model = gfx.getElementById(id);
+  if (!model || !('getRelativePointLocation' in model) || model.isLocked() || gfx.selection.editing) return null;
+  const point = model.getRelativePointLocation([.18, 1]);
+  const [left, top] = gfx.viewport.toViewCoord(point[0], point[1]);
+  return <button type="button" className="diagram-add-lane" style={{ left, top }} disabled={disabled}
+    aria-label="Add lane below" title="Add lane below" onClick={onAdd}
+    onKeyDown={event => event.stopPropagation()} onKeyUp={event => event.stopPropagation()}>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+  </button>;
 }
 
 function DiagramTarget({ host, target }: { host: EditorHost; target: { x: number; y: number; w: number; h: number; displayName: string } }) {

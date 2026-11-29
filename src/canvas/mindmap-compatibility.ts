@@ -1,4 +1,6 @@
-import { createCopiedDiagramElement, diagramCopyClosure, prepareDiagramCopy } from '../diagrams/clipboard';
+import { admittedPastePoint, copyLaneDestinations, createCopiedDiagramElement, diagramCopyClosure, prepareDiagramCopy } from '../diagrams/clipboard';
+import { canvasReservationCovers } from './account/reservations';
+import { swimlanes } from '../diagrams/swimlane';
 import { fitContent } from '@blocksuite/affine/gfx/shape';
 import { createElementsFromClipboardDataCommand } from '@blocksuite/affine/blocks/root';
 import { EdgelessCRUDIdentifier } from '@blocksuite/affine/blocks/surface';
@@ -120,11 +122,17 @@ function installCopyBoundary(host: EditorHost): () => void {
           } finally { crud.addElement = add; }
         }, validateMindmapCopyData);
         if (branch) return [true, { std: host.std, createdElementsPromise: branch }];
-        const data = input as { elementsRawData: Record<string, unknown>[]; pasteCenter?: unknown };
-        if (data.elementsRawData.some(record => record.daliDiagramRole)) {
-          const records = data.pasteCenter && copySources.has(host) ? diagramCopyClosure(host, data.elementsRawData) : data.elementsRawData;
-          return nativeExec(command, { ...input, elementsRawData: prepareDiagramCopy(records) } as typeof input);
-        }
+        const data = input as { elementsRawData: Record<string, unknown>[]; pasteCenter?: [number, number] };
+        const records = data.pasteCenter && copySources.has(host) ? diagramCopyClosure(host, data.elementsRawData) : data.elementsRawData;
+        const gfx = host.std.get(GfxControllerIdentifier);
+        const pointer = gfx.tool.lastMousePos$.peek();
+        const center: [number,number] = data.pasteCenter ?? admittedPastePoint(host) ?? [pointer.x,pointer.y];
+        const destinations = copyLaneDestinations(swimlanes(gfx),records,center);
+        const lanes = [...new Set(destinations.values())];
+        if (lanes.some(id => gfx.getElementById<GfxModel>(id)?.isLocked()) || !canvasReservationCovers(host,lanes)) throw new Error('The destination lane changed.');
+        const prepared = prepareDiagramCopy(records,destinations);
+        if (prepared !== data.elementsRawData || admittedPastePoint(host))
+          return nativeExec(command, { ...input, elementsRawData: prepared, pasteCenter: center } as typeof input);
       } catch { return [false, { std: host.std }]; }
     }
     return nativeExec(command, input);

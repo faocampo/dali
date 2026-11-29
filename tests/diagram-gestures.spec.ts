@@ -3,7 +3,8 @@ import type { EditorHost } from '@blocksuite/affine/std';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 import type { ConnectorElementModel, ShapeElementModel } from '@blocksuite/affine/model';
 import { expect, test } from './fixtures';
-import { prepareClipboard } from './clipboard-route';
+import { pasteClipboard, prepareClipboard } from './clipboard-route';
+import { assertLifetimeAcknowledged } from './templates-fixtures';
 
 const graph = (page: Page, includePlain = false) => page.locator('affine-edgeless-root').evaluate((element, includePlain) => {
   const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
@@ -31,6 +32,156 @@ async function example(page: Page, family: string, name: string) {
   await expect.poll(async () => (await graph(page)).filter(n => n.selected).length).toBe(0);
 }
 const side = (page:Page) => page.locator('edgeless-auto-complete .edgeless-auto-complete-arrow-wrapper:not(.mindmap) .edgeless-auto-complete-arrow').first();
+test('drawing and dropping ordinary shapes into lanes preserves ownership and moves their contents', async ({page}) => {
+  await example(page, 'Swimlanes', 'Design handoff');
+  const lanes = (await graph(page)).filter(n => n.role === 'lane').sort((a,b) => a.y - b.y);
+  const first = lanes[0]!, second = lanes[1]!;
+  await page.getByRole('button', {name:'Shapes', exact:true}).click();
+  await page.getByRole('dialog', {name:'Shapes palette'}).getByRole('button', {name:'Square / rectangle', exact:true}).click();
+  await page.mouse.move(first.cx + 20, first.cy);
+  await page.mouse.down(); await page.mouse.move(first.cx + 64, first.cy + 30, {steps:6});
+  await expect(page.locator('.diagram-gesture-preview rect')).toBeVisible();
+  await page.mouse.up();
+  const square = async () => (await graph(page,true)).find(n => n.role === 'ordinary');
+  await expect.poll(async () => (await square())?.owner).toBe(first.id);
+  await page.getByRole('button',{name:'Select',exact:true}).click();
+  const before = (await square())!;
+  await select(page, first.id);
+  await confirmedEdit(page,[first.id,before.id],() => page.keyboard.press('Shift+ArrowRight'));
+  await expect.poll(async () => (await square())!.x).toBeCloseTo(before.x + 10, 2);
+  await page.getByRole('button', {name:'Undo',exact:true}).click();
+  await expect.poll(async () => (await square())!.x).toBeCloseTo(before.x, 2);
+  const start = (await square())!;
+  await page.mouse.move(start.cx,start.cy); await page.mouse.down();
+  await page.mouse.move(second.cx,second.cy,{steps:8});
+  await expect(page.locator('.diagram-gesture-preview rect')).toHaveCount(2);
+  await page.mouse.up();
+  await expect.poll(async () => (await square())!.owner).toBe(second.id);
+  await assertLifetimeAcknowledged(page);
+  await page.reload();
+  await expect.poll(async () => (await square())?.owner).toBe(second.id);
+});
+test('placing a compound palette symbol highlights its lane and saves both levels of ownership', async ({page}) => {
+  await example(page, 'Swimlanes', 'Design handoff');
+  const lane = (await graph(page)).find(n => n.label === 'Design')!;
+  await page.getByRole('button',{name:'Diagrams',exact:true}).click();
+  const dialog = page.getByRole('dialog',{name:'Diagrams',exact:true});
+  await dialog.getByRole('tab',{name:'Sequence',exact:true}).click();
+  await dialog.getByRole('button',{name:'Preview Participant',exact:true}).click();
+  await dialog.getByRole('button',{name:'Choose symbol',exact:true}).click();
+  await page.mouse.move(lane.cx,lane.cy);
+  await expect(page.locator('.diagram-placement .diagram-target')).toBeVisible();
+  await page.mouse.click(lane.cx,lane.cy);
+  await expect.poll(async () => (await graph(page)).find(n => n.role === 'participant')?.owner).toBe(lane.id);
+  await assertLifetimeAcknowledged(page);
+  const rows = await graph(page), root = rows.find(n => n.role === 'participant')!, line = rows.find(n => n.owner === root.id)!;
+  expect(line.role).toBe('lifeline');
+  await selectObjects(page,[lane.id]);
+  await confirmedEdit(page,[lane.id,root.id,line.id],() => page.keyboard.press('Shift+ArrowRight'));
+  await expect.poll(async () => (await graph(page)).find(n => n.id === line.id)?.x).toBeCloseTo(line.x+10,2);
+  await page.reload();
+  await expect.poll(async () => (await graph(page)).find(n => n.id === root.id)?.owner).toBe(lane.id);
+});
+test('duplicating and pasting a native square use their actual destination lanes', async ({page,context,browserName,expectErrors}, info) => {
+  await prepareClipboard(page,context,browserName,info,expectErrors);
+  await example(page, 'Swimlanes', 'Design handoff');
+  const lanes = (await graph(page)).filter(n => n.role === 'lane').sort((a,b) => a.y-b.y);
+  const first = lanes[0]!, second = lanes[1]!;
+  await page.getByRole('button',{name:'Shapes',exact:true}).click();
+  await page.getByRole('dialog',{name:'Shapes palette'}).getByRole('button',{name:'Square / rectangle',exact:true}).click();
+  await page.mouse.move(first.cx,first.cy);
+  await page.mouse.down(); await page.mouse.move(first.cx + 34, first.cy + 30, {steps:5}); await page.mouse.up();
+  const squares = async () => (await graph(page,true)).filter(n => n.role === 'ordinary');
+  await expect.poll(async () => (await squares()).map(n => n.owner)).toEqual([first.id]);
+  const source = (await squares())[0]!;
+  await selectObjects(page,[source.id]);
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect.poll(async () => (await squares()).map(n => n.owner)).toEqual([first.id,first.id]);
+  await assertLifetimeAcknowledged(page);
+  await page.getByRole('button',{name:'Fit to screen',exact:true}).click();
+  const target = (await graph(page)).find(n => n.id === second.id)!;
+  const originals = (await squares()).map(n => n.id);
+  let added = 0;
+  for (const ids of [[source.id],originals]) {
+    await selectObjects(page,ids);
+    await page.keyboard.press('ControlOrMeta+c');
+    await expect.poll(() => page.locator('editor-host').evaluate(async el => {
+      const item = (await navigator.clipboard.read()).find(item => item.types.includes('text/html'));
+      if (!item) return [];
+      const transfer = new DataTransfer();
+      try { transfer.setData('text/html',await (await item.getType('text/html')).text()); }
+      catch (error) {
+        // Chromium invalidates a previous item when the new native copy completes.
+        if (error instanceof DOMException && error.name === 'InvalidStateError') return [];
+        throw error;
+      }
+      const clipboard = (el as EditorHost).std.clipboard.readFromClipboard(transfer);
+      const surface = clipboard['blocksuite/surface'];
+      return surface ? JSON.parse(surface).snapshot.map((row:{id:string}) => row.id).sort() : [];
+    })).toEqual([...ids].sort());
+    await page.mouse.move(target.cx,target.cy,{steps:4});
+    await pasteClipboard(page,browserName);
+    added += ids.length;
+    await expect.poll(async () => (await squares()).filter(n => n.owner === second.id).length).toBe(added);
+    await assertLifetimeAcknowledged(page);
+  }
+  await page.reload();
+  await expect.poll(async () => (await squares()).map(n => n.owner).sort()).toEqual([first.id,first.id,second.id,second.id,second.id].sort());
+});
+test('a native side-arrow copy joins its destination lane', async ({page}) => {
+  await example(page, 'Swimlanes', 'Design handoff');
+  const lanes = (await graph(page)).filter(n => n.role === 'lane').sort((a,b) => a.y - b.y);
+  const first = lanes[0]!, second = lanes[1]!;
+  await page.getByRole('button',{name:'Shapes',exact:true}).click();
+  await page.getByRole('dialog',{name:'Shapes palette'}).getByRole('button',{name:'Square / rectangle',exact:true}).click();
+  await page.mouse.move(first.cx,first.cy);
+  await page.mouse.down(); await page.mouse.move(first.cx + 34, first.cy + 30, {steps:5}); await page.mouse.up();
+  const squares = async () => (await graph(page,true)).filter(n => n.role === 'ordinary');
+  await expect.poll(async () => (await squares()).map(n => n.owner)).toEqual([first.id]);
+  const source = (await squares())[0]!;
+  await selectObjects(page, [source.id]);
+  await page.locator('edgeless-auto-complete .edgeless-auto-complete-arrow-wrapper:not(.mindmap) .edgeless-auto-complete-arrow').nth(1).click();
+  await expect.poll(async () => (await squares()).find(n => n.id !== source.id)?.owner).toBe(second.id);
+  await assertLifetimeAcknowledged(page);
+});
+test('lane titles have a distinct band and the canvas plus inserts a row below the selected lane', async ({ page }, info) => {
+  await example(page, 'Swimlanes', 'Design handoff');
+  const before = await graph(page);
+  const design = before.find(item => item.label === 'Design')!;
+  const engineering = before.find(item => item.label === 'Engineering')!;
+  const implement = before.find(item => item.label === 'Implement')!;
+  const screenshot = await page.screenshot({ path: info.outputPath('swimlane-title-bands.png'), scale: 'css' });
+  const colors = await page.evaluate(async ({ image, x, headerY, bodyY }) => {
+    const bmp = await createImageBitmap(await (await fetch('data:image/png;base64,' + image)).blob());
+    const surface = document.createElement('canvas');
+    surface.width = bmp.width; surface.height = bmp.height;
+    const ctx = surface.getContext('2d')!;
+    ctx.drawImage(bmp, 0, 0);
+    const red = (y: number) => ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data[0]!;
+    bmp.close();
+    return [red(headerY), red(bodyY)];
+  }, { image: screenshot.toString('base64'), x: design.cx + design.w * .25 * design.zoom,
+    headerY: design.cy + (12 - design.h / 2) * design.zoom, bodyY: design.cy });
+  expect(colors[1]! - colors[0]!, 'title is visibly separated from the lane body').toBeGreaterThan(8);
+  await select(page, design.id);
+  const add = page.getByRole('button', { name: 'Add lane below' });
+  await expect(add).toBeVisible();
+  await add.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await graph(page)).filter(item => item.role === 'lane').length).toBe(3);
+  const rows = await graph(page);
+  const added = rows.find(item => item.label === 'New lane')!;
+  expect(added.selected).toBe(true);
+  expect(added.x).toBe(design.x);
+  expect(added.y).toBe(design.y + design.h + 4);
+  const shifted = rows.find(item => item.id === engineering.id)!;
+  expect(shifted.y).toBe(added.y + added.h + 4);
+  expect(rows.find(item => item.id === implement.id)!.y - implement.y).toBe(shifted.y - engineering.y);
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.poll(async () => (await graph(page)).filter(item => item.role === 'lane').length).toBe(2);
+  expect((await graph(page)).find(item => item.id === implement.id)?.y).toBe(implement.y);
+});
 async function select(page:Page, id:string) {
   const n=(await graph(page)).find(item=>item.id===id)!;
   const x = n.role === 'lane' ? n.cx-(n.w/2-28)*n.zoom : n.cx, y = n.role === 'lane' ? n.cy-(n.h/2-10)*n.zoom : n.cy;

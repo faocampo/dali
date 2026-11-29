@@ -10,6 +10,25 @@ const task = shape('Interview','activity',42,30,laneA.id), other = shape('Test',
 const edge = line('Handoff',task.id,other.id);
 const board = [laneA,laneB,task,other,edge];
 describe('atomic diagram operations', () => {
+  it('joins the visible area of a rotated lane when moving an ordinary shape', () => {
+    const lane = { ...laneA, rotate: 90 }, square = shape('square', 'shape', 0, 0);
+    const move = (cx:number, cy:number) => planDiagramEdit([lane,square], {
+      type:'move', id:square.id, dx:cx-square.w/2, dy:cy-square.h/2,
+    }).patches;
+    expect(move(200,230)).toContainEqual({id:square.id,owner:lane.id});
+    expect(move(20,75)).not.toContainEqual({id:square.id,owner:lane.id});
+  });
+  it('moves the whole UML classifier when an editable compartment is dragged', () => {
+    const classifier = shape('loan', 'uml-class');
+    const fields = shape('fields', 'uml-attributes', 0, 42, classifier.id);
+    const methods = shape('methods', 'uml-operations', 0, 84, classifier.id);
+    const plan = planDiagramEdit([classifier, fields, methods], { type: 'move', id: fields.id, dx: 20, dy: 10 });
+    expect(plan.patches).toEqual([
+      { id: 'loan', bounds: [20, 10, 64, 32] },
+      { id: 'fields', bounds: [20, 52, 64, 32] },
+      { id: 'methods', bounds: [20, 94, 64, 32] },
+    ]);
+  });
   it('moves a participant and its entire lifeline without changing message order or attachments', () => {
     const participant = shape('Client','participant'), lifeline = shape('Lifeline','lifeline',32,42,'Client'), target = shape('Service','participant',240);
     const call = line('Call','Lifeline','Service'), response = line('Return','Service','Lifeline');
@@ -70,7 +89,7 @@ describe('atomic diagram operations', () => {
   it('moves a mixed selection once per affected object even when a child and its lane are both selected', () => {
     const plain = {...shape('plain','shape'),external:true};
     const result = planDiagramEdit([...board,plain],{type:'move',id:task.id,alsoMove:[laneA.id,plain.id],dx:25,dy:20});
-    expect(result.patches).toEqual([{id:task.id,bounds:[67,50,64,32]}, {id:laneA.id,bounds:[25,20,400,150]}, {id:plain.id,bounds:[25,20,64,32]}]);
+    expect(result.patches).toEqual([{id:task.id,bounds:[67,50,64,32]}, {id:laneA.id,bounds:[25,20,400,150]}, {id:plain.id,bounds:[25,20,64,32]}, {id:plain.id, owner:laneA.id}]);
     expect(result.ids).toContain(edge.id);
   });
   it('keeps one section until its parent is also removed and deletes attached arrows as part of the selection', () => {

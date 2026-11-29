@@ -64,6 +64,16 @@ export class BoardWorkspace implements Workspace {
   acknowledgeInsertion(docId: string, delta: Uint8Array, receipt: DocumentRevisionReceipt) {
     this.assertCurrent(); this.source.acknowledgeInsertion(docId,delta,receipt);
   }
+  async refreshInsertionBaseline() {
+    await this.waitForSynced();
+    const content = this.content;
+    if (!content || !this.live?.connected || this.readonly) throw new Error('Reconnect to add this diagram.');
+    const { data } = await this.source.pull(content.guid, Y.encodeStateVector(content));
+    this.assertCurrent();
+    // A peer's acknowledged edit can reach the service before its live event
+    // reaches this tab. Merge the missing changes before planning an explicit retry.
+    Y.applyUpdate(content, data, this.source.name);
+  }
   get id() { return this.doc.guid; }
   get docs() { this.assertCurrent(); return new Map(this.collections); }
   constructor(readonly options: AccountWorkspaceOptions, private mode: 'account' | 'staging' = 'account') {

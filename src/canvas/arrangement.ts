@@ -9,11 +9,13 @@ import {
   type GfxModel,
   type ReorderingDirection,
 } from '@blocksuite/affine/std/gfx';
-import { Bound } from '@blocksuite/global/gfx';
+import { Bound, getCommonBoundWithRotation } from '@blocksuite/global/gfx';
 import { canvasModelKind, canvasModelVisible, mindmapArrangementReason, mindmapOwner, nativeMindmapState, type CanvasItemKind } from './selection-summary';
 import { reconcileImageVisualEdits } from './image-visual-edits';
 import { nativeCopySourcesValid, withNativeCopySources } from './mindmap-compatibility';
 import { withCanvasReservation } from './account/reservations';
+import { copyLaneDestinations, diagramCopyClosure } from '../diagrams/clipboard';
+import { swimlanes } from '../diagrams/swimlane';
 
 export type LayerEntry = {
   id: string;
@@ -53,7 +55,20 @@ export function duplicateCanvasSelection(host: EditorHost): Promise<void> {
     if (!nativeCopySourcesValid(host, source, store)) return;
     const root = host.std.view.getBlock(host.std.store.root!.id);
     if (!root) return;
-    await withCanvasReservation(host, source.map(model => model.id), true, async () => {
+    const targets = source.map(model => model.id);
+    const lanes = swimlanes(host.std.get(GfxControllerIdentifier));
+    if (lanes.length) {
+      const models = [...new Set(source.flatMap(model => isGfxGroupCompatibleModel(model) ? [model,...model.descendantElements] : [model]))];
+      const nativeBounds = getCommonBoundWithRotation(models);
+      const records = models.map(model => 'serialize' in model ? model.serialize() :
+        {id:model.id,flavour:model.flavour,props:{xywh:model.xywh,childElementIds:Object.fromEntries(
+          isGfxGroupCompatibleModel(model) ? model.childElements.map(child => [child.id,true]) : [])}});
+      const expanded = diagramCopyClosure(host,records);
+      // Native Duplicate centers the copy a bounding-box width plus ten units to the right.
+      const center: [number,number] = [nativeBounds.center[0]+nativeBounds.w+10,nativeBounds.center[1]];
+      targets.push(...new Set(copyLaneDestinations(lanes,expanded,center).values()));
+    }
+    await withCanvasReservation(host, targets, true, async () => {
       if (!nativeCopySourcesValid(host, source, store)) return;
       host.std.store.captureSync();
       await withNativeCopySources(host, source, () => duplicate(root, source));

@@ -15,6 +15,9 @@ import { templateActor } from './routes.js';
 import { templateIdentity, type TemplateRow } from './repository.js';
 import { builtinEnvelope, templateWireContent } from "../../src/templates/catalog.js";
 import type { TemplateEnvelope } from '../../src/templates/types.js';
+import { diagramItems } from '../../src/diagrams/catalog.js';
+import { canJoinLane } from '../../src/diagrams/metadata.js';
+import { laneAtPoint, type LaneBounds } from '../../src/diagrams/lane-geometry.js';
 
 type Intent = { operationId: string; boardId: string; docId: string; epoch: string; templateId: string; templateRevision: number;
   baseline: string; sourceDigest: string; delta: string; ids: string[]; connectionId: string; reservation: string; targetFrameId?: string };
@@ -68,6 +71,30 @@ function checkTargetMembership(before: Y.Doc, after: Y.Doc, source: TemplateEnve
   } finally { normalized.destroy(); }
 }
 type Receipt = { kind: string; result: string };
+/** Only a new symbol's root can join an existing lane. The lane itself is read-only
+ * for this delta. Its reservation still protects the membership change at commit. */
+function placementLane(after: Y.Doc, existing: Set<string>, intent: Intent) {
+  const item = diagramItems.find(item => item.id === intent.templateId);
+  if (!item?.role || !canJoinLane(item.role)) return;
+  const blocks = after.getMap<Y.Map<unknown>>('blocks');
+  const surface = [...blocks.values()].find(block => block.get('sys:flavour') === 'affine:surface');
+  const elements = (surface?.get('prop:elements') as Y.Map<unknown>)?.get('value') as Y.Map<Y.Map<unknown>>;
+  const owner = elements.get(intent.ids[0]!)?.get('daliDiagramOwner');
+  if (typeof owner !== 'string' || !existing.has(owner)) return;
+  const bounds = (element: Y.Map<unknown>) => JSON.parse(String(element.get('xywh'))) as [number, number, number, number];
+  const members = intent.ids.map(id => bounds(elements.get(id)!));
+  const left = Math.min(...members.map(b => b[0])), right = Math.max(...members.map(b => b[0] + b[2]));
+  const top = Math.min(...members.map(b => b[1])), bottom = Math.max(...members.map(b => b[1] + b[3]));
+  const lanes: LaneBounds[] = [];
+  for (const [id, element] of elements) if (existing.has(id) && element.get('daliDiagramRole') === 'lane') {
+    const [x, y, w, h] = bounds(element);
+    const angle = element.get('rotate');
+    lanes.push({ id, x, y, w, h, rotate: typeof angle === 'number' ? angle : 0 });
+  }
+  if (laneAtPoint(lanes, (left + right) / 2, (top + bottom) / 2)?.id !== owner || elements.get(owner)?.get('lockedBySelf') === true)
+    throw new Error('Source lane changed');
+  return owner;
+}
 const read = (db: AccountDatabase, account: string, id: string) => db.prepare('SELECT kind,result FROM operations WHERE member_id=? AND operation_id=?').get(account,id) as Receipt | undefined;
 const rollback = Symbol('rollback');
 type RecoveryIdentity = { operationId: string; identity: [string,string,string,string,string,number,string] };
@@ -154,11 +181,16 @@ export function registerInsertionRoutes(app: FastifyInstance, config: AuthConfig
       const before = new Y.Doc(), after = new Y.Doc();
       try {
         Y.applyUpdate(before,stored); Y.applyUpdate(after,stored);
-        const effects = applyNativeUpdate(before,after,delta); const existing = nativeObjectIds(before);
+        const writes = new Set<string>();
+        const effects = applyNativeUpdate(before,after,delta,writes); const existing = nativeObjectIds(before);
         const created = [...nativeObjectIds(after)].filter(id => !existing.has(id));
         if (!effects) throw new Error('Source footprint unsupported');
         if (intent.targetFrameId) checkTargetMembership(before, after, JSON.parse(template.content_json), intent);
-        else if (effects.objectIds.some(id => existing.has(id) || id === '$dali:metadata')) throw new Error('Source changes existing content');
+        else {
+          const lane = placementLane(after, existing, intent);
+          if (effects.objectIds.some(id => id === '$dali:metadata' || existing.has(id) && (id !== lane || writes.has(id))))
+            throw new Error('Source changes existing content');
+        }
         if (created.length !== intent.ids.length || created.some(id => !intent.ids.includes(id))) throw new Error('Source identity membership mismatch');
         if (JSON.parse(template.content_json).objects.length !== created.length) throw new Error('Source object count mismatch');
         checkTemplateSource(after,JSON.parse(template.content_json),intent.ids);

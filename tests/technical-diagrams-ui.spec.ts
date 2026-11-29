@@ -69,7 +69,7 @@ test('fullscreen keeps a focused diagram search, keyboard tabs and scoped Escape
   } finally { await board.close(); }
 });
 
-test('an uncertain diagram insertion reconciles once and keeps the original object IDs', async ({ browser, baseURL }) => {
+test('an uncertain diagram insertion accepts only its original receipt and keeps its object IDs', async ({ browser, baseURL }) => {
   const board = await setupFollowBoard(browser, baseURL!, ['owner', 'editor']);
   const page = board.pages.owner;
   try {
@@ -84,17 +84,40 @@ test('an uncertain diagram insertion reconciles once and keeps the original obje
       await route.fulfill({ status: 200, contentType: 'application/json', body: '{' });
     });
     await page.route('**/api/templates/insertions/status', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{' }));
-    page.on('request', request => { if (request.url().endsWith('/api/templates/insertions/reconcile')) checks++; });
+    await page.route('**/api/templates/insertions/reconcile', async route => {
+      checks++;
+      const response = await route.fetch();
+      if (checks === 1) {
+        const other = { ...await response.json(), operationId: 'different-operation' };
+        await route.fulfill({ response, json: other });
+      } else await route.fulfill({ response });
+    });
     await panel.getByRole('button', { name: 'Insert at view center' }).click();
     const check = panel.getByRole('button', { name: 'Check status' });
     await expect(check).toBeEnabled();
-    await expect(panel.getByRole('button', { name: 'Insert at view center' })).toBeDisabled();
+    await expect(panel.getByRole('button', { name: 'Insert at view center' })).toHaveCount(0);
+    await expect(panel.getByRole('status')).toContainText('Awaiting confirmation');
+    await expect(page.getByText('Template insertion was not confirmed.', { exact: false })).toHaveCount(0);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      const bounds = await check.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(800);
+      await panel.locator('.diagram-recovery').screenshot({ path: test.info().outputPath(`insertion-recovery-${width}.png`) });
+    }
     await expect.poll(async () => JSON.stringify((await templateGraph(board.pages.editor)).blocks).includes(expected!.ids[0]!)).toBe(true);
     await check.click();
+    await expect(panel.getByRole('status')).toContainText('Check again');
+    await expect(panel.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    expect(writes).toBe(1);
+    await check.click();
     await expect.poll(async () => JSON.stringify((await templateGraph(page)).blocks).includes(expected!.ids[0]!)).toBe(true);
-    if (await check.isVisible()) await check.click();
+    const awaitingCanvas = panel.getByText('The change was confirmed. Waiting for canvas content.', { exact: true });
+    await expect.poll(async () => !await panel.isVisible() || await awaitingCanvas.isVisible()).toBe(true);
+    if (await awaitingCanvas.isVisible()) await check.click();
     await expect(panel).toHaveCount(0);
-    expect(writes).toBe(1); expect(checks).toBe(1);
+    expect(writes).toBe(1); expect(checks).toBe(2);
     const row = board.service.database.prepare('SELECT count(*) AS n FROM document_receipts WHERE operation_id=?').get(expected!.operationId);
     expect(row).toEqual({ n: 1 });
     await assertLifetimeAcknowledged(page);
