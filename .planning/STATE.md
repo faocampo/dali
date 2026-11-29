@@ -4,9 +4,9 @@ current_phase: 13 — Manual Gantt Widget
 current_plan: Phase 13 product decisions
 status: awaiting_decisions
 stopped_at: Phase 13 calendar and date decisions
-last_updated: "2026-11-28T23:19:34+00:00"
+last_updated: "2026-11-29T00:57:23+00:00"
 last_activity: 2026-11-28
-last_activity_desc: Technical diagram palettes verified. Manual Gantt calendar decisions are next.
+last_activity_desc: Swimlane editing, insertion recovery and UML verified. Manual Gantt calendar decisions are next.
 state_head: d57737866e9bb36c90c9775c756e4d6fba2065ef
 progress:
   total_phases: 16
@@ -239,7 +239,7 @@ Complete: nine plans, four requirements (MIND-01 through MIND-04), five accepted
 
 ### Quick Tasks Completed
 
-Last activity: 2026-11-28 — Technical diagram palettes verified.
+Last activity: 2026-11-28 — Swimlane editing, insertion recovery and UML verified.
 
 | # | Description | Date | Commit | Status | Directory |
 | --- | ------------- | ------ | -------- | -------- | ----------- |
@@ -278,6 +278,7 @@ Last activity: 2026-11-28 — Technical diagram palettes verified.
 | 20 | Keep resolved comment history visible with status badge; remove resolved filter. Typecheck and focused browser lifecycle test passed (21f2eb5). | 2026-10-30 | 21f2eb5 | complete | — |
 | 20 | Add View menu full screen toggle with icon; six browser cases and both static checks passed | 2026-11-13 | f112179 | — | — |
 | 20261128-workshop | Workshop templates, mockup controls and shared-board side arrows | 2026-11-28 | 54c904b, 4a69359, 8cbe471 | Complete | [Verification](quick/20261128-workshop-templates-and-mockup-controls/SUMMARY.md) |
+| 261128-teo | Swimlane insertion, containment and UML figures | 2026-11-28 | 188b39c | Complete | [Verification](quick/261128-teo-swimlane-insertion-and-containment-and-u/261128-teo-SUMMARY.md) |
 
 Phase 2 was tested and approved on 2026-09-15. Canonical phase verification records the acceptance revision; subsequent quick tasks retain separate validation provenance. Quick task 260915-s9s passed 79 unit tests and 51 distinct browser/project cases across focused runs, with TypeScript checks and production build passing.
 

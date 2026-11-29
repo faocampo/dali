@@ -2,20 +2,27 @@ import * as Y from 'yjs';
 import { describe, it, expect } from 'vitest';
 import { changedNativeObjects, nativeReservationTargets } from './change-footprint.js';
 
-function diagram(owner?: string) {
+function diagram(owner?: string, ordinary = false) {
   const doc = new Y.Doc();
   const elements = new Y.Map<Y.Map<unknown>>();
   const wrapper = new Y.Map<unknown>(); wrapper.set('value',elements);
   const surface = new Y.Map<unknown>(); surface.set('sys:flavour','affine:surface'); surface.set('prop:elements',wrapper);
   doc.getMap('blocks').set('surface',surface);
   for (const [id, role] of [['a','lane'],['b','lane'],['task','activity'],['peer','decision']] as const) {
-    const element = new Y.Map<unknown>(); element.set('type','shape'); element.set('xywh','[0,0,100,50]'); element.set('daliDiagramRole',role);
+    const element = new Y.Map<unknown>(); element.set('type','shape'); element.set('xywh','[0,0,100,50]');
+    if (id !== 'task' || !ordinary) element.set('daliDiagramRole',role);
     if (id === 'task' && owner) element.set('daliDiagramOwner',owner);
     elements.set(id,element);
   }
   return doc;
 }
 describe('technical diagram membership authority', () => {
+  it('reserves both lanes for a native square transfer and retains its ordinary shape type', () => {
+    const before=diagram('a',true), after=diagram('b',true);
+    expect(changedNativeObjects(before,after)).toEqual(['a','b','task']);
+    expect(nativeReservationTargets(after,['task'],true)).toEqual(['b','task']);
+    before.destroy(); after.destroy();
+  });
   it('attributes transfers to both lanes as well as their activity', () => {
     const before=diagram('a'), after=diagram('b');
     expect(changedNativeObjects(before,after)).toEqual(['a','b','task']);
