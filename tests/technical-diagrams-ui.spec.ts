@@ -8,6 +8,45 @@ import type { Page } from '@playwright/test';
 const trigger = (page: Page) => page.getByRole('button', { name: 'Diagrams', exact: true });
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Diagrams', exact: true });
 
+test('diagram families share one equal-width row that scrolls to the selected tab', async ({ browser, baseURL }) => {
+  const board = await setupFollowBoard(browser, baseURL!, ['owner']);
+  const page = board.pages.owner;
+  try {
+    await page.setViewportSize({ width: 280, height: 820 });
+    await trigger(page).click();
+    const panel = palette(page);
+    const strip = panel.getByRole('tablist', { name: 'Diagram families' });
+    const tabs = strip.getByRole('tab');
+    const first = tabs.first(), last = tabs.last();
+    const geometry = await tabs.evaluateAll(elements => elements.map(el => {
+      const { top, height, width } = el.getBoundingClientRect();
+      return { top, height, width };
+    }));
+    expect(geometry.length).toBeGreaterThan(1);
+    for (const tab of geometry) {
+      expect(tab.top).toBe(geometry[0]!.top);
+      expect(tab.height).toBe(geometry[0]!.height);
+      expect(Math.abs(tab.width - geometry[0]!.width)).toBeLessThan(1);
+    }
+    expect(await strip.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await first.focus();
+    await first.press('End');
+    await expect(last).toBeFocused();
+    // The scroll offset can round to a device pixel at a fractional grid edge.
+    await expect(last).toBeInViewport({ ratio: 0.99 });
+    await panel.getByRole('button', { name: 'Properties', exact: true }).click();
+    await panel.getByRole('button', { name: 'Palette', exact: true }).click();
+    await expect(last).toHaveAttribute('aria-selected', 'true');
+    await expect(last).toBeInViewport({ ratio: 0.99 });
+    await last.press('Home');
+    await expect(first).toBeFocused();
+    await expect(first).toBeInViewport({ ratio: 0.99 });
+    await page.setViewportSize({ width: 600, height: 820 });
+    await expect.poll(() => strip.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  } finally { await board.close(); }
+});
+
 test('diagram palette uses a bounded sheet and reachable controls at native Chromium 200% zoom', async ({ browser, browserName, playwright, baseURL }) => {
   test.skip(browserName !== 'chromium', 'The native tab zoom fixture uses Chromium.');
   const board = await setupFollowBoard(browser, baseURL!, ['owner', 'viewer']);

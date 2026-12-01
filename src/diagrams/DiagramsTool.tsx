@@ -33,6 +33,10 @@ export function DiagramsTool({ host, runtime, triggerContainer }: { host: Editor
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'palette' | 'properties'>('palette');
   const [family, setFamily] = useState<DiagramFamily>('flow');
+  const selectedTab = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    selectedTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [family, mode, open]);
   const [query, setQuery] = useState('');
   const [choice, setChoice] = useState(diagramItems[0]!.id);
   const [placement, setPlacement] = useState<DiagramItem>();
@@ -279,13 +283,14 @@ export function DiagramsTool({ host, runtime, triggerContainer }: { host: Editor
       <nav className="diagram-modes" aria-label="Diagram tools">{(['palette', 'properties'] as const).map(value =>
         <button key={value} type="button" aria-pressed={value === mode} onClick={() => { setMode(value); setConnectRole(undefined); setTarget(''); }}>{value === 'palette' ? 'Palette' : 'Properties'}</button>)}</nav>
       {mode === 'palette' ? <>
-        <div className="diagram-filters"><div className="diagram-tabs" role="tablist" aria-label="Diagram families">{diagramFamilies.map((entry, index) =>
-          <button type="button" key={entry.id} role="tab" tabIndex={entry.id === family ? 0 : -1} aria-selected={entry.id === family} aria-controls="diagram-palette-items" id={`diagram-tab-${entry.id}`} onClick={() => chooseFamily(entry.id)} onKeyDown={event => {
+        <div className="diagram-filters"><div className="diagram-tabs" role="tablist" aria-label="Diagram families">
+          <div className="diagram-tab-row" role="presentation">{diagramFamilies.map((entry, index) =>
+          <button type="button" key={entry.id} role="tab" ref={entry.id === family ? selectedTab : undefined} tabIndex={entry.id === family ? 0 : -1} aria-selected={entry.id === family} aria-controls="diagram-palette-items" id={`diagram-tab-${entry.id}`} onClick={() => chooseFamily(entry.id)} onKeyDown={event => {
             const count = diagramFamilies.length;
             const next = event.key === 'ArrowRight' ? (index + 1) % count : event.key === 'ArrowLeft' ? (index + count - 1) % count : event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : undefined;
             if (next === undefined) return;
             event.preventDefault(); const tab = diagramFamilies[next]!; chooseFamily(tab.id); document.getElementById(`diagram-tab-${tab.id}`)?.focus();
-          }}>{entry.name}</button>)}</div>
+          }}>{entry.name}</button>)}</div></div>
           <label className="diagram-search"><span className="share-sr-only">Search diagrams</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="8" cy="8" r="5"/><path d="m12 12 5 5"/></svg>
             <input type="search" placeholder="Search diagrams" value={query} onChange={event => setQuery(event.target.value)} data-initial-focus /></label></div>
         <div className="diagram-body" role="tabpanel" id="diagram-palette-items" aria-labelledby={`diagram-tab-${family}`}>
