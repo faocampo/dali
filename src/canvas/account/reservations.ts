@@ -1,6 +1,7 @@
 import { nativeReservationTargets } from '../../../server/boards/change-footprint';
 import { ClipboardEventState, UIEventStateContext, type EditorHost } from '@blocksuite/affine/std';
 import { EdgelessClipboardController } from '@blocksuite/affine/blocks/root';
+import { GroupElementModel } from '@blocksuite/affine/model';
 import { GfxControllerIdentifier, type GfxModel } from '@blocksuite/affine/std/gfx';
 import type { CanvasRuntime } from '../runtime';
 import { historyActionId, historyReservationTargets, trackHistoryFootprints } from './history-footprint';
@@ -197,7 +198,16 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
     const selected = gfx.selection.selectedElements;
     const handle = event.composedPath().some(node => node instanceof Element && node.matches('.handle .resize, .handle .rotate'));
     if (!hit && !creating && !(handle && selected.length)) return;
-    const models = creating ? [] : handle || selected.some(model => model.id === hit?.id) ? selected : [hit!];
+    // A pointer can hit the thumb of a switch while the native drag moves its
+    // whole group. Claim the same group, respecting deliberate entry into it.
+    const parents = hit?.groups ?? [];
+    const selectedHit = selected.some(model => model === hit ||
+      (model instanceof GroupElementModel && parents.includes(model)));
+    const activeGroup = gfx.selection.activeGroup;
+    const depth = activeGroup ? parents.indexOf(activeGroup) : -1;
+    const group = parents.slice(0, depth < 0 ? undefined : depth).reverse()
+      .find(parent => parent instanceof GroupElementModel);
+    const models = creating ? [] : handle || selectedHit ? selected : [group ?? hit!];
     const targets = nativeReservationTargets(host.store.spaceDoc, models.map(model => model.id));
     if (!targets) return;
     if (creating) targets.push(live.creationScope);
