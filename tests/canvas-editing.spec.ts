@@ -103,6 +103,12 @@ test('drawing palette stays on the left at both supported sizes', async ({ page 
     await page.setViewportSize(viewport);
     const palette = page.getByRole('toolbar', { name: 'Drawing and board tools' });
     await expect(palette).toBeVisible();
+    const hand = palette.getByRole('button', { name: 'Hand', exact: true });
+    const text = palette.getByRole('button', { name: 'Add text', exact: true });
+    await hand.focus();
+    await page.keyboard.press('Tab');
+    await expect(text).toBeFocused();
+    expect((await text.boundingBox())!.y).toBeGreaterThan((await hand.boundingBox())!.y);
     await expect.poll(async () => (await palette.boundingBox())!.x).toBeLessThan(120);
     const box = (await palette.boundingBox())!;
     expect(box.width).toBeLessThan(120);

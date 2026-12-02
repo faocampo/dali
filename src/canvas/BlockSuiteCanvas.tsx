@@ -27,7 +27,6 @@ import { DiagramsTool } from '../diagrams/DiagramsTool';
 import { installDiagramInteractions } from '../diagrams/interactions';
 import { MockupsTool, type MockupsBrowseMemory } from '../mockups/MockupsTool';
 import { StickyNoteTool } from './StickyNoteTool';
-import { TextBoxTool } from './text';
 import { insertMindmap } from './mindmap';
 import { withCanvasReservation, finishCanvasEditing } from './account/reservations';
 import { hasPendingTemplateInsertion, checkPendingTemplateInsertion } from '../templates/native';
@@ -333,9 +332,6 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, onOpenLayers,
   const archiveCopy = useRef<LocalBoardCopy>();
   useEffect(() => { if (archive) archiveDialog.current?.showModal(); }, [archive]);
   const store = host.std.store;
-  const gfx = host.std.get(GfxControllerIdentifier);
-  const [activeTool, setActiveTool] = useState(gfx.tool.currentToolName$.peek());
-  useEffect(() => gfx.tool.currentToolName$.subscribe(setActiveTool), [gfx]);
   useEffect(() => {
     const command = (event: Event) => {
       const action = (event as CustomEvent<string>).detail;
@@ -524,23 +520,6 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, onOpenLayers,
         <path d="M3 3h8v8H3zM14 3h7v8h-7zM3 14h8v7H3zM14 14h7v7h-7z" stroke="currentColor" strokeWidth="1.6" />
       </ControlButton>
       </TemplateTool>
-
-      <ControlButton
-        label="Add text"
-        title="Text (T) — drag to draw a text box"
-        pressed={activeTool === 'text'}
-        onClick={() => {
-          if (!store.readonly) gfx.tool.setTool(TextBoxTool);
-        }}
-      >
-        <path
-          d="M5 7V5.5h14V7M12 5.5v13M9 18.5h6"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </ControlButton>
 
       <ControlButton label="Add mind map" disabled={store.readonly || !host.isConnected} onClick={() => {
         void withCanvasReservation(host, [], true, () => insertMindmap(host))
