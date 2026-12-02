@@ -239,7 +239,7 @@ Complete: nine plans, four requirements (MIND-01 through MIND-04), five accepted
 
 ### Quick Tasks Completed
 
-Last activity: 2026-11-28 — Swimlane editing, insertion recovery and UML verified.
+Last activity: 2026-12-02 — Completed quick task 261202-hat, keeping grouped mockup components together during canvas drags.
 
 | # | Description | Date | Commit | Status | Directory |
 | --- | ------------- | ------ | -------- | -------- | ----------- |
@@ -279,6 +279,7 @@ Last activity: 2026-11-28 — Swimlane editing, insertion recovery and UML verif
 | 20 | Add View menu full screen toggle with icon; six browser cases and both static checks passed | 2026-11-13 | f112179 | — | — |
 | 20261128-workshop | Workshop templates, mockup controls and shared-board side arrows | 2026-11-28 | 54c904b, 4a69359, 8cbe471 | Complete | [Verification](quick/20261128-workshop-templates-and-mockup-controls/SUMMARY.md) |
 | 261128-teo | Swimlane insertion, containment and UML figures | 2026-11-28 | 188b39c | Complete | [Verification](quick/261128-teo-swimlane-insertion-and-containment-and-u/261128-teo-SUMMARY.md) |
+| 261202-hat | Keep grouped mockup components together during canvas drags | 2026-12-02 | c60bd78 | Complete | [261202-hat-keep-inserted-mockup-components-together](./quick/261202-hat-keep-inserted-mockup-components-together/) |
 
 Phase 2 was tested and approved on 2026-09-15. Canonical phase verification records the acceptance revision; subsequent quick tasks retain separate validation provenance. Quick task 260915-s9s passed 79 unit tests and 51 distinct browser/project cases across focused runs, with TypeScript checks and production build passing.
 
