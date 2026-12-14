@@ -61,6 +61,7 @@ All 42 v1 requirements and the phase order are approved. The plan is to deliver 
 - [ ] **Phase 14: AI agent canvas editing through an MCP server**
 - [ ] **Phase 15: Apply Astryx Design System**
 - [ ] **Phase 16: Import exported Dali and Miro canvases**
+- [ ] **Phase 17: Shape shadow controls**
 
 ## Phase Details
 
@@ -661,6 +662,17 @@ Plans:
 Plans:
 - [ ] TBD (discussion and planning required)
 
+### Phase 17: Shape shadow controls
+
+**Goal:** Add a **Shadow** option to the shape format menu so users can choose the shadow angle, color, blur, and transparency.
+**Depends on:** Phase 16
+**Promoted from:** 999.23 by user decision on 2026-12-14.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (discussion and planning required)
+
 ## Public Repository Boundary
 
 All source, planning, examples, test fixtures, and commit messages must remain organization-neutral. Tenant identifiers, real domains, membership data, screenshots, internal product information, production configuration, deployment overlays, and operational evidence belong exclusively in operator-controlled infrastructure. Generic configuration interfaces and synthetic examples may be public. This boundary applies to every phase, including deployment and identity acceptance.
@@ -710,6 +722,10 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 11. Editable Mockups | 9/9 | Complete    | 2026-11-18 |
 | 12. Technical Diagram Palettes | 4/4 | Complete | 2026-11-28 |
 | 13. Manual Gantt Widget | 0/TBD | Not started | - |
+| 14. AI agent canvas editing through an MCP server | 0/TBD | Not started | - |
+| 15. Apply Astryx Design System | 0/TBD | Not started | - |
+| 16. Import exported Dali and Miro canvases | 0/TBD | Not started | - |
+| 17. Shape shadow controls | 0/TBD | Not started | - |
 
 ## Coverage and Sources
 
@@ -723,20 +739,6 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 *Last updated: 2026-11-11 — Eight phases are accepted within their recorded scope. Phase 9 is complete; native follow-up remains 999.17. Phase 5 remains verification-deferred. Phase 10 has 11/12 plans dispositioned with recovery exceptions in 999.18; Plan 10-10 is current. See [Project State](STATE.md) (current position and acceptance evidence).*
 
 ## Backlog
-
-### Phase 999.1: Wireframe shapes and icons (BACKLOG)
-
-**Goal:** Provide editable wireframe-style shapes and icons for conceptually modeling desktop and web applications on the canvas.
-**Requirements:** TBD; related to Phase 11 / DESIGN-01 (Editable Mockups).
-**Plans:** 0 plans
-
-**Captured context:** A reusable palette for composing application windows/browser shells, navigation sidebars, content panels, buttons, labels, step indicators and common interface icons. These are generic visual examples derived from the supplied reference; the component inventory will be finalized during planning.
-
-**Planning relationship:** Reconcile this palette detail with Phase 11 before promotion to avoid duplicate implementation.
-
-Plans:
-
-- [ ] TBD (promote with $gsd-review-backlog when ready)
 
 ### Phase 999.2: Step-by-step onboarding tutorial (BACKLOG)
 
@@ -957,12 +959,3 @@ The user deferred these Phase 11 observations on 2026-11-18.
 - Exercise those surfaces with physical touch, spoken screen-reader output, and operating-system accessibility scaling. Record the device, operating system, browser, and observed result.
 
 Chromium's measured 200% browser zoom and automated narrow-layout checks have separate evidence in the [Phase 11 UI checklist](phases/11-editable-mockups/11-UI-CHECK-RESULTS.md) (results by surface and browser).
-
-### Phase 999.23: Shape shadow controls (BACKLOG)
-
-**Goal:** Add a **Shadow** option to the shape format menu so users can choose the shadow angle, color, blur, and transparency.
-**Requirements:** TBD
-**Plans:** 0 plans
-
-Plans:
-- [ ] TBD (promote with $gsd-review-backlog when ready)
