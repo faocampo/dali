@@ -201,6 +201,7 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 ### Pending Todos
 
 - [2026-10-30] [planning] Require visual UX audits before phase and milestone closure — [todo file](.planning/todos/pending/2026-10-30-require-visual-ux-audits-before-closure.md)
+- [2026-12-14] [ui] Enhance Dali with animations and custom icons — [todo file](.planning/todos/pending/2026-12-14-enhance-dali-with-animations-and-custom-icons.md)
 
 ### Blockers/Concerns
 
