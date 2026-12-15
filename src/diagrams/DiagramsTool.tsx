@@ -49,8 +49,8 @@ export function DiagramsTool({ host, runtime, triggerContainer }: { host: Editor
   const [busy, setBusy] = useState(false), [unknown, setUnknown] = useState(false);
   const [feedback, setFeedback] = useState(''), [retry, setRetry] = useState<PendingAction>();
   const flight = useRef(false), session = useRef(0);
-  const receipt = useRef<string[]>();
-  const unconfirmedAction = useRef<PendingAction>();
+  const receipt = useRef<string[]>(undefined);
+  const unconfirmedAction = useRef<PendingAction>(undefined);
   const [activating, setActivating] = useState(false);
   const current = () => host.isConnected && accessScopeCurrent(runtime.scope);
   const selectedObject = objects.find(item => item.selected);

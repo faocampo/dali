@@ -15,7 +15,7 @@ export function BoardImportDialog({ member, onClose, onImported }: {
   const choose = useRef<HTMLButtonElement>(null);
   const alive = useRef(false);
   const submitting = useRef(false);
-  const operation = useRef<LocalBoardCopy>();
+  const operation = useRef<LocalBoardCopy>(undefined);
   const [file, setFile] = useState<File>();
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);

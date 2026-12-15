@@ -29,7 +29,7 @@ function CardLabel({ label }: { label: string }) {
   return <span className="voting-label">{label}</span>;
 }
 
-function VotingPanel({ anchor, close, children, confirmation }: { anchor: RefObject<HTMLButtonElement>; close(): void; children: ReactNode; confirmation: boolean }) {
+function VotingPanel({ anchor, close, children, confirmation }: { anchor: RefObject<HTMLButtonElement | null>; close(): void; children: ReactNode; confirmation: boolean }) {
   const panel = useRef<HTMLDialogElement>(null), heading = useRef<HTMLHeadingElement>(null);
   const [viewport, setViewport] = useState(() => ({ width: window.visualViewport?.width ?? innerWidth, height: window.visualViewport?.height ?? innerHeight, left: window.visualViewport?.offsetLeft ?? 0, top: window.visualViewport?.offsetTop ?? 0 }));
   const narrow = viewport.width < 600;
@@ -88,7 +88,7 @@ function VotingConfirmation({ action, busy, dismiss, confirm, opener }: { action
 
 export function VotingControls({ board }: { board: BoardDescriptor }) {
   const scope = useSyncExternalStore(subscribeAccessScope,getActiveAccessScope);
-  const controller = useRef<ReturnType<typeof installVoting>>();
+  const controller = useRef<ReturnType<typeof installVoting>>(undefined);
   const [view,setView] = useState<VotingView>(initialVotingView);
   const [open,setOpen] = useState(false), [cards,setCards] = useState<(VotingCard & { unavailable?: boolean })[]>([]);
   const fullscreenRoot = useBoardToolsPortal();

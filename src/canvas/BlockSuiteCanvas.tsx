@@ -332,7 +332,7 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, on
   const [importBusy, setImportBusy] = useState(false);
   const [importUnknown, setImportUnknown] = useState(false);
   const [importedId, setImportedId] = useState<string>();
-  const archiveCopy = useRef<LocalBoardCopy>();
+  const archiveCopy = useRef<LocalBoardCopy>(undefined);
   useEffect(() => { if (archive) archiveDialog.current?.showModal(); }, [archive]);
   const store = host.std.store;
   useEffect(() => {

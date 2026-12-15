@@ -18,11 +18,11 @@ export function TemplateCaptureDialog({host,runtime,selection,onClose,onOpenGall
 }) {
   const restored = useRef(draftMemory?.current);
   const dialog=useRef<HTMLDialogElement>(null), input=useRef<HTMLInputElement>(null);
-  const alive=useRef(false), flight=useRef(false), generation=useRef(0), previewUrl=useRef<string>();
+  const alive=useRef(false), flight=useRef(false), generation=useRef(0), previewUrl=useRef<string>(undefined);
   const initialFocus=useRef(false);
   const transferringFocus=useRef(false);
-  const requestScope=useRef<AbortController>();
-  const operation=useRef<TemplateOperation>(); const journal=useRef(new TemplatePendingStore());
+  const requestScope=useRef<AbortController>(undefined);
+  const operation=useRef<TemplateOperation>(undefined); const journal=useRef(new TemplatePendingStore());
   const [name,setName]=useState(restored.current?.name ?? replacement?.name ?? `${getActiveAccessScope()?.title ?? runtime.descriptor.summary.title} template`);
   const [capture,setCapture]=useState<TemplateCapture | undefined>(restored.current?.capture), [url,setUrl]=useState<string | undefined>(restored.current?.url), [summary,setSummary]=useState(restored.current?.summary ?? '');
   const [busy,setBusy]=useState(true), [unknown,setUnknown]=useState(false), [ack,setAck]=useState(restored.current?.acknowledged ?? false), [composing,setComposing]=useState(false);

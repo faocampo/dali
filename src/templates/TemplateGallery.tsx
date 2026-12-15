@@ -34,7 +34,7 @@ export function TemplateGallery({ host, runtime, handoff, onClose, onManage, acc
   const dialog = useRef<HTMLDialogElement>(null), search = useRef<HTMLInputElement>(null), heading = useRef<HTMLHeadingElement>(null);
   const composing = useRef(false);
   const alive = useRef(false), flight = useRef(false), generation = useRef(0), handoffFocused = useRef(false);
-  const focusAfterClose = useRef<HTMLElement>();
+  const focusAfterClose = useRef<HTMLElement>(undefined);
   const [tab, setTab] = useState<'builtin' | 'mine'>(handoff?.tab ?? 'builtin'), [query, setQuery] = useState('');
   const [personal, setPersonal] = useState<GalleryTemplate[]>([]), [listState, setListState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [pendingManagement, setPendingManagement] = useState<TemplatePending[]>([]);

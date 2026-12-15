@@ -27,9 +27,9 @@ export function Timeline({ tasks, target, disabled, readOnly, onEdit, onMove }: 
   const names = useRef<HTMLDivElement>(null);
   const [origin, setOrigin] = useState(() => originFor(calendarDay(target.date)));
   const [visible, setVisible] = useState({ from: 0, count: 1 });
-  const appliedTarget = useRef<typeof target>();
-  const pendingLeft = useRef<number>();
-  const drag = useRef<Drag>();
+  const appliedTarget = useRef<typeof target>(undefined);
+  const pendingLeft = useRef<number>(undefined);
+  const drag = useRef<Drag>(undefined);
   const suppressClick = useRef(false);
   const [preview, setPreview] = useState<GanttTask>();
   const today = localToday();

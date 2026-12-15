@@ -14,7 +14,7 @@ import {
 export function ObjectContextMenu({host, writable = !host.store.readonly, onOpenComments, commentLabel}: {host:EditorHost; writable?: boolean; onOpenComments?: (id: string) => void; commentLabel?: (id: string) => string}) {
   const gfx = host.std.get(GfxControllerIdentifier);
   const [,updateSelection] = useState(0);
-  const readerSelection = useRef<string>();
+  const readerSelection = useRef<string>(undefined);
   const readerModel = readerSelection.current ? gfx.getElementById<GfxModel>(readerSelection.current) : undefined;
   const selected = writable ? gfx.selection.selectedElements : readerModel ? [readerModel] : [];
   const selection = summarizeCanvasSelection(selected);

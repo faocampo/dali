@@ -48,8 +48,8 @@ function NewBoardTarget({ member, operationId }: { member: SessionDescriptor; op
 }
 
 function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { member: SessionDescriptor; target: string; onOpenBoards: () => void; onCopied: (boardId: string) => void; signOut: () => Promise<void> }) {
-  const templateDraft = useRef<TemplateCaptureDraft>();
-  const mockupsBrowse = useRef<MockupsBrowseState>();
+  const templateDraft = useRef<TemplateCaptureDraft>(undefined);
+  const mockupsBrowse = useRef<MockupsBrowseState>(undefined);
   useEffect(() => {
     const clear = () => { mockupsBrowse.current = undefined; };
     const sessionChanged = () => { const session = getSessionState(); if (session.phase !== 'authenticated' || session.member?.accountId !== member.accountId) clear(); };
@@ -70,8 +70,8 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
   const [runtime, setRuntime] = useState<CanvasRuntime>();
   const [retry, setRetry] = useState(0);
   const [accessChanged, setAccessChanged] = useState(false);
-  const commentSend = useRef<ExplicitCommentSend>();
-  const templateEntry = useRef<{ entry: TemplateEntry; accountId: string; boardId: string; epoch: string; controller: AbortController }>();
+  const commentSend = useRef<ExplicitCommentSend>(undefined);
+  const templateEntry = useRef<{ entry: TemplateEntry; accountId: string; boardId: string; epoch: string; controller: AbortController }>(undefined);
   useEffect(() => () => { templateEntry.current?.controller.abort(); templateEntry.current = undefined; }, [member.accountId, target]);
   const activateTemplateEntry = async (origin: CanvasRuntime, entry: TemplateEntry) => {
     const assert = () => { if (!accessScopeCurrent(origin.scope, true) || getActiveAccessScope()?.generation !== origin.scope.generation) throw new Error('Template access changed. Reopen the intended board.'); };
@@ -119,8 +119,8 @@ function BoardTarget({ member, target, onOpenBoards, onCopied, signOut }: { memb
       checkBusy.current = false; setCheckingAccess(false); setCheckFailed(true);
     });
   };
-  const latestCandidate = useRef<RecoveryCandidate>();
-  const latestJob = useRef<{ resolve: () => void; reject: (error: unknown) => void }>();
+  const latestCandidate = useRef<RecoveryCandidate>(undefined);
+  const latestJob = useRef<{ resolve: () => void; reject: (error: unknown) => void }>(undefined);
   const [latestChoice, setLatestChoice] = useState<'divergent' | 'unknown' | 'unchanged' | 'restored'>();
   const loadLatest = async () => {
     if (!latestCandidate.current) {

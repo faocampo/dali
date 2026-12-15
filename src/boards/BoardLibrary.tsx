@@ -67,7 +67,7 @@ function AccountBoardLibrary({ member, signOut }: { member: SessionDescriptor; s
   const operation = useRef<{ id: string; title: string; epoch: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (!new URLSearchParams(window.location.search).has('focusBoard')) heading.current?.focus(); }, [member.accountId]);
-  const actionFocus = useRef<{ id?: string }>();
+  const actionFocus = useRef<{ id?: string }>(undefined);
   useEffect(() => {
     if (loading || error || !actionFocus.current) return;
     const id = actionFocus.current.id; actionFocus.current = undefined;
@@ -80,7 +80,7 @@ function AccountBoardLibrary({ member, signOut }: { member: SessionDescriptor; s
     document.querySelector<HTMLAnchorElement>('[data-board-id="' + CSS.escape(id) + '"] .board-card__open')?.focus();
     url.searchParams.delete('focusBoard'); window.history.replaceState(null, '', url);
   }, [boards]);
-  const lifetime = useRef<AbortController>();
+  const lifetime = useRef<AbortController>(undefined);
   useEffect(() => {
     const controller = new AbortController(); lifetime.current = controller;
     return () => controller.abort();

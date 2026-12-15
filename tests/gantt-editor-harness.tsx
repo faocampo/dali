@@ -17,8 +17,8 @@ function Fixture() {
   const [count, setCount] = useState(0);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(true);
-  const hold = useRef<Promise<void>>();
-  const release = useRef<() => void>();
+  const hold = useRef<Promise<void>>(undefined);
+  const release = useRef<() => void>(undefined);
   async function change(edit: GanttEdit) {
     if (failed) throw new Error('Reconnect to save your changes.');
     setCount(n => n + 1);

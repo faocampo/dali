@@ -56,7 +56,7 @@ export function useBoardToolSlot(tool: BoardTool, boardId: string, generation: n
 
 export function TimerControls({ board }: { board: BoardDescriptor }) {
   const scope = useSyncExternalStore(subscribeAccessScope, getActiveAccessScope);
-  const controller = useRef<ReturnType<typeof installTimer>>();
+  const controller = useRef<ReturnType<typeof installTimer>>(undefined);
   const [view, setView] = useState<TimerView>({ sampledAt: 0, connected: false, busy: false });
   const [open, setOpen] = useState(false);
   const [remainingMinutes, setRemainingMinutes] = useState('5');
@@ -69,7 +69,7 @@ export function TimerControls({ board }: { board: BoardDescriptor }) {
   const [, tick] = useState(0);
   const [sound, setSound] = useState(false), [soundReady, setSoundReady] = useState(false), [soundMessage, setSoundMessage] = useState('');
   const [highlight, setHighlight] = useState(false);
-  const audio = useRef<AudioContext>(), audioGeneration = useRef(0);
+  const audio = useRef<AudioContext>(undefined), audioGeneration = useRef(0);
   useEffect(() => {
     const key = `dali.timer.sound:${scope?.accountId ?? ''}`;
     try { setSound(localStorage.getItem(key) === 'true'); } catch { setSound(false); }

@@ -56,7 +56,7 @@ export function saveDetailsCopy(status: LocalSaveStatus, snapshot?: SaveSnapshot
 
 export function SaveDetails({ status, snapshot, scope, downloadStatus, trigger, onClose, onOpenRestored }: {
   status: LocalSaveStatus; snapshot?: SaveSnapshot; scope: AccessScope | null; downloadStatus?: RecoveryDownloadState;
-  trigger: RefObject<HTMLButtonElement>; onClose: (restore?: boolean) => void; onOpenRestored?: () => void;
+  trigger: RefObject<HTMLButtonElement | null>; onClose: (restore?: boolean) => void; onOpenRestored?: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null); const heading = useRef<HTMLHeadingElement>(null);
   const retryButton = useRef<HTMLButtonElement>(null); const busyRef = useRef(false);

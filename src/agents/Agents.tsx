@@ -78,7 +78,7 @@ export function BoardAgents({board,member,signOut}:{board:BoardDescriptor;member
   const [failure,setFailure]=useState('');
   const dialog=useRef<HTMLDialogElement>(null);
   const path='/api/boards/'+encodeURIComponent(board.summary.id)+'/agents';
-  const current=useRef<AbortController>();
+  const current=useRef<AbortController>(undefined);
   const writing=useRef(false);
   const refresh=useCallback(async(data?:object)=>{
     if (writing.current || window.self!==window.top) return;

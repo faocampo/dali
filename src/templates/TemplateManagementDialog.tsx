@@ -12,8 +12,8 @@ export function TemplateManagementDialog({ item, kind, accountId, onClose, onCom
 }) {
   const panel = useRef<HTMLDialogElement>(null), input = useRef<HTMLInputElement>(null), safe = useRef<HTMLButtonElement>(null);
   const alive = useRef(false), flight = useRef(false), focused = useRef(false);
-  const requestScope = useRef<AbortController>();
-  const operation = useRef<TemplateOperation>(), journal = useRef(new TemplatePendingStore());
+  const requestScope = useRef<AbortController>(undefined);
+  const operation = useRef<TemplateOperation>(undefined), journal = useRef(new TemplatePendingStore());
   const [name, setName] = useState(item.name), [revision, setRevision] = useState(item.revision);
   const [busy, setBusy] = useState(true), [unknown, setUnknown] = useState(false), [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState(''), [online, setOnline] = useState(navigator.onLine);

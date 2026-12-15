@@ -36,7 +36,7 @@ type MutationError = { entityId: string; action: string; code?: string };
 export function CommentsPanel(props: CommentsPanelProps) {
   const { host, runtime } = props;
   const live = runtime.workspace.live;
-  const mutationError = useRef<MutationError>();
+  const mutationError = useRef<MutationError>(undefined);
   const [active, setActive] = useState<{ host: EditorHost; runtime: CanvasRuntime; controller: CommentController }>();
   // Own the controller in the same effect that disposes it. StrictMode replays
   // setup/cleanup, and a disposed controller must never be reused by the view.
@@ -96,8 +96,8 @@ function CommentsPanelView({ host, runtime, onOpenChange, openRequest, controlle
   const [actions, setActions] = useState<string>(); const [editing, setEditing] = useState<{ id: string; body: string; version: number }>(); const [deleting, setDeleting] = useState<{ id: string; version: number }>();
   const composer = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null); const initiator = useRef<HTMLElement | null>(null); const focusedThread = useRef<string>();
-  const toolbarInitiator = useRef<HTMLElement>();
+  const heading = useRef<HTMLHeadingElement>(null); const initiator = useRef<HTMLElement | null>(null); const focusedThread = useRef<string>(undefined);
+  const toolbarInitiator = useRef<HTMLElement>(undefined);
   useEffect(() => {
     const remember = (event: Event) => {
       const button = event.composedPath().find(node => node instanceof HTMLElement && node.matches('editor-icon-button[data-testid="comment"]'));

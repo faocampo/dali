@@ -109,7 +109,7 @@ function MockupsGallery({ host, runtime, browseMemory, visible, onPending, onInv
   };
   const alive = useRef(false), flight = useRef(false);
   const previewEnabled = useRef(false);
-  const confirmed = useRef<{ acknowledged?: boolean; ids?: string[] }>();
+  const confirmed = useRef<{ acknowledged?: boolean; ids?: string[] }>(undefined);
   const [portal] = useState(() => document.createElement('div'));
   const focused = useRef<HTMLElement | null>(null);
   const shown = useRef(visible); shown.current = visible;

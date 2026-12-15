@@ -40,7 +40,7 @@ export function SelectionInspector({ host, onOpenComments, commentLabel }: { hos
   const [quickPosition, setQuickPosition] = useState<{ left: number; top: number } | null>(null);
   const visualGeneration = useRef(0);
   const visualPending = useRef(false);
-  const visualTimer = useRef<ReturnType<typeof setTimeout>>();
+  const visualTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const replaceRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {

@@ -8,7 +8,7 @@ export function BoardActionDialog({ board, kind, onClose, onComplete }: {
   onComplete: (result: BoardDescriptor & { deleted?: boolean; boardId?: string }) => void;
 }) {
   const panel = useRef<HTMLDialogElement>(null); const initial = useRef<HTMLButtonElement>(null);
-  const action = useRef<AccountBoardAction>(); const submitting = useRef(false);
+  const action = useRef<AccountBoardAction>(undefined); const submitting = useRef(false);
   const [draft, setDraft] = useState(kind === 'duplicate' ? board.title + ' (copy)' : board.title);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [uncertain, setUncertain] = useState(false);
   useEffect(() => { const dialog = panel.current!; const previous = document.activeElement; dialog.showModal(); if (kind === 'delete') initial.current?.focus();
