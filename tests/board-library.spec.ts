@@ -113,7 +113,7 @@ test('@library-compact top-bar Import and account fit desktop and narrow screens
   const importMenu = header.locator('.board-library__import');
   for (const width of [1404, 490, 320]) {
     await page.setViewportSize({ width, height: 998 });
-    await expect(header.locator('.board-account__name')).toHaveText('Synthetic Owner');
+    await expect(account.locator('summary')).toHaveAccessibleName('Account for Synthetic Owner');
     await expect(header.locator('.board-account__avatar')).toHaveText('SO');
     await expect(page.getByText('owner@example.org', { exact: true })).not.toBeVisible();
     await expect(importMenu).toBeVisible();
@@ -128,6 +128,7 @@ test('@library-compact top-bar Import and account fit desktop and narrow screens
     await page.screenshot({ path: testInfo.outputPath(`library-actions-${width}.png`) });
     await openAccount(page);
     await expect(card(page, id).locator('.board-card__actions')).not.toHaveAttribute('open', '');
+    await expect(account.getByText('Synthetic Owner', { exact: true })).toBeVisible();
     await expect(account.getByText('owner@example.org', { exact: true })).toBeVisible();
     const panel = (await account.locator('div').boundingBox())!;
     expect(panel.x).toBeGreaterThanOrEqual(0); expect(panel.x + panel.width).toBeLessThanOrEqual(width);

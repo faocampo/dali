@@ -1,3 +1,4 @@
+import { Button } from '@astryxdesign/core/Button';
 import { BoardAgents } from '../agents/Agents';
 import { LiveConnectionStatus, Participants } from './Participants';
 import { PresentationControls } from './PresentationControls';
@@ -203,7 +204,7 @@ export function Header({
         }}>
         {actionsOpen && <span className="header-actions-heading">Board actions</span>}
         {board && <div className="board-tools" role="group" aria-label="Board tools"><TimerControls board={board} /><VotingControls board={board} /><PresentationControls /></div>}
-        {board?.summary.role === 'owner' && <button className="djai-ghost header-share" onClick={event => { event.currentTarget.focus(); setSharing(true); }}>Share board</button>}
+        {board?.summary.role === 'owner' && <Button label="Share board" variant="primary" className="header-share studio-action" onClick={event => { event.currentTarget.focus(); setSharing(true); }} />}
         {board && <Participants boardId={board.summary.id} loading={!!board.liveEnabled && scope?.phase === 'active'} />}
         </div>
         {member && (board ? <BoardAgents key={board.summary.id+member.accountId} board={board} member={member} signOut={signOut}/> : <AccountMenu member={member} signOut={signOut}/>)}

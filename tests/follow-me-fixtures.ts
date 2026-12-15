@@ -59,6 +59,11 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
       await page.goto('/auth/start');
       await page.getByRole('link', { name: accessIdentityLabels[role], exact: true }).click();
       await page.waitForURL(url => url.origin === service.origin && !url.pathname.startsWith('/auth/'));
+      // Opening a board replaces the sign-in destination. Let the authenticated
+      // library finish loading its typefaces before leaving that document.
+      await expect(page.getByRole('heading', { name: 'Your boards', exact: true })).toBeVisible();
+      await expect(page.getByText('Loading your boards…', { exact: true })).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready);
       const session = await context.request.get('/api/session'); expect(session.status(), 'fixture authenticated session').toBe(200);
       accounts[role] = (await session.json()).accountId;
     }

@@ -182,7 +182,19 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
       if (!accessScopeCurrent(runtime.scope)) return;
       const gfx = host.std.get(GfxControllerIdentifier); if (gfx.viewport.locked) return;
       const action = (event as CustomEvent<string>).detail;
-      if (action === 'fit') { beforeManualCanvasNavigation(); gfx.fitToScreen(); }
+      if (action === 'fit') {
+        beforeManualCanvasNavigation();
+        const root = ref.current;
+        const area = root?.getBoundingClientRect();
+        const rail = root?.querySelector('.board-action-panel')?.getBoundingClientRect();
+        const zoom = root?.querySelector('.canvas-viewport-controls')?.getBoundingClientRect();
+        // BlockSuite already leaves 50px on each side. Reserve just the
+        // additional space needed to clear the floating controls and a gap.
+        const extra = (extent: number) => Math.max(0, extent + 12 - 50);
+        const left = area && rail ? extra(rail.right - area.left) : 0;
+        const bottom = area && zoom ? extra(area.bottom - zoom.top) : 0;
+        gfx.fitToScreen({ padding: [0, 0, bottom, left] });
+      }
       if (action === 'reset-zoom') { beforeManualCanvasNavigation(); gfx.viewport.smoothZoom(1); }
     };
     window.addEventListener('dali:board-command', command);

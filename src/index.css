@@ -953,7 +953,7 @@ djai-image-visual-edit {
   font-size: var(--dali-text-md);
 }
 
-.board-library button,
+.board-library button:where(:not(.studio-action)),
 .board-library input,
 .board-library summary {
   min-height: 44px;
@@ -961,9 +961,9 @@ djai-image-visual-edit {
   border-radius: var(--dali-radius-control);
   font-family: inherit;
 }
-.board-library button,
+.board-library button:where(:not(.studio-action)),
 .board-library summary { font-size: 13px; font-weight: 600; line-height: 1.5; }
-.board-library button { padding: 8px 16px; border: 1px solid var(--dali-field-line); background: var(--board-surface); color: var(--dali-ink); cursor: pointer; }
+.board-library button:where(:not(.studio-action)) { padding: 8px 16px; border: 1px solid var(--dali-field-line); background: var(--board-surface); color: var(--dali-ink); cursor: pointer; }
 .board-library button:disabled { cursor: default; opacity: .6; }
 .board-library .djai-primary { background: var(--dali-accent); color: var(--dali-surface); border-color: var(--dali-accent); }
 .board-library :is(button, a, input, summary):focus-visible { outline: 2px solid var(--dali-accent); outline-offset: 2px; }
@@ -1246,7 +1246,7 @@ djai-image-visual-edit {
 
 .board-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
   gap: 1rem;
   margin-top: 1rem;
 }
@@ -1307,7 +1307,9 @@ djai-image-visual-edit {
 
 .board-card__preview {
   position: relative;
-  height: 132px;
+  height: 9.75rem;
+  padding: var(--spacing-3);
+  box-sizing: border-box;
   overflow: hidden;
   border-radius: var(--board-radius) var(--board-radius) 0 0;
   border-bottom: 1px solid var(--board-line);
@@ -1318,7 +1320,7 @@ djai-image-visual-edit {
   place-items: center;
   color: var(--dali-muted);
 }
-.board-card__preview img { width: 100%; height: 132px; object-fit: contain; }
+.board-card__preview img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .board-card__footer { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 8px 8px 16px; }
 .board-card__metadata { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; font-size: 12px; font-weight: 500; color: var(--board-ink-soft); }
 .board-card--skeleton { min-height: 260px; background: var(--dali-line); }
@@ -1738,9 +1740,6 @@ main.session-recovery, section.session-recovery { margin: 16px auto; }
 
 /* Library navigation focuses its heading without styling it as a control. */
 .board-library__title-row h1:focus { outline: none; }
-.board-library__import { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 44px; padding: 0 16px; border: 1px solid var(--board-line); border-radius: var(--dali-radius-control); background: var(--board-surface); color: var(--dali-ink); font: 600 13px/1.5 var(--affine-font-family); cursor: pointer; }
-.board-library__import:hover { background: var(--dali-hover); }
-.board-library__import:focus-visible { outline: 2px solid var(--dali-accent); outline-offset: 2px; }
 .board-account summary { box-sizing: border-box; padding-block: 4px; }
 @media (max-width: 600px) {
   .board-role, .board-account summary { padding-inline: 8px; }
@@ -1875,7 +1874,7 @@ affine-edgeless-note { --affine-font-base:24px; --affine-font-h-1:32px; --affine
 .board-library__header .djai-brand img { height: 32px; width: auto; }
 .board-library .djai-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .board-library__filters button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.board-library button:hover:not(:disabled) { background: var(--dali-hover); }
+.board-library button:where(:not(.studio-action)):hover:not(:disabled) { background: var(--dali-hover); }
 .board-library .djai-primary:hover:not(:disabled) { background: var(--dali-accent-hover); }
 .board-library__filters [aria-pressed=true]:hover { background: var(--dali-accent-soft); }
 .board-library__create label { display: grid; gap: 6px; width: 240px; }
@@ -2020,4 +2019,91 @@ main.session-recovery, section.session-recovery { margin: clamp(24px, 12vh, 120p
 }
 @media (pointer: coarse) {
   .share-dialog .share-icon, .share-dialog .share-row-controls select { min-width: 44px; min-height: 44px; }
+}
+
+/* The studio shell. Leave text and colors in editable canvas objects alone. */
+[data-astryx-theme="dali-studio"] :is(.board-library, .djai-header, .board-account, .djai-panel-head, .board-action-dialog, .board-import-dialog) {
+  font-family: var(--font-family-body);
+}
+.djai-header.djai-header--responsive, .board-library__header {
+  background: var(--color-background-purple);
+  border-color: var(--dali-ink);
+}
+.djai-header .dali-menu-trigger,
+.djai-header .board-tools, .djai-header .header-actions-trigger {
+  background: var(--dali-surface);
+  border-color: var(--dali-ink);
+}
+.djai-header .djai-save, .djai-header .djai-save__status {
+  --dali-success: var(--color-text-success);
+  --dali-muted: var(--dali-ink);
+}
+.board-account .board-account__avatar {
+  color: var(--dali-ink);
+  background: var(--color-background-pink);
+  border: thin solid currentColor;
+  box-sizing: border-box;
+}
+.board-action-panel, .canvas-viewport-controls {
+  --board-shadow: 0 0 0 0.075rem var(--dali-ink), 0 0.3rem 0.8rem color-mix(in srgb, var(--dali-ink) 12%, transparent);
+}
+/* Fit all fifteen editing tools on common laptop screens without
+   shrinking touch targets. Very short viewports still scroll. */
+@media (max-height: 52rem) and (pointer: fine) {
+  .board-action-panel > :is(button, .mockups-toolbar-slot) {
+    max-height: clamp(2rem, calc((100dvh - 14.25rem) / 15), 2.5rem);
+  }
+  .board-action-panel > .mockups-toolbar-slot > button { height: 100%; }
+}
+/* A sign-in redirect can replace this transient status before a web font
+   finishes loading. Keep the status readable during the round trip. */
+main.session-recovery > p[role=status]:only-child { font-family: system-ui, sans-serif; }
+.board-action-panel :is(.canvas-tool-button, .board-control)[aria-pressed=true] {
+  --dali-accent-soft: var(--color-background-green);
+  --dali-accent: var(--dali-ink);
+  outline: thin solid var(--dali-ink);
+  outline-offset: -0.0625rem;
+}
+.board-action-panel :is(.canvas-tool-button, .board-control):focus-visible {
+  outline: 0.15rem solid var(--color-accent);
+  outline-offset: 0.0625rem;
+}
+[data-astryx-theme="dali-studio"] :is(.template-gallery__header, .mockups-gallery > header, .diagram-heading, .gantt-heading, .djai-panel-head) {
+  background: var(--dali-surface-subtle);
+  font-family: var(--font-family-heading);
+}
+.board-library { height: 100%; }
+.board-library__title-row h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  font: 700 clamp(1.875rem, 3vw, 2.75rem)/1.14 var(--font-family-heading);
+  letter-spacing: -0.04em;
+}
+.studio-mark { width: 1.45em; flex: none; }
+.board-library__create label { font-size: var(--dali-text-sm); font-weight: 600; }
+.board-library__create input { padding-inline: var(--spacing-3); border-color: var(--dali-ink); font-weight: 400; }
+.board-library__filters { border-color: var(--dali-line); }
+.board-library__filters [aria-pressed="true"] {
+  color: var(--dali-ink);
+  background: var(--color-background-green);
+  border-color: var(--dali-ink);
+}
+.board-library__filters button:hover:not(:disabled) { background: var(--dali-accent-soft); }
+.board-library .board-card { border-color: var(--dali-field-line); }
+@media (prefers-reduced-motion: no-preference) {
+  .board-card__preview img { transition: scale 180ms var(--dali-ease); }
+  .board-card__open:is(:hover, :focus-visible) .board-card__preview img { scale: 1.045; }
+}
+.board-library .board-card:is(:hover, :focus-within) { border-color: var(--dali-accent); }
+.board-card__preview:not(:has(img)) {
+  background-color: color-mix(in srgb, var(--color-background-purple) 42%, var(--dali-surface));
+  background-image: radial-gradient(color-mix(in srgb, var(--dali-accent) 28%, transparent) 0.055rem, transparent 0.065rem);
+}
+.board-card__title { font-family: var(--font-family-heading); }
+@media (max-width: 32rem) {
+  .board-library__header { gap: var(--spacing-2); }
+  .board-library__header-actions > .studio-action { flex: 0 0 var(--size-element-md); }
+  .board-library__filters { gap: var(--spacing-1); }
+  .board-library__filters button { padding-inline: var(--spacing-2); }
 }

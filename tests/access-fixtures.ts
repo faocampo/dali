@@ -58,6 +58,9 @@ export async function createIdentityContexts(browser: Browser, baseURL: string) 
       await page.goto('/auth/start');
       await page.getByRole('link', { name: accessIdentityLabels[identity], exact: true }).click();
       await page.waitForURL(url => url.origin === new URL(baseURL).origin && !url.pathname.startsWith('/auth/'));
+      await expect(page.getByRole('heading', { name: 'Your boards', exact: true })).toBeVisible();
+      await expect(page.getByText('Loading your boards…', { exact: true })).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready);
       const session = await context.request.get('/api/session');
       expect(session.status(), `${identity} authenticated through callback`).toBe(200);
       expect((await session.json()).accountId).toEqual(expect.any(String));

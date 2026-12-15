@@ -2,7 +2,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 
 // SPIKE NOTE (BlockSuite 0.22):
@@ -36,6 +36,19 @@ export default defineConfig(() => {
     plugins: [
       react(),
       vanillaExtractPlugin(),
+      {
+        name: 'studio-font-notices',
+        generateBundle() {
+          // Ship the licenses alongside the fonts bundled by the theme.
+          for (const family of ['poppins', 'crimson-text', 'jetbrains-mono']) {
+            const name = family + '.LICENSE.txt';
+            this.emitFile({
+              type: 'asset', fileName: 'assets/fonts/' + name,
+              source: readFileSync(resolve('node_modules/@astryxdesign/theme-y2k/fonts', name)),
+            });
+          }
+        },
+      },
     ],
   esbuild: {
     target: 'es2022',

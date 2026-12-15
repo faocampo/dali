@@ -1,6 +1,7 @@
+import { Button } from '@astryxdesign/core/Button';
 import { TemplateGallery } from '../templates/TemplateGallery';
 import { MenuIcon } from '../header/MenuIcon';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SessionDescriptor } from '../auth/AuthBoundary';
 import { ShareBoardDialog } from './ShareBoardDialog';
 import { BoardActionDialog } from './BoardActionDialog';
@@ -46,10 +47,18 @@ function ProtectedPreview({ board }: { board: BoardSummary }) {
   }, [board.id, board.accountId, board.role, board.thumbnailUrl]);
   return <span className="board-card__preview">{url ? <img src={url} alt="" onError={() => setUrl(undefined)} /> : 'Preview unavailable'}</span>;
 }
+const compactActions = () => window.matchMedia('(max-width: 32rem)');
+function subscribeCompactActions(refresh: () => void) {
+  const media = compactActions();
+  media.addEventListener('change', refresh);
+  return () => media.removeEventListener('change', refresh);
+}
+
 export function BoardLibrary({ member, signOut }: { member: SessionDescriptor; signOut: () => Promise<void> }) {
   return <AccountBoardLibrary key={member.accountId} member={member} signOut={signOut} />;
 }
 function AccountBoardLibrary({ member, signOut }: { member: SessionDescriptor; signOut: () => Promise<void> }) {
+  const compact = useSyncExternalStore(subscribeCompactActions, () => compactActions().matches);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [action, setAction] = useState<{ board: BoardSummary; kind: 'rename' | 'duplicate' | 'delete' }>();
@@ -156,16 +165,26 @@ function AccountBoardLibrary({ member, signOut }: { member: SessionDescriptor; s
     <header className="board-library__header">
       <a className="djai-brand" href="/" aria-label="Dalí"><img src={logo} alt="" height={34} /></a>
       <nav className="board-library__header-actions" aria-label="Library controls">
-        {member.systemRole !== 'viewer' && <button type="button" className="board-library__import" onClick={event => { event.currentTarget.focus(); setImportOpen(true); }}><MenuIcon name="import" />Import</button>}
-        {member.systemRole !== 'viewer' && <button type="button" onClick={event => { event.currentTarget.focus(); setTemplatesOpen(true); }}>Create from template</button>}
+        {member.systemRole !== 'viewer' && <Button label="Import" className="board-library__import studio-action" icon={<MenuIcon name="import" />}
+          isIconOnly={compact} tooltip={compact ? 'Import' : undefined}
+          onClick={event => { event.currentTarget.focus(); setImportOpen(true); }} />}
+        {member.systemRole !== 'viewer' && <Button label="Create from template" className="studio-action" icon={<MenuIcon name="boards" />}
+          isIconOnly={compact} tooltip={compact ? 'Create from template' : undefined}
+          onClick={event => { event.currentTarget.focus(); setTemplatesOpen(true); }} />}
         <AccountMenu member={member} signOut={signOut} />
       </nav>
     </header>
     <main className="board-library__main">
-    <div className="board-library__title-row"><div><h1 ref={heading} tabIndex={-1}>Your boards</h1><p>Boards you can access with this account.</p></div>
+    <div className="board-library__title-row"><div><h1 ref={heading} tabIndex={-1}>Your boards<svg aria-hidden="true" viewBox="0 0 64 52" className="studio-mark">
+      <path fill="var(--color-background-pink)" d="M18 10 28 0l2 14 14-3-8 12 12 7-15 3 1 15-11-10-9 11-1-15-13 2 8-12L0 13l14 3Z"/>
+      <circle cx="49" cy="35" r="12" fill="var(--color-background-green)"/>
+      <path d="m54 4 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="currentColor"/>
+    </svg></h1><p>Boards you can access with this account.</p></div>
     {member.systemRole !== 'viewer' && <form className="board-library__create" onSubmit={event => { event.preventDefault(); void create(); }}>
       <label htmlFor="new-board-title">Board name <input id="new-board-title" aria-describedby={createError ? 'board-create-error' : undefined} value={title} onChange={event => setTitle(event.target.value)} disabled={busy || !!operation.current} /></label>
-      <button className="djai-primary" aria-describedby={createError ? 'board-create-error' : undefined} disabled={busy || loading} type="submit"><MenuIcon name="new" />{busy ? 'Creating board…' : operation.current ? 'Check again' : 'New board'}</button>
+      <Button className="studio-action" variant="primary" aria-describedby={createError ? 'board-create-error' : undefined}
+        isDisabled={busy || loading} type="submit" icon={<MenuIcon name="new" />}
+        label={busy ? 'Creating board…' : operation.current ? 'Check again' : 'New board'} />
     </form>}</div>
     {createError && <p id="board-create-error" role="alert">{createError}</p>}
     {notice && <p role="status">{notice}</p>}
