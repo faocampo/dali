@@ -2,11 +2,11 @@
 gsd_state_version: "1.0"
 current_phase: 13 — Manual Gantt Widget
 current_plan: 13-01
-status: executing
-last_updated: "2026-12-15T12:44:07Z"
+status: awaiting_decisions
+last_updated: "2026-12-15T13:00:02Z"
 last_activity: 2026-12-15
-last_activity_desc: Approved continuous timeline with Today, date fields and draggable, resizable task bars. Three Gantt plans checked.
-state_head: 2f345a7
+last_activity_desc: Gantt editor verified in Chromium and WebKit. D13-S1 is pending before board integration. Firefox startup remains unverified.
+state_head: 868c810917a9eb447251a9a5d3c6a54bad52a0af
 progress:
   total_phases: 17
   completed_phases: 11
@@ -14,7 +14,7 @@ progress:
   completed_plans: 111
   percent: 65
 current_phase_name: Manual Gantt Widget
-stopped_at: Phase 13 editor implementation
+stopped_at: Plan 13-01 storage decision D13-S1
 ---
 
 # Project State
@@ -46,7 +46,7 @@ Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix def
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Current phase: 13 — Manual Gantt Widget
-Status: Executing the Gantt editor plan
+Status: Editor task complete. Awaiting the shared chart representation decision D13-S1.
 Progress: 11 of 17 phases complete (65%)
 
 ## Historical prerequisite verification
@@ -221,13 +221,13 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ## Session Continuity
 
-**Resume file:** None
+**Resume file:** [Plan 13-01 execution](phases/13-manual-gantt-widget/13-01-EXECUTION.md) (tested editor and pending storage choice)
 
 Last session: 2026-12-15
-Current work: Phase 13 interactive Gantt editor.
+Current work: Phase 13 durable chart integration.
 
 Handoff file: [HANDOFF.md](../HANDOFF.md) (historical handoff).
-Next action: Verify the interactive editor, then resolve D13-S1 before writing the saved representation. See [research](phases/13-manual-gantt-widget/13-RESEARCH.md) (storage and reservation trade-offs).
+Next action: Resolve D13-S1, bind the tested editor to the board and verify a saved chart after reopening. See [research](phases/13-manual-gantt-widget/13-RESEARCH.md) (storage and reservation trade-offs).
 Previous session routing recorded Plan 10-05 complete and Plan 10-06 next; later completion records below supersede that historical pointer.
 
 ## Phase 1 verification outcome
