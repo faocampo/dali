@@ -30,7 +30,27 @@ npm run test:browser -- tests/agents.spec.ts tests/access-boundaries.spec.ts tes
 
 ## Isolated browser check
 
-All 30 library and editor cases passed again on an isolated production build of `ff907ed`. Chromium desktop and phone editor captures matched the working checkout byte for byte. The two library previews showed the same layout with new board timestamps. An unused development server rejected the ignored snapshot directory as expected. The production previews used their own origin and the development server restriction remained in place.
+The isolated build passed the same 117 cases as the working checkout. The 548 tracked files in the application, server and test trees and selected package and build configuration files matched `ff907ed` byte for byte. The isolated run used the same dependency installation as the working checkout.
+
+| Production project | Library and editor | Agents and access | Gantt | Total |
+|---|---:|---:|---:|---:|
+| Chromium | 10 | 5 | 24 | 39 |
+| Firefox | 10 | 5 | 24 | 39 |
+| WebKit | 10 | 5 | 24 | 39 |
+
+The isolated build passed 26 Astryx checks with 11 informational items and zero warnings or failures. The smaller project scan also checked 20 component props. The browser journeys exercised button actions that the static scan could not determine.
+
+Chromium desktop and phone editor captures matched the working checkout byte for byte. The two library previews showed the same layout with new board timestamps. An unused development server rejected the ignored snapshot directory as expected. The production previews used their own origin and the development server restriction remained in place.
+
+## Short-screen coverage
+
+The 117-case matrix included a 320px library and a 390px editor. The [studio tests](../../../tests/studio.spec.ts) (template creation plus a new 320 × 568 editor case) and [header regression](../../../tests/header-native-refinement.spec.ts) (resize, overflow, voting and timer continuity) passed 9/9 on the same working production build. Three cases repeat the original studio journey. Six add coverage to this phase, for 123 distinct browser cases on the working checkout.
+
+The new case opens the overflow menu with Arrow Down, checks Timer focus, reaches Share board with End and restores focus with Escape. Tab moves from Add mind map to Layers. The focused Layers button clears the zoom strip and Enter opens the inspector. Both TypeScript checks passed with the test change.
+
+```sh
+npm run test:browser -- tests/studio.spec.ts tests/header-native-refinement.spec.ts --project=prod --project=prod-firefox --project=prod-webkit --workers=1
+```
 
 ## Earlier observations and repairs
 

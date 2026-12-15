@@ -15,4 +15,6 @@ The first phone preview placed content under the tool rail. Explicit Fit now mea
 
 The desktop and phone library and editor captures were inspected in Chromium and shown to the user for review. Local browser emulation covers layout and keyboard interaction. Physical touch, screen-reader speech and native zoom remain outside the scope of these checks.
 
-**Review status** — Awaiting the user's decision on the rendered design under [15-02](15-02-PLAN.md) (visual checkpoint before imports).
+Firefox and WebKit phone captures also showed the single-row library header and the fitted board clear of the left rail. At 320 × 568 the rail scrolls. In all three browsers the keyboard focus outline and Layers tooltip appeared above the zoom strip, with the last tool fully visible.
+
+**Review status** — The [acceptance record](15-UAT.md) (one pending visual decision) tracks the user's review under [15-02](15-02-PLAN.md) (visual checkpoint before imports).

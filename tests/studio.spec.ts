@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { acceptanceService, createIdentityContexts } from './access-fixtures';
 import { fileAction } from './app-menu';
+import { setupFollowBoard } from './follow-me-fixtures';
 import type { GfxController } from '@blocksuite/affine/std/gfx';
 
 test('studio library, template creation and canvas share one theme and keep compact controls reachable', async ({ browser, baseURL }, info) => {
@@ -75,5 +76,41 @@ test('studio library, template creation and canvas share one theme and keep comp
   } finally {
     await users.close();
     await service.close();
+  }
+});
+
+test('studio editor keeps compact actions and the last tool accessible at 320px', async ({ browser, baseURL }, info) => {
+  const board = await setupFollowBoard(browser, baseURL!, ['owner']);
+  try {
+    const page = board.pages.owner;
+    await page.setViewportSize({ width: 320, height: 568 });
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    const overflow = button('More board actions');
+    const viewport = page.getByRole('toolbar', { name: 'Viewport and history' });
+    await expect(page.locator('.djai-header')).toHaveCSS('height', '64px');
+    await expect(overflow).toBeInViewport({ ratio: 1 });
+    await expect(viewport).toBeInViewport({ ratio: 1 });
+    await overflow.press('ArrowDown');
+    const actions = page.getByRole('dialog', { name: 'Board actions' });
+    await expect(actions).toBeInViewport({ ratio: 1 });
+    await expect(button('Timer')).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(button('Share board')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(overflow).toBeFocused();
+
+    // The rail scrolls on short screens. Keyboard focus should reveal its
+    // final button above the floating zoom strip without moving the page.
+    const layers = button('Layers');
+    await button('Add mind map').press('Tab');
+    await expect(layers).toBeFocused();
+    await expect(layers).toBeInViewport({ ratio: 1 });
+    const bounds = (await layers.boundingBox())!;
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual((await viewport.boundingBox())!.y);
+    await page.screenshot({ path: info.outputPath('compact-editor.png'), animations: 'disabled' });
+    await page.keyboard.press('Enter');
+    await expect(button('Close layers')).toBeInViewport({ ratio: 1 });
+  } finally {
+    await board.close();
   }
 });
