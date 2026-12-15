@@ -64,10 +64,10 @@ Initial release includes the capabilities below. Delivery proceeds through small
 
 - [x] **ROAD-01**: Users can assemble roadmaps from ordinary canvas shapes, text, icons, arrows, and colors to communicate releases, goals, features, and status.
 - [x] **ROAD-02**: Users can start from a roadmap template and edit its ordinary canvas objects.
-- [ ] **GANTT-01**: Users can add a Gantt widget and manually create tasks with names, start dates, and end dates.
-- [ ] **GANTT-02**: The Gantt widget renders labeled task bars against a calendar axis and updates their position and duration when input dates change.
-- [ ] **GANTT-03**: Users can navigate the Gantt timeline and distinguish tasks using bar colors.
-- [ ] **GANTT-04**: Users can start from a Gantt template and retain widget task/date data after saving and reopening the board.
+- [x] **GANTT-01**: Users can add a Gantt widget and manually create tasks with names, start dates, and end dates.
+- [x] **GANTT-02**: The Gantt widget renders labeled task bars against a calendar axis and updates their position and duration when input dates change.
+- [x] **GANTT-03**: Users can navigate the Gantt timeline and distinguish tasks using bar colors.
+- [x] **GANTT-04**: Users can start from a Gantt template and retain widget task/date data after saving and reopening the board.
 
 ### Deployment
 
@@ -122,7 +122,7 @@ All deliverables must be organization-neutral. Keep real organizational informat
 
 ## Traceability
 
-The phase allocation below is approved in [ROADMAP.md](ROADMAP.md) (sequential MVP capabilities and success criteria). Five Phase 1, four Phase 2 and five approved Phase 3 requirements are complete; the remaining 28 requirements are pending. Actual-provider and spoken assistive-technology acceptance retain their separate approved backlog dispositions.
+The phase allocation below is approved in [ROADMAP.md](ROADMAP.md) (sequential MVP capabilities and success criteria). Of the 42 initial requirements, 36 are complete within their recorded scopes. Six remain open in Phase 5. Actual-provider and spoken assistive-technology acceptance retain their separate approved backlog dispositions.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
@@ -162,10 +162,10 @@ The phase allocation below is approved in [ROADMAP.md](ROADMAP.md) (sequential M
 | DIAG-02 | Phase 12 | Complete |
 | ROAD-01 | Phase 10 | Accepted with explicit deferrals |
 | ROAD-02 | Phase 10 | Accepted with explicit deferrals |
-| GANTT-01 | Phase 13 | Pending |
-| GANTT-02 | Phase 13 | Pending |
-| GANTT-03 | Phase 13 | Pending |
-| GANTT-04 | Phase 13 | Pending |
+| GANTT-01 | Phase 13 | Complete |
+| GANTT-02 | Phase 13 | Complete |
+| GANTT-03 | Phase 13 | Complete |
+| GANTT-04 | Phase 13 | Complete |
 | OPS-01 | Phase 4 | Accepted with recorded deferrals |
 | OPS-02 | Phase 4 | Accepted with recorded deferrals |
 
@@ -186,7 +186,7 @@ The phase allocation below is approved in [ROADMAP.md](ROADMAP.md) (sequential M
 User scope decisions supersede earlier research proposals, particularly the deferral of MCP creation and use of ordinary shapes for roadmaps.
 
 ---
-*Last updated: 2026-09-25 after Phase 3 acceptance; 14 requirements complete, 28 pending, with actual-provider and spoken assistive-technology acceptance explicitly deferred.*
+*Last updated: 2026-12-15 after [Phase 13 verification](phases/13-manual-gantt-widget/13-VERIFICATION.md) (all four Gantt outcomes). Earlier approved exceptions remain in effect.*
 
 **Phase 4 acceptance (2026-09-29):** User accepted Phase 4 as validated on 2026-09-29 and explicitly deferred the remaining WebKit Save Details runtime-error fix to backlog 999.7. The observed full run remains 2,051/2,052 passed, one failed, zero skips/retries; this is acceptance with an explicit exception. Independent storage/capacity remains deferred to 999.6.
 

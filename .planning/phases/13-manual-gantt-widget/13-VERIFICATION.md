@@ -1,13 +1,9 @@
 ---
 phase: 13-manual-gantt-widget
 verified: 2026-12-15
-status: human_needed
+status: passed
 requirements: [GANTT-01, GANTT-02, GANTT-03, GANTT-04]
-score: 4/4 product outcomes observed in Chromium and WebKit. Firefox unverified.
-human_verification:
-  - test: Decide whether to accept the Chromium and WebKit evidence for Phase 13 and defer the Firefox checks.
-    expected: Explicit deferral limited to the 22 Firefox checks or a successful Firefox run before advancing.
-    why_human: Plan 13-03 requires a scoped decision for unfinished verification. Firefox timed out before the first assertion.
+score: 4/4 product outcomes verified in three engines
 ---
 # Phase 13 verification
 
@@ -23,9 +19,9 @@ The last application and browser test commit was `a7e9895`. All runs used synthe
 | Server tests | 776 passed across 50 files, including the local backup and restore probe |
 | Chromium | 32/32 passed |
 | WebKit | 32/32 passed |
-| Firefox | 0/22 verified. Browser startup timed out before the first assertion and the runner stopped with 21 cases left. |
+| Firefox 162 | 22/22 passed with the original tests and an isolated Playwright browser binary |
 
-The 32 checks per passing engine comprise 10 editor scenarios, 12 authenticated board scenarios and 10 regression checks. The regressions exercise [canvas editing](../../../tests/canvas-editing.spec.ts) (one native drawing journey), [technical diagrams](../../../tests/technical-diagrams.spec.ts) (five placement, swimlane and UML cases), [gallery](../../../tests/templates-gallery.spec.ts) (two review and revision cases) and [fullscreen](../../../tests/view-fullscreen.spec.ts) (two role and exit cases). The Gantt keyboard journey uses reduced motion and verifies focus, visibility of the collaboration controls and draft retention when WebKit consumes Escape to exit fullscreen. The repeat checks described below are separate from these totals.
+All three engines passed the 10 editor and 12 authenticated board scenarios. Visual inspection of the Firefox editor and selection PNG confirmed all four task labels, including the label beside the single-day Launch bar. Chromium and WebKit each ran 10 additional regression checks. The regressions exercise [canvas editing](../../../tests/canvas-editing.spec.ts) (one native drawing journey), [technical diagrams](../../../tests/technical-diagrams.spec.ts) (five placement, swimlane and UML cases), [gallery](../../../tests/templates-gallery.spec.ts) (two review and revision cases) and [fullscreen](../../../tests/view-fullscreen.spec.ts) (two role and exit cases). The Gantt keyboard journey uses reduced motion and verifies focus, visibility of the collaboration controls and draft retention when WebKit consumes Escape to exit fullscreen. A second full Chromium and WebKit run passed all 64 checks with the original tests. Repeat runs are excluded from these totals.
 
 ## Requirement evidence
 
@@ -52,11 +48,13 @@ The [interface contract](13-UI-SPEC.md#ui-considerations) (30 state descriptions
 
 An initial multi-worker run collided on the fixture service port. Repeated tests use one worker per isolated port range. [Shared editing results](13-02-SUMMARY.md) (fixture corrections, WebKit history and fullscreen behavior) describe the intermediate failures. After a 58-case pass, a second run with explicit time zones exposed an intermittent extra Undo step in WebKit. The failed snapshot changed an absent shape text property to an empty string and increased Undo depth from one to two. The [shape view](../../../src/canvas/classical-shapes.ts) (chart double-click dispatch) now consumes the native shape-text activation only for charts. Each of Chromium and WebKit passed three repetitions of both chart opening and ordinary shape editing, 12 checks total. The catalog tests preserve workshop size checks and separately assert that the Gantt starter contains one chart with ordered tasks.
 
-## Firefox startup
+## Firefox startup and recovery
 
-The release run stopped on the first browser launch after 180 seconds. The first editor case reached no assertions and the remaining nine editor and twelve board cases never started. All 22 remain open. The [release plan](13-03-PLAN.md) (three-engine verification) requires a successful rerun or an explicit decision on this scope before advancing.
+The first 22-case attempt stopped on the pinned Firefox 153 launch after 180 seconds. No Dali assertions ran. The [initial probes](13-01-EXECUTION.md) (installation, profile and rendering retries) included a fresh copy of the pinned browser. A beta build, an explicit 1440 × 960 display, a minimal launch environment, an initial blank tab and a visible browser window also timed out. The logs showed macOS sandbox and graphics diagnostics. Similar warnings appeared on a working launch, so their causal role remains uncertain.
 
-The [initial probes](13-01-EXECUTION.md) (installation, profile and rendering retries) included a fresh copy of the pinned browser. A separate beta build, explicit 1440 × 960 display dimensions and a visible browser window also timed out during isolated startup. The earlier production attempt and the final 22-case suite both exhausted the full launch timeout. The headless logs reported a macOS sandbox extension failure and a framebuffer mapping error. The visible launch reported the same extension failure and a system service connection error. The cause remains uncertain. No Firefox run reached Dali.
+The installed Firefox 163 opened through the separate WebDriver BiDi channel. On a controlled text field, direct filling changed the displayed value, then the next render restored the previous input. Keyboard events preserved it. An exploratory run with keyboard input passed 17/22. Two cases needed foreground focus and editable fields. Two relied on forwarding intercepted POST bodies that the driver omitted. Temporary probes using active pages and holding the actual server response passed nine focus and six request checks across three engines. For the remaining case, a plain-page control showed that the driver issued two independent single clicks at each of four speeds. The board received no double-click.
+
+The original project runner launched a separately downloaded Playwright Firefox 162 build. It delivered trusted double-clicks at all four speeds. All experimental fixture changes were removed before the final run. The project dependency pins, default browser configuration and all original assertions remain intact.
 
 ## Reproduction
 
@@ -72,4 +70,4 @@ npm run test:browser -- tests/gantt-editor.spec.ts tests/gantt.spec.ts \
   --project=prod --project=prod-webkit --workers=1
 ```
 
-Run `npm run test:browser -- tests/gantt-editor.spec.ts tests/gantt.spec.ts --project=prod-firefox --workers=1` for the complete Firefox matrix. Verify all 10 editor and 12 board results after startup.
+Run `npm run test:browser -- tests/gantt-editor.spec.ts tests/gantt.spec.ts --project=prod-firefox --workers=1` for the complete Firefox matrix. For the Firefox 162 rerun, install `playwright@1.66.0` in an isolated temporary directory and use its installer to download Firefox revision 1586. Set the Firefox project's `use.launchOptions.executablePath` to that installation's `firefox.executablePath()` in the local test configuration. Keep the repository's Playwright 1.62.1 test runner. Verify all 10 editor and 12 authenticated board scenarios. This resolves Phase 13 coverage. The cause of the bundled Firefox 153 startup failure on this machine remains unknown.

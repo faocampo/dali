@@ -61,18 +61,38 @@
     {
       "number": "12",
       "name": "Technical Diagram Palettes",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "13",
       "name": "Manual Gantt Widget",
+      "status": "complete"
+    },
+    {
+      "number": "14",
+      "name": "AI agent canvas editing through an MCP server",
+      "status": "pending"
+    },
+    {
+      "number": "15",
+      "name": "Apply Astryx Design System",
+      "status": "pending"
+    },
+    {
+      "number": "16",
+      "name": "Import exported Dali and Miro canvases",
+      "status": "pending"
+    },
+    {
+      "number": "17",
+      "name": "Shape shadow controls",
       "status": "pending"
     }
   ],
   "next": {
-    "command": "$gsd-ui-phase 12",
-    "label": "Review the diagram UI contract",
-    "reason": "The diagram contract passed its design review. User approval of the ten surfaces and 68 proposed states is pending."
+    "command": "$gsd-discuss-phase 14",
+    "label": "Discuss agent participation",
+    "reason": "Phase 14 of 17 · 71% · agent authorization and editing scope"
   },
-  "updated_at": "2026-11-23T19:27:48.192Z"
+  "updated_at": "2026-12-15T14:30:23.484Z"
 }

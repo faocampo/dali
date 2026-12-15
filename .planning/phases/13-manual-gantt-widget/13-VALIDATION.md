@@ -1,13 +1,13 @@
 ---
 phase: 13
 slug: manual-gantt-widget
-status: human_needed
-nyquist_compliant: false
+status: passed
+nyquist_compliant: true
 wave_0_complete: true
 ---
 # Validation strategy
 
-The [verification report](13-VERIFICATION.md) (requirement evidence, browser results and reproduction) records the 64 passing checks in Chromium and WebKit. All 22 Firefox checks await a successful browser launch or explicit deferral.
+The [verification report](13-VERIFICATION.md) (requirement evidence, browser results and reproduction) records 66 passing Gantt checks across Chromium, Firefox 162 and WebKit, plus 20 passing Chromium and WebKit regression checks. The Firefox run used the project runner and an isolated executable.
 
 Run each focused test as its task lands. Check client and server types before commits. Run affected browser journeys in Chromium, Firefox and WebKit on the tested build, then review the complete requirement matrix against saved objects and the visible result. Report failures and unexecuted rows separately.
 

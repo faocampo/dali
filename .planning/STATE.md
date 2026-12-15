@@ -1,30 +1,30 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 13 — Manual Gantt Widget
-current_plan: 13-03
-status: awaiting_decisions
-last_updated: "2026-12-15T14:09:02Z"
+current_phase: 14 — AI agent canvas editing through an MCP server
+current_plan: null
+status: discussing
+last_updated: "2026-12-15T14:30:23.449Z"
 last_activity: 2026-12-15
-last_activity_desc: Gantt verification passed in Chromium and WebKit. Firefox startup timed out before the first assertion.
-state_head: a7e9895cd92c3f824e875f0411b373622ecd815d
+last_activity_desc: Phase 13 verified, Phase 14 scope discussion started
+state_head: 9e38d85108413ef757447a9c702a48a0e1466542
 progress:
   total_phases: 17
-  completed_phases: 11
+  completed_phases: 12
   total_plans: 115
-  completed_plans: 113
-  percent: 65
-current_phase_name: Manual Gantt Widget
-stopped_at: Plan 13-03 requires a decision on 22 unverified Firefox checks
+  completed_plans: 114
+  percent: 71
+current_phase_name: AI agent canvas editing through an MCP server
+stopped_at: Phase 14 agent access and editing scope
 ---
 
 # Project State
 
 ## Project Reference
 
-See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-11-10).
+See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-12-15).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 13 uses the same calendar dates for all collaborators. The user approved inclusive start and end dates, weekends included, one-day tasks when both dates match, and correction before saving a reversed range. The [interaction choices](phases/13-manual-gantt-widget/13-CONTEXT.md) (1B and 2B) add continuous scrolling, Today, date fields and draggable, resizable bars.
+**Current focus:** Phase 14 defines how users authorize an agent to participate on a board, which content it can access and how its edits appear to collaborators.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -40,14 +40,14 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current plan: [13-03](phases/13-manual-gantt-widget/13-03-PLAN.md) (production browser checks and acceptance).
+Current plan: Discussion before planning
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
-Current phase: 13 — Manual Gantt Widget
-Status: Chart editor and template complete. Awaiting a decision on Firefox coverage for Phase 13.
-Progress: 11 of 17 phases complete (65%)
+Current phase: 14 — AI agent canvas editing through an MCP server
+Status: Discussing agent access and editing scope
+Progress: 12 of 17 phases complete ([███████░░░] 71%)
 
 ## Historical prerequisite verification
 
@@ -76,6 +76,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | 9 | 12 | - | - |
 | 11 | 9 | - | - |
 | 12 | 4 | - | - |
+| 13 | 3 | - | - |
 
 **Recent Trend:**
 
@@ -216,18 +217,18 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 | Category | Item | Status | Deferred At | Milestone |
 |----------|------|--------|-------------|-----------|
-| Agent creation | Authenticated, board-authorized MCP creation of editable diagrams and mind maps | Deferred | 2026-09-11 requirements | v2 allocation open |
+| Agent creation | Board-authorized agent participation through MCP | Promoted | 2026-11-14 | Phase 14 |
 | Integration | Plane task linkage and task data for planning views | Deferred | 2026-09-11 requirements | v2 allocation open |
 
 ## Session Continuity
 
-**Resume file:** [Phase 13 verification](phases/13-manual-gantt-widget/13-VERIFICATION.md) (browser results and Firefox startup evidence)
+**Resume file:** [Phase 14](ROADMAP.md#phase-14-ai-agent-canvas-editing-through-an-mcp-server) (agent participation and editing scope)
 
 Last session: 2026-12-15
-Current work: Phase 13 passed 64 Chromium and WebKit checks, 689 client tests and 776 server tests. Firefox reached no assertions.
+Current work: [Phase 13 verification](phases/13-manual-gantt-widget/13-VERIFICATION.md) (86 browser checks, 689 client tests and 776 server tests) passed. The original Firefox suite ran on an isolated Firefox 162 binary.
 
 Handoff file: [HANDOFF.md](../HANDOFF.md) (historical handoff).
-Next action: Obtain an explicit deferral of the 22 Firefox checks or rerun them successfully before closing Plan 13-03 and advancing to Phase 14.
+Next action: Resolve Phase 14 delegation and editing decisions before writing the implementation plan. Phase 5 acceptance and the load test under 999.9 remain deferred.
 Previous session routing recorded Plan 10-05 complete and Plan 10-06 next; later completion records below supersede that historical pointer.
 
 ## Phase 1 verification outcome
@@ -240,7 +241,7 @@ Complete: nine plans, four requirements (MIND-01 through MIND-04), five accepted
 
 ### Quick Tasks Completed
 
-Last activity: 2026-12-02 — Completed quick task 261202-hat, keeping grouped mockup components together during canvas drags.
+Last activity: 2026-12-15 — Phase 13 verified, Phase 14 discussion started
 
 | # | Description | Date | Commit | Status | Directory |
 | --- | ------------- | ------ | -------- | -------- | ----------- |

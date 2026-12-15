@@ -46,6 +46,10 @@ Evidence: [Phase 6 verification](phases/06-follow-me/06-VERIFICATION.md) (scoped
 
 - ✓ VOTE-01–VOTE-04: Selected-card invitations, individual allowances, private bounded ballots and shared aggregate results with continued editing — Phase 9, scoped acceptance on 2026-11-10. Native fullscreen Escape, timer/comments coexistence and unreviewed native browser/touch checks remain backlog 999.17. See [09-VERIFICATION.md](phases/09-voting/09-VERIFICATION.md) (independent scoped verification and accepted override).
 
+- ✓ ROAD-01 and ROAD-02: Users build roadmaps from ordinary canvas objects or insert an editable roadmap template. See [Phase 10 verification](phases/10-reusable-product-and-roadmap-templates/10-VERIFICATION.md) (template checks and accepted deferrals).
+
+- ✓ GANTT-01–GANTT-04: Users add a chart, create and edit tasks with calendar dates, navigate the timeline and move or resize labeled bars. Chart templates retain independent tasks across saves and reloads. See [Phase 13 verification](phases/13-manual-gantt-widget/13-VERIFICATION.md) (requirement evidence and browser matrix).
+
 ### Active
 
 These are the agreed capabilities to scope into requirements and phases, rather than a commitment to deliver all capabilities in the first development phase.
@@ -69,12 +73,9 @@ These are the agreed capabilities to scope into requirements and phases, rather 
 
 - [ ] MIND-05: Retain mind-map hierarchy and content through durable saving, reopening and concurrent editing — Phase 5.
 
-#### Roadmaps and Gantt
+#### Agent participation after the initial release
 
-- [ ] In the initial release, users compose roadmaps manually from ordinary canvas shapes, text, arrows, and icons, or start from a reusable roadmap template. Roadmap content uses the existing canvas object model.
-- [ ] In the initial release, users add a Gantt widget that accepts tasks and start/end dates as input and renders the corresponding visual bars; task inputs are entered manually until later integrations.
-- [ ] Gantt views show task rows against a navigable calendar axis, with labeled and colored bars.
-- [ ] Roadmap and Gantt templates are available independently of project-management integrations.
+- [ ] Phase 14 extends the original diagram and mind-map proposal to editable canvas participation through MCP. Authorization, attribution and the range of permitted edits require a decision before implementation.
 
 
 ### Deferred to Later Iterations
@@ -152,6 +153,8 @@ Keep the repository and its entire publishable history organization-neutral. Nev
 | Real-provider and spoken assistive-technology acceptance stay in backlog 999.4 and 999.3 | User-approved acceptance deferrals | Deferred; no actual-environment pass claimed |
 | Defer MCP creation of editable diagrams and mind maps | User placed AI-agent creation after the initial release | Confirmed direction |
 | Include roadmap composition and the Gantt widget in the initial release | User confirmed both are needed at launch | Confirmed direction |
+| Store ordered tasks in a single chart with a chart-wide edit reservation | Keep concurrent edits and Undo consistent | Verified in Phase 13 |
+| Store calendar days and count both endpoints, including weekends | Collaborators share the same dates across time zones and can plan one-day tasks | Verified in Phase 13 |
 | Build roadmaps from ordinary shapes and templates; implement Gantt as a task/date-driven widget | User clarified the distinct editing models | Confirmed direction |
 | Defer Plane integration | User explicitly chose a later iteration | Confirmed direction |
 | Separate ordinary avatar-following from explicit fullscreen presentation | Users choose a target freely; presentation has one writer presenter and explicit Join | Accepted in Phase 6 |
@@ -209,4 +212,4 @@ COMMENT-01 is accepted after final comments refinements and explicit draft/recov
 
 The final reviewed voting candidate is accepted within the recorded Chrome/macOS scope. Canvas-first private voting controls remain available with the voting panel closed as explicitly approved. D-13/D-14 persistence choices remain approved. Remaining native checks are deferred to 999.17; earlier deferrals are preserved. Next: Phase 10 Reusable Product and Roadmap Templates.
 
-*Last updated: 2026-11-10 after scoped Phase 9 closure.*
+*Last updated: 2026-12-15 after Phase 13 verification.*

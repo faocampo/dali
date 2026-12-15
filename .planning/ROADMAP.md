@@ -57,7 +57,7 @@ All 42 v1 requirements and the phase order are approved. The plan is to deliver 
 - [x] **Phase 10: Reusable Product and Roadmap Templates** - Reuse product exercises and ordinary-object roadmap compositions.
 - [x] **Phase 11: Editable Mockups** - Compose editable mockup screens alongside reference images and notes. (completed 2026-11-18)
 - [x] **Phase 12: Technical Diagram Palettes** - Build product flows, sequence diagrams, swimlanes, and C4-style diagrams with connected objects.
-- [ ] **Phase 13: Manual Gantt Widget** - Turn manually entered tasks and dates into a navigable, persistent Gantt timeline.
+- [x] **Phase 13: Manual Gantt Widget** - Turn manually entered tasks and dates into a navigable, persistent Gantt timeline. (completed 2026-12-15)
 - [ ] **Phase 14: AI agent canvas editing through an MCP server**
 - [ ] **Phase 15: Apply Astryx Design System**
 - [ ] **Phase 16: Import exported Dali and Miro canvases**
@@ -620,7 +620,7 @@ Plans:
 
 - [x] [13-01](phases/13-manual-gantt-widget/13-01-PLAN.md) (interactive editor, storage decision and first saved chart)
 - [x] [13-02](phases/13-manual-gantt-widget/13-02-PLAN.md) (reusable charts, collaboration, history and recovery)
-- [ ] [13-03](phases/13-manual-gantt-widget/13-03-PLAN.md) (browser matrix and requirement verification)
+- [x] [13-03](phases/13-manual-gantt-widget/13-03-PLAN.md) (browser matrix and requirement verification)
 
 ### Phase 14: AI agent canvas editing through an MCP server
 
@@ -725,7 +725,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 10. Reusable Product and Roadmap Templates | 12/12 | Accepted with explicit deferrals | 2026-11-14 |
 | 11. Editable Mockups | 9/9 | Complete    | 2026-11-18 |
 | 12. Technical Diagram Palettes | 4/4 | Complete | 2026-11-28 |
-| 13. Manual Gantt Widget | 2/3 | In progress | - |
+| 13. Manual Gantt Widget | 3/3 | Complete | 2026-12-15 |
 | 14. AI agent canvas editing through an MCP server | 0/TBD | Not started | - |
 | 15. Apply Astryx Design System | 0/TBD | Not started | - |
 | 16. Import exported Dali and Miro canvases | 0/TBD | Not started | - |
@@ -733,7 +733,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 
 ## Coverage and Sources
 
-**Coverage:** 42 of 42 approved v1 requirements assigned exactly once; 0 unmapped; 0 duplicated. 32 requirements are complete across Phases 1–4 and 6–12 within their recorded scope and deferrals. 10 remain pending in Phases 5 and 13. Phase allocation is approved.
+**Coverage:** 42 of 42 approved v1 requirements assigned exactly once; 0 unmapped; 0 duplicated. 36 requirements are complete across Phases 1–4 and 6–13 within their recorded scope and deferrals. The six pending requirements belong to Phase 5. Phase allocation is approved.
 
 - [PROJECT.md](PROJECT.md) (core value, user workflows, constraints, and execution preferences).
 - [REQUIREMENTS.md](REQUIREMENTS.md) (42 approved v1 requirements, validation expectations, exclusions, and phase traceability).
