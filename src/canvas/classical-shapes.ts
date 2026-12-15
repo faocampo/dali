@@ -10,6 +10,8 @@ import { ThemeProvider, EditPropsStore } from '@blocksuite/affine/shared/service
 import { Bound, PointLocation, getPointsFromBoundWithRotation, linePolygonIntersects, pointInPolygon, pointOnPolygonStoke, polygonNearestPoint, polygonGetPointTangent, type IBound, type IVec } from '@blocksuite/global/gfx';
 import { createIdentifier } from '@blocksuite/global/di';
 import { classicalShape, classicalShapes, polygonPoints } from './classical-shape-geometry';
+import { isChart } from '../gantt/model';
+import { paintChart, paintDomChart } from '../gantt/render';
 import { paintDomUmlActor, paintUmlActor } from '../diagrams/uml-actor';
 import { drawDomLaneTitleBand, drawLaneTitleBand, laneTitleHeight } from '../diagrams/lane-title';
 
@@ -72,6 +74,8 @@ const renderClippedText: ElementRenderer<ShapeElementModel> = (model, ctx, matri
 };
 
 const renderShape: ElementRenderer<ShapeElementModel> = (model, ctx, matrix, renderer, rc, viewportBound) => {
+  const chart = model.yMap?.get('daliGantt');
+  if (isChart(chart)) return paintChart(model, ctx, matrix, chart);
   if (model.yMap?.get('daliDiagramRole') === 'uml-actor') {
     paintUmlActor(model, ctx, matrix, renderer.getColorValue(model.strokeColor, DefaultTheme.shapeStrokeColor, true));
     return renderClippedText(model, ctx, matrix, renderer, rc, viewportBound);
@@ -109,6 +113,11 @@ const renderShape: ElementRenderer<ShapeElementModel> = (model, ctx, matrix, ren
 
 function domShape(native: DomElementRenderer<ShapeElementModel>): DomElementRenderer<ShapeElementModel> {
   return (model, element, renderer) => {
+    const chart = model.yMap?.get('daliGantt');
+    if (isChart(chart)) {
+      native(model, element, renderer);
+      return paintDomChart(element, chart);
+    }
     if (model.yMap?.get('daliDiagramRole') === 'uml-actor') {
       native(model, element, renderer);
       return paintDomUmlActor(model, element, renderer.getColorValue(model.strokeColor, DefaultTheme.shapeStrokeColor, true));

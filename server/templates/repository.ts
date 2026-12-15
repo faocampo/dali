@@ -1,3 +1,4 @@
+import { validateChart } from '../../src/gantt/model.js';
 import { diagramMetadata, isDiagramConnector, validDiagramOwner } from '../../src/diagrams/metadata.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { TemplateEnvelope, TemplateObject } from '../../src/templates/types.js';
@@ -61,7 +62,7 @@ function finiteJson(value: unknown, depth = 0): void {
   }
 }
 const fields: Record<TemplateObject['kind'], string> = {
-  shape: 'daliDiagramRole daliDiagramOwner shapeType shapeStyle radius filled fillColor strokeColor strokeWidth strokeStyle roughness shadow text fontFamily fontSize fontWeight fontStyle color textAlign textHorizontalAlign textVerticalAlign textDisplay textResizing padding maxWidth',
+  shape: 'daliGantt daliDiagramRole daliDiagramOwner shapeType shapeStyle radius filled fillColor strokeColor strokeWidth strokeStyle roughness shadow text fontFamily fontSize fontWeight fontStyle color textAlign textHorizontalAlign textVerticalAlign textDisplay textResizing padding maxWidth',
   text: 'text fontFamily fontSize fontWeight fontStyle color textAlign hasMaxWidth', brush: 'points color lineWidth', group: 'children title showTitle', mindmap: 'children layoutType style',
   connector: 'daliDiagramRole source target mode stroke strokeWidth strokeStyle rough roughness frontEndpointStyle rearEndpointStyle text labelXYWH labelOffset labelStyle labelDisplay labelConstraints controllers',
   'affine:frame': 'title childElementIds background daliMockupScreen', 'affine:note': 'background displayMode edgeless', 'affine:paragraph': 'text type collapsed',
@@ -92,7 +93,7 @@ function color(value: unknown) {
   if (!(typeof value.normal === 'string' && Object.keys(value).length === 1) && !(typeof value.dark === 'string' && typeof value.light === 'string' && Object.keys(value).length === 2)) throw new Error('Invalid native color');
 }
 function nativeProperties(props: Record<string, unknown>) {
-  const structured = new Set(['text','title','children','childElementIds','source','target','points','padding','shadow','edgeless','labelXYWH','labelOffset','labelStyle','labelConstraints','controllers']);
+  const structured = new Set(['daliGantt','text','title','children','childElementIds','source','target','points','padding','shadow','edgeless','labelXYWH','labelOffset','labelStyle','labelConstraints','controllers']);
   for (const [field, value] of Object.entries(props)) {
     if (['fillColor','strokeColor','color','stroke','background'].includes(field)) { color(value); continue; }
     if (!structured.has(field) && value !== null && !['string','number','boolean'].includes(typeof value)) throw new Error('Invalid native scalar');
@@ -134,6 +135,7 @@ export function validateTemplateEnvelope(input: unknown, staged = false): Templa
       if (!metadata || isDiagramConnector(metadata.role) !== (object.kind === 'connector')) throw new Error('Invalid diagram role');
       if (owner !== undefined && (typeof owner !== 'string' || !validDiagramOwner(metadata.role, seen.get(owner)?.props.daliDiagramRole))) throw new Error('Invalid diagram membership');
     }
+    validateChart(object.kind, object.props);
     nativeProperties(object.props);
     const dependencies: string[] = [];
     if (object.parentId !== undefined) {

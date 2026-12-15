@@ -1,10 +1,10 @@
 import { ShapeElementModel, ConnectorElementModel } from '@blocksuite/affine/model';
 
 /** The native surface constructs primitives by assigning properties to the model.
- * Keep the two optional diagram fields in the primitive's own shared map, where
+ * Keep optional object fields in the primitive's own shared map, where
  * serialization, collaboration and personal Undo already observe changes. */
 for (const model of [ShapeElementModel, ConnectorElementModel]) {
-  for (const field of ['daliDiagramRole', 'daliDiagramOwner']) {
+  for (const field of ['daliDiagramRole', 'daliDiagramOwner', ...(model === ShapeElementModel ? ['daliGantt'] : [])]) {
     if (Object.hasOwn(model.prototype, field)) continue;
     Object.defineProperty(model.prototype, field, {
       configurable: true,

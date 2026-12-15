@@ -23,6 +23,7 @@ import { getActiveAccessScope, subscribeAccessScope, type CanvasRuntime } from '
 import { captureArchive, LocalBoardCopy, LocalCopyOutcomeUnknown } from '../boards/import-local';
 import { accessScopeCurrent, acquirePresentationInhibition } from './account/mutation-guard';
 import { TemplateTool } from './TemplateTool';
+import { GanttTool } from '../gantt/GanttTool';
 import { DiagramsTool } from '../diagrams/DiagramsTool';
 import { installDiagramInteractions } from '../diagrams/interactions';
 import { MockupsTool, type MockupsBrowseMemory } from '../mockups/MockupsTool';
@@ -59,6 +60,7 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
   // The mounted host is what the image picker needs; it only exists after a
   // successful mount, so the control is rendered from it rather than always.
   const [host, setHost] = useState<EditorHost | null>(null);
+  const [ganttSlot, setGanttSlot] = useState<HTMLDivElement | null>(null);
   const [diagramsSlot, setDiagramsSlot] = useState<HTMLDivElement | null>(null);
   useEffect(() => host ? installDiagramInteractions(host, runtime) : undefined, [host, runtime]);
   const [mockupsSlot, setMockupsSlot] = useState<HTMLDivElement | null>(null);
@@ -80,7 +82,7 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
     if (!host || !runtime.explicitTemplateEntry) return;
     const open = () => {
       const entry = runtime.explicitTemplateEntry;
-      if (entry?.kind === 'mockups' || entry?.kind === 'diagrams') return;
+      if (entry?.kind === 'mockups' || entry?.kind === 'diagrams' || entry?.kind === 'gantt') return;
       if (!entry || !host.isConnected || !runtime.workspace.live?.connected || !accessScopeCurrent(runtime.scope, true)) return;
       runtime.explicitTemplateEntry = undefined;
       if (entry.kind === 'capture') setTemplateCapture({ runtime, selection: entry.selection });
@@ -243,10 +245,11 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
       {host && templateCapture?.runtime===runtime && <TemplateCaptureDialog host={host} runtime={runtime} draftMemory={templateDraft} replacement={templateDraft?.current?.replacement} onReplaced={() => setTemplateCapture(undefined)} selection={templateCapture.selection} onClose={() => setTemplateCapture(undefined)} onOpenGallery={(handoff:TemplateGalleryHandoff) => {
         window.dispatchEvent(new CustomEvent<TemplateGalleryHandoff>('dali:open-template-gallery',{detail:handoff}));setTemplateCapture(undefined);
       }} />}
+      {host && <GanttTool host={host} runtime={runtime} triggerContainer={ganttSlot} />}
       {host && <DiagramsTool host={host} runtime={runtime} triggerContainer={diagramsSlot} />}
       {host && <MockupsTool host={host} runtime={runtime} triggerContainer={mockupsSlot} browseMemory={mockupsBrowse} />}
-      {host && (writable ? <BoardControls host={host} runtime={runtime} mockupsSlot={setMockupsSlot} diagramsSlot={setDiagramsSlot} onOpenLayers={() => setLayersOpen(true)} onOpenGallery={() => setGallery({ runtime })} onCapture={selection => setTemplateCapture({runtime,selection})} /> : <><ViewportControls host={host} />{!presentation?.suspended && <div className="mockups-readonly-slot">
-        <div ref={setMockupsSlot} /><div ref={setDiagramsSlot} />
+      {host && (writable ? <BoardControls host={host} runtime={runtime} mockupsSlot={setMockupsSlot} diagramsSlot={setDiagramsSlot} ganttSlot={setGanttSlot} onOpenLayers={() => setLayersOpen(true)} onOpenGallery={() => setGallery({ runtime })} onCapture={selection => setTemplateCapture({runtime,selection})} /> : <><ViewportControls host={host} />{!presentation?.suspended && <div className="mockups-readonly-slot">
+        <div ref={setMockupsSlot} /><div ref={setDiagramsSlot} /><div ref={setGanttSlot} />
       </div>}</>)}
       {host && <AccountImagesAndPreview host={host} runtime={runtime} />}
       {host && <Tooltips />}
@@ -321,7 +324,7 @@ function AccountImagesAndPreview({ host, runtime }: { host: EditorHost; runtime:
 }
 
 /** Accessible left rail backed by native drawing tools and board actions. */
-function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, onOpenLayers, onCapture, onOpenGallery }: { host: EditorHost; runtime: CanvasRuntime; mockupsSlot(element: HTMLDivElement | null): void; diagramsSlot(element: HTMLDivElement | null): void; onOpenLayers: () => void; onOpenGallery(): void; onCapture(selection:readonly string[]):void }) {
+function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, onOpenLayers, onCapture, onOpenGallery }: { host: EditorHost; runtime: CanvasRuntime; ganttSlot(element: HTMLDivElement | null): void; mockupsSlot(element: HTMLDivElement | null): void; diagramsSlot(element: HTMLDivElement | null): void; onOpenLayers: () => void; onOpenGallery(): void; onCapture(selection:readonly string[]):void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const archiveDialog = useRef<HTMLDialogElement>(null);
@@ -496,6 +499,7 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, onOpenLayers,
 
       <div className="mockups-toolbar-slot" ref={mockupsSlot} />
       <div className="mockups-toolbar-slot" ref={diagramsSlot} />
+      <div className="mockups-toolbar-slot" ref={ganttSlot} />
       <TemplateTool>
       <ControlButton label="Save as template" disabled={templateChecking || store.readonly || !accessScopeCurrent(runtime.scope,true)} onClick={() => {
         openTemplates(host.std.get(GfxControllerIdentifier).selection.selectedElements.map(model => model.id));

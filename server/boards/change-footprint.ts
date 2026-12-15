@@ -1,3 +1,4 @@
+import { validateChart } from '../../src/gantt/model.js';
 import * as Y from 'yjs';
 import { diagramMetadata, isDiagramConnector, validDiagramOwner } from '../../src/diagrams/metadata.js';
 import { validateMindmapState, type MindmapTopicSnapshot } from '../../src/canvas/mindmap-state.js';
@@ -63,6 +64,7 @@ function snapshot(doc: Y.Doc): NativeSnapshot {
     if ([...tree.depth.values()].some(depth => depth > 128)) throw new Error('Mind map is too deeply nested');
   }
   for (const [id, object] of result.objects) {
+    validateChart(object.type, object);
     if (id.startsWith('$dali:')) throw new Error('Reserved object identifier');
     if ('daliDiagramRole' in object || 'daliDiagramOwner' in object) {
       const diagram = diagramMetadata(object.daliDiagramRole, object.daliDiagramOwner);

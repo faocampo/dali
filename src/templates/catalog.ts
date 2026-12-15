@@ -1,3 +1,4 @@
+import { chartObject } from '../gantt/starter.js';
 import { diagramEnvelope } from '../diagrams/catalog.js';
 import { mockupEnvelope } from '../mockups/catalog.js';
 import { creativeStarters, discoveryWorkshops } from './creative-workshops.js';
@@ -23,7 +24,7 @@ export const BUILTIN_TEMPLATES: readonly BoardTemplate[] = [blank, ...EXERCISE_T
 export function builtinEnvelope(id: string): TemplateEnvelope | undefined {
   if (id.startsWith('diagram-')) return diagramEnvelope(id);
   if (id.startsWith('mockup-')) return mockupEnvelope(id);
-  const objects = BUILTIN_TEMPLATES.find(item => item.id === id)?.compose();
+  const objects = id === 'gantt-blank' ? [chartObject()] : BUILTIN_TEMPLATES.find(item => item.id === id)?.compose();
   if (!objects?.length) return;
   return { version: 1, serializer: 'blocksuite-0.22.4', objects, assets: [] };
 }

@@ -13,12 +13,13 @@ type Props = {
   tasks: readonly GanttTask[];
   onChange?: (edit: GanttEdit) => Promise<void> | void;
   onClose: () => void;
+  onNew?: () => void;
   unavailable?: string;
 };
 
 const staleMessage = 'This task changed. Open the latest version to edit it.';
 
-export function GanttEditor({ tasks, onChange, onClose, unavailable }: Props) {
+export function GanttEditor({ tasks, onChange, onClose, onNew, unavailable }: Props) {
   const [draft, setDraft] = useState<Draft>();
   const [issue, setIssue] = useState<ReturnType<typeof validateTask>>();
   const [error, setError] = useState('');
@@ -109,6 +110,7 @@ export function GanttEditor({ tasks, onChange, onClose, unavailable }: Props) {
       <h2>Gantt chart</h2>
       <button type="button" onClick={() => setTarget({ date: localToday() })}>Today</button>
       {!writable && <span>Read only</span>}
+      {onNew && <button type="button" disabled={busy || editing} onClick={onNew}>New chart</button>}
       {writable && <button type="button" className="gantt-primary" ref={addButton} disabled={busy || editing} onClick={() => open()}>
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/></svg>
         Add task

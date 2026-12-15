@@ -1,3 +1,19 @@
+.gantt-dialog {
+  width: min(1000px, 100vw - 24px);
+  max-width: none;
+  max-height: 92dvh;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dali-radius-dialog);
+  box-shadow: var(--dali-shadow-popover);
+  margin: auto;
+}
+.gantt-dialog:has(.gantt-notice) { max-width: 420px; }
+.gantt-dialog::backdrop { background: rgb(23 17 43 / 26%); }
+.gantt-notice { padding: 24px; box-sizing: border-box; }
+.gantt-notice h2 { margin: 0; font-size: 20px; }
+.gantt-notice button + button { margin-left: 8px; }
+
 .gantt-editor {
   --gantt-padding: clamp(12px, 3cqi, 24px);
   container: gantt / inline-size;
