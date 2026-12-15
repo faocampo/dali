@@ -615,8 +615,12 @@ Plans:
   3. A user can navigate the Gantt timeline and distinguish tasks by their bar colors. (GANTT-03)
   4. A user can start from a Gantt template, change its tasks and dates, and save and reopen the board with the widget data intact. (GANTT-04)
 
-**Plans**: TBD
+**Plans**: 3
 **UI hint**: yes
+
+- [ ] [13-01](phases/13-manual-gantt-widget/13-01-PLAN.md) (interactive editor, storage decision and first saved chart)
+- [ ] [13-02](phases/13-manual-gantt-widget/13-02-PLAN.md) (reusable charts, collaboration, history and recovery)
+- [ ] [13-03](phases/13-manual-gantt-widget/13-03-PLAN.md) (browser matrix and requirement verification)
 
 ### Phase 14: AI agent canvas editing through an MCP server
 
@@ -697,7 +701,7 @@ These are implementation/design details within the approved scope, rather than a
 - **Phases 3–5:** New-board sharing defaults, Okta registration/claims, operator-managed hosting and storage, save acknowledgement semantics, backup/recovery objectives, and the representative 20-user workload with measurable acceptance thresholds.
 - **Phases 6–9:** Presenter disconnect behavior, entity anchor lifecycle on deletion/copy/undo, comment and facilitation permissions, timer controls, and voting rules for repeated votes, anonymity, late joins, ties, and session closure.
 - **Phases 10–12:** Bounded template/mockup/palette inventory from the generic examples and independent copying of content, connections, and image references.
-- **Phase 13:** Calendar navigation, date boundaries, timezone interpretation, and invalid date-range handling.
+- **Phase 13** uses inclusive calendar dates, continuous scrolling with Today, date fields and direct bar editing. See [accepted choices](phases/13-manual-gantt-widget/13-CONTEXT.md) (date rules and interaction model).
 
 ## Scope Boundaries
 
@@ -705,7 +709,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 
 ## Progress
 
-**Execution Order:** 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16
+**Execution Order:** 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -721,7 +725,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 10. Reusable Product and Roadmap Templates | 12/12 | Accepted with explicit deferrals | 2026-11-14 |
 | 11. Editable Mockups | 9/9 | Complete    | 2026-11-18 |
 | 12. Technical Diagram Palettes | 4/4 | Complete | 2026-11-28 |
-| 13. Manual Gantt Widget | 0/TBD | Not started | - |
+| 13. Manual Gantt Widget | 0/3 | In progress | - |
 | 14. AI agent canvas editing through an MCP server | 0/TBD | Not started | - |
 | 15. Apply Astryx Design System | 0/TBD | Not started | - |
 | 16. Import exported Dali and Miro canvases | 0/TBD | Not started | - |
