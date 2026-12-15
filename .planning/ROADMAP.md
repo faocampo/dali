@@ -619,7 +619,7 @@ Plans:
 **UI hint**: yes
 
 - [x] [13-01](phases/13-manual-gantt-widget/13-01-PLAN.md) (interactive editor, storage decision and first saved chart)
-- [ ] [13-02](phases/13-manual-gantt-widget/13-02-PLAN.md) (reusable charts, collaboration, history and recovery)
+- [x] [13-02](phases/13-manual-gantt-widget/13-02-PLAN.md) (reusable charts, collaboration, history and recovery)
 - [ ] [13-03](phases/13-manual-gantt-widget/13-03-PLAN.md) (browser matrix and requirement verification)
 
 ### Phase 14: AI agent canvas editing through an MCP server
@@ -725,7 +725,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 10. Reusable Product and Roadmap Templates | 12/12 | Accepted with explicit deferrals | 2026-11-14 |
 | 11. Editable Mockups | 9/9 | Complete    | 2026-11-18 |
 | 12. Technical Diagram Palettes | 4/4 | Complete | 2026-11-28 |
-| 13. Manual Gantt Widget | 0/3 | In progress | - |
+| 13. Manual Gantt Widget | 2/3 | In progress | - |
 | 14. AI agent canvas editing through an MCP server | 0/TBD | Not started | - |
 | 15. Apply Astryx Design System | 0/TBD | Not started | - |
 | 16. Import exported Dali and Miro canvases | 0/TBD | Not started | - |

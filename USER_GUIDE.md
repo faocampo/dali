@@ -34,6 +34,15 @@ Use **Main Menu → View → Fit to screen** to fit the canvas in view, or **Res
 
 Open **Templates → Browse templates** for workshop boards, or **Mockups** for device frames, example screens and individual controls. The [workshop and mockup catalog](docs/workshop-and-mockup-catalog.md) lists the exercises, their source frameworks and the added web and mobile controls.
 
+## Schedule work
+
+1. Choose **Gantt chart** on the canvas toolbar to start a schedule. To reuse an example, choose **Templates → Browse templates** and search for **Gantt chart**.
+2. Choose **Add task**, enter a name, set **Start** and **End**, pick a color and choose **Save task**. The chart counts both dates and weekends. June 3 through June 5 spans three days. Everyone sees the same saved dates.
+3. Scroll horizontally or focus the timeline and use the arrow keys. **Today** jumps to your local date. Drag the middle of a bar to move the task or either end to change its duration. Select the task name to edit the fields or remove the task.
+4. Close the editor to move the chart as one object. Double-click a chart to reopen it. To keep separate schedules on the same board, choose **New chart** in the editor.
+
+Viewers can navigate dates. Editors take turns saving changes to the same chart. If a teammate changes the task you have open, copy any text you want to keep before choosing **Reload task**. When a chart insertion is awaiting confirmation, choose **Check status** to check the original request.
+
 ## Share a board and collaborate
 
 Only a board's owner can manage its access. Choose **Share board** from the board card's **Actions** menu or the board header. Find an internal member, or enter their internal email address, choose **Viewer** or **Editor**, and select **Grant access**. The owner can later change the role with **Save access** or revoke it with **Remove access**.

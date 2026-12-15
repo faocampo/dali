@@ -17,6 +17,8 @@ The Business Model Canvas by Alexander Osterwalder and Yves Pigneur at Strategyz
 
 The gallery also includes **Brainstorm**, **Mood Board**, **Storyboard**, **Customer roles**, **PMF: pains and gains**, **Assumptions and findings**, and **Design sprint**. Use these for a branching brainstorm, an art-direction study, a scene sequence, a customer profile, a product-fit exercise, an evidence matrix, or a prototype workshop.
 
+**Gantt chart** starts with four editable tasks for a product launch. The chart shows overlapping interviews and prototyping, followed by a pilot and a one-day launch. See the [scheduling guide](../USER_GUIDE.md#schedule-work) (calendar navigation and task editing).
+
 ## Build a mockup
 
 Open **Mockups → Screens** to choose a device or a worked example. Use **Components** to search for a control and **Add component** to place it. The controls are editable canvas drawings. You can change their labels, move their parts and show different states when prototyping.
