@@ -168,6 +168,7 @@
 .gantt-form fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .gantt-form legend { font-size: 16px; font-weight: 600; padding: 0; margin-bottom: 12px; }
 .gantt-fields { display: grid; grid-template-columns: minmax(140px, 1fr) repeat(2, 164px) 112px; gap: 12px; }
+.gantt-fields > div { min-width: 0; scroll-margin-block: 124px 12px; }
 .gantt-fields label { display: grid; gap: 4px; min-width: 0; font-size: 13px; font-weight: 600; }
 .gantt-fields :is(input, select) {
   width: 100%;
@@ -192,16 +193,20 @@
   border-radius: 8px;
   overflow-wrap: anywhere;
 }
+.gantt-fields [role=alert] { margin: 8px 0 0; padding: 0; font-size: 13px; background: transparent; }
 @container gantt (max-width: 680px) {
   .gantt-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@container gantt (max-width: 400px) {
-  .gantt-heading { display: grid; grid-template-columns: auto 1fr 44px; padding-block: 8px; }
+@container gantt (max-width: 520px) {
+  .gantt-heading { display: grid; grid-template-columns: auto auto 1fr; padding-block: 8px; }
+  .gantt-heading button { padding-inline: 8px; }
   .gantt-heading h2 { grid-column: span 2; }
-  .gantt-heading .gantt-close { grid-area: 1 / 3; }
-  .gantt-heading .gantt-primary { justify-self: start; grid-column: span 2; }
+  .gantt-heading .gantt-close { grid-area: 1 / 3; justify-self: end; }
+  .gantt-heading .gantt-primary { justify-self: start; }
+}
+@container gantt (max-width: 400px) {
   .gantt-scroll { max-height: 30dvh; }
-  .gantt-fields label:first-child { grid-column: 1/-1; }
+  .gantt-fields > div:first-child { grid-column: 1/-1; }
   .gantt-actions output { width: 100%; }
 }
 @container gantt (max-width: 350px) {

@@ -143,6 +143,30 @@ test('peer changes and access loss preserve drafts and prevent stale writes', as
   await expect(page.locator('#count')).toHaveText('0');
 });
 
+test('resizing keeps the focused date and its correction visible together', async ({ page }) => {
+  await mount(page);
+  await page.locator('.gantt-name').first().click();
+  const end = page.getByLabel('End', { exact: true });
+  await end.fill('2024-02-01');
+  await action(page, 'Save task').click();
+  const message = page.getByRole('alert');
+  await expect(end).toHaveAccessibleDescription('End must be on or after Start.');
+  for (const [width, height] of [[640, 400], [375, 667], [320, 480]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(end).toBeFocused();
+    await expect(end).toHaveValue('2024-02-01');
+    await expect(end).toBeInViewport({ ratio: 1 });
+    await expect(message).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => end.evaluate(el => el.getBoundingClientRect().top >=
+      document.querySelector('.gantt-heading')!.getBoundingClientRect().bottom)).toBe(true);
+    await expect(action(page, 'Close Gantt chart')).toBeInViewport({ ratio: 1 });
+  }
+  await end.fill('2024-03-02');
+  await expect(message).toHaveCount(0);
+  await action(page, 'Save task').click();
+  await expect(page.locator('#count')).toHaveText('1');
+});
+
 test('narrow editor retains a long name and retries a failed change', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 });
   await mount(page);

@@ -58,6 +58,34 @@ test('one native chart saves, reopens and allows a viewer to navigate only', asy
   } finally { await board.close(); }
 });
 
+test('the chart header and invalid date stay usable on a narrow board', async ({ browser, baseURL }) => {
+  const board = await setupFollowBoard(browser, baseURL!, ['owner']);
+  try {
+    const page = board.pages.owner;
+    const saved = await createSchedule(page);
+    await button(page, review).click();
+    const end = dialog(page).getByLabel('End', { exact: true });
+    await end.fill('2026-06-01');
+    await button(page, 'Save task').click();
+    await expect(end).toBeFocused();
+    for (const width of [420, 320]) {
+      await page.setViewportSize({ width, height: 480 });
+      const header = dialog(page).locator('.gantt-heading');
+      await expect.poll(() => header.locator('button').evaluateAll(buttons =>
+        new Set(buttons.map(button => button.getBoundingClientRect().top)).size)).toBe(2);
+      for (const control of ['Today', 'New chart', 'Add task', 'Close Gantt chart']) {
+        await expect(button(page, control)).toBeInViewport({ ratio: 1 });
+      }
+      await expect(end).toBeInViewport({ ratio: 1 });
+      await expect(dialog(page).getByRole('alert')).toBeInViewport({ ratio: 1 });
+    }
+    await dialog(page).getByLabel('Start', { exact: true }).fill('2026-06-01');
+    await expect(dialog(page).getByRole('alert')).toHaveCount(0);
+    await button(page, 'Cancel').click();
+    expect(await charts(page)).toEqual(saved);
+  } finally { await board.close(); }
+});
+
 test('peer changes preserve a local draft and block a stale save', async ({ browser, baseURL }) => {
   const board = await setupFollowBoard(browser, baseURL!, ['owner','editor']);
   try {

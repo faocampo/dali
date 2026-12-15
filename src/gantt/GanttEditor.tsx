@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { dayCount, localToday, sameTask, taskColors, validateTask, type GanttTask, type TaskFields } from './calendar';
 import { Timeline } from './Timeline';
 import './gantt.css';
@@ -18,6 +18,7 @@ type Props = {
 };
 
 const staleMessage = 'This task changed. Open the latest version to edit it.';
+const taskFields = [['name', 'Task name'], ['start', 'Start'], ['end', 'End'], ['color', 'Color']] as const;
 
 export function GanttEditor({ tasks, onChange, onClose, onNew, unavailable }: Props) {
   const [draft, setDraft] = useState<Draft>();
@@ -29,12 +30,25 @@ export function GanttEditor({ tasks, onChange, onClose, onNew, unavailable }: Pr
   const addButton = useRef<HTMLButtonElement>(null);
   const previousFocus = useRef<HTMLButtonElement | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const invalidField = useRef<HTMLDivElement>(null);
   const writable = !!onChange && !unavailable;
   const original = draft?.original;
   const latest = original && tasks.find(t => t.id === original.id);
   const stale = !!original && !sameTask(latest, original);
   const colors = Object.keys(taskColors);
   const editing = !!draft;
+  const correction = writable && !stale ? issue : undefined;
+  useLayoutEffect(() => {
+    const field = invalidField.current;
+    const editor = field?.closest('.gantt-editor');
+    if (!field || !editor) return;
+    // Resizing can stack the fields after the browser has already focused the error.
+    const observer = new ResizeObserver(() => {
+      if (field.contains(document.activeElement)) field.scrollIntoView({ block: 'nearest' });
+    });
+    observer.observe(editor);
+    return () => observer.disconnect();
+  }, [correction]);
   useLayoutEffect(() => {
     if (editing) nameInput.current?.focus();
   }, [editing, original]);
@@ -88,6 +102,7 @@ export function GanttEditor({ tasks, onChange, onClose, onNew, unavailable }: Pr
     if (!draft || stale) return;
     const fields = { ...draft.fields, name: draft.fields.name.trim() };
     const problem = validateTask(fields);
+    setError('');
     setIssue(problem);
     if (problem) {
       event.currentTarget.querySelector<HTMLElement>('[name="' + problem.field + '"]')?.focus();
@@ -97,7 +112,7 @@ export function GanttEditor({ tasks, onChange, onClose, onNew, unavailable }: Pr
     void commit(original ? { type: 'update', original, fields } : { type: 'add', fields });
   }
   const duration = draft && dayCount(draft.fields);
-  const problem = unavailable || (stale ? staleMessage : error || issue?.message);
+  const problem = unavailable || (stale ? staleMessage : error);
   return <section className="gantt-editor" aria-label="Gantt chart" aria-busy={busy}
     onKeyDown={event => {
       event.stopPropagation();
@@ -131,22 +146,26 @@ export function GanttEditor({ tasks, onChange, onClose, onNew, unavailable }: Pr
       <fieldset disabled={!writable || stale || busy}>
         <legend>{original ? 'Edit task' : 'New task'}</legend>
         <div className="gantt-fields">
-          {(['name', 'start', 'end'] as const).map(field =>
-            <label key={field}>{field === 'name' ? 'Task name' : field === 'start' ? 'Start' : 'End'}
-              <input name={field} ref={field === 'name' ? nameInput : undefined}
-                type={field === 'name' ? 'text' : 'date'} required autoComplete="off"
-                aria-invalid={issue?.field === field || undefined} aria-describedby={issue?.field === field ? 'gantt-error' : undefined}
-                value={draft.fields[field]} onChange={event => {
-                  setIssue(undefined);
-                  setDraft({ ...draft, fields: { ...draft.fields, [field]: event.target.value } });
-                }}/>
-            </label>)}
-          <label>Color
-            <select name="color" value={draft.fields.color} onChange={event =>
-              setDraft({ ...draft, fields: { ...draft.fields, color: event.target.value as TaskFields['color'] } })}>
-              {colors.map(color => <option key={color} value={color}>{color[0]!.toUpperCase() + color.slice(1)}</option>)}
-            </select>
-          </label>
+          {taskFields.map(([field, label]) => {
+            const invalid = correction?.field === field;
+            const control = {
+              name: field, value: draft.fields[field],
+              'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? 'gantt-error' : undefined,
+              onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+                if (invalid || (field === 'start' && issue?.field === 'end')) setIssue(undefined);
+                setDraft({ ...draft, fields: { ...draft.fields, [field]: event.target.value } });
+              },
+            };
+            return <div key={field} ref={invalid ? invalidField : undefined}>
+              <label>{label}
+                {field === 'color' ? <select {...control}>
+                  {colors.map(color => <option key={color} value={color}>{color[0]!.toUpperCase() + color.slice(1)}</option>)}
+                </select> : <input {...control} ref={field === 'name' ? nameInput : undefined}
+                  type={field === 'name' ? 'text' : 'date'} required autoComplete="off"/>}
+              </label>
+              {invalid && <p role="alert" id="gantt-error">{correction.message}</p>}
+            </div>;
+          })}
         </div>
       </fieldset>
       <div className="gantt-actions">
@@ -163,6 +182,6 @@ export function GanttEditor({ tasks, onChange, onClose, onNew, unavailable }: Pr
         {!stale && <button type="submit" className="gantt-primary" disabled={!writable || busy}>{busy ? 'Saving…' : 'Save task'}</button>}
       </div>
     </form>}
-    {problem && <p role="alert" id="gantt-error">{problem}</p>}
+    {problem && <p role="alert">{problem}</p>}
   </section>;
 }
