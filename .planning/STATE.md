@@ -2,10 +2,10 @@
 gsd_state_version: "1.0"
 current_phase: 13 — Manual Gantt Widget
 current_plan: 13-03
-status: executing
-last_updated: "2026-12-15T14:04:07Z"
+status: awaiting_decisions
+last_updated: "2026-12-15T14:09:02Z"
 last_activity: 2026-12-15
-last_activity_desc: Chart editor, starter and capture implemented. Verifying full browser matrix and native shape history.
+last_activity_desc: Gantt verification passed in Chromium and WebKit. Firefox startup timed out before the first assertion.
 state_head: a7e9895cd92c3f824e875f0411b373622ecd815d
 progress:
   total_phases: 17
@@ -14,7 +14,7 @@ progress:
   completed_plans: 113
   percent: 65
 current_phase_name: Manual Gantt Widget
-stopped_at: Plan 13-03 final verification
+stopped_at: Plan 13-03 requires a decision on 22 unverified Firefox checks
 ---
 
 # Project State
@@ -46,7 +46,7 @@ Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix def
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Current phase: 13 — Manual Gantt Widget
-Status: Chart editor and template complete. Final verification in progress.
+Status: Chart editor and template complete. Awaiting a decision on Firefox coverage for Phase 13.
 Progress: 11 of 17 phases complete (65%)
 
 ## Historical prerequisite verification
@@ -221,13 +221,13 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ## Session Continuity
 
-**Resume file:** [Plan 13-02 summary](phases/13-manual-gantt-widget/13-02-SUMMARY.md) (reusable charts and collaboration)
+**Resume file:** [Phase 13 verification](phases/13-manual-gantt-widget/13-VERIFICATION.md) (browser results and Firefox startup evidence)
 
 Last session: 2026-12-15
-Current work: Phase 13 final browser verification.
+Current work: Phase 13 passed 64 Chromium and WebKit checks, 689 client tests and 776 server tests. Firefox reached no assertions.
 
 Handoff file: [HANDOFF.md](../HANDOFF.md) (historical handoff).
-Next action: Verify the final application build across all three browser engines. See [research](phases/13-manual-gantt-widget/13-RESEARCH.md) (storage and reservation trade-offs).
+Next action: Obtain an explicit deferral of the 22 Firefox checks or rerun them successfully before closing Plan 13-03 and advancing to Phase 14.
 Previous session routing recorded Plan 10-05 complete and Plan 10-06 next; later completion records below supersede that historical pointer.
 
 ## Phase 1 verification outcome
