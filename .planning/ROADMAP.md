@@ -627,13 +627,14 @@ Plans:
 **Goal:** Allow users to connect an AI agent to Dali through an MCP server connection so the agent can edit the canvas as a participant, with capabilities comparable to a person using the app.
 **Depends on:** Phase 13
 **Promoted from:** 999.14 by user decision on 2026-11-14.
-**Requirements:** TBD; extends the deferred MCP-01 direction beyond diagram and mind-map creation to canvas editing.
-**Plans:** 0 plans
-**Context:** Capture user-connected AI agent participation and editing through MCP for future planning. Define supported editing actions, agent identity and attribution, board authorization, and collaboration/conflict behavior when promoted. Agent actions should respect the connected user's current board permissions and the canvas's collaboration rules.
-**Scope:** Promoted for delivery after Phase 13; detailed scope and requirements remain subject to planning.
+**Requirements:** MCP-01, MCP-02, MCP-03, MCP-04, MCP-05
+**Plans:** 3 plans
+**Scope:** [Approved decisions](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-CONTEXT.md) (hosted MCP, individual delegation and reviewed deletion).
 
 Plans:
-- [ ] TBD (discussion and planning required)
+- [ ] [14-01](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-01-PLAN.md) (Hosted OAuth and read-only tracer)
+- [ ] [14-02](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-02-PLAN.md) (Collaborative edits and review)
+- [ ] [14-03](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-03-PLAN.md) (Consent, attribution and production browser checks)
 
 ### Phase 15: Apply Astryx Design System
 

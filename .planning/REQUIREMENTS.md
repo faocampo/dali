@@ -78,9 +78,13 @@ Initial release includes the capabilities below. Delivery proceeds through small
 
 ## v2 Requirements
 
-Deferred to later iterations; exact later release allocation remains open.
+Post-initial release scope. Phase 14 promotes MCP. Plane remains deferred.
 
 - **MCP-01**: AI agents can create editable diagrams and mind maps from instructions through authenticated, board-authorized MCP services.
+- **MCP-02**: A registered remote client connects via hosted MCP, browser sign-in and explicit board-scoped OAuth consent.
+- **MCP-03**: Owner opt-in, individual writer delegation, visible attribution, immediate revocation and current effective permissions limit access to permitted canvas content.
+- **MCP-04**: Native object creation and edits respect live reservations, revisions and durable recovery. Users can undo agent changes.
+- **MCP-05**: Deletion requires an exact in-app preview and approval by the authorizing human. No sharing, board deletion, image bytes, comments, voting, membership or private template access.
 - **PLANE-01**: Users can link board cards/action items to tasks in Plane.
 - **PLANE-02**: Users can source task data from Plane for planning views.
 
