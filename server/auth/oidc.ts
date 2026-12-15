@@ -6,11 +6,13 @@ import type { AccountDatabase } from '../storage/database.js';
 import { validateInternalIdentity } from './identity-policy.js';
 import { activatePendingGrants } from '../boards/grants.js';
 import { expiresAt, currentSession, requireExpectedMember, requireMutation, SESSION_COOKIE } from './session-store.js';
-/** Only local board/new intents survive sign-in; arbitrary URLs never do. */
+/** Only local board, new and opaque consent intents survive sign-in; arbitrary URLs never do. */
 export function localReturnIntent(value: string | null): string {
   if (!value || value.length > 512 || !value.startsWith('/?')) return '/';
   const url = new URL(value, 'https://app.example.org'); const board = url.searchParams.get('board');
   if (url.origin !== 'https://app.example.org' || url.pathname !== '/' || url.hash) return '/';
+  const ticket = url.searchParams.get('agent');
+  if (ticket && /^[a-f0-9-]{36}$/.test(ticket)) return '/?agent=' + ticket;
   if (board && /^[A-Za-z0-9_-]{1,128}$/.test(board)) return `/?board=${encodeURIComponent(board)}`;
   if (url.searchParams.get('new') !== '1') return '/';
   if (!url.searchParams.has('operationId')) return '/?new=1';

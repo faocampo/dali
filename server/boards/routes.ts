@@ -1,5 +1,6 @@
 import { isTemplateBoardKind } from '../templates/new-board.js';
 import { isRecoveryForkKind } from './recovery-forks.js';
+import { registerAgents } from '../mcp/routes.js';
 import { registerCollaborationRoutes } from './collaboration.js';
 import { registerTimerRoutes } from './timer.js';
 import { registerVotingRoutes } from './voting.js';
@@ -134,6 +135,7 @@ export function registerBoardRoutes(app: FastifyInstance, config: AuthConfig, da
       board_id TEXT, result TEXT NOT NULL, PRIMARY KEY(member_id,operation_id));
   ` }, { version: 3, sql: `CREATE TABLE board_thumbnails (board_id TEXT PRIMARY KEY REFERENCES boards(id) ON DELETE CASCADE, bytes BLOB NOT NULL, mime TEXT NOT NULL CHECK(mime='image/png'));` }]);
   const collaboration = registerCollaborationRoutes(app, config, database, now, beforeCommit);
+  registerAgents(app, config, database, now, collaboration, beforeCommit);
   registerRecoveryBaselineRoutes(app, config, database, now);
   registerDocumentRoutes(app, config, database, now, beforeCommit, collaboration);
   registerBlobRoutes(app, config, database, now, beforeCommit);

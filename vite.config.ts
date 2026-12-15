@@ -24,10 +24,10 @@ export default defineConfig(() => {
   return {
     base,
     server: {
-      proxy: { '/api': apiTarget, '/auth': apiTarget },
+      proxy: { '/api': apiTarget, '/auth': apiTarget, '/.well-known/oauth-': apiTarget },
       fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.gsd/**'] },
     },
-    preview: { proxy: { '/api': apiTarget, '/auth': apiTarget } },
+    preview: { proxy: { '/api': apiTarget, '/auth': apiTarget, '/.well-known/oauth-': apiTarget } },
   //  3. BlockSuite styles edgeless notes / the outline fragment with
   //     vanilla-extract `*.css.ts` files. Vite's dep optimizer externalizes those,
   //     so without @vanilla-extract/vite-plugin the browser is handed the raw

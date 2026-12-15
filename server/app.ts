@@ -14,7 +14,7 @@ import { startProductionLifecycle, drainProductionApp } from './storage/lifecycl
 import { BackupScheduler, readStorageConfig, setBackupHealthPolicy, getBackupHealth, unavailableBackupHealth, type StoragePolicy } from './storage/backup-scheduler.js';
 
 export type AuthConfig = {
-  origin: string; databasePath: string; secret: string; ttl: number; issuer: string;
+  agentClients?: string; origin: string; databasePath: string; secret: string; ttl: number; issuer: string;
   clientId: string; clientSecret: string; callback: string; claim: string;
   roleClaim?: string; editorValues?: string[]; internalValues: string[]; domains: string[]; emailCaseFold: boolean; secure: boolean;
 };
@@ -44,7 +44,7 @@ export function readConfig(env: Record<string, string | undefined>): AuthConfig 
     const emailCaseFold = env.DALI_EMAIL_CASE_FOLD ?? 'false'; if (!['true', 'false'].includes(emailCaseFold)) fail();
     const domains = list('DALI_INTERNAL_EMAIL_DOMAINS_JSON').map(v => v.toLowerCase());
     if (!domains.every(v => /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(v) && v.includes('.'))) fail();
-    return { origin: origin.origin, databasePath, secret, ttl,
+    return { agentClients: env.DALI_MCP_CLIENTS_JSON, origin: origin.origin, databasePath, secret, ttl,
       issuer: required('DALI_OIDC_ISSUER'), clientId: required('DALI_OIDC_CLIENT_ID'),
       clientSecret: required('DALI_OIDC_CLIENT_SECRET'), callback: callback.href,
       roleClaim: env.DALI_ROLE_CLAIM?.trim() || undefined, editorValues: env.DALI_ROLE_CLAIM?.trim() ? list('DALI_EDITOR_VALUES_JSON') : undefined,
