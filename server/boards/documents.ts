@@ -93,30 +93,40 @@ export function registerDocumentRoutes(app: FastifyInstance, config: AuthConfig,
 
 /** Shared synchronous native admission; callers may wrap it in an asset transaction. */
 export function commitDocumentUpdate(database: AccountDatabase, request: FastifyRequest<{ Params: { boardId: string; docId: string }; Body: Buffer }>, reply: FastifyReply, now: () => number, collaboration?: CollaborationBroker) {
-  const { boardId, docId } = request.params;
+  return commitNativeChange(database, request, now, collaboration,
+    () => requireBoardCapability(database, request, reply, request.params.boardId, 'write', now),
+    (status, code) => reply.code(status).send({ code }));
+}
+
+/** Both browser and delegated operations must authorize inside this transaction. */
+export function commitNativeChange<T>(database: AccountDatabase,
+    request: { params: {boardId:string; docId:string}; headers: FastifyRequest['headers']; body:Buffer },
+    now: () => number, collaboration: CollaborationBroker | undefined,
+    authorize: () => BoardRow | undefined, reject: (status:number,code:string) => T) {
+    const {boardId,docId}=request.params;
     let expansion: { connection: LiveConnection; token: string; ids: string[] } | undefined;
     const commit = database.transaction(() => {
-      const latest = requireBoardCapability(database, request, reply, boardId, 'write', now); if (!latest) return;
-      const stored = documentBytes(database, latest, docId); if (!stored) return reply.code(404).send({ code: 'BOARD_UNAVAILABLE' });
+      const latest = authorize(); if (!latest) return;
+      const stored = documentBytes(database, latest, docId); if (!stored) return reject(404, 'BOARD_UNAVAILABLE');
       const live = (latest as BoardRow & { live_enabled?: number }).live_enabled === 1;
       const connectionId = request.headers['x-dali-connection'];
       const operationId = request.headers['x-dali-operation'];
       const reservation = request.headers['x-dali-reservation'];
       const connection = typeof connectionId === 'string' ? collaboration?.find(connectionId, boardId, request.headers['x-dali-account'] as string) : undefined;
       const digest = createHash('sha256').update(request.body).digest('hex');
-      if (live && (!connection || typeof operationId !== 'string' || !/^[a-zA-Z0-9-]{1,128}$/.test(operationId))) return reply.code(409).send({ code: 'LIVE_CONNECTION_REQUIRED' });
+      if (live && (!connection || typeof operationId !== 'string' || !/^[a-zA-Z0-9-]{1,128}$/.test(operationId))) return reject(409, 'LIVE_CONNECTION_REQUIRED');
       if (live && connection) {
         const receipt = database.prepare('SELECT doc_id,digest,previous_revision,revision FROM document_receipts WHERE board_id=? AND account_id=? AND tab_id=? AND operation_id=?')
           .get(boardId, connection.accountId, connection.tabId, operationId) as { doc_id: string; digest: string; previous_revision: number; revision: number } | undefined;
         if (receipt) {
-          if (receipt.doc_id !== docId || receipt.digest !== digest) return reply.code(409).send({ code: 'OPERATION_CONFLICT' });
+          if (receipt.doc_id !== docId || receipt.digest !== digest) return reject(409, 'OPERATION_CONFLICT');
           return { acknowledged: true, previousRevision: receipt.previous_revision, revision: receipt.revision };
         }
       }
       const expectedBaseline = request.headers['x-dali-recovery-baseline'];
       if (expectedBaseline !== undefined) {
-        if (!live || typeof expectedBaseline !== 'string' || !/^[a-f0-9]{64}$/.test(expectedBaseline)) return reply.code(400).send({ code: 'INVALID_RECOVERY_BASELINE' });
-        if (currentRecoveryFingerprint(database, latest) !== expectedBaseline) return reply.code(409).send({ code: 'RECOVERY_DIVERGED' });
+        if (!live || typeof expectedBaseline !== 'string' || !/^[a-f0-9]{64}$/.test(expectedBaseline)) return reject(400, 'INVALID_RECOVERY_BASELINE');
+        if (currentRecoveryFingerprint(database, latest) !== expectedBaseline) return reject(409, 'RECOVERY_DIVERGED');
       }
       const doc = new Y.Doc({ guid: docId }); const before = new Y.Doc({ guid: docId }); let merged: Buffer; let created: string[] = [];
       let effects: NativeChanges | null = null;
@@ -129,25 +139,25 @@ export function commitDocumentUpdate(database: AccountDatabase, request: Fastify
         if (live && connection) {
           const ids = docId === latest.content_doc_id ? effects?.objectIds ?? null :
             Buffer.from(Y.encodeStateAsUpdate(before)).equals(Buffer.from(Y.encodeStateAsUpdate(doc))) ? [] : null;
-          if (ids === null) return reply.code(409).send({ code: 'UNSUPPORTED_LIVE_ACTION' });
+          if (ids === null) return reject(409, 'UNSUPPORTED_LIVE_ACTION');
           const existing = docId === latest.content_doc_id ? nativeObjectIds(before) : new Set<string>();
           created = ids.filter(id => id !== '$dali:metadata' && !existing.has(id));
           const required = ids.filter(id => !created.includes(id));
           if (created.length) required.push(`$dali:create:${connection.id}`);
-          if (required.length && (typeof reservation !== 'string' || !collaboration!.owns(connection, reservation, required))) return reply.code(409).send({ code: 'RESERVATION_REQUIRED' });
+          if (required.length && (typeof reservation !== 'string' || !collaboration!.owns(connection, reservation, required))) return reject(409, 'RESERVATION_REQUIRED');
           const historyAction = typeof reservation === 'string' ? collaboration!.historyAction(connection, reservation) : undefined;
-          if (historyAction && !admitsHistoryInverse(database, connection, historyAction, effects?.properties ?? [])) return reply.code(409).send({ code: 'HISTORY_CONFLICT' });
+          if (historyAction && !admitsHistoryInverse(database, connection, historyAction, effects?.properties ?? [])) return reject(409, 'HISTORY_CONFLICT');
         }
         if (docId === latest.content_doc_id) for (const key of referencedImageKeys(doc)) if (!database.prepare('SELECT 1 FROM board_blobs WHERE board_id=? AND blob_key=?').get(boardId, key)) throw new Error('Unbound image');
         merged = Buffer.from(Y.encodeStateAsUpdate(doc));
-        if (merged.length > DOCUMENT_LIMITS.update) return reply.code(413).send({ code: 'PAYLOAD_REJECTED' });
+        if (merged.length > DOCUMENT_LIMITS.update) return reject(413, 'PAYLOAD_REJECTED');
         if (docId === latest.content_doc_id) {
           votingBefore = existingVotingCards(before); votingAfter = existingVotingCards(doc);
         }
-      } catch { return reply.code(400).send({ code: 'INVALID_DOCUMENT' }); }
+      } catch { return reject(400, 'INVALID_DOCUMENT'); }
       finally { doc.destroy(); before.destroy(); }
       if (created.length && connection && typeof reservation === 'string') {
-        if (!collaboration!.extend(connection, reservation, created)) return reply.code(409).send({ code: 'RESERVATION_REQUIRED' });
+        if (!collaboration!.extend(connection, reservation, created)) return reject(409, 'RESERVATION_REQUIRED');
         expansion = { connection, token: reservation, ids: created };
       }
       const previousRevision = latest.revision;

@@ -1,3 +1,4 @@
+import { setBackupHealthPolicy, unavailableBackupHealth } from "../storage/backup-scheduler.js";
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -140,4 +141,109 @@ it('lists authorized agents, rejects cross-account revocation and expires creden
   const next=await tokenFor();
   now+=3600001;
   expect((await call(next)).statusCode).toBe(401);
+});
+
+const resultOf = (response:{json:()=>{result:{content:{text:string}[];isError?:boolean}}}) => {
+  const {result}=response.json();
+  expect(result.isError,result.content[0]!.text).toBeFalsy();
+  return JSON.parse(result.content[0]!.text);
+};
+const canvas = async(token:string)=>resultOf(await call(token));
+const batch=(revision:number, changes:object[])=>({revision,operationId:randomUUID(),changes});
+const shape={kind:'shape',text:'First',bounds:[10,20,180,80],fill:'#eceaff'};
+it('creates editable native flows and topic trees together, deduplicates and undoes', async()=>{
+  const token=await tokenFor('editor');
+  const initial=await canvas(token);
+  const input=batch(initial.revision,[shape,{kind:'decision',bounds:[300,0,160,140],text:'Ready?'},
+    {kind:'link',source:0,target:1,text:'Review'},{kind:'mindmap',text:'Plan',bounds:[0,240,180,70],topics:['Now','Later']}]);
+  const applied=resultOf(await call(token,'edit_canvas',input));
+  expect(resultOf(await call(token,'edit_canvas',input))).toEqual(applied);
+  expect((await call(token,'edit_canvas',{...input,changes:[shape]})).json().result.isError).toBe(true);
+  const after=await canvas(token);
+  expect(after.objects).toHaveLength(7);
+  expect(after.objects).toContainEqual(expect.objectContaining({type:'mindmap',members:expect.arrayContaining([expect.objectContaining({parent:expect.any(String)})])}));
+  expect(after.objects).toContainEqual(expect.objectContaining({type:'connector',source:applied.ids[0],target:applied.ids[1]}));
+  const agent=(await status('editor')).json().agents[0];
+  expect(agent.undo.revision).toBe(after.revision);
+  expect((await manage('undo',{id:agent.id,revision:after.revision},'editor')).statusCode).toBe(200);
+  expect((await canvas(token)).objects).toEqual([]);
+});
+it('blocks reserved changes and writes to stale revisions, restores the previous label',async()=>{
+  const token=await tokenFor();
+  const first=resultOf(await call(token,'edit_canvas',batch((await canvas(token)).revision,[shape])));
+  const id=first.ids[0];
+  const connectionId=(await app.inject({method:'POST',url:'/api/boards/'+board.summary.id+'/live/connect',headers:headers('editor'),payload:{tabId:randomUUID()}})).json().connectionId;
+  const reservation=await app.inject({method:'POST',url:'/api/boards/'+board.summary.id+'/live/reserve',headers:headers('editor'),payload:{connectionId,objectIds:[id]}});
+  expect(reservation.json().token).toBeTruthy();
+  const update=batch(first.revision,[{kind:'update',id,text:'Updated',fill:'#cafefe',bounds:[25,45,180,70]}]);
+  expect((await call(token,'edit_canvas',update)).json().result.isError).toBe(true);
+  expect((await canvas(token)).objects[0].text).toBe('First');
+  now+=31000;
+  const result=resultOf(await call(token,'edit_canvas',update));
+  expect((await canvas(token)).objects[0].text).toBe('Updated');
+  expect((await call(token,'edit_canvas',batch(first.revision,[shape]))).json().result.isError).toBe(true);
+  const agent=(await status()).json().agents[0];
+  expect((await manage('undo',{id:agent.id,revision:result.revision})).statusCode).toBe(200);
+  expect((await canvas(token)).objects[0].text).toBe('First');
+});
+it('previews deletion of the exact shape and dependent connector, only the delegator can approve',async()=>{
+  const token=await tokenFor('editor');
+  const first=resultOf(await call(token,'edit_canvas',batch((await canvas(token)).revision,[shape,{...shape,bounds:[300,20,180,80]},{kind:'link',source:0,target:1}])));
+  const operationId=randomUUID();
+  const input={revision:first.revision,operationId,ids:[first.ids[0]]};
+  expect(resultOf(await call(token,'request_deletion',input)).status).toBe('pending');
+  const agent=(await status('editor')).json().agents[0];
+  expect(agent.review.objects).toHaveLength(2);
+  expect((await canvas(token)).objects).toHaveLength(3);
+  expect((await manage('approve',{id:agent.id,operationId})).statusCode).toBe(403);
+  expect((await manage('approve',{id:agent.id,operationId},'editor')).statusCode).toBe(200);
+  expect((await canvas(token)).objects).toHaveLength(1);
+  expect(resultOf(await call(token,'request_deletion',input)).status).toBe('approved');
+  expect((await manage('approve',{id:agent.id,operationId},'editor')).statusCode).toBe(409);
+});
+it('rejects invalid batches atomically and refuses stale or revoked review',async()=>{
+  const token=await tokenFor();
+  const original=await canvas(token);
+  for(const bad of [{kind:'delete'}, {...shape,bounds:[0,0,-1,2]}, {...shape, raw:{private:'x'}}, {kind:'link',source:0,target:2}]) {
+    const response=(await call(token,'edit_canvas',batch(original.revision,[shape,bad]))).json();
+    expect(response.error || response.result.isError).toBeTruthy();
+  }
+  expect(await canvas(token)).toEqual(original);
+  const first=resultOf(await call(token,'edit_canvas',batch(original.revision,[shape])));
+  const operationId=randomUUID();
+  resultOf(await call(token,'request_deletion',{revision:first.revision,operationId,ids:first.ids}));
+  const agent=(await status()).json().agents[0];
+  const other=await tokenFor('editor');
+  resultOf(await call(other,'edit_canvas',batch(first.revision,[shape])));
+  expect((await manage('approve',{id:agent.id,operationId})).statusCode).toBe(409);
+  expect((await canvas(token)).objects).toHaveLength(2);
+  await manage('disable');
+  expect((await call(token)).statusCode).toBe(401);
+  expect((await call(other)).statusCode).toBe(401);
+});
+it('rechecks authority after a delayed request and honors the durability fence',async()=>{
+  const token=await tokenFor('editor');
+  const observer=await tokenFor();
+  const initial=await canvas(token);
+  const input=batch(initial.revision,[shape]);
+  barrier=async()=>{ database.prepare("UPDATE board_grants SET role='viewer',revision=revision+1 WHERE member_id=?").run(actors.editor!.accountId); };
+  expect((await call(token,'edit_canvas',input)).statusCode).toBe(401);
+  barrier=async()=>{};
+  expect(await canvas(observer)).toEqual(initial);
+  setBackupHealthPolicy(database,unavailableBackupHealth);
+  expect((await call(observer,'edit_canvas',input)).json().result.isError).toBe(true);
+  expect(await canvas(observer)).toEqual(initial);
+  database.prepare('DELETE FROM sessions WHERE member_id=?').run(actors.owner!.accountId);
+  expect((await call(observer)).statusCode).toBe(401);
+});
+it('declines an exact review and treats decline as final on replay',async()=>{
+  const token=await tokenFor();
+  const initial=await canvas(token);
+  const first=resultOf(await call(token,'edit_canvas',batch(initial.revision,[shape])));
+  const input={operationId:randomUUID(),ids:first.ids,revision:first.revision};
+  resultOf(await call(token,'request_deletion',input));
+  const agent=(await status()).json().agents[0];
+  expect((await manage('decline',{id:agent.id,operationId:input.operationId})).statusCode).toBe(200);
+  expect(resultOf(await call(token,'request_deletion',input)).status).toBe('declined');
+  expect((await canvas(token)).objects).toHaveLength(1);
 });
