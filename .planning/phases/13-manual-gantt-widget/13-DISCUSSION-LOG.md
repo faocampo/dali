@@ -38,3 +38,7 @@ Routine implementation and tests within the accepted decisions.
 ## Deferred Ideas
 
 Plane task linkage remains separate.
+
+## D13-S1 — Approved 2026-12-15
+
+The user chose Option A. Store one native chart with an ordered task list and reserve the entire chart during each edit. Separate native objects for individual rows were the alternative.

@@ -618,7 +618,7 @@ Plans:
 **Plans**: 3
 **UI hint**: yes
 
-- [ ] [13-01](phases/13-manual-gantt-widget/13-01-PLAN.md) (interactive editor, storage decision and first saved chart)
+- [x] [13-01](phases/13-manual-gantt-widget/13-01-PLAN.md) (interactive editor, storage decision and first saved chart)
 - [ ] [13-02](phases/13-manual-gantt-widget/13-02-PLAN.md) (reusable charts, collaboration, history and recovery)
 - [ ] [13-03](phases/13-manual-gantt-widget/13-03-PLAN.md) (browser matrix and requirement verification)
 

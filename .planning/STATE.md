@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 13 — Manual Gantt Widget
-current_plan: 13-01
-status: awaiting_decisions
+current_plan: 13-02
+status: executing
 last_updated: "2026-12-15T13:00:02Z"
 last_activity: 2026-12-15
-last_activity_desc: Gantt editor verified in Chromium and WebKit. D13-S1 is pending before board integration. Firefox startup remains unverified.
+last_activity_desc: D13-S1 approved. Chromium verified native chart save, reopen, read-only navigation and stale draft protection.
 state_head: 868c810917a9eb447251a9a5d3c6a54bad52a0af
 progress:
   total_phases: 17
   completed_phases: 11
   total_plans: 115
-  completed_plans: 111
+  completed_plans: 112
   percent: 65
 current_phase_name: Manual Gantt Widget
-stopped_at: Plan 13-01 storage decision D13-S1
+stopped_at: Plan 13-02 reusable charts and collaboration
 ---
 
 # Project State
@@ -40,13 +40,13 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current plan: [13-01](phases/13-manual-gantt-widget/13-01-PLAN.md) (interactive calendar and first saved chart).
+Current plan: [13-02](phases/13-manual-gantt-widget/13-02-PLAN.md) (templates, collaboration and history).
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Current phase: 13 — Manual Gantt Widget
-Status: Editor task complete. Awaiting the shared chart representation decision D13-S1.
+Status: First saved chart complete. Option A approved for D13-S1.
 Progress: 11 of 17 phases complete (65%)
 
 ## Historical prerequisite verification
@@ -221,13 +221,13 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ## Session Continuity
 
-**Resume file:** [Plan 13-01 execution](phases/13-manual-gantt-widget/13-01-EXECUTION.md) (tested editor and pending storage choice)
+**Resume file:** [Plan 13-01 summary](phases/13-manual-gantt-widget/13-01-SUMMARY.md) (verified board binding)
 
 Last session: 2026-12-15
-Current work: Phase 13 durable chart integration.
+Current work: Phase 13 reusable charts and collaboration.
 
 Handoff file: [HANDOFF.md](../HANDOFF.md) (historical handoff).
-Next action: Resolve D13-S1, bind the tested editor to the board and verify a saved chart after reopening. See [research](phases/13-manual-gantt-widget/13-RESEARCH.md) (storage and reservation trade-offs).
+Next action: Verify starter, capture, recovery, conflict protection and export. See [research](phases/13-manual-gantt-widget/13-RESEARCH.md) (storage and reservation trade-offs).
 Previous session routing recorded Plan 10-05 complete and Plan 10-06 next; later completion records below supersede that historical pointer.
 
 ## Phase 1 verification outcome

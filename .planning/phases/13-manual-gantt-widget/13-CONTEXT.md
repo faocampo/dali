@@ -1,7 +1,7 @@
 # Phase 13: Manual Gantt Widget - Context
 
 **Gathered:** 2026-12-15
-**Status:** Ready for planning
+**Status:** Executing
 
 <domain>
 ## Phase Boundary
@@ -12,6 +12,9 @@ GANTT-01 through GANTT-04 cover a manually edited Gantt widget, its calendar, la
 
 <decisions>
 ## Implementation Decisions
+
+### Shared chart
+- D13-S1 approved 2026-12-15. Option A stores an ordered list of tasks on one native chart. Collaborators take turns editing that chart under its existing board reservation. Task IDs are local to the chart. Changing the saved unit would require migration of boards and templates.
 
 ### Saved dates
 - Save calendar dates that display identically for collaborators in every time zone. Approved 2026-12-02 — **Reversibility:** one-way — converting between dates and instants would reinterpret tasks in saved boards and templates.
