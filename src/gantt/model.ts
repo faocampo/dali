@@ -17,6 +17,6 @@ export function isChart(value: unknown): value is GanttChart {
 }
 
 export function validateChart(kind: unknown, props: Record<string, unknown>) {
-  if ('daliGantt' in props && (kind !== 'shape' || 'daliDiagramRole' in props || 'daliDiagramOwner' in props ||
+  if ('daliGantt' in props && (kind !== 'shape' || 'daliDiagramRole' in props ||
       !isChart(props.daliGantt))) throw new Error('Invalid Gantt chart');
 }

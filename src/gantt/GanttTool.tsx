@@ -16,6 +16,7 @@ type Props = { host: EditorHost; runtime: CanvasRuntime; triggerContainer: HTMLE
 export function GanttTool({ host, runtime, triggerContainer }: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const [portal] = useState(() => document.createElement('div'));
   const [open, setOpen] = useState(false);
   const [targetId, setTargetId] = useState<string>();
   const [problem, setProblem] = useState('');
@@ -118,10 +119,24 @@ export function GanttTool({ host, runtime, triggerContainer }: Props) {
   useLayoutEffect(() => {
     if (!open) return;
     const node = dialog.current!;
-    node.showModal();
+    const mount = () => {
+      const active = document.activeElement;
+      const focus = active instanceof HTMLElement && node.contains(active) ? active : undefined;
+      node.close();
+      (document.fullscreenElement ?? document.body).append(portal);
+      node.showModal();
+      focus?.focus({ preventScroll: true });
+    };
+    mount();
+    document.addEventListener('fullscreenchange', mount);
     host.store.spaceDoc.on('update', refresh);
-    return () => { node.close(); host.store.spaceDoc.off('update', refresh); };
-  }, [host, open]);
+    return () => {
+      document.removeEventListener('fullscreenchange', mount);
+      node.close();
+      portal.remove();
+      host.store.spaceDoc.off('update', refresh);
+    };
+  }, [host, open, portal]);
   function enter() {
     const selected = gfx.selection.selectedIds.map(id => readChart(gfx.getElementById(id))).find(Boolean);
     const existing = selected ?? gfx.gfxElements.map(readChart).find(Boolean);
@@ -149,6 +164,6 @@ export function GanttTool({ host, runtime, triggerContainer }: Props) {
         {pending && <button type="button" disabled={busy} onClick={() => void show(undefined, true)}>Check status</button>}
         <button type="button" disabled={busy} onClick={() => close()}>Close</button>
       </div>}
-    </dialog>, document.fullscreenElement ?? document.body)}
+    </dialog>, portal)}
   </>;
 }

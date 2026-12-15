@@ -7,7 +7,7 @@ export type CaptureBlock = { id: string; flavour: string; version?: number; prop
 export type CaptureFinding = { kind: string; count: number; reason: 'unsupported' | 'external-connection'; message: string };
 export type TemplateCapture = TemplateEnvelope & { scope: 'selection' | 'whole-board'; counts: Record<string, number>; findings: CaptureFinding[]; requiresAcknowledgement: boolean };
 const fields: Record<TemplateObject['kind'], string> = {
-  shape: 'daliDiagramRole daliDiagramOwner shapeType shapeStyle radius filled fillColor strokeColor strokeWidth strokeStyle roughness shadow text fontFamily fontSize fontWeight fontStyle color textAlign textHorizontalAlign textVerticalAlign textDisplay textResizing padding maxWidth',
+  shape: 'daliGantt daliDiagramRole daliDiagramOwner shapeType shapeStyle radius filled fillColor strokeColor strokeWidth strokeStyle roughness shadow text fontFamily fontSize fontWeight fontStyle color textAlign textHorizontalAlign textVerticalAlign textDisplay textResizing padding maxWidth',
   text: 'text fontFamily fontSize fontWeight fontStyle color textAlign hasMaxWidth',
   brush: 'points color lineWidth',
   group: 'children title showTitle',

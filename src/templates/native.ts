@@ -135,6 +135,7 @@ export function materializeTemplateObjects(store: Store, envelope: TemplateEnvel
   for (const object of envelope.objects) {
     if (!object.id || identities.has(object.id)) throw new Error('Template object identities are invalid.');
     const props = { ...object.props };
+    if (props.daliGantt) props.daliGantt = structuredClone(props.daliGantt);
     if (diagramLayers.has(object.id)) props.index = diagramLayers.get(object.id);
     if (object.kind === 'connector' && Array.isArray(props.labelXYWH)) {
       const [x, y, w, h] = props.labelXYWH as number[];

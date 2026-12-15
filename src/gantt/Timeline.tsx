@@ -37,7 +37,8 @@ export function Timeline({ tasks, target, disabled, readOnly, onEdit, onMove }: 
 
   // Rebase the finite scroll track at its edges, keeping the same date under the pointer.
   function measure() {
-    const el = grid.current!;
+    const el = grid.current;
+    if (!el?.clientWidth || el.scrollWidth <= el.clientWidth || appliedTarget.current !== target) return;
     const count = Math.max(1, Math.ceil((el.clientWidth - names.current!.offsetWidth) / step));
     const from = Math.floor(el.scrollLeft / step);
     if (from < 20 || from + count > windowDays - 20) {
@@ -50,8 +51,11 @@ export function Timeline({ tasks, target, disabled, readOnly, onEdit, onMove }: 
     }
     setVisible(prev => prev.from === from && prev.count === count ? prev : { from, count });
   }
-  useLayoutEffect(() => {
-    const el = grid.current!;
+  function positionTimeline() {
+    // A native dialog may still be closed during its children's first layout.
+    // Keep the requested date pending until the timeline can actually scroll.
+    const el = grid.current;
+    if (!el?.clientWidth || el.scrollWidth <= el.clientWidth) return;
     if (appliedTarget.current !== target) {
       const day = calendarDay(target.date);
       const next = originFor(day);
@@ -69,8 +73,11 @@ export function Timeline({ tasks, target, disabled, readOnly, onEdit, onMove }: 
       pendingLeft.current = undefined;
     }
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
+  }
+  useLayoutEffect(() => {
+    positionTimeline();
+    const observer = new ResizeObserver(positionTimeline);
+    observer.observe(grid.current!);
     return () => observer.disconnect();
   }, [origin, target]);
 

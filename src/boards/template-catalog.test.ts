@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isChart } from '../gantt/model';
 import { BUILTIN_TEMPLATES, builtinEnvelope, templateContentDigest } from '../templates/catalog';
 
 const frameworks = ['roadmap', 'opportunity-tree', 'business-model-canvas', 'double-diamond', 'sprint-planning', 'retrospective-4ls'];
@@ -17,8 +18,17 @@ describe('built-in workshop catalog', () => {
   it.each(BUILTIN_TEMPLATES.filter(item => item.id !== 'blank'))('assembles a fresh editable $name with stable content', async ({ id }) => {
     const first = builtinEnvelope(id)!;
     const second = builtinEnvelope(id)!;
-    expect(first.objects.length).toBeGreaterThan(8);
-    expect(first.objects.filter(o => !!o.props.text).length).toBeGreaterThan(4);
+    if (id === 'gantt') {
+      expect(first.objects).toHaveLength(1);
+      expect(first.objects[0]?.kind).toBe('shape');
+      const chart = first.objects[0]?.props.daliGantt;
+      if (!isChart(chart)) throw new Error('Expected an editable chart');
+      expect(chart.tasks.map(task => task.name)).toEqual(['Customer interviews','Prototype','Pilot sessions','Launch']);
+      expect(new Set(chart.tasks.map(task => task.color)).size).toBe(4);
+    } else {
+      expect(first.objects.length).toBeGreaterThan(8);
+      expect(first.objects.filter(o => !!o.props.text).length).toBeGreaterThan(4);
+    }
     expect(new Set(first.objects.map(o => o.id)).size).toBe(first.objects.length);
     expect(await templateContentDigest(first)).toBe(await templateContentDigest(second));
     first.objects[0]!.props.text = [];

@@ -1,4 +1,4 @@
-import { chartObject } from '../gantt/starter.js';
+import { chartObject, ganttWorkshop } from '../gantt/starter.js';
 import { diagramEnvelope } from '../diagrams/catalog.js';
 import { mockupEnvelope } from '../mockups/catalog.js';
 import { creativeStarters, discoveryWorkshops } from './creative-workshops.js';
@@ -17,7 +17,7 @@ const blank: BoardTemplate = { id: 'blank', name: 'Blank', boardTitle: 'Untitled
   description: 'Start with an empty infinite canvas.', compose: () => [] };
 const starters = creativeStarters.map(boardTemplate);
 export const LEGACY_TEMPLATES: readonly BoardTemplate[] = [blank, ...starters];
-export const EXERCISE_TEMPLATES: readonly BoardTemplate[] = [...frameworkWorkshops, ...discoveryWorkshops].map(boardTemplate);
+export const EXERCISE_TEMPLATES: readonly BoardTemplate[] = [...frameworkWorkshops, ...discoveryWorkshops, ganttWorkshop].map(boardTemplate);
 export const BUILTIN_TEMPLATES: readonly BoardTemplate[] = [blank, ...EXERCISE_TEMPLATES, ...starters];
 
 /** Browser previews, board creation and server admission resolve the same fresh graph. */

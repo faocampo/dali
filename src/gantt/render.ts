@@ -75,6 +75,16 @@ function draw(ctx: CanvasRenderingContext2D, { tasks }: GanttChart) {
     }
     label(24, left - 40, ink);
     if (size >= 74) label(x + 10, size - 20, '#fff');
+    else {
+      const after = width - 32 - x - size;
+      const before = x - left - 8;
+      if (after >= before) label(x + size + 8, after, ink);
+      else {
+        ctx.textAlign = 'right';
+        label(x - 8, before, ink);
+        ctx.textAlign = 'left';
+      }
+    }
   });
 }
 

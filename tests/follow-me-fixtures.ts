@@ -14,7 +14,7 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
   const pages = {} as Record<FollowRole, Page>;
   const accounts = {} as Record<FollowRole, string>;
   const errors: { page: Page; text: string; resourceUrl?: string }[] = [];
-  const retiredStartErrors: { page: Page; url: string; after: number }[] = [];
+  const expectedConflicts: { page: Page; url: string; after: number }[] = [];
   const deniedThumbnails: { page: Page; url: string; after: number }[] = [];
   const revokedReads: { page: Page; url: string; after: number }[] = [];
   const revokedPolls: { page: Page; url: string; after: number }[] = [];
@@ -32,7 +32,7 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
       if (expired >= 0) { revokedPolls.splice(expired, 1); return false; }
       const session = revokedSessions.findIndex(item => index >= item.after && error.page === item.page && error.resourceUrl === item.url && error.text === 'Failed to load resource: the server responded with a status of 401 (Unauthorized)');
       if (session >= 0) { revokedSessions.splice(session,1);return false; }
-      const allowed = retiredStartErrors.findIndex(item => index >= item.after && error.page === item.page &&
+      const allowed = expectedConflicts.findIndex(item => index >= item.after && error.page === item.page &&
         error.resourceUrl === item.url && error.text === 'Failed to load resource: the server responded with a status of 409 (Conflict)');
       if (allowed < 0) {
         const denied = deniedThumbnails.findIndex(item => index >= item.after && error.page === item.page && error.resourceUrl === item.url && error.text === 'Failed to load resource: the server responded with a status of 403 (Forbidden)');
@@ -43,7 +43,7 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
         }
         deniedThumbnails.splice(denied, 1); return false;
       }
-      retiredStartErrors.splice(allowed, 1); // At most one browser message per proved rejected request.
+      expectedConflicts.splice(allowed, 1); // At most one browser message per proved rejected request.
       return false;
     });
     expect(unexpected.map(({ text, resourceUrl }) => ({ text, resourceUrl })), 'unexpected console/page errors in owned contexts').toEqual([]);
@@ -82,7 +82,20 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
       expect(response.status()).toBe(409);
       expect(await response.json()).toEqual({ code: 'PRESENTATION_RETIRED' });
       await response.finished();
-      retiredStartErrors.push({ page, url, after });
+      expectedConflicts.push({ page, url, after });
+    };
+    // Consume at most one browser resource error, after proving a denial on this exact object.
+    const expectReservationConflict = async (objectId: string) => {
+      const page = pages.editor;
+      const url = service.origin + '/api/boards/' + board.summary.id + '/live/reserve';
+      const after = errors.length;
+      const response = await page.waitForResponse(value => value.url() === url && value.request().method() === 'POST');
+      expect(response.request().headers()['x-dali-account']).toBe(accounts.editor);
+      expect(response.request().postDataJSON().objectIds).toEqual([objectId]);
+      expect(response.status()).toBe(409);
+      expect(await response.json()).toEqual({ code: 'OBJECT_RESERVED', editor: accessIdentityLabels.owner });
+      await response.finished();
+      expectedConflicts.push({ page, url, after });
     };
     const expectThumbnailRevocation = async (page: Page) => {
       expect(page).toBe(pages.editor);
@@ -160,7 +173,7 @@ export async function setupFollowBoard(browser: Browser, baseURL: string, roles:
     };
     const expectSessionRevocation = (page: Page) => denialBarrier(page,401);
     return { service, contexts, pages, accounts, boardId: board.summary.id, shapeIds, close, open, expectThumbnailRevocation, expectBoardReadRevocation, expectSessionRevocation,
-      expectRetiredPresentationStart,
+      expectRetiredPresentationStart, expectReservationConflict,
       revision: () => readBoardRevision(service.database, board.summary.id),
       barrier: async (page: Page, suffix: string) => { const value = await deferredLiveRequest(page, suffix); barriers.push(value); return value; } };
   } catch (error) { await close(); throw error; }

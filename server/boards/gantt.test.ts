@@ -14,6 +14,11 @@ function board(tasks: unknown[], extra = {}) {
   doc.getMap('blocks').set('surface', surface);
   const shape = new Y.Map<unknown>();
   for (const [key, value] of Object.entries({type:'shape', xywh:'[20,30,800,304]', daliGantt: {version:1,tasks}, ...extra})) shape.set(key,value);
+  const lane = new Y.Map<unknown>();
+  lane.set('type','shape');
+  lane.set('xywh','[0,0,900,380]');
+  lane.set('daliDiagramRole','lane');
+  elements.set('design', lane);
   elements.set('schedule', shape);
   return doc;
 }
@@ -24,6 +29,14 @@ it('reserves one chart for every task and preserves task order', () => {
     expect(nativeReservationTargets(before,['schedule'],true)).toEqual(['schedule']);
     expect(changedNativeObjects(before, after)).toEqual(['schedule']);
   } finally { before.destroy(); after.destroy(); }
+});
+it('includes a containing swimlane in the reservation and rejects a missing lane', () => {
+  const chart = board([task], {daliDiagramOwner:'design'});
+  const invalid = board([task], {daliDiagramOwner:'absent'});
+  try {
+    expect(nativeReservationTargets(chart,['schedule'],true)).toEqual(['design','schedule']);
+    expect(changedNativeObjects(chart, invalid)).toBeNull();
+  } finally { chart.destroy(); invalid.destroy(); }
 });
 it('rejects invalid schedules and ambiguous roles at board admission', () => {
   const before = board([]);
