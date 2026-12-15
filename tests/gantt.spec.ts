@@ -368,3 +368,39 @@ test('double-clicking the chart opens its schedule without creating native shape
     await page.screenshot({path:info.outputPath('canvas.png')});
   } finally { await board.close(); }
 });
+
+test('Gantt gallery narrows to one result, rejects empty search and recovers a failed thumbnail', async ({ browser, baseURL }) => {
+  const board = await setupFollowBoard(browser, baseURL!, ['owner']);
+  try {
+    const page = board.pages.owner;
+    const before = await templateGraph(page);
+    await page.setViewportSize({ width: 420, height: 680 });
+    await button(page,'Templates').click();
+    await button(page,'Browse templates').click();
+    const search = page.getByRole('searchbox', { name:'Search templates' });
+    await search.fill('no matching schedule here');
+    await expect(page.getByText(/No templates match/)).toBeVisible();
+    await button(page,'Clear search').click();
+    await expect(search).toHaveValue('');
+    await search.fill('gantt');
+    await expect(page.getByRole('button',{name:/^Preview /})).toHaveCount(1);
+    await page.evaluate(() => {
+      const original = HTMLCanvasElement.prototype.toBlob;
+      (window as Window & { restoreGanttPreview?: () => void }).restoreGanttPreview = () => {
+        HTMLCanvasElement.prototype.toBlob = original;
+      };
+      HTMLCanvasElement.prototype.toBlob = callback => callback(null);
+    });
+    await button(page,'Preview Gantt chart').click();
+    await expect(page.getByText('Preview unavailable',{exact:true})).toBeVisible();
+    await page.evaluate(() => (window as Window & { restoreGanttPreview?: () => void }).restoreGanttPreview!());
+    await button(page,'Retry preview').click();
+    const detail = page.getByRole('dialog',{ name:'Gantt chart template', exact:true });
+    await expect(detail.locator('img')).toBeVisible();
+    const bounds = await detail.locator('img').boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(420);
+    await expect(button(page,'Insert template')).toBeEnabled();
+    expect(await templateGraph(page)).toEqual(before);
+  } finally { await board.close(); }
+});

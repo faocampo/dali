@@ -204,3 +204,22 @@ test('pending submission takes one request and preserves focus after confirmatio
   await expect(page.locator('.gantt-row')).toHaveCount(1);
   await expect(action(page, 'Add task')).toBeFocused();
 });
+
+test('tasks with identical names and dates remain independent when editing the second row', async ({ page }) => {
+  await mount(page, true);
+  for (let row = 0; row < 2; row++) {
+    await action(page, 'Add task').click();
+    await page.getByLabel('Task name').fill('Review');
+    await page.getByLabel('Start', {exact:true}).fill('2026-06-03');
+    await page.getByLabel('End', {exact:true}).fill('2026-06-03');
+    await action(page, 'Save task').click();
+  }
+  const tasks = page.locator('.gantt-name');
+  await expect(tasks).toHaveCount(2);
+  await tasks.nth(1).click();
+  await page.getByLabel('Task name').fill('Revised');
+  await action(page, 'Save task').click();
+  await expect(tasks.first()).toHaveAccessibleName('Review, 2026-06-03 to 2026-06-03, violet');
+  await expect(tasks.last()).toHaveAccessibleName('Revised, 2026-06-03 to 2026-06-03, violet');
+  await expect(page.locator('#count')).toHaveText('3');
+});

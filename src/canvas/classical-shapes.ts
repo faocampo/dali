@@ -1,11 +1,11 @@
 /** BlockSuite 0.22.4 integration: native shape records with extra polygon types.
  * Keep geometry registration and renderer overrides together on engine upgrades. */
-import { ShapeTool, shape as renderNativeShape, ShapeElementRendererExtension } from '@blocksuite/affine/gfx/shape';
+import { ShapeElementView, ShapeTool, shape as renderNativeShape, ShapeElementRendererExtension } from '@blocksuite/affine/gfx/shape';
 import { ToolOverlay, type SurfaceBlockComponent, type ElementRenderer, type DomRenderer } from '@blocksuite/affine/blocks/surface';
 import { MindmapElementModel, ShapeElementModel, ShapeType, StrokeStyle, ShapeStyle, DefaultTheme, shapeMethods } from '@blocksuite/affine/model';
 import { ViewExtensionProvider, type ViewExtensionContext } from '@blocksuite/affine/ext-loader';
 import type { PointerEventState } from '@blocksuite/affine/std';
-import type { PointTestOptions } from '@blocksuite/affine/std/gfx';
+import type { EventsHandlerMap, PointTestOptions } from '@blocksuite/affine/std/gfx';
 import { ThemeProvider, EditPropsStore } from '@blocksuite/affine/shared/services';
 import { Bound, PointLocation, getPointsFromBoundWithRotation, linePolygonIntersects, pointInPolygon, pointOnPolygonStoke, polygonNearestPoint, polygonGetPointTangent, type IBound, type IVec } from '@blocksuite/global/gfx';
 import { createIdentifier } from '@blocksuite/global/di';
@@ -202,12 +202,24 @@ export class ClassicalShapeTool extends ShapeTool {
   override pointerOut() { if (this.polygonOverlay) this.polygonOverlay.globalAlpha = 0; this.surfaceComponent?.refresh(); }
 }
 
+// The native view also synthesizes double-clicks from replayed pointer input.
+// The chart tool handles the physical event. Opening native text here would
+// create an invisible empty text record and a separate history step.
+class CanvasShapeView extends ShapeElementView {
+  override dispatch<K extends keyof EventsHandlerMap>(event: K, state: EventsHandlerMap[K]) {
+    if (event === 'dblclick' && isChart(this.model.yMap.get('daliGantt'))) return true;
+    return super.dispatch(event, state);
+  }
+}
+
 export class ClassicalShapesViewExtension extends ViewExtensionProvider {
   override name = 'dali-classical-shapes';
   override setup(context: ViewExtensionContext) {
     super.setup(context);
     if (!this.isEdgeless(context.scope)) return;
     context.register([ClassicalShapeTool, { setup(di) {
+      const views = createIdentifier<typeof ShapeElementView>('GfxElementModelView');
+      di.override(views('shape'), () => CanvasShapeView);
       di.override(ShapeElementRendererExtension.identifier, () => renderShape);
       const identifier = shapeDomIdentifier;
       const native = di.provider().get(identifier) as DomElementRenderer<ShapeElementModel>;
