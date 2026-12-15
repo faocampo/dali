@@ -225,7 +225,7 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 **Resume file:** [Phase 14](ROADMAP.md#phase-14-ai-agent-canvas-editing-through-an-mcp-server) (agent participation and editing scope)
 
 Last session: 2026-12-15
-Current work: [Phase 13 verification](phases/13-manual-gantt-widget/13-VERIFICATION.md) (86 browser checks, 689 client tests and 776 server tests) passed. The original Firefox suite ran on an isolated Firefox 162 binary.
+Current work: [Phase 13 verification](phases/13-manual-gantt-widget/13-VERIFICATION.md) (92 browser checks, 689 client tests and 774 server tests on isolated source) passed after the resize fix. Firefox used an isolated Firefox 162 binary. The working checkout also passed 42 focused browser checks.
 
 Handoff file: [HANDOFF.md](../HANDOFF.md) (historical handoff).
 Next action: Resolve Phase 14 delegation and editing decisions before writing the implementation plan. Phase 5 acceptance and the load test under 999.9 remain deferred.

@@ -4,17 +4,41 @@ verified: 2026-12-15
 status: passed
 requirements: [GANTT-01, GANTT-02, GANTT-03, GANTT-04]
 score: 4/4 product outcomes verified in three engines
+covered_files: [".planning/phases/13-manual-gantt-widget/13-01-PLAN.md",".planning/phases/13-manual-gantt-widget/13-01-SUMMARY.md",".planning/phases/13-manual-gantt-widget/13-02-PLAN.md",".planning/phases/13-manual-gantt-widget/13-02-SUMMARY.md",".planning/phases/13-manual-gantt-widget/13-03-PLAN.md",".planning/phases/13-manual-gantt-widget/13-03-SUMMARY.md","server/boards/change-footprint.ts","server/boards/gantt.test.ts","server/templates/gantt.test.ts","server/templates/repository.ts","src/boards/template-catalog.test.ts","src/canvas/BlockSuiteCanvas.tsx","src/canvas/classical-shapes.ts","src/canvas/runtime.ts","src/diagrams/native-fields.ts","src/gantt/GanttEditor.tsx","src/gantt/GanttTool.tsx","src/gantt/Timeline.tsx","src/gantt/calendar.test.ts","src/gantt/calendar.ts","src/gantt/gantt.css","src/gantt/model.ts","src/gantt/native.ts","src/gantt/render.ts","src/gantt/starter.ts","src/header/TimerControls.tsx","src/templates/capture.ts","src/templates/catalog.ts","src/templates/native.ts","tests/follow-me-fixtures.ts","tests/gantt-editor-harness.tsx","tests/gantt-editor.spec.ts","tests/gantt.spec.ts"]
+covered_digest: "v4:sha256:4b5f675f2a8f520fbf4193d4270d94bdf700eb08e5e65b03efe3993a04853273"
+behavior_unverified: 0
 ---
 # Phase 13 verification
 
-The last application and browser test commit was `a7e9895`. All runs used synthetic boards and local application services. The working checkout also included existing changes to collaboration fixtures, comments and board services. Those edits remain separate. An isolated clean checkout, production deployment, physical touch devices and native accessibility tools were outside this run.
+The initial application and browser test revision was `a7e9895`. After the layout review, `3429a99` added two regression tests and fixed date correction visibility and header wrapping. Tests used synthetic boards and local application services. Production deployment, physical touch devices, native zoom and assistive speech were outside these runs.
 
-## Final checks
+## Final checks on the revised editor
+
+| Check | Result |
+| --- | --- |
+| Client and server TypeScript | Passed |
+| Production build | Passed with a bundle size warning |
+| Client tests | 689/689 across 56 files |
+| Server tests | 774/774 across 49 files, including local backup and restore |
+| Chromium | 24 Gantt and 10 related tests passed |
+| Firefox 162 | 24 Gantt tests passed using the isolated executable |
+| WebKit | 24 Gantt and 10 related tests passed |
+
+All 92 browser cases passed. The added cases verify visibility and focus of a date correction after resizing and a two-row header on a signed-in board at 420px and 320px. Cancel preserves the saved chart. The 20 related tests cover drawing, technical diagrams, templates and fullscreen on Chromium and WebKit. The WebKit selection PNG showed all four task names, including the short Launch bar.
+
+## Evidence scope
+
+- An isolated archive of `ae77671` reproduced the original 86 browser cases. Both TypeScript checks, the production build, 689 client tests and 774 server tests passed. The earlier working checkout also had two uncommitted application-asset tests, explaining its 776 server results.
+- For `3429a99`, the isolated build used the four revised files on that archive. All 538 tracked source, test and configuration files compared with this commit matched byte for byte. The full phase fingerprint in that copy is `v4:sha256:185f7f594449f29822f09c1ec1c997855865e2093067a2b74b6d16d5328d8e4d`.
+- The frontmatter tracks the working checkout. Within the covered files, the [board host](../../../src/canvas/BlockSuiteCanvas.tsx) (toolbar integration and a separate local comment subscription) differs from the isolated build. A fresh workspace build passed 42/42 focused cases across the three engines, including every editor case, the compact header, access loss and double-click. These repeats are excluded from the totals. A clean checkout has the separate fingerprint above.
+- The [validation audit](13-VALIDATION.md) (task coverage), [security review](13-SECURITY.md) (three planned threats), [code review](13-REVIEW.md) (27 files) and [UI review](13-UI-REVIEW.md) (viewport checks and visual findings) describe the scope.
+
+## Original checks before the resize fix
 
 | Check | Result |
 | --- | --- |
 | Client and server TypeScript | Both passed |
-| Production build | Passed. The final browser runs reused the same build. |
+| Production build | Passed. The initial browser runs reused the same build. |
 | Client tests | 689 passed across 56 files |
 | Server tests | 776 passed across 50 files, including the local backup and restore probe |
 | Chromium | 32/32 passed |
@@ -46,6 +70,8 @@ The [interface contract](13-UI-SPEC.md#ui-considerations) (30 state descriptions
 
 ## Repairs and limits
 
+A resize after submitting invalid dates could leave focus outside the visible form. The new editor test reproduced a zero viewport intersection on the earlier implementation. The correction now appears with the field. A resize keeps them visible together while that field has focus. The narrow toolbar now occupies two rows with all four actions available.
+
 An initial multi-worker run collided on the fixture service port. Repeated tests use one worker per isolated port range. [Shared editing results](13-02-SUMMARY.md) (fixture corrections, WebKit history and fullscreen behavior) describe the intermediate failures. After a 58-case pass, a second run with explicit time zones exposed an intermittent extra Undo step in WebKit. The failed snapshot changed an absent shape text property to an empty string and increased Undo depth from one to two. The [shape view](../../../src/canvas/classical-shapes.ts) (chart double-click dispatch) now consumes the native shape-text activation only for charts. Each of Chromium and WebKit passed three repetitions of both chart opening and ordinary shape editing, 12 checks total. The catalog tests preserve workshop size checks and separately assert that the Gantt starter contains one chart with ordered tasks.
 
 ## Firefox startup and recovery
@@ -70,4 +96,4 @@ npm run test:browser -- tests/gantt-editor.spec.ts tests/gantt.spec.ts \
   --project=prod --project=prod-webkit --workers=1
 ```
 
-Run `npm run test:browser -- tests/gantt-editor.spec.ts tests/gantt.spec.ts --project=prod-firefox --workers=1` for the complete Firefox matrix. For the Firefox 162 rerun, install `playwright@1.66.0` in an isolated temporary directory and use its installer to download Firefox revision 1586. Set the Firefox project's `use.launchOptions.executablePath` to that installation's `firefox.executablePath()` in the local test configuration. Keep the repository's Playwright 1.62.1 test runner. Verify all 10 editor and 12 authenticated board scenarios. This resolves Phase 13 coverage. The cause of the bundled Firefox 153 startup failure on this machine remains unknown.
+Run `npm run test:browser -- tests/gantt-editor.spec.ts tests/gantt.spec.ts --project=prod-firefox --workers=1` for the complete Firefox matrix. For the Firefox 162 rerun, install `playwright@1.66.0` in an isolated temporary directory and use its installer to download Firefox revision 1586. Set the Firefox project's `use.launchOptions.executablePath` to that installation's `firefox.executablePath()` in the local test configuration. Keep the repository's Playwright 1.62.1 test runner. The original run had 10 editor and 12 authenticated board scenarios. The revised run has 11 editor and 13 authenticated board scenarios per engine. This resolves Phase 13 coverage. The cause of the bundled Firefox 153 startup failure on this machine remains unknown.
