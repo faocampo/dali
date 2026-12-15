@@ -153,7 +153,17 @@ function preview(items:Elements,ids:string[]) {
         'This selection belongs to a larger structure. Review it in Dali.');
     }
   }
-  return [...remove].map(id=>project(id,items.get(id)!));
+  const endpointName=(id:string|undefined)=>{
+    if (!id) return;
+    const item=items.get(id);
+    if (!item) return 'Canvas object';
+    const point=project(id,item);
+    return point.text?.slice(0,80) || (point.type??'Shape')+' at '+point.bounds?.slice(0,2).map(Math.round).join(', ');
+  };
+  return [...remove].map(id=>{
+    const entry=project(id,items.get(id)!);
+    return {...entry,source:endpointName(entry.source),target:endpointName(entry.target)};
+  });
 }
 
 function prepare(ctx:Context,mutate:(items:Elements)=>void) {

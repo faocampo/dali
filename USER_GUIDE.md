@@ -57,6 +57,15 @@ If a grant is created by email before that person signs in, it appears as pendin
 
 Board permissions are separate from an account's system role. A person with a system-wide Viewer role can continue to own and manage a board they already own, while their other board access remains read-only. The account menu shows the effective board role. See [COLLABORATION.md](docs/COLLABORATION.md) for practical collaboration recommendations.
 
+## Connect an editing agent
+
+1. On a board with live collaboration, open your avatar menu and choose **Agent access**. The owner selects **Enable agents**. This option appears when an operator has registered a client.
+2. Copy the MCP server URL into that client. Sign in to Dalí, check the client name and callback origin, choose a board you can edit, and select **Allow access**. Each owner or editor authorizes their own connection. Only connect a client you trust with the board's text.
+3. The agent can read editable text, structure, layout and styles. It can draw shapes, text, decision flows, connectors and mind maps, then revise labels, fills and positions. Image bytes, comments, votes, member lists and private templates stay outside the connection.
+4. Select the agent in the header to see who connected it. The authorizing session can use **Undo change** for its latest batch while the board revision still matches. If a shape is busy, the agent should wait for the other editor and read the board again.
+5. **Review deletion** lists each affected object and attached link. Approve or decline from the same signed-in session. If the board changed, decline and request a fresh preview.
+6. Choose **Disconnect** for one agent. The owner can use **Disable agents** to disconnect all agents on that board. Access lasts at most one hour and ends sooner at sign-out, loss of editing rights or server restart. Restart also clears board opt-in. Saved edits remain on the board.
+
 ## Save, recover, and export
 
 The board header shows save status. Select the status to open save details, retry a failed save, or download a recovery copy when offered. Keep the board tab open while a save or recovery action is unresolved. If your session expires, editing pauses while Dalí preserves pending changes; sign in again with the same account to continue. A different account cannot replay those changes.

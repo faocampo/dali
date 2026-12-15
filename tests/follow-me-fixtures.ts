@@ -8,8 +8,8 @@ import { expect } from './fixtures';
 
 export type FollowRole = 'owner' | 'editor' | 'viewer';
 /** Each scenario owns just its chosen accounts, all authenticated through synthetic OIDC. */
-export async function setupFollowBoard(browser: Browser, baseURL: string, roles: FollowRole[] = ['owner', 'viewer']) {
-  const service = await acceptanceService(baseURL);
+export async function setupFollowBoard(browser: Browser, baseURL: string, roles: FollowRole[] = ['owner', 'viewer'], agentClients?: string) {
+  const service = await acceptanceService(baseURL, agentClients);
   const contexts = {} as Record<FollowRole, BrowserContext>;
   const pages = {} as Record<FollowRole, Page>;
   const accounts = {} as Record<FollowRole, string>;

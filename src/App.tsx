@@ -1,3 +1,4 @@
+import { AgentConsent } from './agents/Agents';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AuthBoundary, type SessionDescriptor } from './auth/AuthBoundary';
 import { BoardLibrary, validDescriptor, type BoardDescriptor } from './boards/BoardLibrary';
@@ -275,6 +276,8 @@ export default function App() {
     return () => { window.removeEventListener('popstate', changed); document.removeEventListener('click', clicked, true); };
   }, []);
   const openBoards = () => requestBoardNavigation(() => { window.history.pushState(null, '', '/'); setIntent({ kind: 'home' }); });
+  const ticket=new URLSearchParams(window.location.search).get('agent');
+  if (ticket && /^[a-f0-9-]{36}$/.test(ticket)) return <AuthBoundary>{member => <AgentConsent key={member.accountId+ticket} member={member} ticket={ticket}/>}</AuthBoundary>;
   return <><AuthBoundary>{(member, signOut) => intent.kind === 'new' ? <NewBoardTarget key={member.accountId + session.revision} member={member} operationId={intent.operationId} /> : intent.kind === 'board' || intent.kind === 'invalid' ? <BoardTarget key={member.accountId + session.revision} member={member} target={intent.kind === 'board' ? intent.boardId : ''} onOpenBoards={openBoards} onCopied={boardId => { window.history.pushState(null, '', accountBoardUrl(boardId)); currentUrl.current = window.location.href; setRecoveryNotice('Private copy created.'); setIntent({ kind: 'board', boardId }); }} signOut={async () => { requestBoardNavigation(signOut, 'sign-out'); }} /> : <BoardLibrary key={member.accountId + session.revision} member={member} signOut={signOut} />}</AuthBoundary>
     {recoveryNotice && <p className="recovery-copy-notice" role="status">{recoveryNotice}</p>}
     {destination && <LeaveRecoveryDialog preserved={!!snapshot?.preserved} busy={leaving} onStay={() => { const origin = destination.origin; pendingDestination.current = false; setDestination(undefined); requestAnimationFrame(() => { if (origin?.isConnected) origin.focus(); }); }} onLeave={() => { void finish(destination.run, true, destination.operation); }} />}

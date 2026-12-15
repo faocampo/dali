@@ -76,6 +76,22 @@ The application exposes generic configuration through environment variables, inc
 
 The local synthetic sign-in flow exercises the app's OIDC and permission path with development fixtures. It does not configure or prove compatibility with an operator's external identity provider. The actual-provider status in [docs/access-acceptance.md](docs/access-acceptance.md) is recorded as not run / human needed; complete that acceptance before admitting real users.
 
+### Optional hosted MCP access
+
+The operator may register public OAuth clients with `DALI_MCP_CLIENTS_JSON`. Supply an array of objects with a unique `id`, a recognizable `name` and one exact HTTPS `redirect` URI. Leave it unset to keep the connector unavailable. Use an operator-controlled registration and allow only trusted callback destinations.
+
+Synthetic registration example
+
+```json
+[{"id":"studio","name":"Sketch partner","redirect":"https://agent.example.org/return"}]
+```
+
+Expose the same public HTTPS origin for the app, `/api/mcp`, `/auth/mcp/authorize`, `/auth/mcp/token`, `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource/api/mcp`. Preserve the anti-framing and no-referrer headers. Keep credentials, consent tickets and callback queries out of logs. This integration uses the same single-process authority as live reservations. Restart clears board opt-ins, tokens, waiting requests and undo buffers. The ordinary document save and backup rules cover the edits.
+
+The client needs the [Model Context Protocol HTTP profile](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) (Streamable HTTP with JSON replies) and [authorization flow](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization) (pre-registration and resource binding). Use the authorization-code flow with S256 PKCE, a fresh state, the exact server URL as resource in both steps and the `canvas.edit` scope. An access token belongs to one active session and one board. Reconnect after expiry. Server-to-server clients send the bearer token on each request.
+
+Call `read_canvas` for the current revision. For `edit_canvas` and `request_deletion`, provide that revision and a unique operation ID. Replay the identical operation after a lost reply. A changed baseline requires a new read and a fresh decision. Tool schemas describe batch inputs. Deletion is limited to supported surface objects and their connections. Use Dalí for frame membership and complex structural changes.
+
 ## Troubleshooting
 
 - **A local port is already in use:** stop the process using it or choose available UI, API, and OIDC ports. The local launcher fails explicitly when a requested port is occupied.

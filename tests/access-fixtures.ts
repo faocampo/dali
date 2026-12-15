@@ -19,14 +19,14 @@ export const accessIdentityLabels: Record<AccessIdentity, string> = {
 export { test, expect };
 
 /** Isolated final-acceptance service; all identities still use signed OIDC. */
-export async function acceptanceService(baseURL: string) {
+export async function acceptanceService(baseURL: string, agentClients?: string) {
   const origin = testOrigin(5499);
   const registration = { clientId: 'synthetic-acceptance', clientSecret: randomBytes(32).toString('hex'), redirectUri: origin + '/auth/callback' };
   const provider = await createOidcProvider({ clients: [registration] });
   const database = openDatabase(':memory:');
   let barrier: (() => Promise<void>) | undefined;
   const app = await buildApp({ storagePolicy: { kind: 'fixture' }, database, beforeCommit: () => barrier?.() ?? Promise.resolve(), config: {
-    DALI_ORIGIN: origin, DALI_DATABASE_PATH: ':memory:', DALI_SESSION_SECRET: randomBytes(32).toString('hex'), DALI_SESSION_TTL_MS: '86400000',
+    DALI_MCP_CLIENTS_JSON: agentClients, DALI_ORIGIN: origin, DALI_DATABASE_PATH: ':memory:', DALI_SESSION_SECRET: randomBytes(32).toString('hex'), DALI_SESSION_TTL_MS: '86400000',
     DALI_OIDC_ISSUER: provider.issuer, DALI_OIDC_CLIENT_ID: registration.clientId, DALI_OIDC_CLIENT_SECRET: registration.clientSecret,
     DALI_OIDC_CALLBACK_URL: registration.redirectUri, DALI_INTERNAL_CLAIM: 'membership', DALI_INTERNAL_VALUES_JSON: '["internal"]', DALI_INTERNAL_EMAIL_DOMAINS_JSON: '["example.org"]',
   } });

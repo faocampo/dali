@@ -1,3 +1,4 @@
+import { BoardAgents } from '../agents/Agents';
 import { LiveConnectionStatus, Participants } from './Participants';
 import { PresentationControls } from './PresentationControls';
 import { TimerControls } from './TimerControls';
@@ -205,7 +206,7 @@ export function Header({
         {board?.summary.role === 'owner' && <button className="djai-ghost header-share" onClick={event => { event.currentTarget.focus(); setSharing(true); }}>Share board</button>}
         {board && <Participants boardId={board.summary.id} loading={!!board.liveEnabled && scope?.phase === 'active'} />}
         </div>
-        {member && <AccountMenu member={member} signOut={signOut} role={board?.summary.role} boardId={board?.summary.id} />}
+        {member && (board ? <BoardAgents key={board.summary.id+member.accountId} board={board} member={member} signOut={signOut}/> : <AccountMenu member={member} signOut={signOut}/>)}
 
       </nav>
 

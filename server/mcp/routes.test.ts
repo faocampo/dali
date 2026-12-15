@@ -247,3 +247,33 @@ it('declines an exact review and treats decline as final on replay',async()=>{
   expect(resultOf(await call(token,'request_deletion',input)).status).toBe('declined');
   expect((await canvas(token)).objects).toHaveLength(1);
 });
+
+it('limits the HTTP transport to tool requests and rejects invalid scope, version and origin',async()=>{
+  const denied=await app.inject(authUrl({scope:'canvas.edit board.share'}));
+  expect(denied.statusCode).toBe(400);
+  const token=await tokenFor();
+  expect((await app.inject('/api/mcp')).statusCode).toBe(405);
+  expect((await rpc(token,'tools/list',{}, {'mcp-protocol-version':'invalid'})).statusCode).toBe(400);
+  expect((await rpc(token,'resources/list',{})).json().error.code).toBe(-32601);
+  expect((await call(token,'delete_board')).json().error.code).toBe(-32602);
+  const notify=await app.inject({method:'POST',url:'/api/mcp',headers:{authorization:'Bearer '+token},
+    payload:{jsonrpc:'2.0',method:'notifications/initialized'}});
+  expect(notify.statusCode).toBe(202);
+  const foreign=await app.inject({method:'POST',url:'/api/boards/'+board.summary.id+'/agents',
+    headers:{...headers(),origin:'https://other.example.org'},payload:{action:'disable'}});
+  expect(foreign.statusCode).toBe(403);
+  expect((await call(token)).statusCode).toBe(200);
+});
+
+it('invalidates an outstanding consent code on disable and fences code and ticket timeouts',async()=>{
+  const first=await codeFor();
+  await manage('disable');
+  await manage('enable');
+  expect((await exchange(first)).statusCode).toBe(400);
+  const second=await codeFor();
+  now+=60000;
+  expect((await exchange(second)).statusCode).toBe(400);
+  const pending=await begin();
+  now+=300000;
+  expect((await consent(pending,'owner')).statusCode).toBe(410);
+});
