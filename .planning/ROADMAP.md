@@ -58,7 +58,7 @@ All 42 v1 requirements and the phase order are approved. The plan is to deliver 
 - [x] **Phase 11: Editable Mockups** - Compose editable mockup screens alongside reference images and notes. (completed 2026-11-18)
 - [x] **Phase 12: Technical Diagram Palettes** - Build product flows, sequence diagrams, swimlanes, and C4-style diagrams with connected objects.
 - [x] **Phase 13: Manual Gantt Widget** - Turn manually entered tasks and dates into a navigable, persistent Gantt timeline. (completed 2026-12-15)
-- [ ] **Phase 14: AI agent canvas editing through an MCP server**
+- [x] **Phase 14: AI agent canvas editing through an MCP server** (completed 2026-12-15)
 - [ ] **Phase 15: Apply Astryx Design System**
 - [ ] **Phase 16: Import exported Dali and Miro canvases**
 - [ ] **Phase 17: Shape shadow controls**
@@ -632,9 +632,9 @@ Plans:
 **Scope:** [Approved decisions](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-CONTEXT.md) (hosted MCP, individual delegation and reviewed deletion).
 
 Plans:
-- [ ] [14-01](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-01-PLAN.md) (Hosted OAuth and read-only tracer)
-- [ ] [14-02](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-02-PLAN.md) (Collaborative edits and review)
-- [ ] [14-03](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-03-PLAN.md) (Consent, attribution and production browser checks)
+- [x] [14-01](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-01-PLAN.md) (Hosted OAuth and read-only tracer)
+- [x] [14-02](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-02-PLAN.md) (Collaborative edits and review)
+- [x] [14-03](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-03-PLAN.md) (Consent, attribution and production browser checks)
 
 ### Phase 15: Apply Astryx Design System
 
@@ -727,7 +727,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 11. Editable Mockups | 9/9 | Complete    | 2026-11-18 |
 | 12. Technical Diagram Palettes | 4/4 | Complete | 2026-11-28 |
 | 13. Manual Gantt Widget | 3/3 | Complete | 2026-12-15 |
-| 14. AI agent canvas editing through an MCP server | 0/TBD | Not started | - |
+| 14. AI agent canvas editing through an MCP server | 3/3 | Complete | 2026-12-15 |
 | 15. Apply Astryx Design System | 0/TBD | Not started | - |
 | 16. Import exported Dali and Miro canvases | 0/TBD | Not started | - |
 | 17. Shape shadow controls | 0/TBD | Not started | - |

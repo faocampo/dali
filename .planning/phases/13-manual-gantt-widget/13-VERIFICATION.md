@@ -5,7 +5,7 @@ status: passed
 requirements: [GANTT-01, GANTT-02, GANTT-03, GANTT-04]
 score: 4/4 product outcomes verified in three engines
 covered_files: [".planning/phases/13-manual-gantt-widget/13-01-PLAN.md",".planning/phases/13-manual-gantt-widget/13-01-SUMMARY.md",".planning/phases/13-manual-gantt-widget/13-02-PLAN.md",".planning/phases/13-manual-gantt-widget/13-02-SUMMARY.md",".planning/phases/13-manual-gantt-widget/13-03-PLAN.md",".planning/phases/13-manual-gantt-widget/13-03-SUMMARY.md","server/boards/change-footprint.ts","server/boards/gantt.test.ts","server/templates/gantt.test.ts","server/templates/repository.ts","src/boards/template-catalog.test.ts","src/canvas/BlockSuiteCanvas.tsx","src/canvas/classical-shapes.ts","src/canvas/runtime.ts","src/diagrams/native-fields.ts","src/gantt/GanttEditor.tsx","src/gantt/GanttTool.tsx","src/gantt/Timeline.tsx","src/gantt/calendar.test.ts","src/gantt/calendar.ts","src/gantt/gantt.css","src/gantt/model.ts","src/gantt/native.ts","src/gantt/render.ts","src/gantt/starter.ts","src/header/TimerControls.tsx","src/templates/capture.ts","src/templates/catalog.ts","src/templates/native.ts","tests/follow-me-fixtures.ts","tests/gantt-editor-harness.tsx","tests/gantt-editor.spec.ts","tests/gantt.spec.ts"]
-covered_digest: "v4:sha256:4b5f675f2a8f520fbf4193d4270d94bdf700eb08e5e65b03efe3993a04853273"
+covered_digest: "v4:sha256:67d6eed51b2da4c10f20aba619745be7b0776e9bf671af955e78474e8194f794"
 behavior_unverified: 0
 ---
 # Phase 13 verification
@@ -97,3 +97,7 @@ npm run test:browser -- tests/gantt-editor.spec.ts tests/gantt.spec.ts \
 ```
 
 Run `npm run test:browser -- tests/gantt-editor.spec.ts tests/gantt.spec.ts --project=prod-firefox --workers=1` for the complete Firefox matrix. For the Firefox 162 rerun, install `playwright@1.66.0` in an isolated temporary directory and use its installer to download Firefox revision 1586. Set the Firefox project's `use.launchOptions.executablePath` to that installation's `firefox.executablePath()` in the local test configuration. Keep the repository's Playwright 1.62.1 test runner. The original run had 10 editor and 12 authenticated board scenarios. The revised run has 11 editor and 13 authenticated board scenarios per engine. This resolves Phase 13 coverage. The cause of the bundled Firefox 153 startup failure on this machine remains unknown.
+
+## Phase 14 shared fixture recheck · 2026-12-15
+
+The [follow fixture](../../../tests/follow-me-fixtures.ts) (optional synthetic agent client registration) forwards an optional argument to the [access fixture](../../../tests/access-fixtures.ts) (local authorization server). Existing callers leave it unset. The working checkout at `dfbf003` passed both type checks, the production build, 689 client and 787 server cases and all 72 Gantt browser cases across Chromium, isolated Firefox 162 and WebKit. The refreshed working digest reflects that fixture change. Earlier isolated evidence retains its original scope.

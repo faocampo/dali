@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 14 — AI agent canvas editing through an MCP server
+current_phase: 15 — Apply Astryx Design System
 current_plan: null
 status: discussing
-last_updated: "2026-12-15T14:30:23.449Z"
+last_updated: "2026-12-15T18:53:54.118870Z"
 last_activity: 2026-12-15
-last_activity_desc: Phase 13 verified, Phase 14 scope discussion started
-state_head: 9e38d85108413ef757447a9c702a48a0e1466542
+last_activity_desc: Phase 14 verified, Phase 15 design system setup
+state_head: dfbf0030847ab4668a2cd89c68c33dea4fc28469
 progress:
   total_phases: 17
-  completed_phases: 12
-  total_plans: 115
-  completed_plans: 114
-  percent: 71
-current_phase_name: AI agent canvas editing through an MCP server
-stopped_at: Phase 14 agent access and editing scope
+  completed_phases: 13
+  total_plans: 118
+  completed_plans: 117
+  percent: 76
+current_phase_name: Apply Astryx Design System
+stopped_at: Phase 15 visual direction
 ---
 
 # Project State
@@ -24,7 +24,7 @@ stopped_at: Phase 14 agent access and editing scope
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-12-15).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 14 defines how users authorize an agent to participate on a board, which content it can access and how its edits appear to collaborators.
+**Current focus:** Phase 15 applies Astryx to Dali. The user chooses the visual direction and reviews the result before Phase 16.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -45,9 +45,9 @@ Current plan: Discussion before planning
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
-Current phase: 14 — AI agent canvas editing through an MCP server
-Status: Discussing agent access and editing scope
-Progress: 12 of 17 phases complete ([███████░░░] 71%)
+Current phase: 15 — Apply Astryx Design System
+Status: Preparing design system conventions and visual direction
+Progress: 13 of 17 phases complete ([████████░░] 76%)
 
 ## Historical prerequisite verification
 
@@ -77,6 +77,7 @@ The corrected prerequisite gate is **passed**. The two fixture corrections in `5
 | 11 | 9 | - | - |
 | 12 | 4 | - | - |
 | 13 | 3 | - | - |
+| 14 | 3 | - | - |
 
 **Recent Trend:**
 
@@ -217,18 +218,20 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 | Category | Item | Status | Deferred At | Milestone |
 |----------|------|--------|-------------|-----------|
-| Agent creation | Board-authorized agent participation through MCP | Promoted | 2026-11-14 | Phase 14 |
+| Agent creation | Board-authorized agent participation through MCP | Verified locally | 2026-12-15 | Phase 14 |
 | Integration | Plane task linkage and task data for planning views | Deferred | 2026-09-11 requirements | v2 allocation open |
 
 ## Session Continuity
 
-**Resume file:** [Phase 14](ROADMAP.md#phase-14-ai-agent-canvas-editing-through-an-mcp-server) (agent participation and editing scope)
+**Resume file:** [Phase 15](ROADMAP.md#phase-15-apply-astryx-design-system) (design system setup and review)
 
 Last session: 2026-12-15
-Current work: [Phase 13 verification](phases/13-manual-gantt-widget/13-VERIFICATION.md) (92 browser checks, 689 client tests and 774 server tests on isolated source) passed after the resize fix. Firefox used an isolated Firefox 162 binary. The working checkout also passed 42 focused browser checks.
+Current work: [Phase 14 verification](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-VERIFICATION.md) (hosted MCP with browser consent and human review) passed 689 client, 787 server and 15 browser cases. The shared fixture change passed 72 Gantt regressions.
+
+Previous work: [Phase 13 verification](phases/13-manual-gantt-widget/13-VERIFICATION.md) (92 browser checks, 689 client tests and 774 server tests on isolated source) passed after the resize fix. Firefox used an isolated Firefox 162 binary. The working checkout also passed 42 focused browser checks.
 
 Handoff file: [HANDOFF.md](../HANDOFF.md) (historical handoff).
-Next action: Resolve Phase 14 delegation and editing decisions before writing the implementation plan. Phase 5 acceptance and the load test under 999.9 remain deferred.
+Next action: Set up Astryx and confirm the look and feel before choosing a theme. Phase 5 acceptance and the load test under 999.9 remain deferred.
 Previous session routing recorded Plan 10-05 complete and Plan 10-06 next; later completion records below supersede that historical pointer.
 
 ## Phase 1 verification outcome
@@ -241,7 +244,7 @@ Complete: nine plans, four requirements (MIND-01 through MIND-04), five accepted
 
 ### Quick Tasks Completed
 
-Last activity: 2026-12-15 — Phase 13 verified, Phase 14 discussion started
+Last activity: 2026-12-15 — Phase 14 verified, Phase 15 setup started
 
 | # | Description | Date | Commit | Status | Directory |
 | --- | ------------- | ------ | -------- | -------- | ----------- |

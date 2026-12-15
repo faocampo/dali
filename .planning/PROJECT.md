@@ -75,7 +75,7 @@ These are the agreed capabilities to scope into requirements and phases, rather 
 
 #### Agent participation after the initial release
 
-- [ ] Phase 14 extends the original diagram and mind-map proposal to editable canvas participation through MCP. Authorization, attribution and the range of permitted edits require a decision before implementation.
+- [x] Phase 14 extends diagram and mind-map creation to board-scoped MCP editing. The user approved owner opt-in, individual consent, visible attribution and reviewed deletion. See [verification](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-VERIFICATION.md) (local tests and limits).
 
 
 ### Deferred to Later Iterations
