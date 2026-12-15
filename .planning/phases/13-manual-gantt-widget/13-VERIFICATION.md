@@ -5,7 +5,7 @@ status: passed
 requirements: [GANTT-01, GANTT-02, GANTT-03, GANTT-04]
 score: 4/4 product outcomes verified in three engines
 covered_files: [".planning/phases/13-manual-gantt-widget/13-01-PLAN.md",".planning/phases/13-manual-gantt-widget/13-01-SUMMARY.md",".planning/phases/13-manual-gantt-widget/13-02-PLAN.md",".planning/phases/13-manual-gantt-widget/13-02-SUMMARY.md",".planning/phases/13-manual-gantt-widget/13-03-PLAN.md",".planning/phases/13-manual-gantt-widget/13-03-SUMMARY.md","server/boards/change-footprint.ts","server/boards/gantt.test.ts","server/templates/gantt.test.ts","server/templates/repository.ts","src/boards/template-catalog.test.ts","src/canvas/BlockSuiteCanvas.tsx","src/canvas/classical-shapes.ts","src/canvas/runtime.ts","src/diagrams/native-fields.ts","src/gantt/GanttEditor.tsx","src/gantt/GanttTool.tsx","src/gantt/Timeline.tsx","src/gantt/calendar.test.ts","src/gantt/calendar.ts","src/gantt/gantt.css","src/gantt/model.ts","src/gantt/native.ts","src/gantt/render.ts","src/gantt/starter.ts","src/header/TimerControls.tsx","src/templates/capture.ts","src/templates/catalog.ts","src/templates/native.ts","tests/follow-me-fixtures.ts","tests/gantt-editor-harness.tsx","tests/gantt-editor.spec.ts","tests/gantt.spec.ts"]
-covered_digest: "v4:sha256:67d6eed51b2da4c10f20aba619745be7b0776e9bf671af955e78474e8194f794"
+covered_digest: "v4:sha256:1078add30f33a5264c4fc65f6b6f48e911cff72e65d04669d0ca22c9a0b97ab5"
 behavior_unverified: 0
 ---
 # Phase 13 verification
@@ -101,3 +101,7 @@ Run `npm run test:browser -- tests/gantt-editor.spec.ts tests/gantt.spec.ts --pr
 ## Phase 14 shared fixture recheck · 2026-12-15
 
 The [follow fixture](../../../tests/follow-me-fixtures.ts) (optional synthetic agent client registration) forwards an optional argument to the [access fixture](../../../tests/access-fixtures.ts) (local authorization server). Existing callers leave it unset. The working checkout at `dfbf003` passed both type checks, the production build, 689 client and 787 server cases and all 72 Gantt browser cases across Chromium, isolated Firefox 162 and WebKit. The refreshed working digest reflects that fixture change. Earlier isolated evidence retains its original scope.
+
+## Phase 15 regression on 2026-12-15
+
+The [studio validation](../15-apply-astryx-design-system/15-VALIDATION.md) (React compatibility, theme and browser regressions) covers the updated files at `ff907ed` with existing local collaboration changes. The shared board, Gantt editor, timer refs and signed-in fixture changed. All 72 Gantt browser checks passed. The final Chromium, Firefox and WebKit run included 30 library, toolbar and editing checks. Both type checks, 689 client tests, 787 server tests and the production build passed. Earlier limits and deferrals remain in effect.

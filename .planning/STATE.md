@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 15 — Apply Astryx Design System
-current_plan: null
-status: discussing
-last_updated: "2026-12-15T18:53:54.118870Z"
+current_plan: "15-02"
+status: awaiting_review
+last_updated: "2026-12-15T20:01:38Z"
 last_activity: 2026-12-15
-last_activity_desc: Phase 14 verified, Phase 15 design system setup
-state_head: dfbf0030847ab4668a2cd89c68c33dea4fc28469
+last_activity_desc: Phase 15 studio theme implemented and tested, awaiting visual review
+state_head: ff907edc508c9cd67663360ae66c3cdfe710c3c9
 progress:
   total_phases: 17
   completed_phases: 13
-  total_plans: 118
-  completed_plans: 117
+  total_plans: 120
+  completed_plans: 118
   percent: 76
 current_phase_name: Apply Astryx Design System
-stopped_at: Phase 15 visual direction
+stopped_at: Phase 15 visual review before Phase 16
 ---
 
 # Project State
@@ -24,7 +24,7 @@ stopped_at: Phase 15 visual direction
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-12-15).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 15 applies Astryx to Dali. The user chooses the visual direction and reviews the result before Phase 16.
+**Current focus:** Phase 15 applies Astryx to Dali. The user chose a colorful studio direction. The rendered design awaits user review before Phase 16.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -40,13 +40,13 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current plan: Discussion before planning
+Current plan: [15-02](phases/15-apply-astryx-design-system/15-02-PLAN.md) (theme implementation and required visual review)
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
 Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
 Current phase: 15 — Apply Astryx Design System
-Status: Preparing design system conventions and visual direction
+Status: Automated checks passed. Awaiting user review of the library and editor.
 Progress: 13 of 17 phases complete ([████████░░] 76%)
 
 ## Historical prerequisite verification
@@ -223,15 +223,17 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ## Session Continuity
 
-**Resume file:** [Phase 15](ROADMAP.md#phase-15-apply-astryx-design-system) (design system setup and review)
+**Resume file:** [Phase 15 visual review](phases/15-apply-astryx-design-system/15-UI-REVIEW.md) (desktop and mobile evidence and decision)
 
 Last session: 2026-12-15
-Current work: [Phase 14 verification](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-VERIFICATION.md) (hosted MCP with browser consent and human review) passed 689 client, 787 server and 15 browser cases. The shared fixture change passed 72 Gantt regressions.
+Current work: [Phase 15 validation](phases/15-apply-astryx-design-system/15-VALIDATION.md) (Astryx integration and 117 focused browser cases) passed on the working checkout. Commit `3a32be0` establishes compatibility and `ff907ed` implements the studio theme.
+
+Previous work: [Phase 14 verification](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-VERIFICATION.md) (hosted MCP with browser consent and human review) passed 689 client, 787 server and 15 browser cases. The shared fixture change passed 72 Gantt regressions.
 
 Previous work: [Phase 13 verification](phases/13-manual-gantt-widget/13-VERIFICATION.md) (92 browser checks, 689 client tests and 774 server tests on isolated source) passed after the resize fix. Firefox used an isolated Firefox 162 binary. The working checkout also passed 42 focused browser checks.
 
 Handoff file: [HANDOFF.md](../HANDOFF.md) (historical handoff).
-Next action: Set up Astryx and confirm the look and feel before choosing a theme. Phase 5 acceptance and the load test under 999.9 remain deferred.
+Next action: Record the user's review of the studio previews and apply any changes before closing Phase 15. Phase 5 acceptance and the load test under 999.9 remain deferred.
 Previous session routing recorded Plan 10-05 complete and Plan 10-06 next; later completion records below supersede that historical pointer.
 
 ## Phase 1 verification outcome
@@ -244,7 +246,7 @@ Complete: nine plans, four requirements (MIND-01 through MIND-04), five accepted
 
 ### Quick Tasks Completed
 
-Last activity: 2026-12-15 — Phase 14 verified, Phase 15 setup started
+Last activity: 2026-12-15 — Phase 15 studio design submitted for review
 
 | # | Description | Date | Commit | Status | Directory |
 | --- | ------------- | ------ | -------- | -------- | ----------- |

@@ -641,18 +641,19 @@ Plans:
 **Goal:** Apply Astryx Design System to Dali using the package setup and user-approved theme workflow below.
 **Depends on:** Phase 14
 **Promoted from:** 999.15 by user decision on 2026-11-14.
-**Requirements:** TBD
-**Plans:** 0 plans
+**Requirements:** AST-01, AST-02
+**Plans:** 2 plans
 
 **Captured implementation instructions:**
 
 1. Install `@astryxdesign/core`, `@stylexjs/stylex`, `@astryxdesign/theme-neutral`, and `@astryxdesign/cli` in this project, then run `npx @astryxdesign/cli init` to set up agent docs. Read the generated files to learn the conventions.
 2. Ask the user what look and feel this app should have. Run `npx @astryxdesign/cli theme list`, install the closest theme package, and run `theme add <slug>`; use `--package` when owners share a slug. Import `themes` and `defaultThemeSlug` from the generated module once and pass `themes[defaultThemeSlug]` to `<Theme>`. Customize with `defineTheme({extends: importedTheme, ...})`. Use `theme eject` only when the user asks for an independent source fork. Default to neutral if the user has no preference, and show the user the result before moving on.
 
-**Disposition:** Captured for future planning. Confirm the desired look and feel during implementation and retain the requested visual review checkpoint.
+**Disposition:** The user selected a colorful studio style. The [studio checks](phases/15-apply-astryx-design-system/15-VALIDATION.md) (automated evidence and scope) passed. The [visual review](phases/15-apply-astryx-design-system/15-UI-REVIEW.md) (rendered library and editor) awaits the user's decision before Phase 16.
 
 Plans:
-- [ ] TBD (discussion and planning required)
+- [x] [15-01](phases/15-apply-astryx-design-system/15-01-PLAN.md) (Astryx setup and React compatibility)
+- [ ] [15-02](phases/15-apply-astryx-design-system/15-02-PLAN.md) (Studio theme, responsive controls and user review)
 
 ### Phase 16: Import exported Dali and Miro canvases
 
@@ -728,7 +729,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 12. Technical Diagram Palettes | 4/4 | Complete | 2026-11-28 |
 | 13. Manual Gantt Widget | 3/3 | Complete | 2026-12-15 |
 | 14. AI agent canvas editing through an MCP server | 3/3 | Complete | 2026-12-15 |
-| 15. Apply Astryx Design System | 0/TBD | Not started | - |
+| 15. Apply Astryx Design System | 1/2 | Awaiting visual review | - |
 | 16. Import exported Dali and Miro canvases | 0/TBD | Not started | - |
 | 17. Shape shadow controls | 0/TBD | Not started | - |
 

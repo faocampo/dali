@@ -85,6 +85,8 @@ Post-initial release scope. Phase 14 promotes MCP. Plane remains deferred.
 - **MCP-03**: Owner opt-in, individual writer delegation, visible attribution, immediate revocation and current effective permissions limit access to permitted canvas content.
 - **MCP-04**: Native object creation and edits respect live reservations, revisions and durable recovery. Users can undo agent changes.
 - **MCP-05**: Deletion requires an exact in-app preview and approval by the authorizing human. No sharing, board deletion, image bytes, comments, voting, membership or private template access.
+- **AST-01**: Install Astryx core, StyleX, Neutral and CLI. Initialize project instructions, align the React dependency tree and check that the existing board remains operable.
+- **AST-02**: Apply the user's colorful studio direction to the library and editor using the generated theme registry and an extended theme. Keep controls reachable, preserve saved content, and present the result for review before Phase 16.
 - **PLANE-01**: Users can link board cards/action items to tasks in Plane.
 - **PLANE-02**: Users can source task data from Plane for planning views.
 
