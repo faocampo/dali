@@ -112,6 +112,35 @@ test('dragging a selected square side arrow connects two existing shapes', async
 
 test.describe('a reserved source shape', () => {
   test.use({ expectErrors: ['409 (Conflict)'] });
+  test('Shadow respects a competing live reservation and applies after release', async ({ page }) => {
+    const { live, headers, connectionId } = await openLiveBoard(page);
+    const released = () => page.waitForResponse(r => r.url().endsWith('/live/release') && r.ok());
+    await Promise.all([released(), draw(page, 'Square / rectangle', 550, 340)]);
+    const [source] = await shapes(page);
+    await page.mouse.click(1100, 700);
+    await Promise.all([released(), page.mouse.click(620, 395)]);
+    const trigger = page.getByRole('button', { name: 'Shadow', exact: true });
+    await trigger.click();
+    const panel = page.getByRole('dialog', {name:'Shadow'});
+    const apply = panel.getByRole('button', { name:'Apply' });
+    const read = () => page.locator('affine-edgeless-root').evaluate((el,id) => {
+      const gfx = (el as HTMLElement & {gfx:GfxController}).gfx;
+      return (gfx.gfxElements.find(m => m.id === id) as ShapeElementModel).shadow ?? null;
+    },source!.id);
+    const reserve = await page.request.post(live + '/reserve', { headers, data: { connectionId, objectIds: [source!.id] } });
+    expect(reserve.status(),await reserve.text()).toBe(200);
+    const { token } = await reserve.json();
+    await apply.click();
+    await expect(panel.getByRole('alert')).toBeVisible();
+    expect(await read()).toBeNull();
+    expect((await page.request.post(live + '/release', { headers, data: { connectionId, token } })).status()).toBe(200);
+    await Promise.all([released(), apply.click()]);
+    await expect(panel).toBeHidden();
+    await expect.poll(read).toMatchObject({blur:12});
+    await page.reload();
+    await expect.poll(read).toMatchObject({blur:12});
+  });
+
   test('selected square side arrow respects a competing live reservation and requires a fresh click', async ({ page }) => {
     const { live, headers, connectionId } = await openLiveBoard(page);
     const released = () => page.waitForResponse(r => r.url().endsWith('/live/release') && r.ok());
@@ -185,7 +214,12 @@ test('header symbol, favicon assets and useful selection panels', async ({ page 
     await img.decode();
     return { width: img.naturalWidth, height: img.naturalHeight, source: await (await fetch(img.src)).text() };
   });
-  expect(symbol.source).toContain('Dalí eye symbol');
+  const icon = await page.locator('link[rel="icon"][type="image/svg+xml"]').evaluate(async link =>
+    (await fetch((link as HTMLLinkElement).href)).text());
+  const normalize = (svg: string) => svg.replace(/'/g, '"').replace(/>\s+</g, '><').trim();
+  expect(normalize(symbol.source)).toEqual(normalize(icon));
+  expect(icon).toContain('viewBox="0 0 1024 1024"');
+  expect(icon).not.toContain('<text');
   expect(symbol.width / symbol.height).toBeLessThan(1.5);
   for (const href of await page.locator('link[rel="icon"],link[rel="apple-touch-icon"]').evaluateAll(links => links.map(link => (link as HTMLLinkElement).href))) {
     expect(await page.evaluate(async href => (await fetch(href)).ok, href)).toBe(true);

@@ -1,3 +1,4 @@
+import { ShapeShadowDialog } from './ShapeShadowDialog';
 import { boardAccept, boardFileError, boardFormats, importedTitle, isArchive } from '../boards/board-file';
 import { EditPropsStore } from '@blocksuite/affine/shared/services';
 import { installToolbarNavigation } from './toolbar-navigation';
@@ -582,6 +583,7 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, on
         panel.querySelector<HTMLButtonElement>('.mockups-toolbar-slot button:enabled')?.focus({preventScroll:true});
       }}>More ↓</button>}
     </div>
+    <ShapeShadowDialog host={host} />
     <ViewportControls host={host} />
       <input
         ref={inputRef}

@@ -2127,3 +2127,59 @@ main.session-recovery > p[role=status]:only-child { font-family: system-ui, sans
 .board-action-panel > .mockups-toolbar-slot:first-of-type {
   box-shadow: 0 calc(-1 * var(--spacing-1) / 4) var(--color-border);
 }
+
+/* Selected shape formatting */
+.shape-shadow {
+  width: min(20rem, calc(100vw - var(--spacing-4) * 2));
+  max-height: calc(100dvh - var(--spacing-4) * 2);
+  box-sizing: border-box;
+  overflow: auto;
+  margin: auto;
+  padding: var(--spacing-4);
+  border: thin solid var(--dali-line);
+  border-radius: var(--radius-container);
+  background: var(--dali-surface);
+  color: var(--dali-ink);
+  font: 500 var(--dali-text-md)/1.5 var(--font-family-body);
+  box-shadow: var(--board-shadow);
+}
+.shape-shadow::backdrop { background: var(--dali-backdrop); }
+.shape-shadow :is(header,footer) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  justify-content: space-between;
+}
+.shape-shadow h2 { font: 600 var(--dali-text-lg)/1.5 var(--font-family-heading); margin: 0; }
+.shape-shadow figure {
+  margin: var(--spacing-3) 0;
+  display: grid;
+  place-items: center;
+  height: 7rem;
+  border-radius: var(--radius-element);
+  background: var(--dali-surface-subtle);
+  overflow: hidden;
+}
+.shape-shadow i {
+  width: 7rem;
+  height: 4rem;
+  border-radius: var(--radius-element);
+  background: var(--dali-surface);
+  border: thin solid var(--dali-line);
+  transform: scale(.65);
+}
+.shape-shadow fieldset { display: grid; gap: var(--spacing-2); padding: 0; margin: 0; border: 0; min-width: 0; }
+.shape-shadow fieldset label { display: grid; grid-template-columns: 1fr auto; gap: var(--spacing-1); align-items: center; }
+.shape-shadow fieldset label input[type=range] { grid-column: 1 / -1; min-width: 0; }
+.shape-shadow bdi { font-variant-numeric: tabular-nums; color: var(--dali-accent-ink); }
+.shape-shadow input { cursor: pointer; margin: 0; accent-color: var(--dali-accent); }
+.shape-shadow input[type=range] { width: 100%; min-height: var(--spacing-4); }
+.shape-shadow input[type=color] { width: 4rem; border: thin solid var(--dali-line); background: transparent; border-radius: var(--spacing-2); height: 2rem; }
+.shape-shadow footer { justify-content: flex-end; border-top: thin solid var(--dali-line); padding-top: var(--spacing-3); margin-top: var(--spacing-4); }
+.shape-shadow button { font: inherit; padding: var(--spacing-2) var(--spacing-3); background: transparent; color: inherit; border: 0; border-radius: var(--radius-element); cursor: pointer; }
+.shape-shadow button:hover { background: var(--dali-hover); }
+.shape-shadow footer button:last-child { background: var(--dali-accent); color: var(--dali-surface); }
+.shape-shadow footer button:nth-last-child(3) { margin-right: auto; color: var(--dali-danger); }
+.shape-shadow [role=alert] { color: var(--dali-danger); }
+.shape-shadow :focus-visible { outline: medium solid var(--dali-accent); outline-offset: var(--spacing-1); }

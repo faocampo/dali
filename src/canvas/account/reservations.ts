@@ -312,6 +312,8 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
     if (event instanceof KeyboardEvent && !path.includes(host) && path.some(node => node instanceof Element && node.matches('dialog, .voting-tool, .mockups-tool, .diagrams-tool, .diagram-placement, .diagram-properties-shortcut, .diagram-add-lane, .diagram-canvas-status, .comment-entry, .comment-marker'))) return;
     const nativeButton = path.find(node => node instanceof HTMLElement && node.matches('editor-menu-action[data-testid],editor-icon-button[data-testid]')) as HTMLElement | undefined;
     const nativeAction = nativeButton?.dataset.testid;
+    // Shadow preview is local. Apply and Remove acquire their own reservation.
+    if (nativeAction === 'shadow') return;
     // Opening a conversation only reads; its mutations acquire their own scoped lease.
     if (event.type === 'click' && (nativeAction === 'copy' || nativeAction === 'comment')) return;
     // Native icon buttons activate on keypress. Cancelling their preceding

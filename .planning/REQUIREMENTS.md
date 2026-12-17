@@ -89,6 +89,8 @@ Post-initial release scope. Phase 14 promotes MCP. Plane remains deferred.
 - **AST-02**: Apply the user's colorful studio direction to the library and editor using the generated theme registry and an extended theme. Keep controls reachable, preserve saved content, and present the result for review before Phase 16.
 - **IMP-01**: File and library import accept native Dalí ZIP archives as new private boards, preserving supported editable objects, images and safe retry behavior.
 - **IMP-02**: Import an exported Miro PNG or JPEG as a single native reference image on a new private board. Explain fidelity before confirmation and reject unsupported or invalid files without creating a board.
+- **SHD-01**: Editors can preview angle, distance, color, blur and transparency on an unlocked shape, discard changes, apply or remove the shadow with live access checks.
+- **SHD-02**: Shapes retain shadows across reload and Undo. Canvas rendering and PNG exports include the shape shadow independently of its text.
 - **PLANE-01**: Users can link board cards/action items to tasks in Plane.
 - **PLANE-02**: Users can source task data from Plane for planning views.
 

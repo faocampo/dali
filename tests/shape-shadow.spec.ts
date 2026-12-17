@@ -1,0 +1,102 @@
+import { test, expect } from './fixtures';
+import { fileAction } from './app-menu';
+import type { GfxController } from '@blocksuite/affine/std/gfx';
+import type { ShapeElementModel } from '@blocksuite/affine/model';
+
+test('Shape shadow preview, persistence, PNG, removal and Undo', async ({ page }, info) => {
+  await page.goto('/');
+  const root = page.locator('affine-edgeless-root');
+  await expect(root).toBeVisible();
+  await page.getByRole('button', { name: 'Shapes', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Shapes palette' }).getByRole('button', { name: 'Square / rectangle', exact: true }).click();
+  await page.mouse.move(460, 320); await page.mouse.down();
+  await page.mouse.move(600, 430, {steps: 6}); await page.mouse.up();
+  const read = () => root.evaluate(el => {
+    const gfx = (el as HTMLElement & {gfx:GfxController}).gfx;
+    const shape = gfx.gfxElements.find(m => 'type' in m && m.type === 'shape') as ShapeElementModel | undefined;
+    return shape ? shape.shadow ?? null : 'missing';
+  });
+  const select = async () => {
+    await root.evaluate(el => {
+      const gfx = (el as HTMLElement & {gfx:GfxController}).gfx;
+      const shape = gfx.gfxElements.find(m => 'type' in m && m.type === 'shape')!;
+      gfx.selection.set({elements:[shape.id],editing:false});
+    });
+    await page.getByRole('button',{name:'Shadow',exact:true}).click({timeout:5000});
+  };
+  await expect.poll(read).toBeNull();
+  await select();
+  const dialog = page.getByRole('dialog',{name:'Shadow'});
+  const angle = dialog.getByRole('slider',{name:'Angle'});
+  await angle.press('Home');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  expect(await read()).toBeNull();
+  await select();
+  await expect(angle).toHaveValue('45');
+  await angle.press('Home');
+  await dialog.getByRole('slider',{name:'Distance'}).press('End');
+  await dialog.getByRole('slider',{name:'Blur'}).press('ArrowRight');
+  await dialog.getByRole('slider',{name:'Transparency'}).press('Home');
+  await dialog.getByLabel('Color').fill('#ff0000');
+  await page.screenshot({path:info.outputPath('shadow.png')});
+  await dialog.getByText('Apply').click();
+  const expected = {offsetX:48,offsetY:0,blur:13,color:'#ff0000ff'};
+  await expect.poll(read).toEqual(expected);
+  await expect(page.getByRole('button',{name:'Saved, Open save details'})).toBeVisible();
+  await page.reload();
+  await expect.poll(read).toEqual(expected);
+  await fileAction(page,'Export board');
+  await page.getByRole('radio',{name:'PNG image'}).check();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button',{name:'Download',exact:true}).click();
+  const download = await pending;
+  await download.saveAs(info.outputPath('shadow-export.png'));
+  const chunks: Buffer[] = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk));
+  const pixels = await page.evaluate(async data => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + data; await img.decode();
+    const canvas = document.createElement('canvas'); canvas.width=img.width; canvas.height=img.height;
+    const ctx=canvas.getContext('2d')!; ctx.drawImage(img,0,0);
+    return [img.width,...ctx.getImageData(img.width-44, Math.floor(img.height/2),1,1).data];
+  }, Buffer.concat(chunks).toString('base64'));
+  expect(pixels[0]).toBeGreaterThan(200);
+  expect(pixels[1]).toBeGreaterThan(220);
+  expect(pixels[2]).toBeLessThan(70);
+  await page.getByRole('button',{name:'Done',exact:true}).click();
+  await select();
+  await expect(angle).toHaveValue('0');
+  await dialog.getByText('Remove').click();
+  await expect.poll(read).toBeNull();
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await expect.poll(read).toEqual(expected);
+});
+
+test('Polygon formatting is reachable on a compact canvas and locking blocks shadow editing', async ({page},info) => {
+  await page.goto('/');
+  const root = page.locator('affine-edgeless-root');
+  await expect(root).toBeVisible();
+  await page.getByRole('button',{name:'Shapes',exact:true}).click();
+  await page.getByRole('dialog',{name:'Shapes palette'}).getByRole('button',{name:'Pentagon',exact:true}).click();
+  await page.mouse.move(430,300); await page.mouse.down();
+  await page.mouse.move(620,480,{steps:8}); await page.mouse.up();
+  await page.mouse.click(900,600);
+  await page.mouse.click(525,390);
+  const trigger = page.getByRole('button',{name:'Shadow',exact:true});
+  await trigger.click();
+  await page.setViewportSize({width:320,height:580});
+  const panel = page.getByRole('dialog',{name:'Shadow'});
+  await expect(panel).toBeVisible();
+  expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await page.screenshot({path:info.outputPath('compact-shadow.png')});
+  await panel.getByRole('slider',{name:'Angle'}).press('End');
+  await panel.getByRole('button',{name:'Apply'}).click();
+  await expect(panel).toBeHidden();
+  await page.setViewportSize({width:1280,height:800});
+  await expect.poll(() => root.evaluate(el => {
+    const gfx = (el as HTMLElement & {gfx:GfxController}).gfx;
+    return (gfx.gfxElements.find(m => 'type' in m && m.type === 'shape') as ShapeElementModel)?.shadow?.color;
+  })).toBe('#291e3b59');
+  await page.getByRole('button',{name:'Lock',exact:true}).click();
+  await expect(trigger).toHaveCount(0);
+});

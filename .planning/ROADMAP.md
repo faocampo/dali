@@ -61,7 +61,7 @@ All 42 v1 requirements and the phase order are approved. The plan is to deliver 
 - [x] **Phase 14: AI agent canvas editing through an MCP server** (completed 2026-12-15)
 - [x] **Phase 15: Apply Astryx Design System**
 - [x] **Phase 16: Import exported Dali and Miro canvases**
-- [ ] **Phase 17: Shape shadow controls**
+- [x] **Phase 17: Shape shadow controls**
 
 ## Phase Details
 
@@ -673,11 +673,11 @@ Plans:
 **Goal:** Add a **Shadow** option to the shape format menu so users can choose the shadow angle, color, blur, and transparency.
 **Depends on:** Phase 16
 **Promoted from:** 999.23 by user decision on 2026-12-14.
-**Requirements:** TBD
-**Plans:** 0 plans
+**Requirements:** SHD-01, SHD-02
+**Plans:** 1 plan
 
 Plans:
-- [ ] TBD (discussion and planning required)
+- [x] 17-01 — [Shape shadows](phases/17-shape-shadow-controls/17-01-SUMMARY.md) (preview, live editing, rendering and export)
 
 ## Public Repository Boundary
 
@@ -731,7 +731,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 14. AI agent canvas editing through an MCP server | 3/3 | Complete | 2026-12-15 |
 | 15. Apply Astryx Design System | 2/2 | Complete | 2026-12-17 |
 | 16. Import exported Dali and Miro canvases | 1/1 | Complete | 2026-12-17 |
-| 17. Shape shadow controls | 0/TBD | Not started | - |
+| 17. Shape shadow controls | 1/1 | Complete | 2026-12-17 |
 
 ## Coverage and Sources
 

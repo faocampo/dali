@@ -1,3 +1,5 @@
+import { shadowToolbar } from './ShapeShadowDialog';
+import { usableShadow } from './shape-shadow';
 /** BlockSuite 0.22.4 integration: native shape records with extra polygon types.
  * Keep geometry registration and renderer overrides together on engine upgrades. */
 import { ShapeElementView, ShapeTool, shape as renderNativeShape, ShapeElementRendererExtension } from '@blocksuite/affine/gfx/shape';
@@ -6,7 +8,7 @@ import { MindmapElementModel, ShapeElementModel, ShapeType, StrokeStyle, ShapeSt
 import { ViewExtensionProvider, type ViewExtensionContext } from '@blocksuite/affine/ext-loader';
 import type { PointerEventState } from '@blocksuite/affine/std';
 import type { EventsHandlerMap, PointTestOptions } from '@blocksuite/affine/std/gfx';
-import { ThemeProvider, EditPropsStore } from '@blocksuite/affine/shared/services';
+import { ThemeProvider, EditPropsStore, ToolbarModuleIdentifier } from '@blocksuite/affine/shared/services';
 import { Bound, PointLocation, getPointsFromBoundWithRotation, linePolygonIntersects, pointInPolygon, pointOnPolygonStoke, polygonNearestPoint, polygonGetPointTangent, type IBound, type IVec } from '@blocksuite/global/gfx';
 import { createIdentifier } from '@blocksuite/global/di';
 import { classicalShape, classicalShapes, polygonPoints } from './classical-shape-geometry';
@@ -73,16 +75,40 @@ const renderClippedText: ElementRenderer<ShapeElementModel> = (model, ctx, matri
   ctx.restore();
 };
 
+function applyShadow(model: ShapeElementModel, ctx: CanvasRenderingContext2D, matrix: DOMMatrix, renderer: Parameters<ElementRenderer<ShapeElementModel>>[3]) {
+  const shadow = model.shadow;
+  if (!usableShadow(shadow)) return;
+  const scale = Math.hypot(matrix.a, matrix.b);
+  ctx.shadowColor = renderer.getColorValue(shadow.color, undefined, true);
+  ctx.shadowOffsetX = shadow.offsetX * scale;
+  ctx.shadowOffsetY = shadow.offsetY * scale;
+  ctx.shadowBlur = shadow.blur * scale;
+}
+
 const renderShape: ElementRenderer<ShapeElementModel> = (model, ctx, matrix, renderer, rc, viewportBound) => {
   const chart = model.yMap?.get('daliGantt');
   if (isChart(chart)) return paintChart(model, ctx, matrix, chart);
   if (model.yMap?.get('daliDiagramRole') === 'uml-actor') {
+    ctx.save();
+    applyShadow(model, ctx, matrix, renderer);
     paintUmlActor(model, ctx, matrix, renderer.getColorValue(model.strokeColor, DefaultTheme.shapeStrokeColor, true));
+    ctx.restore();
     return renderClippedText(model, ctx, matrix, renderer, rc, viewportBound);
   }
   if (!classicalShape(model.shapeType)) {
     if (model.group instanceof MindmapElementModel) return renderNativeShape(model, ctx, matrix, renderer, rc, viewportBound);
-    const silhouette = new Proxy(model, { get(target, key) { return key === 'textDisplay' ? false : Reflect.get(target, key, target); } });
+    const silhouette = new Proxy(model, { get(target, key) { return key === 'textDisplay' ? false : key === 'shadow' ? null : Reflect.get(target, key, target); } });
+    // Native geometry repeats its stroke after filling. Cast only from the
+    // filled silhouette so that final stroke cannot shadow the shape interior.
+    if (usableShadow(model.shadow)) {
+      const mask = new Proxy(silhouette, { get(target, key) {
+        return key === 'strokeStyle' && model.filled ? StrokeStyle.None : Reflect.get(target, key, target);
+      } });
+      ctx.save();
+      applyShadow(model, ctx, matrix, renderer);
+      renderNativeShape(mask, ctx, DOMMatrix.fromMatrix(matrix), renderer, rc, viewportBound);
+      ctx.restore();
+    }
     renderNativeShape(silhouette, ctx, DOMMatrix.fromMatrix(matrix), renderer, rc, viewportBound);
     if (model.yMap?.get('daliDiagramRole') === 'lane') {
       drawLaneTitleBand(model, ctx, matrix, renderer.getColorValue(model.strokeColor, DefaultTheme.shapeStrokeColor, true));
@@ -94,6 +120,7 @@ const renderShape: ElementRenderer<ShapeElementModel> = (model, ctx, matrix, ren
   const transform = DOMMatrix.fromMatrix(matrix).translateSelf(inset, inset).translateSelf(width / 2, height / 2).rotateSelf(model.rotate).translateSelf(-width / 2, -height / 2);
   ctx.save();
   ctx.setTransform(transform);
+  applyShadow(model, ctx, matrix, renderer);
   const points = polygonPoints(model.shapeType, 0, 0, width, height);
   const fill = renderer.getColorValue(model.fillColor, DefaultTheme.shapeFillColor, true);
   const stroke = renderer.getColorValue(model.strokeColor, DefaultTheme.shapeStrokeColor, true);
@@ -104,7 +131,7 @@ const renderShape: ElementRenderer<ShapeElementModel> = (model, ctx, matrix, ren
     ctx.lineWidth = model.strokeWidth;
     ctx.lineJoin = 'round';
     if (model.strokeStyle === StrokeStyle.Dash) ctx.setLineDash([12, 12]);
-    if (model.filled) { ctx.fillStyle = fill; ctx.fill(); }
+    if (model.filled) { ctx.fillStyle = fill; ctx.fill(); ctx.shadowColor = 'transparent'; }
     if (model.strokeStyle !== StrokeStyle.None && model.strokeWidth > 0) { ctx.strokeStyle = stroke; ctx.stroke(); }
   }
   ctx.restore();
@@ -113,6 +140,7 @@ const renderShape: ElementRenderer<ShapeElementModel> = (model, ctx, matrix, ren
 
 function domShape(native: DomElementRenderer<ShapeElementModel>): DomElementRenderer<ShapeElementModel> {
   return (model, element, renderer) => {
+    element.style.filter = '';
     const chart = model.yMap?.get('daliGantt');
     if (isChart(chart)) {
       native(model, element, renderer);
@@ -144,6 +172,10 @@ function domShape(native: DomElementRenderer<ShapeElementModel>): DomElementRend
     polygon.setAttribute('stroke-width', String(model.strokeWidth));
     polygon.setAttribute('stroke-linejoin', 'round');
     if (model.strokeStyle === StrokeStyle.Dash) polygon.setAttribute('stroke-dasharray', '12 12');
+    if (usableShadow(model.shadow)) {
+      const {offsetX,offsetY,blur,color} = model.shadow;
+      element.style.filter = `drop-shadow(${offsetX*zoom}px ${offsetY*zoom}px ${blur*zoom/2}px ${renderer.getColorValue(color, undefined, true)})`;
+    }
     svg.append(polygon); element.replaceChildren(svg);
   };
 }
@@ -218,6 +250,11 @@ export class ClassicalShapesViewExtension extends ViewExtensionProvider {
     super.setup(context);
     if (!this.isEdgeless(context.scope)) return;
     context.register([ClassicalShapeTool, { setup(di) {
+      // The custom shape slot belongs to mind maps. Extend the base actions in place.
+      const toolbar = ToolbarModuleIdentifier('affine:surface:shape');
+      const base = di.provider().get(toolbar);
+      di.override(toolbar, () => ({ ...base, config: { ...base.config,
+        actions: [...base.config.actions, ...shadowToolbar.actions] } }));
       const views = createIdentifier<typeof ShapeElementView>('GfxElementModelView');
       di.override(views('shape'), () => CanvasShapeView);
       di.override(ShapeElementRendererExtension.identifier, () => renderShape);

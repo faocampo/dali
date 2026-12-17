@@ -1,3 +1,4 @@
+import { usableShadow } from './shape-shadow';
 import { CanvasRenderer, ExportManager, RoughCanvas } from '@blocksuite/affine/blocks/surface';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { ThemeProvider } from '@blocksuite/affine/shared/services';
@@ -11,7 +12,7 @@ import {
 } from '@blocksuite/affine/std/gfx';
 import { Bound } from '@blocksuite/global/gfx';
 import { getBezierParameters, getBezierTangent } from '@blocksuite/global/gfx';
-import { ConnectorElementModel, MindmapElementModel, type LocalConnectorElementModel } from '@blocksuite/affine/model';
+import { ShapeElementModel, ConnectorElementModel, MindmapElementModel, type LocalConnectorElementModel } from '@blocksuite/affine/model';
 import { connector as renderConnector, ConnectorPathGenerator } from '@blocksuite/affine/gfx/connector';
 import { mindmapExportSnapshot, type MindmapExportSnapshot } from './mindmap-export';
 import { isMockupScreen } from '../mockups/frame';
@@ -83,6 +84,12 @@ function visualBound(model: GfxModel | LocalConnectorElementModel): Bound {
   const stroke = 'strokeWidth' in model && typeof model.strokeWidth === 'number' ? model.strokeWidth : 0;
   const margin = stroke / 2;
   let result = new Bound(b.x-margin,b.y-margin,b.w+margin*2,b.h+margin*2);
+  if (model instanceof ShapeElementModel && usableShadow(model.shadow)) {
+    const {blur, offsetX, offsetY} = model.shadow;
+    const pad = blur * 2;
+    return result.unite(new Bound(result.x + offsetX - pad, result.y + offsetY - pad,
+      result.w + pad * 2, result.h + pad * 2));
+  }
   if (!(model instanceof ConnectorElementModel) || model.path.length<2) return result;
   // Match pinned native endpoint geometry (15 * stroke/2 arrows, 10 *
   // stroke/2 diamonds, 5 * stroke/2 circles), including curved tangents.
