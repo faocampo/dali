@@ -113,6 +113,7 @@ test('@04-06-01 access loss during delayed authorization prevents all downloads'
   await page.getByRole('button', { name: 'Download recovery copy', exact: true }).click(); await expect.poll(() => held).toBe(true);
   await context.clearCookies({ name: 'dali_fixture_identity' }); const other = await context.newPage(); await other.goto(baseURL! + '/auth/start');
   await other.getByRole('link', { name: 'Synthetic Editor', exact: true }).click(); await expect(other.getByRole('heading', { name: 'Your boards', exact: true })).toBeVisible();
+  await page.bringToFront();
   await expect(page.getByRole('heading', { name: 'Account changed', exact: true })).toBeVisible(); release();
   await expect(page.locator('editor-host')).toHaveCount(0); expect(downloads).toEqual([]); await other.close();
 });

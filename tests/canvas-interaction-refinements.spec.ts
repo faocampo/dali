@@ -58,11 +58,15 @@ for (const width of [390, 707, 1456]) test(`live thickness, enabled icons and cl
   await page.getByRole('button', { name: 'Frame selection', exact: true }).click();
   await expect(page.locator('affine-frame')).toHaveCount(1);
   await addStickyNote(page);
-  await page.locator('affine-edgeless-note').click();
+  const note = page.locator('affine-edgeless-note');
+  await expect(note).toBeVisible();
+  // Start from an unselected note so the click selects rather than edits.
+  await page.mouse.click(width - 25, 860);
+  await note.click();
   await expect(page.getByRole('combobox', { name: 'Note size', exact: true })).toBeVisible();
   const icons = page.locator('affine-toolbar-widget editor-icon-button .icon-container');
   for (const icon of await icons.all()) {
-    if (await icon.isVisible() && await icon.getAttribute('disabled') === null) await expect(icon).toHaveCSS('color', 'rgb(23, 17, 38)');
+    if (await icon.isVisible() && await icon.getAttribute('disabled') === null) await expect(icon).toHaveCSS('color', 'rgb(41, 30, 59)');
   }
   await page.screenshot({ animations: 'disabled', path: info.outputPath(`note-controls-${width}.png`) });
 });

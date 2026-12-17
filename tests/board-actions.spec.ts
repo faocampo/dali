@@ -1,3 +1,4 @@
+import { testOrigin, testPort } from './test-ports';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
 import { boardAction, openBoardActions, editBoardTitle, fileAction, openAccount } from './app-menu';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
@@ -15,14 +16,14 @@ import * as Y from 'yjs';
 import { unzipSync, zipSync } from 'fflate';
 let closeProxy: (() => void) | undefined;
 let app: FastifyInstance; let database: AccountDatabase; let provider: Awaited<ReturnType<typeof createOidcProvider>>;
-let accountId: string; const origin = 'http://127.0.0.1:5499';
+let accountId: string; const origin = testOrigin(5499);
 test.use({ expectErrors: ['the server responded with a status of 400', 'the server responded with a status of 401', 'the server responded with a status of 403', 'the server responded with a status of 404', 'the server responded with a status of 409', 'the server responded with a status of 503'] });
 test.beforeEach(async ({ page, baseURL }) => {
   const registration = { clientId: 'synthetic-actions', clientSecret: randomBytes(32).toString('hex'), redirectUri: origin + '/auth/callback' };
   provider = await createOidcProvider({ clients: [registration] }); database = openDatabase(':memory:');
   app = await buildApp({ storagePolicy: { kind: 'fixture' }, database, config: { DALI_ORIGIN: origin, DALI_DATABASE_PATH: ':memory:', DALI_SESSION_SECRET: randomBytes(32).toString('hex'), DALI_SESSION_TTL_MS: '86400000', DALI_OIDC_ISSUER: provider.issuer, DALI_OIDC_CLIENT_ID: registration.clientId, DALI_OIDC_CLIENT_SECRET: registration.clientSecret, DALI_OIDC_CALLBACK_URL: registration.redirectUri, DALI_INTERNAL_CLAIM: 'membership', DALI_INTERNAL_VALUES_JSON: '["internal"]', DALI_INTERNAL_EMAIL_DOMAINS_JSON: '["example.org"]' } });
   closeProxy = proxyApplicationAssets(app, baseURL!);
-  await app.listen({ host: '127.0.0.1', port: 5499 });
+  await app.listen({ host: '127.0.0.1', port: testPort(5499) });
   await page.goto(origin); await page.getByRole('link', { name: 'Synthetic Owner', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your boards', exact: true })).toBeVisible();
   accountId = (await (await page.request.get(origin + '/api/session')).json()).accountId;
@@ -390,9 +391,12 @@ test('@03-08-02 inline naming is acknowledged composition-safe and responsive wi
   // Collapse the initially selected name to its end; End only scrolls on macOS Firefox.
   await input.press('ArrowRight');
   expect(await input.evaluate(el => { const field = el as HTMLInputElement; return { caret: field.selectionStart, length: field.value.length, scroll: field.scrollLeft > 0 }; })).toEqual({ caret: title.length, length: title.length, scroll: true });
-  await openAccount(page); await expect(page.getByText('Owner', { exact: true })).toBeVisible(); await page.getByRole('button', { name: 'Share board', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Share board' })).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Share board', exact: true })).toBeFocused();
+  await openAccount(page); await expect(page.getByText('Owner', { exact: true })).toBeVisible();
+  const more = page.getByRole('button', { name: 'More board actions', exact: true });
+  await more.click();
+  await page.getByRole('button', { name: 'Share board', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Share board' })).toBeVisible(); await page.getByRole('dialog', { name: 'Share board' }).getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(more).toBeFocused();
   await page.locator('.board-account summary').click(); await expect(page.getByRole('button', { name: 'Sign out of Dalí', exact: true })).toBeVisible();
   expect(await page.locator('.djai-header').evaluate(el => {
     const bounds = el.getBoundingClientRect();
@@ -425,8 +429,10 @@ test('@03-08-02 inline loading guards repeated commits and uncertain failure ret
   await page.unroute('**/api/boards/' + board.summary.id); await editBoardTitle(page); await input.fill('Corrected draft'); await input.press('Tab');
   await expect.poll(() => database.prepare('SELECT title FROM boards WHERE id=?').get(board.summary.id)).toEqual({ title: 'Corrected draft' });
   await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Share board', exact: true })).toBeFocused();
+  for (const name of ['Timer', 'Voting', 'Share board']) {
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name, exact: true })).toBeFocused();
+  }
   await editBoardTitle(page); await input.fill('界'.repeat(201)); await input.press('Enter'); await expect(input).toHaveValue('界'.repeat(201)); await expect(page.getByRole('alert')).toContainText('200');
   await expect(input).toHaveAttribute('aria-describedby', 'board-title-error');
   await input.fill(' '); await input.press('Enter');

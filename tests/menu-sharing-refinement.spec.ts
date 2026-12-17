@@ -36,6 +36,8 @@ for (const width of [1456, 390]) test(`sharing controls align with icons at ${wi
     ...Array.from({ length: 28 }, (_, index) => ({ id: 'member-' + index, memberId: 'member-' + index, email: `member${index}@example.org`, displayName: `Collaborator ${index}`, role: 'viewer', status: 'active', revision: 1 })),
     ] } });
   });
+  const more = page.getByRole('button', { name: 'More board actions', exact: true });
+  if (width <= 1099) await more.click();
   await page.getByRole('button', { name: 'Share board', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Share board' });
   await expect(dialog.locator('.share-row')).toHaveCount(30);

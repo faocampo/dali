@@ -344,6 +344,8 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
     // change; taking a lease on its preceding input would drop that commit.
     if (event.type === 'click' && field) return;
     if (event.type === 'input' && field && (field instanceof HTMLSelectElement || field.matches('.dali-font-size'))) return;
+    // Note size ends the typing session and obtains a fresh resize lease.
+    if (event.type === 'change' && field?.matches('[data-note-size]')) return;
     const fieldValue = field && ['input', 'change'].includes(event.type) ? field.value : undefined;
     const redispatch = (target: Element) => {
       if (field && fieldValue !== undefined) field.value = fieldValue;

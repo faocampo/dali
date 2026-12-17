@@ -46,7 +46,7 @@
 .shared-timer__sound label { justify-content: flex-start; }
 .shared-timer__sound input[type=checkbox] { flex: 0 0 16px; width: 16px; min-width: 16px; margin: 0; padding: 0; }
 .board-tools { display: flex; align-items: center; gap: 4px; padding: 3px; border: 1px solid var(--dali-line); border-radius: 10px; background: var(--dali-surface); }
-.board-tools .shared-timer__trigger, .board-tools .presentation-start { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; padding: 8px; border: 0; background: transparent; color: var(--dali-ink); }
+.board-tools .shared-timer__trigger, .board-tools .presentation-start { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 8px; border: 0; background: transparent; color: var(--dali-ink); }
 .board-tools .shared-timer__trigger:hover, .board-tools .presentation-start:hover, .board-tools .shared-timer__trigger[aria-expanded=true] { background: var(--dali-accent-soft); color: var(--dali-accent-ink); }
 .shared-timer__minutes { display: grid; gap: 8px; margin: 16px 0; color: var(--dali-muted); }
 .shared-timer__minutes input { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--dali-field-line); border-radius: 8px; background: var(--dali-surface); color: var(--dali-ink); font: inherit; font-size: 20px; font-variant-numeric: tabular-nums; }

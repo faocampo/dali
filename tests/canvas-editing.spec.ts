@@ -22,8 +22,8 @@ async function drag(page: Page, x: number, y: number, dx: number, dy: number) {
 
 test('native drawing tools create editable shapes, frames, arrows and freehand', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Frame', exact: true }).click();
-  await page.keyboard.press('Tab');
+  // The vertical toolbar uses roving focus and has one Tab stop.
+  await page.getByRole('button', { name: 'Frame', exact: true }).press('ArrowDown');
   await expect(page.getByRole('button', { name: 'Shapes', exact: true })).toBeFocused();
   await page.keyboard.press('Space');
   await page.getByRole('button', { name: 'Square / rectangle', exact: true }).click();

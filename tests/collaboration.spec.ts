@@ -80,7 +80,7 @@ test('@05-01-02 a lost commit response retries the same receipt and reaches the 
     await expect.poll(() => renderedShapeBounds(viewer, shape!)).toBe(changed);
     const receipt = service.database.prepare('SELECT count(*) AS count FROM document_receipts WHERE board_id=? AND operation_id=?').get(board.summary.id, dropped!.operation) as { count: number };
     expect(receipt.count).toBe(1);
-    expect(identities.runtimeErrors).toEqual(['owner: Failed to load resource: net::ERR_FAILED']);
+    expect(identities.runtimeErrors).toEqual(browser.browserType().name() === 'chromium' ? ['owner: Failed to load resource: net::ERR_FAILED'] : []);
     identities.runtimeErrors.length = 0; // Only the explicitly injected lost response is expected.
   } finally { try { await identities.close(); } finally { await service.close(); } }
 });

@@ -3,7 +3,7 @@ import { BlockFlavourIdentifier } from '@blocksuite/affine/std';
 import type { GfxViewInteractionConfig } from '@blocksuite/affine/std/gfx';
 import { createIdentifier } from '@blocksuite/global/di';
 import { canvasFonts, canvasFontFamilies } from './canvas-fonts';
-import { withCanvasReservation } from './account/reservations';
+import { finishCanvasEditing, withCanvasReservation } from './account/reservations';
 import { MindmapElementModel, FontWeight, FontStyle } from '@blocksuite/affine/model';
 import { ViewExtensionProvider, type ViewExtensionContext } from '@blocksuite/affine/ext-loader';
 import { ToolbarModuleIdentifier, type ToolbarModule, type ToolbarContext, type ToolbarGenericAction } from '@blocksuite/affine/shared/services';
@@ -108,12 +108,14 @@ export class FormattingControlsExtension extends ViewExtensionProvider {
         const models = ctx.getSurfaceModelsByType(NoteBlockModel);
         const scale = models[0]?.props.edgeless.scale ?? 1;
         const closest = noteSizes.reduce((a, b) => Math.abs(a.scale - scale) < Math.abs(b.scale - scale) ? a : b);
-        return html`<select style=${controlStyle} class="dali-format-select" aria-label="Note size" @pointerdown=${stop} @mousedown=${stop} @click=${stop} @input=${stop} @keydown=${stop} @change=${(event: Event) => {
+        return html`<select style=${controlStyle} class="dali-format-select" data-note-size aria-label="Note size" @pointerdown=${stop} @mousedown=${stop} @click=${stop} @input=${stop} @keydown=${stop} @change=${(event: Event) => {
           if (ctx.store.readonly) return;
           const next = Number((event.target as HTMLSelectElement).value);
           if (!noteSizes.some(size => size.scale === next)) return;
           const ids = models.map(model => model.id).sort();
-          void withCanvasReservation(ctx.std.host, ids, false, () => {
+          // A click inside a selected note can start native text editing.
+          // Finish that session before acquiring the resize reservation.
+          void finishCanvasEditing(ctx.std.host).then(() => withCanvasReservation(ctx.std.host, ids, false, () => {
             if (JSON.stringify(ctx.getSurfaceModelsByType(NoteBlockModel).map(model => model.id).sort()) !== JSON.stringify(ids)) throw new Error('Selection changed. Apply the size again.');
             ctx.store.captureSync();
             ctx.store.transact(() => models.forEach(model => {
@@ -123,7 +125,7 @@ export class FormattingControlsExtension extends ViewExtensionProvider {
               ctx.store.updateBlock(model, () => { model.xywh = bounds.serialize(); model.props.edgeless.scale = next; });
             }));
             ctx.store.captureSync();
-          }).catch(() => { /* The reservation helper presents unavailable editing access. */ });
+          })).catch(() => { /* The reservation helper presents unavailable editing access. */ });
         }}>${noteSizes.map(size => html`<option value=${size.scale} ?selected=${closest === size}>${size.label}</option>`)}</select>`;
       } },
     ] } }));

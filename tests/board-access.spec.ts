@@ -20,7 +20,32 @@ async function journalRecords(page: Page) {
 }
 async function expectAcknowledgedJournal(page: Page, retained: unknown[] = []) {
   await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
-  expect(await page.evaluate(async () => (await indexedDB.databases()).map(db => db.name))).toEqual(['dali-account-recovery-v1']);
+  // Voting and Templates can initialize their recovery stores on board open.
+  // Neither feature should retain any pending records in these scenarios.
+  const databases = await page.evaluate(async () => {
+    const names = (await indexedDB.databases()).map(db => db.name);
+    for (const name of names) {
+      if (name !== 'dali-templates' && name !== 'dali-voting') continue;
+      await new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open(name);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          if (db.objectStoreNames.length !== 1 || !db.objectStoreNames.contains('pending')) {
+            db.close();
+            reject(new Error('Unexpected recovery schema in ' + name));
+            return;
+          }
+          const count = db.transaction('pending').objectStore('pending').count();
+          count.onerror = () => reject(count.error);
+          count.onsuccess = () => count.result === 0 ? resolve() : reject(new Error('Unexpected pending action in ' + name));
+          db.close();
+        };
+      });
+    }
+    return names.filter(name => name !== 'dali-templates' && name !== 'dali-voting');
+  });
+  expect(databases).toEqual(['dali-account-recovery-v1']);
   await expect.poll(() => journalRecords(page)).toEqual(retained);
 }
 

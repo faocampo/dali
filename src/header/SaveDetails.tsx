@@ -99,6 +99,9 @@ export function SaveDetails({ status, snapshot, scope, downloadStatus, trigger, 
   }, [onClose, trigger]);
   const retry = async () => {
     if (busyRef.current || !scope || !currentScope(scope)) return;
+    // WebKit leaves pointer-activated buttons unfocused. Keep Escape inside
+    // the panel and let the existing focus handoff run when retry disappears.
+    retryButton.current?.focus({ preventScroll: true });
     busyRef.current = true; setBusy(true); setError('');
     try { await retryRecovery(); } catch { if (currentScope(scope)) setError('Changes still cannot be preserved or saved. Keep this tab open and download a recovery copy.'); }
     finally { busyRef.current = false; if (currentScope(scope)) setBusy(false); }

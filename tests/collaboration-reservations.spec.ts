@@ -1,3 +1,4 @@
+import { prepareClipboard, pasteClipboard } from './clipboard-route';
 import { randomUUID } from 'node:crypto';
 import type { GfxController, GfxModel } from '@blocksuite/affine/std/gfx';
 import { test, expect } from './fixtures';
@@ -7,7 +8,7 @@ import { readRecoveryEpoch } from '../server/storage/recovery-state';
 import { openObjectActions } from './object-actions';
 import { editBoardTitle } from './app-menu';
 
-for (const action of ['text-session', 'delete', 'note', 'image', 'drawing', 'formatting', 'resize', 'rotate', 'duplicate', 'group', 'align', 'paste', 'frame', 'freehand', 'text', 'history', 'connector', 'populated-frame', 'layer', 'lock', 'rename', 'thickness', 'typography', 'cut', 'rename-race', 'native-duplicate', 'native-frame', 'eraser', 'note-size', 'image-edit', 'connector-retarget', 'connector-quick-add', 'native-group', 'native-group-lock', 'cancel-acquisition', 'frame-transform', 'disconnect-release', 'frame-resize', 'release-from-group', 'footprint-revalidation'] as const) test(`${action !== 'text-session' ? '@05-02-02' : '@05-02-01'} a native text session fences ${action === 'text-session' ? 'competing movement' : `${action} after release`}`, async ({ browser, baseURL }) => {
+for (const action of ['text-session', 'delete', 'note', 'image', 'drawing', 'formatting', 'resize', 'rotate', 'duplicate', 'group', 'align', 'paste', 'frame', 'freehand', 'text', 'history', 'connector', 'populated-frame', 'layer', 'lock', 'rename', 'thickness', 'typography', 'cut', 'rename-race', 'native-duplicate', 'native-frame', 'eraser', 'note-size', 'image-edit', 'connector-retarget', 'connector-quick-add', 'native-group', 'native-group-lock', 'cancel-acquisition', 'frame-transform', 'disconnect-release', 'frame-resize', 'release-from-group', 'footprint-revalidation'] as const) test(`${action !== 'text-session' ? '@05-02-02' : '@05-02-01'} a native text session fences ${action === 'text-session' ? 'competing movement' : `${action} after release`}`, async ({ browser, baseURL, browserName }, info) => {
   const service = await acceptanceService(baseURL!); const identities = await createIdentityContexts(browser, service.origin);
   let failure: unknown;
   let releaseGesture = () => {};
@@ -19,6 +20,7 @@ for (const action of ['text-session', 'delete', 'note', 'image', 'drawing', 'for
     service.database.prepare('INSERT INTO board_grants(board_id,member_id,role) VALUES(?,?,?)').run(board.summary.id, editorAccount, 'editor');
     const owner = identities.contexts.owner.pages()[0]!; const editor = identities.contexts.editor.pages()[0]!;
     const [shape, independent, third] = await seedCollaborationShapes(owner, service.database, board.summary.id, action === 'connector-retarget' || action === 'frame-resize' || action === 'footprint-revalidation' ? [0, 400, 800] : undefined);
+    if (action === 'cut' || action === 'paste') await prepareClipboard(editor, editor.context(), browserName, info, []);
     for (const page of [owner, editor]) { await page.goto(`/?board=${board.summary.id}`); await expect(page.locator('affine-edgeless-root')).toBeVisible(); }
     const point = async (page: typeof owner, objectId = shape) => page.locator('affine-edgeless-root').evaluate((element, id) => {
       const gfx = (element as HTMLElement & { gfx: GfxController }).gfx; const model = gfx.getElementById(id!)!;
@@ -26,6 +28,8 @@ for (const action of ['text-session', 'delete', 'note', 'image', 'drawing', 'for
       const bound = model.elementBound; const [x, y] = gfx.viewport.toViewCoord(bound.x + bound.w / 2, bound.y + bound.h / 2); const rect = element.getBoundingClientRect();
       return { x: x + rect.left, y: y + rect.top };
     }, objectId);
+    // The editor tab was opened last. Give the owner browser focus before native typing.
+    await owner.bringToFront();
     const position = await point(owner); await owner.mouse.dblclick(position.x, position.y);
     await expect(owner.locator('edgeless-shape-text-editor [contenteditable=true]')).toBeFocused();
     await owner.keyboard.insertText('Shared text session');
@@ -35,7 +39,11 @@ for (const action of ['text-session', 'delete', 'note', 'image', 'drawing', 'for
     await editor.mouse.move(other.x + 70, other.y + 35); await editor.mouse.up();
     await expect(editor.getByRole('status').filter({ hasText: 'Synthetic Owner is editing this object' })).toBeVisible();
     expect(await shapeBounds(editor, shape!)).toBe(before);
-    await moveNativeShape(editor, independent!, -40);
+    // Finish the independent drag before installing a gate on the next release.
+    await Promise.all([
+      editor.waitForResponse(response => response.url().endsWith('/live/release') && response.ok()),
+      moveNativeShape(editor, independent!, -40),
+    ]);
     expect(await shapeBounds(editor, shape!)).toBe(before);
     if (action === 'group') {
       await editor.locator('editor-host').focus(); await editor.keyboard.press('ControlOrMeta+a');
@@ -78,12 +86,13 @@ for (const action of ['text-session', 'delete', 'note', 'image', 'drawing', 'for
       await expect(editor.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
       await owner.goto(`/?board=${board.summary.id}`);
       await expect.poll(() => shapeBounds(owner, shape!)).toBe(moved);
-      expect(identities.runtimeErrors).toEqual(['editor: Failed to load resource: the server responded with a status of 409 (Conflict)']);
+      expect(identities.runtimeErrors).toEqual(browserName === 'firefox' ? [] : ['editor: Failed to load resource: the server responded with a status of 409 (Conflict)']);
       identities.runtimeErrors.length = 0;
       return;
     }
     const released = owner.waitForResponse(response => response.url().endsWith('/live/release') && response.ok(), { timeout: 10000 });
     await owner.keyboard.press('Escape'); await released;
+    await editor.bringToFront();
     let releaseStarted: Promise<void> | undefined;
     if (action === 'delete') {
       let started!: () => void;
@@ -195,7 +204,6 @@ for (const action of ['text-session', 'delete', 'note', 'image', 'drawing', 'for
       const expected = await value(editor); await expect.poll(() => value(owner)).toEqual(expected);
     }
     if (action === 'cut') {
-      await editor.context().grantPermissions(['clipboard-read', 'clipboard-write']);
       await editor.locator('editor-host').focus(); await editor.keyboard.press('ControlOrMeta+x');
       for (const page of [owner, editor]) await expect.poll(() => page.locator('affine-edgeless-root').evaluate((element, id) => !!(element as HTMLElement & { gfx: GfxController }).gfx.getElementById(id!), shape)).toBe(false);
       expect(await editor.evaluate(async () => (await navigator.clipboard.read()).some(item => item.types.includes('text/html')))).toBe(true);
@@ -276,7 +284,7 @@ for (const action of ['text-session', 'delete', 'note', 'image', 'drawing', 'for
         releaseGesture();
         await expect(editor.getByRole('status').filter({ hasText: 'Objects changed while waiting. Draw again.' })).toBeVisible();
         for (const page of [editor, owner]) expect(await page.locator('affine-frame').count()).toBe(0);
-        expect(identities.runtimeErrors).toEqual(['editor: Failed to load resource: the server responded with a status of 409 (Conflict)']);
+        expect(identities.runtimeErrors).toEqual(browserName === 'firefox' ? [] : ['editor: Failed to load resource: the server responded with a status of 409 (Conflict)']);
         identities.runtimeErrors.length = 0;
         return;
       }
@@ -383,10 +391,22 @@ for (const action of ['text-session', 'delete', 'note', 'image', 'drawing', 'for
       await editor.locator('editor-host').focus();
       if (action === 'group') await editor.keyboard.press('ControlOrMeta+a');
       if (action === 'paste') {
-        await editor.context().grantPermissions(['clipboard-read', 'clipboard-write']);
         await editor.keyboard.press('ControlOrMeta+c');
         await expect.poll(() => editor.evaluate(async () => (await navigator.clipboard.read()).some(item => item.types.includes('text/html')))).toBe(true);
-        await editor.keyboard.press('ControlOrMeta+v');
+        if (browserName === 'firefox') {
+          expect(identities.runtimeErrors).toEqual([]);
+          expect(await editor.evaluate(() => navigator.clipboard.readText())).toBe('');
+        }
+        await pasteClipboard(editor, browserName);
+        if (browserName === 'firefox') {
+          // BlockSuite probes the empty plain-text flavor for SVG before reading
+          // the HTML payload. Assert the one diagnostic for this exact document.
+          const url = editor.url();
+          await expect.poll(() => identities.runtimeErrors).toEqual([
+            `editor: [JavaScript Error: "XML Parsing Error: no root element found\nLocation: ${url}\nLine Number 1, Column 1:" {file: "${url}" line: 1}]`,
+          ]);
+          identities.runtimeErrors.length = 0;
+        }
       } else await editor.keyboard.press(action === 'group' ? 'ControlOrMeta+g' : 'ControlOrMeta+d');
       await expect.poll(() => objects(editor)).toHaveLength(3);
       const expected = await objects(editor); await expect.poll(() => objects(owner)).toEqual(expected);
@@ -493,10 +513,11 @@ for (const action of ['text-session', 'delete', 'note', 'image', 'drawing', 'for
       const ids = await notes(editor);
       await expect.poll(() => notes(owner)).toEqual(ids);
       if (action === 'note-size') {
+        await editor.mouse.click(900, 600);
         await editor.locator('affine-edgeless-note').click();
         await editor.getByRole('combobox', { name: 'Note size', exact: true }).selectOption({ label: 'L' });
         const scale = (page: typeof editor) => page.locator('affine-edgeless-note [data-testid="edgeless-note-container"]').getAttribute('data-scale');
-        for (const page of [owner, editor]) await expect.poll(() => scale(page)).toBe('1.5');
+        await expect.poll(async () => [await scale(editor), await scale(owner)]).toEqual(['1.5', '1.5']);
       }
       if (action === 'image-edit') {
         await editor.locator('affine-edgeless-image').click();
@@ -542,7 +563,9 @@ for (const action of ['text-session', 'delete', 'note', 'image', 'drawing', 'for
       await expect.poll(() => notes(editor)).toEqual(ids);
     }
 
-    expect(identities.runtimeErrors).toEqual(Array(action === 'group' || action === 'connector' || action === 'eraser' || action === 'connector-retarget' ? 2 : 1).fill('editor: Failed to load resource: the server responded with a status of 409 (Conflict)'));
+    // Conflict responses are asserted directly above. Firefox does not log
+    // HTTP status failures to the page console.
+    expect(identities.runtimeErrors).toEqual(Array(browserName === 'firefox' ? 0 : action === 'group' || action === 'connector' || action === 'eraser' || action === 'connector-retarget' ? 2 : 1).fill('editor: Failed to load resource: the server responded with a status of 409 (Conflict)'));
     identities.runtimeErrors.length = 0;
   } catch (error) { failure = error; throw error; } finally {
     releaseGesture();

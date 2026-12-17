@@ -345,8 +345,10 @@ test('@05-08-02 native hierarchy and PNG survive service restart and fresh ident
     await owner.locator('editor-host').focus(); await owner.keyboard.press('Tab');
     await expect(owner.locator('edgeless-shape-text-editor [contenteditable=true]')).toBeFocused();
     await owner.keyboard.type('Durable child');
-    const childRelease = owner.waitForResponse(response => response.url().endsWith('/live/release') && response.ok());
-    await owner.keyboard.press('Enter'); await childRelease;
+    // The typing lease is released before the map's derived layout. Wait for
+    // the matching background lease so the restart compares committed bounds.
+    const childLayout = layoutReleased(owner);
+    await owner.keyboard.press('Enter'); await childLayout;
     const png = syntheticCanaries().imageBytes;
     const uploaded = owner.waitForResponse(response => response.url().includes('/blobs/') && response.request().method() === 'PUT' && response.ok());
     await owner.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: png });

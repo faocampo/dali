@@ -4,7 +4,7 @@ import { acceptanceService, createIdentityContexts } from './access-fixtures';
 import { seedCollaborationShapes } from './collaboration-fixtures';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
 
-for (const scenario of ['tracer', 'tabs', 'layout', 'idle', 'failure', 'many', 'loading', 'partial'] as const) test(`${scenario === 'tracer' ? '@05-03-01' : '@05-03-02'} participant presence: ${scenario}`, async ({ browser, baseURL }) => {
+for (const scenario of ['tracer', 'tabs', 'layout', 'roster-resize', 'idle', 'failure', 'many', 'loading', 'partial'] as const) test(`${scenario === 'tracer' ? '@05-03-01' : '@05-03-02'} participant presence: ${scenario}`, async ({ browser, baseURL }) => {
   const service = await acceptanceService(baseURL!);
   const identities = await createIdentityContexts(browser, service.origin);
   let failure: unknown;
@@ -48,13 +48,13 @@ for (const scenario of ['tracer', 'tabs', 'layout', 'idle', 'failure', 'many', '
     await expect(avatars.getByRole('button', { name: 'Follow Synthetic Editor', exact: true })).toBeVisible();
     await expect(avatars.getByRole('button', { name: 'Follow Synthetic Viewer', exact: true })).toBeVisible();
     await expect(owner.getByRole('button', { name: /^People on this board:/ })).toHaveCount(0);
-    const pointerPacket = editor.waitForRequest(request => request.url().endsWith('/live/presence') && request.postDataJSON()?.presence?.cursor != null);
+    await editor.bringToFront(); const pointerPacket = editor.waitForRequest(request => request.url().endsWith('/live/presence') && request.postDataJSON()?.presence?.cursor != null);
     await editor.mouse.move(400, 350);
     const transmittedPoint = (await pointerPacket).postDataJSON().presence.cursor as { x: number; y: number };
     await expect(owner.locator('.participant-cursor').filter({ hasText: 'Synthetic Editor' })).toBeVisible();
-    await viewer.mouse.move(420, 360);
+    await viewer.bringToFront(); await viewer.mouse.move(420, 360);
     await expect(owner.locator('.participant-cursor').filter({ hasText: 'Synthetic Viewer' })).toHaveCount(0);
-    await editor.locator('editor-host').focus(); await editor.keyboard.press('ControlOrMeta+a');
+    await editor.bringToFront(); await editor.locator('editor-host').focus(); await editor.keyboard.press('ControlOrMeta+a');
     await expect(owner.locator('.participant-selection')).toHaveCount(2);
     await expect(viewer.locator('.participant-selection')).toHaveCount(2);
     // Read refreshing overlay children atomically; a saved element handle can
@@ -109,6 +109,8 @@ for (const scenario of ['tracer', 'tabs', 'layout', 'idle', 'failure', 'many', '
       service.database.prepare('UPDATE members SET display_name=? WHERE id=?').run(longName, accounts.editor);
       for (const width of [390, 1280, 640]) {
         await owner.setViewportSize({ width, height: 740 });
+        const more = owner.getByRole('button', { name: 'More board actions', exact: true, expanded: false });
+        if (await more.isVisible()) await more.click();
         const avatar = avatars.getByRole('button', { name: `Follow ${longName}`, exact: true });
         await avatar.hover(); const tooltip = avatar.getByRole('tooltip');
         await expect(tooltip).toContainText(longName);
@@ -117,6 +119,32 @@ for (const scenario of ['tracer', 'tabs', 'layout', 'idle', 'failure', 'many', '
         expect(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       }
       await owner.setViewportSize({ width: 1280, height: 800 });
+    }
+    if (scenario === 'roster-resize') {
+      // Three peers fit on desktop and expose the overflow trigger at 640px.
+      const fourth = identities.contexts.nonMember.pages()[0]!;
+      const session = await fourth.request.get('/api/session');
+      expect(session.status()).toBe(200);
+      const { accountId } = await session.json();
+      service.database.prepare('INSERT INTO board_grants(board_id,member_id,role) VALUES(?,?,?)').run(board.summary.id, accountId, 'viewer');
+      await fourth.goto(`/?board=${board.summary.id}`);
+      await expect(owner.getByRole('group', { name: 'Board participants: 4', exact: true })).toBeVisible();
+      await expect(avatars.getByRole('button')).toHaveCount(3);
+      await owner.bringToFront(); await owner.setViewportSize({ width: 640, height: 400 });
+      await owner.getByRole('button', { name: 'More board actions', exact: true }).press('Enter');
+      const overflow = owner.getByRole('button', { name: /^1 more participants?$/ });
+      await overflow.press('Enter');
+      await expect(roster.getByRole('listitem')).toHaveCount(3);
+      const bounds = await roster.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(640);
+      expect(await roster.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await owner.keyboard.press('Escape');
+      await expect(roster).toBeHidden();
+      await expect(overflow).toBeFocused();
+      expect(identities.runtimeErrors).toEqual([]);
+      return;
     }
     if (scenario === 'partial') {
       service.database.prepare("UPDATE members SET display_name='' WHERE id=?").run(accounts.editor);
@@ -197,7 +225,7 @@ for (const scenario of ['tracer', 'tabs', 'layout', 'idle', 'failure', 'many', '
       await expect(owner.locator('.participants-avatars')).toContainText('+17');
       expect(await roster.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
       await owner.screenshot({ path: '/tmp/dali-presence-many.png' });
-      await owner.setViewportSize({ width: 640, height: 700 });
+      await owner.bringToFront(); await owner.setViewportSize({ width: 640, height: 700 });
       const bounds = (await roster.boundingBox())!; expect(bounds.x).toBeGreaterThanOrEqual(16); expect(bounds.x + bounds.width).toBeLessThanOrEqual(624);
       await owner.keyboard.press('Escape');
       await expect(owner.getByRole('button', { name: '18 more participants', exact: true })).toBeFocused();

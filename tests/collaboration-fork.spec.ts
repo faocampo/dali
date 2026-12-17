@@ -291,10 +291,25 @@ for (const action of ['download', 'latest'] as const) test(`@05-06-02 ${action} 
 
 for (const access of ['offline', 'unverified'] as const) test(`@05-06-02 ${access} authority requires Check access before another recovery action`, async ({ browser, baseURL, browserName }) => {
   const f = await divergentVersion(browser, baseURL!); let failure: unknown;
+  let deniedReads = 0;
+  let disconnectedReads = 0;
+  const observeOffline = (request: import('@playwright/test').Request) => {
+    if (request.failure()?.errorText !== 'net::ERR_INTERNET_DISCONNECTED') return;
+    expect(new URL(request.url()).origin).toBe(new URL(f.editor.url()).origin);
+    expect(new URL(request.url()).pathname).toMatch(/^\/api\//);
+    disconnectedReads++;
+  };
   try {
-    if (access === 'offline') await f.identities.contexts.editor.setOffline(true);
+    if (access === 'offline') {
+      f.editor.on('requestfailed', observeOffline);
+      await f.identities.contexts.editor.setOffline(true);
+    }
     else {
-      await f.editor.route(`**/api/boards/${f.board}`, route => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
+      await f.editor.route(`**/api/boards/${f.board}`, route => {
+        expect(route.request().method()).toBe('GET');
+        deniedReads++;
+        return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+      });
       await f.choice.getByRole('button', { name: 'Create private copy', exact: true }).click(); await expect(f.choice.getByRole('alert')).toBeVisible();
     }
     await expect(f.choice.getByRole('button', { name: /^(Create private copy|Retry copy)$/ })).toBeDisabled();
@@ -303,7 +318,13 @@ for (const access of ['offline', 'unverified'] as const) test(`@05-06-02 ${acces
     if (access === 'offline') await f.identities.contexts.editor.setOffline(false); else await f.editor.unroute(`**/api/boards/${f.board}`);
     await f.choice.getByRole('button', { name: 'Check access', exact: true }).click(); await expect(f.choice.getByRole('button', { name: 'Create private copy', exact: true })).toBeEnabled();
     await expect(f.choice.getByRole('button', { name: 'Check access', exact: true })).toHaveCount(0); expect(await journalRows(f.editor)).toEqual(f.retained);
-    expect(f.identities.runtimeErrors).toEqual(access === 'unverified' && browserName !== 'firefox' ? ['editor: Failed to load resource: the server responded with a status of 503 (Service Unavailable)'] : []); f.identities.runtimeErrors.length = 0;
+    if (access === 'unverified') expect(deniedReads).toBeGreaterThan(0);
+    // Each denied board read produces its own resource error outside Firefox.
+    f.editor.off('requestfailed', observeOffline);
+    expect(f.identities.runtimeErrors).toEqual(access === 'offline'
+      ? Array(disconnectedReads).fill('editor: Failed to load resource: net::ERR_INTERNET_DISCONNECTED')
+      : Array(browserName === 'firefox' ? 0 : deniedReads).fill('editor: Failed to load resource: the server responded with a status of 503 (Service Unavailable)'));
+    f.identities.runtimeErrors.length = 0;
   } catch (error) { failure = error; throw error; }
   finally { f.interrupt(); await f.close(failure); }
 });

@@ -75,9 +75,13 @@ export async function textContrast(surface: Locator) {
   const failures = await surface.evaluate(root => {
     type RGB = [number, number, number, number];
     const parse = (color: string): RGB => {
-      const values = color.match(/[\d.]+/g)?.map(Number);
-      if (!color.startsWith('rgb') || !values || values.length < 3) throw new Error(`Unsupported rendered color ${color}`);
-      return [values[0]!, values[1]!, values[2]!, values[3] ?? 1];
+      // Firefox serializes computed color-mix values as normalized sRGB.
+      const match = /^(rgba?|color\(srgb )/.exec(color);
+      const values = color.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi)?.map(Number);
+      if (!match || !values || values.length < 3 || values.length > 4 || color.includes('%') || !values.every(Number.isFinite))
+        throw new Error(`Unsupported rendered color ${color}`);
+      const scale = color.startsWith('color(') ? 255 : 1;
+      return [values[0]! * scale, values[1]! * scale, values[2]! * scale, values[3] ?? 1];
     };
     const blend = (front: RGB, back: RGB): RGB => [front[0] * front[3] + back[0] * (1-front[3]), front[1] * front[3] + back[1] * (1-front[3]), front[2] * front[3] + back[2] * (1-front[3]), 1];
     const luminance = (rgb: RGB) => rgb.slice(0, 3).map(c => c / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0);
@@ -97,8 +101,8 @@ export async function textContrast(surface: Locator) {
         low = blend(color, low); high = blend(color, high);
         if (css.backgroundImage !== 'none') {
           const gradients = css.backgroundImage.match(/(?:radial|linear)-gradient\(/g) ?? [];
-          const colors = css.backgroundImage.match(/rgba?\([^)]*\)/g) ?? [];
-          if (gradients.length !== 1 || colors.length < 2 || /url\(|color\(|okl|hsl/.test(css.backgroundImage)) throw new Error(`Unsupported background: ${css.backgroundImage}`);
+          const colors = css.backgroundImage.match(/(?:rgba?\(|color\(srgb )[^)]*\)/g) ?? [];
+          if (gradients.length !== 1 || colors.length < 2 || /url\(|color\((?!srgb )|okl|hsl/.test(css.backgroundImage)) throw new Error(`Unsupported background: ${css.backgroundImage}`);
           const candidates = colors.flatMap(value => [blend(parse(value), low), blend(parse(value), high)]);
           low = [0, 1, 2].map(i => Math.min(...candidates.map(value => value[i]!))).concat(1) as RGB;
           high = [0, 1, 2].map(i => Math.max(...candidates.map(value => value[i]!))).concat(1) as RGB;

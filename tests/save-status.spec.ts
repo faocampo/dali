@@ -140,7 +140,14 @@ test('@04-05-02 late previous-account acknowledgment cannot restore Saved after 
   await context.clearCookies({ name: 'dali_fixture_identity' }); const other = await context.newPage();
   await other.goto(baseURL! + '/auth/start'); await other.getByRole('link', { name: 'Synthetic Editor', exact: true }).click();
   await expect(other.getByRole('heading', { name: 'Your boards', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Account changed', exact: true })).toBeVisible();
+  await page.bringToFront();
+  const changed = page.getByRole('heading', { name: 'Account changed', exact: true });
+  await expect(changed).toBeVisible();
+  // A second account notification must not adopt the new identity for this board.
+  const rechecked = page.waitForResponse(response => response.url().endsWith('/api/session') && response.ok());
+  await other.evaluate(id => localStorage.setItem('dali-session-signal', JSON.stringify({ kind: 'changed', id })), randomUUID());
+  await rechecked;
+  await expect(changed).toBeVisible();
   await barrier.releaseAll(); await expect(page.locator('editor-host')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Saved, Open save details', exact: true })).toHaveCount(0); await other.close();
 });

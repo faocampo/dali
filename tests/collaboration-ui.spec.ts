@@ -38,6 +38,7 @@ test('@05-09-02 reservation progress and long conflict feedback remain readable 
       const bound = model.elementBound; const [x, y] = gfx.viewport.toViewCoord(bound.x + bound.w / 2, bound.y + bound.h / 2);
       const rect = element.getBoundingClientRect(); return { x: x + rect.left, y: y + rect.top };
     }, shape);
+    await owner.bringToFront();
     const ownerPoint = await point(owner); await owner.mouse.dblclick(ownerPoint.x, ownerPoint.y);
     await expect(owner.locator('edgeless-shape-text-editor [contenteditable=true]')).toBeFocused();
     await owner.keyboard.insertText('Held synthetic text');
@@ -77,10 +78,13 @@ test('@05-09-01 compact participant roster preserves keyboard focus with reduced
     await seedCollaborationShapes(owner, service.database, board);
     await owner.setViewportSize({ width: 320, height: 700 }); await owner.emulateMedia({ reducedMotion: 'reduce' });
     await owner.goto(`/?board=${board}`); await expect(owner.locator('affine-edgeless-root')).toBeVisible();
+    await owner.bringToFront();
+    await owner.getByRole('button', { name: 'More board actions', exact: true }).press('Enter');
     await expect(owner.getByRole('group', { name: 'Board participants: 1', exact: true })).toBeAttached();
     await expect(owner.locator('.participants-avatars button')).toHaveCount(0);
     await editor.goto(`/?board=${board}`); await expect(editor.locator('affine-edgeless-root')).toBeVisible();
     const avatar = owner.getByRole('button', { name: 'Follow Synthetic Editor', exact: true });
+    await owner.bringToFront();
     await avatar.focus(); await expect(avatar).toBeFocused(); await avatar.hover();
     await expect(avatar.getByRole('tooltip')).toContainText('Synthetic Editor');
     const box = await avatar.getByRole('tooltip').boundingBox(); expect(box).not.toBeNull(); expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x + box!.width).toBeLessThanOrEqual(320);
@@ -121,6 +125,7 @@ test('@05-09-02 connection failure and held reconnect preserve readable status a
     await reconnect.evaluate(el => (el as HTMLButtonElement).click());
     expect(requests).toBe(1);
     release(); await expect(status).toHaveCount(0);
+    await owner.getByRole('button', { name: 'More board actions', exact: true }).click();
     await expect(owner.getByRole('group', { name: 'Board participants: 1', exact: true })).toBeAttached();
     expect(actors.runtimeErrors).toEqual([]);
   } finally { interrupt(); release(); await actors.close(); await service.close(); }

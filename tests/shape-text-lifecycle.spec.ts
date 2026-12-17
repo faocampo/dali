@@ -80,9 +80,12 @@ for (const mode of ['readonly', 'detached', 'writable'] as const) {
       const result = await page.evaluate(() => ({ ...window.shapeMeasurementProbe.snapshot(), before: window.shapeMeasurementProbe.before, priorSelection: window.shapeMeasurementProbe.selection }));
       expect(result.callbacks).toBeGreaterThan(0);
       if (mode === 'writable') {
-        expect(result.writes).toBeGreaterThan(0); expect(result.updates).toBeGreaterThan(0);
-        // Native mind-map layout may restore the original final bounds after
-        // measurement; actual CRUD and Yjs updates establish the writable path.
+        expect(result.writes).toBeGreaterThan(0);
+        // The native editor stashes topic geometry until editing ends. Observe
+        // both the measured write and its eventual Yjs transaction.
+        await page.keyboard.press('Escape');
+        await expect(editor).toHaveCount(0);
+        await expect.poll(() => page.evaluate(() => window.shapeMeasurementProbe.snapshot().updates)).toBeGreaterThan(0);
       } else {
         expect(result.writes).toBe(0); expect(result.updates).toBe(0);
         expect(result.model).toBe(result.before); expect(result.selection).toBe(result.priorSelection);

@@ -123,8 +123,11 @@ export function ShareBoardDialog({ board, onClose, onChanged }: { board: BoardSu
   const duplicate = selected && (selected.memberId === access?.owner.memberId || access?.grants.some(row => selected.memberId ? row.memberId === selected.memberId : row.email === selected.email));
   const pending = Object.values(busy).some(Boolean) || operations.current.size > 0;
   const requestClose = () => { if (!activeRequests.current.size && !operations.current.size) onClose(); };
-  return createPortal(<dialog ref={dialog} className="djai-panel share-dialog" aria-label="Share board" aria-describedby="share-board-title" onCancel={event => { event.preventDefault(); if (pending) return; if (expanded) setExpanded(false); else if (confirm) setConfirm(undefined); else requestClose(); }} onKeyDown={event => {
+  return createPortal(<dialog ref={dialog} closedby={pending ? 'none' : 'closerequest'} className="djai-panel share-dialog" aria-label="Share board" aria-describedby="share-board-title" onCancel={event => { event.preventDefault(); if (pending) return; if (expanded) setExpanded(false); else if (confirm) setConfirm(undefined); else requestClose(); }} onKeyDown={event => {
     event.stopPropagation();
+    // Repeated Escape can generate a non-cancelable native close request.
+    // Keep an unresolved operation reachable until its receipt is known.
+    if (event.key === 'Escape' && pending) event.preventDefault();
     if (event.key === 'Tab') {
       const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button,input,select,[tabindex]')).filter(node => node.tabIndex >= 0 && !node.matches(':disabled') && node.getClientRects().length);
       if (event.shiftKey && document.activeElement === controls[0]) { event.preventDefault(); controls.at(-1)?.focus(); }

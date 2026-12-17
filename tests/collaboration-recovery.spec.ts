@@ -47,14 +47,16 @@ for (const scenario of ['disjoint', 'legacy', 'own-receipt', 'active', 'active-u
       interrupted = true; await route.fulfill({ status: 200, contentType: 'application/json', body: '{' });
     });
     await editor.mouse.move(310, 360);
+    // A failed live poll can already disconnect the session before navigation.
+    const left = service.acknowledgedDisconnects(ownerAccount);
     breakPoll?.();
     await expect(owner.getByRole('button', { name: 'Reconnect', exact: true })).toBeVisible({ timeout: 30000 });
     release!();
     await expect.poll(async () => (await journalRows(owner)).length).toBeGreaterThan(0);
     const retained = await journalRows(owner);
     if (!scenario.startsWith('active')) {
-      const left = service.acknowledgedDisconnects(ownerAccount);
       owner.once('dialog', dialog => dialog.accept()); await owner.goto('/');
+      await expect(owner.getByRole('heading', { name: 'Your boards', exact: true })).toBeVisible();
       await expect.poll(() => service.acknowledgedDisconnects(ownerAccount)).toBeGreaterThan(left);
     }
     await owner.unroute('**/docs/*/push'); await owner.unroute('**/live/poll');
@@ -77,6 +79,7 @@ for (const scenario of ['disjoint', 'legacy', 'own-receipt', 'active', 'active-u
       await expect(owner.getByRole('button', { name: 'Your access has changed, Open save details', exact: true })).toBeVisible();
       expect(await shapeBounds(owner, shape!)).toBe(original);
       await owner.goto('/');
+      await expect(owner.getByRole('heading', { name: 'Your boards', exact: true })).toBeVisible();
       service.database.prepare("UPDATE board_grants SET role='editor',revision=revision+1 WHERE board_id=? AND member_id=?").run(board, ownerAccount);
     }
     if (scenario === 'legacy') await owner.setViewportSize({ width: 390, height: 740 });
@@ -114,11 +117,13 @@ for (const scenario of ['disjoint', 'legacy', 'own-receipt', 'active', 'active-u
       await expect.poll(() => shapeBounds(editor, shape!)).toBe(moved);
       expect(await journalRows(owner)).toEqual(expect.arrayContaining(retained));
       expect(replayed).toHaveLength(1);
-      await restoreRecoveryStorage(owner);
       await owner.getByRole('button', { name: 'Editing paused, Open save details', exact: true }).click();
+      await expect(owner.getByRole('button', { name: 'Retry saving', exact: true })).toBeEnabled();
+      await restoreRecoveryStorage(owner);
       await owner.getByRole('button', { name: 'Retry saving', exact: true }).click();
       await expect(owner.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
       await owner.keyboard.press('Escape');
+      await expect(owner.getByRole('dialog', { name: 'Save details', exact: true })).toBeHidden();
     }
     if (scenario === 'unchanged' || scenario === 'active-unchanged' || scenario === 'active-replay-receipt' || scenario === 'active-replay-quota') {
       await expect(owner.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
@@ -214,7 +219,9 @@ for (const scenario of ['unchanged-title', 'acknowledged-title', 'foreign-title'
       if (scenario !== 'unchanged-title') expect((await route.fetch()).status()).toBe(200);
       attempted(); await held; await route.fulfill({ status: 200, contentType: 'application/json', body: '{' });
     });
-    const input = await editBoardTitle(owner); await input.fill('Local pending name'); await input.press('Enter'); await started;
+    await owner.bringToFront(); const input = await editBoardTitle(owner); await input.fill('Local pending name'); await input.press('Enter'); await started;
+    // A failed live poll can already disconnect the session before navigation.
+    const left = service.acknowledgedDisconnects(accountId);
     interrupt(); await expect(owner.getByRole('button', { name: 'Reconnect', exact: true })).toBeVisible(); release();
     const titleRows = () => owner.evaluate(boardId => new Promise<Array<{ operationId: string; title: string }>>((resolve, reject) => {
       const open = indexedDB.open('dali-account-recovery-v1', 2); open.onerror = () => reject(open.error);
@@ -224,12 +231,13 @@ for (const scenario of ['unchanged-title', 'acknowledged-title', 'foreign-title'
       };
     }), board);
     await expect.poll(async () => (await titleRows()).length).toBe(1);
-    const left = service.acknowledgedDisconnects(accountId); owner.once('dialog', dialog => dialog.accept()); await owner.goto('/');
+    owner.once('dialog', dialog => dialog.accept()); await owner.goto('/');
+    await expect(owner.getByRole('heading', { name: 'Your boards', exact: true })).toBeVisible();
     await expect.poll(() => service.acknowledgedDisconnects(accountId)).toBeGreaterThan(left);
     await owner.unroute(`**/api/boards/${board}`); await owner.unroute('**/live/poll');
     if (scenario === 'foreign-title') {
       await expect(editor.getByRole('button', { name: /^Rename board:/ })).toHaveText('Local pending name');
-      const remote = await editBoardTitle(editor); await remote.fill('Later foreign name'); await remote.press('Enter');
+      await editor.bringToFront(); const remote = await editBoardTitle(editor); await remote.fill('Later foreign name'); await remote.press('Enter');
       await expect(editor.getByRole('button', { name: 'Saved, Open save details', exact: true })).toBeVisible();
     }
     const patches: string[] = []; owner.on('request', request => { if (request.method() === 'PATCH') patches.push(request.url()); });

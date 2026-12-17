@@ -1,3 +1,4 @@
+import { testOrigin, testPort } from './test-ports';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
@@ -22,7 +23,7 @@ let wrongPreviewAccount = false;
 let requestedAccounts: string[] = [];
 test.use({ expectErrors: ['Failed to load resource: the server responded with a status of 401 (Unauthorized)', 'Failed to load resource: the server responded with a status of 404 (Not Found)', 'Failed to load resource: the server responded with a status of 503 (Service Unavailable)'] });
 test.beforeEach(async ({ page, baseURL }) => {
-  origin = 'http://127.0.0.1:5499'; responseMode = 'normal'; libraryWait = undefined; thumbnailWait = undefined; wrongPreviewAccount = false; requestedAccounts = [];
+  origin = testOrigin(5499); responseMode = 'normal'; libraryWait = undefined; thumbnailWait = undefined; wrongPreviewAccount = false; requestedAccounts = [];
   const registration = { clientId: 'synthetic-library-browser', clientSecret: randomBytes(32).toString('hex'), redirectUri: origin + '/auth/callback' };
   provider = await createOidcProvider({ clients: [registration] }); database = openDatabase(':memory:');
   app = await buildApp({ storagePolicy: { kind: 'fixture' }, database, config: { DALI_ORIGIN: origin, DALI_DATABASE_PATH: ':memory:',
@@ -31,7 +32,7 @@ test.beforeEach(async ({ page, baseURL }) => {
     DALI_OIDC_CALLBACK_URL: registration.redirectUri, DALI_INTERNAL_CLAIM: 'membership', DALI_INTERNAL_VALUES_JSON: '["internal"]',
     DALI_INTERNAL_EMAIL_DOMAINS_JSON: '["example.org"]' } });
   closeProxy = proxyApplicationAssets(app, baseURL!);
-  await app.listen({ host: '127.0.0.1', port: 5499 });
+  await app.listen({ host: '127.0.0.1', port: testPort(5499) });
   const proxy = async (route: Route) => {
     const request = route.request(); const url = new URL(request.url());
     const response = await route.fetch();

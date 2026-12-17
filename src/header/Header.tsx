@@ -50,12 +50,17 @@ export function Header({
   const actionButtons = () => Array.from(actionsRoot.current?.querySelectorAll<HTMLButtonElement>('.shared-timer__trigger, .voting-tool__trigger, .presentation-start, .header-share') ?? []).filter(button => !button.disabled && button.getClientRects().length > 0);
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1099px)');
-    const update = () => { setCompactHeader(media.matches); setActionsOpen(false); };
+    const update = () => {
+      setCompactHeader(media.matches);
+      // Keep the roster trigger available when it moves into the compact menu.
+      setActionsOpen(media.matches && !!actionsRoot.current?.querySelector('.participants-panel'));
+    };
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, []);
   useEffect(() => {
     if (!actionsOpen || !compactHeader) return;
+    if (actionsRoot.current?.querySelector('.participants-panel')) return;
     const buttons = actionButtons();
     (focusLastAction.current ? buttons.at(-1) : buttons[0])?.focus();
     focusLastAction.current = false;
@@ -192,7 +197,7 @@ export function Header({
         <div ref={actionsRoot} id="header-board-actions" className="header-board-actions" data-open={actionsOpen} role={compactHeader && actionsOpen ? 'dialog' : undefined} aria-label={compactHeader && actionsOpen ? 'Board actions' : undefined} onBlur={event => {
           if (event.relatedTarget && event.relatedTarget !== actionsTrigger.current && !event.currentTarget.contains(event.relatedTarget as Node)) setActionsOpen(false);
         }} onKeyDown={event => {
-          if ((event.target as HTMLElement).closest('.shared-timer__popover, .voting-panel, .participants-panel')) return;
+          if ((event.target as HTMLElement).closest('.shared-timer__popover, .voting-panel, .participants-panel, .participants-more[aria-expanded="true"]')) return;
           if (event.key === 'Escape' && actionsOpen) { event.preventDefault(); event.stopPropagation(); setActionsOpen(false); actionsTrigger.current?.focus(); }
           if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) && actionsOpen) {
             const buttons = actionButtons(); const index = buttons.indexOf(event.target as HTMLButtonElement);

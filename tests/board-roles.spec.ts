@@ -1,3 +1,4 @@
+import { testOrigin, testPort } from './test-ports';
 import { addStickyNote } from './sticky-tool';
 import { readRecoveryEpoch } from '../server/storage/recovery-state';
 import { editBoardTitle, fileAction } from './app-menu';
@@ -17,7 +18,7 @@ import { PDFDocument, PDFRawStream, PDFName, decodePDFRawStream } from 'pdf-lib'
 import { unzipSync, strFromU8 } from 'fflate';
 let closeProxy: (() => void) | undefined;
 let app: FastifyInstance; let database: AccountDatabase; let provider: Awaited<ReturnType<typeof createOidcProvider>>;
-let accountId: string; const origin = 'http://127.0.0.1:5499';
+let accountId: string; const origin = testOrigin(5499);
 let ownerRequest: APIRequestContext | undefined; let ownerId: string;
 test.use({ expectErrors: ['the server responded with a status of 400', 'the server responded with a status of 401', 'the server responded with a status of 403', 'the server responded with a status of 404', 'the server responded with a status of 409', 'the server responded with a status of 503'] });
 test.beforeEach(async ({ page, baseURL }) => {
@@ -25,7 +26,7 @@ test.beforeEach(async ({ page, baseURL }) => {
   provider = await createOidcProvider({ clients: [registration] }); database = openDatabase(':memory:');
   app = await buildApp({ storagePolicy: { kind: 'fixture' }, database, config: { DALI_ORIGIN: origin, DALI_DATABASE_PATH: ':memory:', DALI_SESSION_SECRET: randomBytes(32).toString('hex'), DALI_SESSION_TTL_MS: '86400000', DALI_OIDC_ISSUER: provider.issuer, DALI_OIDC_CLIENT_ID: registration.clientId, DALI_OIDC_CLIENT_SECRET: registration.clientSecret, DALI_OIDC_CALLBACK_URL: registration.redirectUri, DALI_INTERNAL_CLAIM: 'membership', DALI_INTERNAL_VALUES_JSON: '["internal"]', DALI_INTERNAL_EMAIL_DOMAINS_JSON: '["example.org"]' } });
   closeProxy = proxyApplicationAssets(app, baseURL!);
-  await app.listen({ host: '127.0.0.1', port: 5499 });
+  await app.listen({ host: '127.0.0.1', port: testPort(5499) });
   await page.goto(origin); await page.getByRole('link', { name: 'Synthetic Owner', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your boards', exact: true })).toBeVisible();
   accountId = (await (await page.request.get(origin + '/api/session')).json()).accountId;

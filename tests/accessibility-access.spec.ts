@@ -72,9 +72,9 @@ test('rendered contrast, 44px targets and fifty long library/sharing rows fit bo
     await expect(card.locator('small')).toHaveCSS('font-size', '12px'); await expect(card.locator('small')).toHaveCSS('font-weight', '400');
     await openBoardActions(card);
     const actions = await card.locator('.board-card__actions button').evaluateAll(nodes => nodes.map(node => { const s = getComputedStyle(node); return { color: s.color, size: s.fontSize, weight: s.fontWeight }; }));
-    expect(actions.length).toBe(4); for (const [index, action] of actions.entries()) expect(action).toEqual({ color: index === 3 ? 'rgb(177, 45, 82)' : 'rgb(23, 17, 38)', size: '13px', weight: '600' });
+    expect(actions.length).toBe(4); for (const [index, action] of actions.entries()) expect(action).toEqual({ color: index === 3 ? 'rgb(177, 45, 82)' : 'rgb(41, 30, 59)', size: '13px', weight: '600' });
     await page.keyboard.press('Escape');
-    await expect(page.getByLabel('Board name', { exact: true })).toHaveCSS('border-top-color', 'rgb(145, 133, 159)');
+    await expect(page.getByLabel('Board name', { exact: true })).toHaveCSS('border-top-color', 'rgb(41, 30, 59)');
     await page.getByRole('heading', { name: 'Your boards', exact: true }).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await expect(page.getByRole('heading', { name: 'Your boards', exact: true })).toBeInViewport();
     await page.getByRole('heading', { name: 'Your boards', exact: true }).focus();
@@ -92,9 +92,9 @@ test('rendered contrast, 44px targets and fifty long library/sharing rows fit bo
     for (const button of await dialog.locator('button:not(.djai-primary):not(.djai-close)').all()) await expect(button).toHaveCSS('border-top-width', '1px');
     const panel = await dialog.evaluate(el => { const s = getComputedStyle(el); return { width: el.getBoundingClientRect().width, border: s.borderTopWidth, gap: s.gap, size: s.fontSize, weight: s.fontWeight }; });
     expect(panel).toEqual({ width: Math.min(640, width - 32), border: '0px', gap: '0px', size: '14px', weight: '400' });
-    await expect(dialog.locator('header')).toHaveCSS('padding', width <= 600 ? '16px' : '24px'); await expect(dialog.locator('.share-dialog__body')).toHaveCSS('padding', width <= 600 ? '16px' : '24px');
+    await expect(dialog.locator('header')).toHaveCSS('padding', width <= 600 ? '16px' : '16px 24px'); await expect(dialog.locator('.share-dialog__body')).toHaveCSS('padding', width <= 600 ? '0px 16px 16px' : '0px 24px 16px');
     await expect(dialog.locator('h2')).toHaveCSS('font-size', '20px'); await expect(dialog.locator('h2')).toHaveCSS('font-weight', '600');
-    await expect(dialog.getByRole('combobox', { name: 'Access', exact: true })).toHaveCSS('border-top-color', 'rgb(145, 133, 159)');
+    await expect(dialog.getByRole('combobox', { name: 'Access', exact: true })).toHaveCSS('border-top-color', 'rgb(137, 121, 158)');
     const field = dialog.getByRole('combobox', { name: 'Find an internal member or enter an internal email', exact: true }); await expect(field).toBeFocused(); await field.fill('NoSuchMember' + 'x'.repeat(120));
     const before = service.database.prepare('SELECT * FROM board_grants WHERE board_id=? ORDER BY member_id').all(board.summary.id);
     await field.dispatchEvent('compositionstart'); await field.dispatchEvent('keydown', { key: 'Enter', isComposing: true }); await field.dispatchEvent('compositionend');
@@ -113,8 +113,8 @@ test('rendered contrast, 44px targets and fifty long library/sharing rows fit bo
     await page.screenshot({ path: testInfo.outputPath(`synthetic-sharing-${width}.png`) });
     await dialog.getByRole('button', { name: 'Close', exact: true }).click(); await expect(card.locator('.board-card__actions summary')).toBeFocused();
     await boardAction(card, 'Rename board'); const action = page.getByRole('dialog', { name: 'Rename board' });
-    await geometry(page, 'dialog'); await expect(action).toHaveCSS('font-size', '14px'); await expect(action.getByRole('textbox')).toHaveCSS('border-top-color', 'rgb(145, 133, 159)');
-    await expect(action.getByRole('textbox')).toBeFocused(); await expect(action.getByRole('textbox')).toHaveCSS('outline-color', 'rgb(104, 64, 232)'); await expect(action.getByRole('textbox')).toHaveCSS('outline-width', '2px');
+    await geometry(page, 'dialog'); await expect(action).toHaveCSS('font-size', '14px'); await expect(action.getByRole('textbox')).toHaveCSS('border-top-color', 'rgb(137, 121, 158)');
+    await expect(action.getByRole('textbox')).toBeFocused(); await expect(action.getByRole('textbox')).toHaveCSS('outline-color', 'rgb(105, 59, 184)'); await expect(action.getByRole('textbox')).toHaveCSS('outline-width', '2px');
     for (const button of await action.getByRole('button').all()) await expect(button).toHaveCSS('border-top-width', '1px');
     await expect(action.getByRole('button', { name: 'Save name' })).toHaveCSS('font-size', '13px'); await expect(action.getByRole('heading')).toHaveCSS('font-weight', '600');
     await page.screenshot({ path: testInfo.outputPath(`synthetic-action-${width}.png`) }); await action.getByRole('button', { name: 'Keep name' }).click();

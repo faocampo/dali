@@ -249,7 +249,9 @@ test('@04-16 @04-ui-E1 @04-ui-E2 details cardinality full labels and responsive 
       const title = (await page.locator('.board-title-label').boundingBox())!;
       const status = (await saveTrigger(page).boundingBox())!;
       expect(status.x).toBeGreaterThanOrEqual(0); expect(status.x + status.width).toBeLessThanOrEqual(width);
-      if (width <= 900) expect(status.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+      // The responsive header keeps the title and save control on one row.
+      expect(status.x).toBeGreaterThanOrEqual(title.x + title.width - 1);
+      expect(Math.abs(status.y + status.height / 2 - title.y - title.height / 2)).toBeLessThan(2);
       await targetSize(saveTrigger(page));
     }
   });

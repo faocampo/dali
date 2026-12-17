@@ -131,12 +131,15 @@ export async function interruptSession(intent: 'expiry' | 'logout' = 'expiry') {
 let revalidating: Promise<void> | undefined;
 export async function revalidateSession() {
   if (revalidating || state.intent === 'logout' || state.phase === 'signed-out') return revalidating;
+  // A stale request and the cross-tab signal can both trigger revalidation.
+  // Preserve the original board identity until the user leaves the change screen.
+  const identityChanged = state.phase === 'identity-changed';
   const expectedTransition = ++transition;
   captureFocus();
   suspendAccessScope('revalidate'); set({ phase: 'preserving' });
   revalidating = (async () => {
     try {
-      rememberRecovery();
+      if (!identityChanged) rememberRecovery();
       await preserveCanvasRuntime(); set({ phase: 'recovering' });
       const expected = state.member?.accountId;
       let response = await fetch('/api/session', { cache: 'no-store', headers: expected ? { 'X-Dali-Account': expected } : {} });

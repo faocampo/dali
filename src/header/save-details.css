@@ -15,7 +15,7 @@
 .save-details-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .djai-save .djai-save__status { min-height: 44px; font-size: 13px; font-weight: 600; }
 .djai-save .save-age { font-size: 12px; font-weight: 400; }
-.save-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.save-announcement { position: absolute; inset-inline-start: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .save-details button { white-space: normal; overflow-wrap: anywhere; }
 .save-details button[aria-disabled=true] { cursor: wait; }
 .djai-header .board-document-heading .djai-save__status { white-space: normal; text-align: left; line-height: 1.5; padding: 8px; }

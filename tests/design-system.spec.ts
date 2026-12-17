@@ -52,6 +52,7 @@ for (const width of [390, 768, 1456]) test(`design system keeps library and edit
     await zoom.click(); await page.getByRole('menuitemradio', { name: '100%', exact: true }).click();
     await addStickyNote(page);
     await expect(page.locator('affine-edgeless-note')).toBeVisible();
+    await page.mouse.click(width - 25, 860);
     await page.locator('affine-edgeless-note').click();
     await expect(page.getByRole('combobox', { name: 'Note size', exact: true })).toBeVisible();
     await page.screenshot({ animations: 'disabled', path: info.outputPath(`note-toolbar-${width}.png`) });
