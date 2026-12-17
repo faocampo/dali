@@ -10,7 +10,7 @@ import { VotingControls } from './VotingControls';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { DaliMenu } from './DaliMenu';
 import { BoardTitleMenu } from './BoardTitleMenu';
-import logo from '../../imgs/svg/dali-symbol-color.svg';
+import logo from '../../imgs/png/dali-app-icon-master.svg';
 import { recoveryDownloadScope } from '../canvas/recovery-archive';
 import { getActiveAccessScope, subscribeAccessScope } from '../canvas/runtime';
 import { SaveDetails, saveDetailsCopy } from './SaveDetails';

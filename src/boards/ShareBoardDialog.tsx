@@ -123,7 +123,7 @@ export function ShareBoardDialog({ board, onClose, onChanged }: { board: BoardSu
   const duplicate = selected && (selected.memberId === access?.owner.memberId || access?.grants.some(row => selected.memberId ? row.memberId === selected.memberId : row.email === selected.email));
   const pending = Object.values(busy).some(Boolean) || operations.current.size > 0;
   const requestClose = () => { if (!activeRequests.current.size && !operations.current.size) onClose(); };
-  return createPortal(<dialog ref={dialog} className="djai-panel share-dialog" aria-label="Share board" onCancel={event => { event.preventDefault(); if (pending) return; if (expanded) setExpanded(false); else if (confirm) setConfirm(undefined); else requestClose(); }} onKeyDown={event => {
+  return createPortal(<dialog ref={dialog} className="djai-panel share-dialog" aria-label="Share board" aria-describedby="share-board-title" onCancel={event => { event.preventDefault(); if (pending) return; if (expanded) setExpanded(false); else if (confirm) setConfirm(undefined); else requestClose(); }} onKeyDown={event => {
     event.stopPropagation();
     if (event.key === 'Tab') {
       const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button,input,select,[tabindex]')).filter(node => node.tabIndex >= 0 && !node.matches(':disabled') && node.getClientRects().length);
@@ -133,6 +133,7 @@ export function ShareBoardDialog({ board, onClose, onChanged }: { board: BoardSu
   }}>
     <header className="djai-panel-head"><h2>Share board</h2><button className="djai-close" aria-label="Close" disabled={pending} onClick={requestClose}><MenuIcon name="close" /></button></header>
     <div className="share-dialog__body">
+      <h3 id="share-board-title">{board.title}</h3>
       <p className="share-summary">Only invited people can access this board.</p>
       {loadError && <div role="alert">{loadError}<button onClick={() => void load()}><MenuIcon name="refresh" />Try again</button></div>}
       {!access && !loadError && <p role="status">Loading access…</p>}

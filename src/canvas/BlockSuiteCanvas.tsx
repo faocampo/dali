@@ -1,3 +1,5 @@
+import { EditPropsStore } from '@blocksuite/affine/shared/services';
+import { installToolbarNavigation } from './toolbar-navigation';
 import { createPreviewScheduler } from './preview-scheduler';
 import { CommentsPanel } from './comments/CommentsPanel';
 import { CommentMarkers } from './comments/CommentMarkers';
@@ -114,7 +116,10 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
     setCommentRequest({ entityId, serial: ++commentSerial.current });
   }, [host, runtime]);
   const commentLabel = useCallback((entityId: string) => !accessScopeCurrent(runtime.scope, true) || runtime.workspace.live?.getCommentSnapshot()?.threads.some(thread => thread.entityId === entityId) ? 'Open comments' : 'Add comment', [runtime]);
-  useEffect(() => host ? installCommentEntry(host, { open: openCommentThread, label: commentLabel }) : undefined, [host, openCommentThread, commentLabel]);
+  useEffect(() => host ? installCommentEntry(host, { open: openCommentThread, label: commentLabel }, changed => {
+    const comments = runtime.workspace.live?.subscribeComments(changed); const access = subscribeAccessScope(changed);
+    return () => { comments?.(); access(); };
+  }) : undefined, [host, runtime, openCommentThread, commentLabel]);
   // Bumping this re-runs the effect, which asks for a fresh runtime. The failed
   // runtime promise is not cached, so a retry genuinely re-attempts startup.
   const [attempt, setAttempt] = useState(0);
@@ -182,8 +187,8 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
       if (!accessScopeCurrent(runtime.scope)) return;
       const gfx = host.std.get(GfxControllerIdentifier); if (gfx.viewport.locked) return;
       const action = (event as CustomEvent<string>).detail;
-      if (action === 'fit') {
-        beforeManualCanvasNavigation();
+      if (action === 'fit' || action === 'initial-fit') {
+        if (action === 'fit') beforeManualCanvasNavigation();
         const root = ref.current;
         const area = root?.getBoundingClientRect();
         const rail = root?.querySelector('.board-action-panel')?.getBoundingClientRect();
@@ -198,7 +203,14 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
       if (action === 'reset-zoom') { beforeManualCanvasNavigation(); gfx.viewport.smoothZoom(1); }
     };
     window.addEventListener('dali:board-command', command);
-    return () => window.removeEventListener('dali:board-command', command);
+    const frame = requestAnimationFrame(() => {
+      if (!host.std.get(EditPropsStore).getStorage('viewport') && !getPresentation()?.suspended)
+        command(new CustomEvent('initial-fit', { detail: 'initial-fit' }));
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('dali:board-command', command);
+    };
   }, [host, runtime]);
 
   useEffect(() => {
@@ -337,6 +349,20 @@ function AccountImagesAndPreview({ host, runtime }: { host: EditorHost; runtime:
 
 /** Accessible left rail backed by native drawing tools and board actions. */
 function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, onOpenLayers, onCapture, onOpenGallery }: { host: EditorHost; runtime: CanvasRuntime; ganttSlot(element: HTMLDivElement | null): void; mockupsSlot(element: HTMLDivElement | null): void; diagramsSlot(element: HTMLDivElement | null): void; onOpenLayers: () => void; onOpenGallery(): void; onCapture(selection:readonly string[]):void }) {
+  const rail = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const node = rail.current!;
+    const sync = () => {
+      const last = node.querySelector<HTMLButtonElement>('button[aria-label="Layers"]');
+      setMore(!!last && last.getBoundingClientRect().bottom > node.getBoundingClientRect().bottom);
+    };
+    const resize = new ResizeObserver(sync);
+    resize.observe(node);
+    node.addEventListener('scroll', sync);
+    const dispose = installToolbarNavigation(node);
+    return () => { dispose(); resize.disconnect(); node.removeEventListener('scroll', sync); };
+  }, []);
   const inputRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const archiveDialog = useRef<HTMLDialogElement>(null);
@@ -472,7 +498,7 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, on
       <button type="button" aria-label="Dismiss error" onClick={() => { setImageError(null); setActionError(null); }}>Dismiss</button></div>
     </div>}
     <div
-      data-testid="board-action-menu"
+      ref={rail} aria-orientation="vertical" data-testid="board-action-menu"
       role="toolbar"
       aria-label="Drawing and board tools"
       className="board-action-panel"
@@ -549,6 +575,11 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, on
         <path d="m4 12 8 4 8-4M4 16l8 4 8-4" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
       </ControlButton>
 
+      {more && <button type="button" tabIndex={-1} className="rail-more" aria-label="More tools" onClick={() => {
+        const panel = rail.current!;
+        panel.scrollTop = panel.scrollHeight;
+        panel.querySelector<HTMLButtonElement>('.mockups-toolbar-slot button:enabled')?.focus({preventScroll:true});
+      }}>More ↓</button>}
     </div>
     <ViewportControls host={host} />
       <input

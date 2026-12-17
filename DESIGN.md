@@ -4,25 +4,25 @@ Dalí is a collaborative canvas. Its interface prioritizes editing space, precis
 
 ## Source and palette
 
-The [Dalí eye](imgs/svg/dali-symbol-color.svg) (brand artwork) anchors the library wordmark and compact editor symbol. The [studio theme](src/styles/studio-theme.ts) (Astryx Y2K extension) pairs a periwinkle header and pink account avatar with warm paper. Lime identifies the current tool or board filter. Violet identifies primary actions and keyboard focus.
+The [Dalí eye](imgs/png/dali-app-icon-master.svg) (brand artwork) anchors the library, editor and browser tab. The [studio theme](src/styles/studio-theme.ts) (Astryx Y2K extension) uses Lilac Haze with lilac headers, plum text and a soft rose account avatar. Lavender identifies the current tool or board filter. Violet identifies primary actions and keyboard focus.
 
 | Role | Color | Use |
 |---|---|---|
 | Logo plum | `#171126` | Original artwork |
 | Logo violet | `#7248FF` | Source accent |
-| Studio ink | `#231937` | Text, tools and outlines |
-| Periwinkle | `#D4CBFF` | Persistent headers |
-| Lime | `#D3F876` | Active tool and filter |
-| Rose | `#FFB5CE` | Account avatar and library mark |
-| Action violet | `#5832D6` | Primary actions and focus |
+| Studio ink | `#291E3B` | Text, tools and outlines |
+| Lilac | `#E6DCFB` | Persistent headers |
+| Lavender | `#CBB4FA` | Active tool and filter |
+| Rose | `#F1CBEA` | Account avatar and library mark |
+| Action violet | `#693BB8` | Primary actions and focus |
 | Violet hover | `#5530CA` | Primary action hover |
-| Violet ink / tint | `#41249F` / `#E8E2FF` | Selected controls and roles |
+| Violet ink / tint | `#50258D` / `#EEE4FF` | Selected controls and roles |
 | Logo pink | `#FF4FB8` | Brand artwork, decorative identity |
 | Logo gold | `#FFB74B` | Brand artwork, decorative identity |
-| Muted plum | `#574E69` | Secondary labels and descriptions |
-| Workspace | `#FAF8F3` | Library background |
-| Surface / subtle | `#FFFFFF` / `#F4EFFF` | Panels, menus, subordinate areas |
-| Divider / field border | `#D6CFE2` / `#847797` | Group separation / input boundaries |
+| Muted plum | `#615470` | Secondary labels and descriptions |
+| Workspace | `#F9F7FD` | Library background |
+| Surface / subtle | `#FFFFFF` / `#F3EEFB` | Panels, menus, subordinate areas |
+| Divider / field border | `#DDD3EB` / `#89799E` | Group separation / input boundaries |
 | Success | `#34704C` | Saved and completed states |
 | Warning | `#865900` | Caution, on `#FFF4DA` |
 | Danger | `#B12D52` | Errors and destructive actions, on `#FFF0F4` |
@@ -49,7 +49,7 @@ Control radius is 10px, floating surfaces and board cards 14px, dialogs 16px. Fl
 
 ## Surface patterns
 
-- **Library:** Wordmark at left. Import, Create from template and account at right. The creation form sits beside the heading on wide screens. The selected filter has lime fill, an outline and a pressed state. Cards contain a preview, title, edit date, quiet access metadata, and one actions menu.
+- **Library:** App icon at left. Import, Create from template and account at right. The creation form sits beside the heading on wide screens. The selected filter has lavender fill, an outline and a pressed state. Cards contain a preview, title, edit date, quiet access metadata, and one actions menu.
 - **Editor:** symbol, main menu, borderless editable title and save age; sharing and account actions on the right. Account roles stay inside the account menu.
 - **Menus:** 18px icon column, text, optional trailing shortcut/state. Group related actions with a subtle divider. Selected categories use violet tint and ink.
 - **Dialogs:** consistent title/action alignment, scrollable body, persistent footer where needed. Destructive actions are explicitly labeled and use danger ink.

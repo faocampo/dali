@@ -72,6 +72,31 @@ test('studio library, template creation and canvas share one theme and keep comp
     await snapshot('library');
     await resize(390, 844);
     await snapshot('narrow-library');
+    const fresh = await page.context().newPage();
+    await fresh.setViewportSize({ width: 390, height: 844 });
+    await fresh.goto('/?library=1');
+    await fresh.getByRole('link', { name: 'Open Pickup experience' }).click();
+    const rail = fresh.getByRole('toolbar', { name: 'Drawing and board tools' });
+    await expect(rail).toBeVisible();
+    await expect.poll(() => fresh.locator('affine-edgeless-root').evaluate(element => {
+      const gfx = (element as HTMLElement & { gfx: GfxController }).gfx;
+      const x = Math.min(...gfx.gfxElements.map(model => model.elementBound.x));
+      return gfx.gfxElements.length && element.getBoundingClientRect().left + gfx.viewport.toViewCoord(x, 0)[0];
+    })).toBeGreaterThan(await rail.evaluate(el => el.getBoundingClientRect().right));
+    await fresh.screenshot({ path: info.outputPath('first-open.png') });
+    await fresh.locator('.djai-save').click();
+    const details = fresh.getByRole('dialog', { name: 'Save details' });
+    await expect(details.getByText('Comments in the recovery copy')).toBeVisible();
+    await expect(details.locator('details')).not.toHaveAttribute('open', '');
+    await fresh.screenshot({ path: info.outputPath('save.png') });
+    await fresh.keyboard.press('Escape');
+    await fresh.getByRole('button', { name: 'More board actions' }).click();
+    await fresh.getByRole('button', { name: 'Share board' }).click();
+    const sharing = fresh.getByRole('dialog', {name: 'Share board'});
+    await expect(sharing).toHaveAccessibleDescription('Pickup experience');
+    await expect(sharing.getByText('Pickup experience')).toBeVisible();
+    await fresh.screenshot({ path: info.outputPath('sharing.png') });
+    await fresh.close();
     await expect(page.locator('.board-library__header')).toHaveCSS('height', '64px');
   } finally {
     await users.close();
@@ -102,7 +127,11 @@ test('studio editor keeps compact actions and the last tool accessible at 320px'
     // The rail scrolls on short screens. Keyboard focus should reveal its
     // final button above the floating zoom strip without moving the page.
     const layers = button('Layers');
-    await button('Add mind map').press('Tab');
+    await expect(button('More tools')).toBeInViewport();
+    await page.screenshot({ path: info.outputPath('more.png') });
+    await button('More tools').click();
+    await expect(layers).toBeInViewport({ ratio: 1 });
+    await button('Add mind map').press('ArrowDown');
     await expect(layers).toBeFocused();
     await expect(layers).toBeInViewport({ ratio: 1 });
     const bounds = (await layers.boundingBox())!;

@@ -48,7 +48,13 @@ export function RecoveryCommentDetails() {
     finally { setBusy(false); }
   };
   return <section aria-label="Comment recovery scope">
-    <p>{count(acknowledged, 'available acknowledged comment')}. {captured.coverage === 'unavailable' ? 'History unavailable.' : captured.coverage === 'partial' ? 'Partial history available.' : 'Complete captured history.'} {count(captured.privateDrafts.length, 'local draft')}; {count(captured.privateSubmissions.length, 'unresolved submission')}.</p>
+    <details>
+      <summary>Comments in the recovery copy</summary>
+      <p>{captured.coverage === 'unavailable' ? 'Comment history is unavailable for this copy.' : captured.coverage === 'partial' ? 'This copy includes only part of the comment history.' : 'This copy includes the full captured comment history.'}</p>
+      {acknowledged > 0 && <p>{count(acknowledged, 'saved comment')}</p>}
+    </details>
+    {captured.privateDrafts.length > 0 && <p>{count(captured.privateDrafts.length, 'local draft')} awaiting review.</p>}
+    {captured.privateSubmissions.length > 0 && <p>{count(captured.privateSubmissions.length, 'unresolved submission')} awaiting confirmation.</p>}
     {packets.map(packet => <div key={packet.operationId}>
       <p>{count(packet.envelope.threads.reduce((total, thread) => total + thread.messages.length, 0), 'recovered acknowledged comment')}; {packet.envelope.coverage} history.</p>
       {packet.provenance === 'unverified' ? (packet.envelope.privateDrafts.length + packet.envelope.privateSubmissions.length > 0 && <><p>Private recovery information is unavailable for this account. Keep the original archive.</p><p>This browser has no matching local recovery record to verify the private content.</p></>) : <>

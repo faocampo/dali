@@ -8,7 +8,7 @@ import { BoardActionDialog } from './BoardActionDialog';
 import { BoardImportDialog } from './BoardImportDialog';
 import { AccountMenu } from '../header/AccountMenu';
 import { Dropdown } from '../header/Dropdown';
-import logo from '../../imgs/svg/dali-logo-light.svg';
+import logo from '../../imgs/png/dali-app-icon-master.svg';
 import { authenticatedRecoveryEpoch, validRecoveryEpoch } from '../canvas/account/doc-source';
 import { inspectAuthorizedPendingBoards, subscribePendingBoardInvalidation, type PendingBoardStatus } from './pending-recovery';
 import './pending-recovery.css';

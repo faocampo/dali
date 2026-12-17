@@ -59,7 +59,7 @@ All 42 v1 requirements and the phase order are approved. The plan is to deliver 
 - [x] **Phase 12: Technical Diagram Palettes** - Build product flows, sequence diagrams, swimlanes, and C4-style diagrams with connected objects.
 - [x] **Phase 13: Manual Gantt Widget** - Turn manually entered tasks and dates into a navigable, persistent Gantt timeline. (completed 2026-12-15)
 - [x] **Phase 14: AI agent canvas editing through an MCP server** (completed 2026-12-15)
-- [ ] **Phase 15: Apply Astryx Design System**
+- [x] **Phase 15: Apply Astryx Design System**
 - [ ] **Phase 16: Import exported Dali and Miro canvases**
 - [ ] **Phase 17: Shape shadow controls**
 
@@ -649,11 +649,11 @@ Plans:
 1. Install `@astryxdesign/core`, `@stylexjs/stylex`, `@astryxdesign/theme-neutral`, and `@astryxdesign/cli` in this project, then run `npx @astryxdesign/cli init` to set up agent docs. Read the generated files to learn the conventions.
 2. Ask the user what look and feel this app should have. Run `npx @astryxdesign/cli theme list`, install the closest theme package, and run `theme add <slug>`; use `--package` when owners share a slug. Import `themes` and `defaultThemeSlug` from the generated module once and pass `themes[defaultThemeSlug]` to `<Theme>`. Customize with `defineTheme({extends: importedTheme, ...})`. Use `theme eject` only when the user asks for an independent source fork. Default to neutral if the user has no preference, and show the user the result before moving on.
 
-**Disposition:** The user selected a colorful studio style. The [studio checks](phases/15-apply-astryx-design-system/15-VALIDATION.md) (automated evidence and scope) passed. The [visual review](phases/15-apply-astryx-design-system/15-UI-REVIEW.md) (rendered library and editor) awaits the user's decision before Phase 16.
+**Disposition:** The user selected a colorful studio style. The [studio checks](phases/15-apply-astryx-design-system/15-VALIDATION.md) (automated evidence and scope) passed. The [visual review](phases/15-apply-astryx-design-system/15-UI-REVIEW.md) (rendered library and editor) was approved on December 17. See [final summary](phases/15-apply-astryx-design-system/15-02-SUMMARY.md) (Lilac Haze and Firefox deferral).
 
 Plans:
 - [x] [15-01](phases/15-apply-astryx-design-system/15-01-PLAN.md) (Astryx setup and React compatibility)
-- [ ] [15-02](phases/15-apply-astryx-design-system/15-02-PLAN.md) (Studio theme, responsive controls and user review)
+- [x] [15-02](phases/15-apply-astryx-design-system/15-02-PLAN.md) (Studio theme, responsive controls and user review)
 
 ### Phase 16: Import exported Dali and Miro canvases
 
@@ -729,7 +729,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 12. Technical Diagram Palettes | 4/4 | Complete | 2026-11-28 |
 | 13. Manual Gantt Widget | 3/3 | Complete | 2026-12-15 |
 | 14. AI agent canvas editing through an MCP server | 3/3 | Complete | 2026-12-15 |
-| 15. Apply Astryx Design System | 1/2 | Awaiting visual review | - |
+| 15. Apply Astryx Design System | 2/2 | Complete | 2026-12-17 |
 | 16. Import exported Dali and Miro canvases | 0/TBD | Not started | - |
 | 17. Shape shadow controls | 0/TBD | Not started | - |
 
@@ -965,3 +965,9 @@ The user deferred these Phase 11 observations on 2026-11-18.
 - Exercise those surfaces with physical touch, spoken screen-reader output, and operating-system accessibility scaling. Record the device, operating system, browser, and observed result.
 
 Chromium's measured 200% browser zoom and automated narrow-layout checks have separate evidence in the [Phase 11 UI checklist](phases/11-editable-mockups/11-UI-CHECK-RESULTS.md) (results by surface and browser).
+
+### Phase 999.24: Firefox studio test browser fails to launch (BACKLOG)
+
+Deferred by the user on 2026-12-17. Both Phase 15 production studio cases stalled before page creation in Playwright Firefox. Headless logs reported a sandbox extension failure and a software compositor framebuffer error. The headed probe exited during launch. Root cause remains open. This is separate from 999.19 fullscreen behavior.
+
+Reproduce with a fresh isolated browser profile, verify browser startup and run `npx playwright test studio.spec.ts --project=prod-firefox`. Close when both tests pass without skips on the approved design. Preserve the [Phase 15 results](phases/15-apply-astryx-design-system/15-02-SUMMARY.md) (original verification limits).

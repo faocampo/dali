@@ -1,6 +1,7 @@
 import { defineTheme } from '@astryxdesign/core/theme';
 import { themes as installed, defaultThemeSlug } from '../astryx-themes';
 
+// Lilac Haze
 // Keep the CLI registry replaceable. Only the app chrome inherits these
 // choices. The native editor owns its paper, swatches, and document fonts.
 export { defaultThemeSlug };
@@ -9,18 +10,18 @@ export const themes = {
     name: 'dali-studio',
     extends: installed[defaultThemeSlug],
     tokens: {
-      '--color-text-primary': ['#231937', '#fff9f1'],
-      '--color-text-secondary': ['#574e69', '#cec4df'],
-      '--color-background-body': ['#faf8f3', '#18132b'],
-      '--color-background-muted': ['#f4efff', '#332a42'],
-      '--color-background-purple': ['#d4cbff', '#b8a8ff'],
-      '--color-background-green': ['#d3f876', '#d3f876'],
-      '--color-background-pink': ['#ffb5ce', '#ffb5ce'],
-      '--color-accent': ['#5832d6', '#b9afff'],
-      '--color-text-accent': ['#41249f', '#d4cbff'],
-      '--color-accent-muted': ['#e8e2ff', '#392f68'],
-      '--color-border': ['#d6cfe2', '#504561'],
-      '--color-border-control': ['#847797', '#9688ad'],
+      '--color-text-primary': ['#291e3b', '#fff9f1'],
+      '--color-text-secondary': ['#615470', '#cec4df'],
+      '--color-background-body': ['#f9f7fd', '#18132b'],
+      '--color-background-muted': ['#f3eefb', '#332a42'],
+      '--color-background-purple': ['#e6dcfb', '#b8a8ff'],
+      '--color-background-green': ['#cbb4fa', '#cbb4fa'],
+      '--color-background-pink': ['#f1cbea', '#f1cbea'],
+      '--color-accent': ['#693bb8', '#b9afff'],
+      '--color-text-accent': ['#50258d', '#e6dcfb'],
+      '--color-accent-muted': ['#eee4ff', '#392f68'],
+      '--color-border': ['#ddd3eb', '#504561'],
+      '--color-border-control': ['#89799e', '#9688ad'],
       '--radius-element': '0.625rem',
       '--radius-container': '0.875rem',
       '--radius-full': '100rem',

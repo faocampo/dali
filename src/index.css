@@ -2107,3 +2107,23 @@ main.session-recovery > p[role=status]:only-child { font-family: system-ui, sans
   .board-library__filters { gap: var(--spacing-1); }
   .board-library__filters button { padding-inline: var(--spacing-2); }
 }
+
+#share-board-title { overflow-wrap: anywhere; margin: var(--spacing-3) 0 0; color: var(--color-text-accent); }
+.save-details details summary { cursor: pointer; color: var(--color-text-accent); font-weight: 600; }
+.board-action-panel .rail-more {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-shadow: 0 var(--spacing-1) 0 var(--spacing-2) var(--board-surface);
+  flex: none;
+  background: var(--color-accent);
+  color: var(--color-background-surface);
+  border-radius: var(--radius-element);
+  border: none;
+  font-size: var(--dali-text-xs);
+  padding: var(--spacing-2) var(--spacing-1);
+  cursor: pointer;
+}
+.board-action-panel > .mockups-toolbar-slot:first-of-type {
+  box-shadow: 0 calc(-1 * var(--spacing-1) / 4) var(--color-border);
+}
