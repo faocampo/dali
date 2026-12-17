@@ -1,3 +1,4 @@
+import { boardFileError, isArchive } from './board-file';
 import { readLegacyValue, createLegacyReader } from '../canvas/workspace';
 import { readLegacyCatalog } from './catalog';
 import * as Y from 'yjs';
@@ -87,6 +88,37 @@ async function importSnapshot(transformer: Transformer, snapshot: DocSnapshot) {
   }
   return store;
 }
+/** Both entry points use the existing private-copy transaction. */
+export async function captureBoardFile(file: File, schema?: Store['schema']) {
+  const error = boardFileError(file);
+  if (error) throw new Error(error);
+  if (isArchive(file)) return captureArchive(file, schema);
+
+  const { validateImage } = await import('../canvas/image-input');
+  const { width, height } = await validateImage(file);
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  const sourceId = encode(new Uint8Array(digest)).replace(/\+/g, '-').replace(/\//g, '_');
+  const workspace = createLegacyReader();
+  workspace.meta.initialize();
+  const store = workspace.createDoc().getStore();
+  try {
+    store.load();
+    const page = store.addBlock('affine:page', {});
+    const surface = store.addBlock('affine:surface', {}, page);
+    store.addBlock('affine:image', {
+      sourceId, width, height, xywh: JSON.stringify([0, 0, width, height]),
+    }, surface);
+    const reader = store.getTransformer();
+    try {
+      const snapshot = reader.docToSnapshot(store);
+      if (!snapshot) throw new Error('Could not prepare the image board. Try another export.');
+      return { snapshot, schema: store.schema, blobs: new Map<string, Blob>([[sourceId, file]]) };
+    } finally { reader[Symbol.dispose](); }
+  } finally {
+    workspace.forceStop(); store.dispose(); workspace.dispose(); workspace.doc.destroy();
+  }
+}
+
 /** Archive conversion uses only a memory workspace; no legacy storage is opened. */
 export async function captureArchive(file: File, schema?: Store['schema']) {
   if (file.size > 32 * 1024 * 1024) throw new Error('Choose a board archive smaller than 32 MB.');

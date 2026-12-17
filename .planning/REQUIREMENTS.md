@@ -87,6 +87,8 @@ Post-initial release scope. Phase 14 promotes MCP. Plane remains deferred.
 - **MCP-05**: Deletion requires an exact in-app preview and approval by the authorizing human. No sharing, board deletion, image bytes, comments, voting, membership or private template access.
 - **AST-01**: Install Astryx core, StyleX, Neutral and CLI. Initialize project instructions, align the React dependency tree and check that the existing board remains operable.
 - **AST-02**: Apply the user's colorful studio direction to the library and editor using the generated theme registry and an extended theme. Keep controls reachable, preserve saved content, and present the result for review before Phase 16.
+- **IMP-01**: File and library import accept native Dalí ZIP archives as new private boards, preserving supported editable objects, images and safe retry behavior.
+- **IMP-02**: Import an exported Miro PNG or JPEG as a single native reference image on a new private board. Explain fidelity before confirmation and reject unsupported or invalid files without creating a board.
 - **PLANE-01**: Users can link board cards/action items to tasks in Plane.
 - **PLANE-02**: Users can source task data from Plane for planning views.
 

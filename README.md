@@ -15,6 +15,7 @@ Dali is a shared infinite canvas for product and engineering teams. Run a discov
 | Work on a board | Capabilities |
 | --- | --- |
 | Draw and arrange | Pan and zoom, draw freehand, and add frames, sticky notes, formatted text, shapes and labeled connectors. Select, resize, group, align, duplicate and layer objects. |
+| Import a board | Choose **File → Import board** or **Import** in the library. A Dalí ZIP (up to 32 MB) restores editable content with its images. A PNG or JPEG export from Miro (up to 16 MB, 16 megapixels and 8192 pixels per side) becomes one movable reference image. Each import creates a private board. The original stays intact. |
 | Work with images | Import reference images and screenshots. Crop them, adjust their appearance, or restore their source dimensions. Export the whole canvas, a frame or a selection as a PNG with scale and background controls. |
 | Map ideas | Build hierarchical mind maps with child and sibling topics, collapse or expand a branch, and style its text and connections. The layout adapts as the map grows. |
 | Run a workshop | Start from or insert an editable roadmap, Opportunity solution tree, Business Model Canvas, Double Diamond, sprint plan, 4Ls retrospective or another workshop template. Capture a selection or board as a private template, then rename, replace or reuse it. |

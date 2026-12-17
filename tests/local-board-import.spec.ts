@@ -166,7 +166,7 @@ test('import opens without reading local boards, cancels and restores focus at n
 test('unsupported, empty and multiple files are rejected before creating an import', async ({ page }) => {
   await openBoardImport(page); const dialog = importDialog(page);
   for (const [files, message] of [
-    [[{ name: 'photo.png', mimeType: 'image/png', buffer: syntheticCanaries().imageBytes }], 'exported Dalí board'],
+    [[{ name: 'backup.rtb', mimeType: 'application/octet-stream', buffer: syntheticCanaries().imageBytes }], 'exported Dalí board'],
     [[{ name: 'empty.zip', mimeType: 'application/zip', buffer: Buffer.alloc(0) }], 'non-empty'],
     [[{ name: 'one.zip', mimeType: 'application/zip', buffer: Buffer.from('x') }, { name: 'two.zip', mimeType: 'application/zip', buffer: Buffer.from('y') }], 'one board file'],
   ] as const) {
@@ -268,4 +268,42 @@ for (const identity of ['same', 'different'] as const) test(`expiry hides the im
   await dialog.getByRole('button', { name: 'Import board', exact: true }).click(); await expect(dialog.getByRole('link', { name: 'Open board', exact: true })).toBeVisible();
   const current = await (await page.request.get(origin + '/api/session')).json();
   expect(database.prepare('SELECT owner_id FROM boards').all()).toEqual([{ owner_id: current.accountId }]); expect(await originalState(page)).toEqual(before);
+});
+
+test('reference import from library and File preserves image bytes in separate private boards', async ({ page }) => {
+  const png = syntheticCanaries().imageBytes;
+  await chooseArchive(page, { name: 'Workshop.png', mimeType: 'image/png', buffer: png });
+  const dialog = importDialog(page);
+  await expect(dialog).toContainText('one image');
+  await dialog.getByRole('button', { name: 'Import board', exact: true }).click();
+  await dialog.getByRole('link', { name: 'Open board', exact: true }).click();
+  const imageCount = () => page.locator('affine-edgeless-root').evaluate(el =>
+    (el as HTMLElement & {gfx: GfxController}).gfx.doc.getBlocksByFlavour('affine:image').length);
+  await expect.poll(imageCount).toBe(1);
+  const original = page.url();
+  const jpeg = await page.screenshot({ type: 'jpeg' });
+  const chooser = page.waitForEvent('filechooser');
+  await fileAction(page, 'Import board');
+  await (await chooser).setFiles({ name: 'Reference.jpg', mimeType: 'image/jpeg', buffer: jpeg });
+  await expect(dialog).toContainText('one image');
+  await dialog.getByRole('button', { name: 'Import private copy' }).click();
+  const open = dialog.getByRole('link', { name: 'Open imported board' });
+  await expect(open).toBeVisible();
+  expect(page.url()).toBe(original);
+  await open.click();
+  await expect(page).not.toHaveURL(original);
+  await expect.poll(imageCount).toBe(1);
+  await page.reload();
+  await expect.poll(imageCount).toBe(1);
+  const rows = database.prepare('SELECT title,owner_id,bytes FROM boards JOIN board_blobs ON boards.id=board_blobs.board_id ORDER BY title').all();
+  expect(rows).toEqual([{title:'Reference',owner_id:accountId,bytes:jpeg},{title:'Workshop',owner_id:accountId,bytes:png}]);
+  expect(database.prepare('SELECT * FROM board_grants').all()).toEqual([]);
+});
+
+test('reference import rejects damaged images before creating a board', async ({page}) => {
+  await chooseArchive(page, {name:'Broken.png',mimeType:'image/png',buffer:Buffer.from('broken')});
+  const dialog = importDialog(page);
+  await dialog.getByRole('button', {name:'Import board',exact:true}).click();
+  await expect(dialog.getByRole('alert')).toContainText('PNG or JPEG');
+  expect(database.prepare('SELECT * FROM boards').all()).toEqual([]);
 });

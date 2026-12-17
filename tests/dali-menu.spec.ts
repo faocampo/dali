@@ -39,5 +39,5 @@ test('File Import opens the editable-board file picker', async ({ page }) => {
   await fileAction(page, 'Import board');
   const chooser = await pending;
   expect(chooser.isMultiple()).toBe(false);
-  expect(await chooser.element().getAttribute('accept')).toBe('.zip,application/zip');
+  expect(await chooser.element().getAttribute('accept')).toBe('.zip,application/zip,.png,.jpg,.jpeg,image/png,image/jpeg');
 });

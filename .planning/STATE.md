@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 16 — Import exported Dali and Miro canvases
-current_plan: "16-01"
-status: researching
-last_updated: "2026-12-17T19:05:00Z"
+current_phase: 17 — Shape shadow controls
+current_plan: null
+status: ready_to_plan
+last_updated: "2026-12-17T19:14:23Z"
 last_activity: 2026-12-17
-last_activity_desc: Phase 15 approved. Firefox launch deferred to 999.24.
-state_head: ff907edc508c9cd67663360ae66c3cdfe710c3c9
+last_activity_desc: Phase 16 import verification passed. Firefox launch tracked under 999.24.
+state_head: 4ddc267
 progress:
   total_phases: 17
-  completed_phases: 14
-  total_plans: 120
-  completed_plans: 119
-  percent: 82
-current_phase_name: Import exported Dali and Miro canvases
-stopped_at: Phase 16 research
+  completed_phases: 15
+  total_plans: 121
+  completed_plans: 120
+  percent: 88
+current_phase_name: Shape shadow controls
+stopped_at: Phase 16 complete
 ---
 
 # Project State
@@ -24,7 +24,7 @@ stopped_at: Phase 16 research
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-12-15).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 16 board imports. Phase 15 approved with Firefox launch deferred to 999.24.
+**Current focus:** Phase 16 passed. Phase 17 is next. Firefox launch remains deferred to 999.24.
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -40,7 +40,7 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current plan: 16-01 — Board import
+Current plan: Phase 16 complete. Phase 17 is next.
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
@@ -223,17 +223,17 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ## Session Continuity
 
-**Resume file:** [Phase 15 visual review](phases/15-apply-astryx-design-system/15-UI-REVIEW.md) (desktop and mobile evidence and decision)
+**Resume file:** [Phase 16 verification](phases/16-import-exported-dali-and-miro-canvases/16-VERIFICATION.md) (import results and limits)
 
-Last session: 2026-12-15
-Current work: [Phase 15 validation](phases/15-apply-astryx-design-system/15-VALIDATION.md) (Astryx integration and 117 focused browser cases) passed on the working checkout. Commit `3a32be0` establishes compatibility and `ff907ed` implements the studio theme.
+Last session: 2026-12-17
+Current work: Phase 16 complete. The next roadmap item is Phase 17.
 
 Previous work: [Phase 14 verification](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-VERIFICATION.md) (hosted MCP with browser consent and human review) passed 689 client, 787 server and 15 browser cases. The shared fixture change passed 72 Gantt regressions.
 
 Previous work: [Phase 13 verification](phases/13-manual-gantt-widget/13-VERIFICATION.md) (92 browser checks, 689 client tests and 774 server tests on isolated source) passed after the resize fix. Firefox used an isolated Firefox 162 binary. The working checkout also passed 42 focused browser checks.
 
 Handoff file: [HANDOFF.md](../HANDOFF.md) (historical handoff).
-Next action: Verify the import contract and implement Phase 16.
+Next action: Research shape shadow controls for Phase 17.
 Previous session routing recorded Plan 10-05 complete and Plan 10-06 next; later completion records below supersede that historical pointer.
 
 ## Phase 1 verification outcome
@@ -246,7 +246,7 @@ Complete: nine plans, four requirements (MIND-01 through MIND-04), five accepted
 
 ### Quick Tasks Completed
 
-Last activity: 2026-12-17 — Phase 15 approved and Phase 16 started
+Last activity: 2026-12-17 — Phase 16 verified
 
 | # | Description | Date | Commit | Status | Directory |
 | --- | ------------- | ------ | -------- | -------- | ----------- |

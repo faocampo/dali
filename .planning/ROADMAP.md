@@ -60,7 +60,7 @@ All 42 v1 requirements and the phase order are approved. The plan is to deliver 
 - [x] **Phase 13: Manual Gantt Widget** - Turn manually entered tasks and dates into a navigable, persistent Gantt timeline. (completed 2026-12-15)
 - [x] **Phase 14: AI agent canvas editing through an MCP server** (completed 2026-12-15)
 - [x] **Phase 15: Apply Astryx Design System**
-- [ ] **Phase 16: Import exported Dali and Miro canvases**
+- [x] **Phase 16: Import exported Dali and Miro canvases**
 - [ ] **Phase 17: Shape shadow controls**
 
 ## Phase Details
@@ -660,13 +660,13 @@ Plans:
 **Goal:** Provide a File → Import option for importing exported Dali canvases and Miro canvases.
 **Depends on:** Phase 15
 **Promoted from:** 999.20 by user decision on 2026-11-14.
-**Requirements:** TBD
-**Plans:** 0 plans
+**Requirements:** IMP-01, IMP-02
+**Plans:** 1/1 complete
 
 **Captured context:** Extend and consolidate the existing canvas import flow behind the File menu. Support Dali exports and investigate supported Miro export formats, preserving editable content and required images where feasible. During planning, define supported formats, conversion fidelity, unsupported-content feedback, and whether imports create a new board or insert into the current board. Miro is referenced solely as the source format for interoperability.
 
 Plans:
-- [ ] TBD (discussion and planning required)
+- [x] [16-01](phases/16-import-exported-dali-and-miro-canvases/16-01-SUMMARY.md) (editable Dalí archives and Miro reference images). [Verification](phases/16-import-exported-dali-and-miro-canvases/16-VERIFICATION.md) (40 browser cases and supporting checks).
 
 ### Phase 17: Shape shadow controls
 
@@ -730,7 +730,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 13. Manual Gantt Widget | 3/3 | Complete | 2026-12-15 |
 | 14. AI agent canvas editing through an MCP server | 3/3 | Complete | 2026-12-15 |
 | 15. Apply Astryx Design System | 2/2 | Complete | 2026-12-17 |
-| 16. Import exported Dali and Miro canvases | 0/TBD | Not started | - |
+| 16. Import exported Dali and Miro canvases | 1/1 | Complete | 2026-12-17 |
 | 17. Shape shadow controls | 0/TBD | Not started | - |
 
 ## Coverage and Sources

@@ -1,10 +1,11 @@
+import { boardAccept, boardFileError, boardFormats, importedTitle, isArchive } from './board-file';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { SessionDescriptor } from '../auth/AuthBoundary';
 import { getSessionState } from '../auth/session';
 import { MenuIcon } from '../header/MenuIcon';
 import type { BoardDescriptor } from './BoardLibrary';
-import { captureArchive, LocalBoardCopy, LocalCopyOutcomeUnknown } from './import-local';
+import { captureBoardFile, LocalBoardCopy, LocalCopyOutcomeUnknown } from './import-local';
 
 /** Import one exported board into a new, privately owned account canvas. */
 export function BoardImportDialog({ member, onClose, onImported }: {
@@ -38,8 +39,8 @@ export function BoardImportDialog({ member, onClose, onImported }: {
     setError(''); setDragging(false); operation.current = undefined; setFile(undefined);
     if (files.length !== 1) { setError('Choose one board file at a time.'); return; }
     const selected = files[0]!;
-    if (!/\.zip$/i.test(selected.name)) { setError('Choose an exported Dalí board (.zip), including its images.'); return; }
-    if (!selected.size || selected.size > 32 * 1024 * 1024) { setError('Choose a non-empty board file up to 32 MB.'); return; }
+    const issue = boardFileError(selected);
+    if (issue) { setError(issue); return; }
     setFile(selected);
   };
   const submit = async () => {
@@ -47,9 +48,9 @@ export function BoardImportDialog({ member, onClose, onImported }: {
     submitting.current = true; setBusy(true); setError('');
     try {
       if (!operation.current) {
-        const title = [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(file.name.replace(/(?:\.bs)?\.zip$/i, '').trim() || 'Imported board')].slice(0, 200).map(part => part.segment).join('');
+        const title = importedTitle(file);
         operation.current = new LocalBoardCopy(member.accountId, { id: crypto.randomUUID(), title, updatedAt: Date.now() }, crypto.randomUUID(),
-          () => captureArchive(file), () => { if (!authorized()) throw new Error('Sign in with the original account to import this board.'); });
+          () => captureBoardFile(file), () => { if (!authorized()) throw new Error('Sign in with the original account to import this board.'); });
       }
       const imported = await operation.current.run();
       if (authorized()) { setResult(imported); setUncertain(false); onImported(imported); }
@@ -74,8 +75,8 @@ export function BoardImportDialog({ member, onClose, onImported }: {
           <MenuIcon name={file ? 'File' : 'import'} /><strong>{file ? file.name : 'Drop a board file here'}</strong>
           <span>{file ? `${(file.size / 1024 / 1024).toFixed(1)} MB · Choose another file` : 'or choose a file'}</span>
         </button>
-        <p id="board-import-formats" className="board-import-hint">Dalí board archive (.zip) · Up to 32 MB</p>
-        <input ref={picker} type="file" accept=".zip,application/zip" hidden onChange={event => { const files = [...(event.target.files ?? [])]; event.target.value = ''; if (files.length) selectFile(files); }} />
+        <p id="board-import-formats" className="board-import-hint">{file ? (isArchive(file) ? 'New private board with editable content.' : 'New private board with one image. Text and shapes stay part of the image.') : boardFormats}</p>
+        <input ref={picker} type="file" accept={boardAccept} hidden onChange={event => { const files = [...(event.target.files ?? [])]; event.target.value = ''; if (files.length) selectFile(files); }} />
       </>}
       {error && <p role="alert">{error}</p>}
       <p role="status" aria-live="polite">{busy ? 'Importing your board…' : result ? 'Board imported.' : file ? 'Ready to import.' : ''}</p>

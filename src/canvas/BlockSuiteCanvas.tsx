@@ -1,3 +1,4 @@
+import { boardAccept, boardFileError, boardFormats, importedTitle, isArchive } from '../boards/board-file';
 import { EditPropsStore } from '@blocksuite/affine/shared/services';
 import { installToolbarNavigation } from './toolbar-navigation';
 import { createPreviewScheduler } from './preview-scheduler';
@@ -22,7 +23,7 @@ import { importLocalImages, installImageInputs, type ImageImportRequest } from '
 import type { EditorHost } from '@blocksuite/affine/std';
 import { mountEdgelessEditor, type EdgelessEditorHandle } from './blocksuite-editor';
 import { getActiveAccessScope, subscribeAccessScope, type CanvasRuntime } from './runtime';
-import { captureArchive, LocalBoardCopy, LocalCopyOutcomeUnknown } from '../boards/import-local';
+import { captureBoardFile, LocalBoardCopy, LocalCopyOutcomeUnknown } from '../boards/import-local';
 import { accessScopeCurrent, acquirePresentationInhibition } from './account/mutation-guard';
 import { TemplateTool } from './TemplateTool';
 import { GanttTool } from '../gantt/GanttTool';
@@ -458,9 +459,9 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, on
       event.target.value = '';
       if (!file) return;
       const scope = getActiveAccessScope(); if (!scope || !accessScopeCurrent(scope, true)) return;
-      setActionError(null); setImportedId(undefined); setImportUnknown(false); setArchive(file);
-      archiveCopy.current = new LocalBoardCopy(scope.accountId, { id: crypto.randomUUID(), title: file.name.replace(/(?:\.bs)?\.zip$/i, '') || 'Imported board', updatedAt: Date.now() }, crypto.randomUUID(),
-        () => captureArchive(file, store.schema), () => { if (!accessScopeCurrent(scope, true)) throw new Error('Board access changed. Reopen the board before importing.'); }, async () => {
+      setActionError(boardFileError(file) || null); setImportedId(undefined); setImportUnknown(false); setArchive(file);
+      archiveCopy.current = new LocalBoardCopy(scope.accountId, { id: crypto.randomUUID(), title: importedTitle(file), updatedAt: Date.now() }, crypto.randomUUID(),
+        () => captureBoardFile(file, store.schema), () => { if (!accessScopeCurrent(scope, true)) throw new Error('Board access changed. Reopen the board before importing.'); }, async () => {
           const response = await fetch('/api/boards/' + encodeURIComponent(scope.boardId), { cache: 'no-store', signal: AbortSignal.timeout(10000), headers: { 'X-Dali-Account': scope.accountId } });
           if (!response.ok) throw new Error('Board access changed. Reopen the board before importing.');
           const descriptor = await response.json();
@@ -480,10 +481,10 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, on
   return (
     <>
     {archive && <dialog ref={archiveDialog} className="board-action-dialog" aria-label="Import board" onCancel={event => { event.preventDefault(); closeImport(); }}>
-      <h2>Import board</h2><p>{archive.name}</p><p>Create a private copy in your account. Your open board stays available.</p>
+      <h2>Import board</h2><p>{archive.name}</p><p>{boardFileError(archive) ? boardFormats : isArchive(archive) ? 'Create a private copy in your account. Your open board stays available.' : 'Create a private board with one image. Text and shapes stay part of the image. Your open board stays available.'}</p>
       {actionError && <p role="alert">{actionError}</p>}
       {importBusy && <p role="status">Importing board…</p>}
-      {importedId ? <a href={'/?board=' + encodeURIComponent(importedId)}>Open imported board</a> : <button disabled={importBusy} onClick={async () => {
+      {importedId ? <a href={'/?board=' + encodeURIComponent(importedId)}>Open imported board</a> : <button disabled={importBusy || !!boardFileError(archive)} onClick={async () => {
         setImportBusy(true); setActionError(null);
         try { const result = await archiveCopy.current!.run(); if (alive.current) { setImportedId(result.summary.id); setImportUnknown(false); } }
         catch (cause) { if (alive.current) { setImportUnknown(cause instanceof LocalCopyOutcomeUnknown); setActionError(cause instanceof Error ? cause.message : 'The archive could not be imported. Try again.'); } }
@@ -492,7 +493,7 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, on
       <button disabled={importBusy || importUnknown} onClick={closeImport}>Close import</button>
     </dialog>}
     {templateStatus && <div className="canvas-feedback" role="status">{templateStatus}</div>}
-    {(imageError || actionError) && <div className="canvas-feedback" role="alert" data-testid={imageError ? 'image-import-error' : undefined}>
+    {(imageError || (actionError && !archive)) && <div className="canvas-feedback" role="alert" data-testid={imageError ? 'image-import-error' : undefined}>
       <p>{imageError || actionError}</p>
       <div>{imageError && <button type="button" onClick={() => inputRef.current?.click()}>Choose another image</button>}
       <button type="button" aria-label="Dismiss error" onClick={() => { setImageError(null); setActionError(null); }}>Dismiss</button></div>
@@ -593,7 +594,7 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, on
       <input
         ref={importRef}
         type="file"
-        accept=".zip,application/zip"
+        accept={boardAccept}
         onChange={onImportFile}
         style={{ display: 'none' }}
       />
