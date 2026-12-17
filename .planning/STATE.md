@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 17 — Shape shadow controls
-current_plan: null
-status: phase_complete
-last_updated: "2026-12-17T21:32:57Z"
+current_phase: 05 — Real-Time Collaborative Editing
+current_plan: "05-09"
+status: executing
+last_updated: "2026-12-17T23:17:00Z"
 last_activity: 2026-12-17
-last_activity_desc: Phase 17 shape shadows verified. Firefox launch tracked under 999.24.
-state_head: 802b078
+last_activity_desc: Phase 5 regression replay complete. Human review pending. Load deferred to 999.9.
+state_head: b3b71cd
 progress:
   total_phases: 17
   completed_phases: 16
   total_plans: 122
   completed_plans: 121
   percent: 94
-current_phase_name: Shape shadow controls
-stopped_at: Phase 17 complete
+current_phase_name: Real-Time Collaborative Editing
+stopped_at: "05-09-03 human verification"
 ---
 
 # Project State
@@ -24,7 +24,7 @@ stopped_at: Phase 17 complete
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-12-15).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** Phase 17 passed. Phase 5 acceptance remains deferred. Firefox launch remains deferred to 999.24.
+**Current focus:** [Phase 5 regression results](phases/05-real-time-collaborative-editing/05-09-REGRESSION-RETRY.md) (291 cases with passing evidence and verification limits).
 
 **Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
 
@@ -40,14 +40,14 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 ## Current Position
 
-Current plan: Phase 17 complete.
+Current plan: 05-09-03, required human review.
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
-Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope; Phase 6 has fresh scoped verification. Phase 5 acceptance remains explicitly deferred.
-Current phase: 15 — Apply Astryx Design System
-Status: Automated checks passed. Awaiting user review of the library and editor.
-Progress: 13 of 17 phases complete ([████████░░] 76%)
+Current prerequisites: Phases 01–04 retain historical acceptance within their recorded scope.
+Current phase: 05 — Real-Time Collaborative Editing
+Status: Awaiting explicit acceptance of the reviewed scope. The 20-participant load test remains deferred to 999.9.
+Progress: 16 of 17 phases complete (94%).
 
 ## Historical prerequisite verification
 
@@ -223,17 +223,17 @@ See [PROJECT.md](PROJECT.md) (validated capabilities and full decision history) 
 
 ## Session Continuity
 
-**Resume file:** [Phase 17 verification](phases/17-shape-shadow-controls/17-VERIFICATION.md) (shape shadow checks and limits)
+**Resume file:** [Plan 05-09](phases/05-real-time-collaborative-editing/05-09-PLAN.md) (regression and explicit acceptance)
 
 Last session: 2026-12-17
-Current work: Phase 17 complete. Phase 5 remains open.
+Current work: Phase 5 regression follow-up. All 291 previously failing cases have passing evidence.
 
 Previous work: [Phase 14 verification](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-VERIFICATION.md) (hosted MCP with browser consent and human review) passed 689 client, 787 server and 15 browser cases. The shared fixture change passed 72 Gantt regressions.
 
 Previous work: [Phase 13 verification](phases/13-manual-gantt-widget/13-VERIFICATION.md) (92 browser checks, 689 client tests and 774 server tests on isolated source) passed after the resize fix. Firefox used an isolated Firefox 162 binary. The working checkout also passed 42 focused browser checks.
 
 Handoff file: [HANDOFF.md](../HANDOFF.md) (historical handoff).
-Next action: Retain the Phase 5 acceptance deferrals under 999.9–999.12.
+Next action: Obtain human review of collaborative editing, recovery and access revocation.
 Previous session routing recorded Plan 10-05 complete and Plan 10-06 next; later completion records below supersede that historical pointer.
 
 ## Phase 1 verification outcome
@@ -384,7 +384,8 @@ The user requested parking the text-shape measurement failure and continuing wit
 
 | Phase | State | Resume |
 |-------|-------|--------|
-| 05 | verification_deferred_gaps | $gsd-execute-phase 5 (backlogs 999.9–999.12) |
+
+The user resumed 05-09-02 on 2026-12-17. Only the 20-participant workload remains deferred in 999.9. Task 05-09-03 requires explicit human review after the regression results.
 
 ## User-authorized advance to Phase 7 — 2026-10-21
 

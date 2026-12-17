@@ -1,5 +1,7 @@
 # Phase 5 acceptance evidence
 
+[December 17 replay](05-09-REGRESSION-RETRY.md) (291 previously failing cases with passing evidence, 72 collaboration checks and remaining human review). Load remains deferred to 999.9.
+
 Status: in progress. Task 05-09-03 requires explicit human review. No whole-phase acceptance or requirement closure is recorded here.
 
 ## Scope and provenance

@@ -9,6 +9,8 @@ created: "2026-10-02"
 
 # Phase 5 — Validation Strategy
 
+[December 17 replay](05-09-REGRESSION-RETRY.md) (291 previously failing cases with passing evidence, 72 collaboration checks and remaining human review). Load remains deferred to 999.9.
+
 Strategy derived from research and approved UI contract, mapped to nine executable plans. Plans 05-01 and 05-02 have recorded execution evidence; verified 05-03 stabilization is documented in [the resumption report](05-RESUMPTION-2026-10-06.md). Plan 05-04 has [verified automated evidence](05-04-SUMMARY.md); plan 05-05 has [verified automated evidence](05-05-SUMMARY.md); plan 05-06 has [verified automated and accepted native-zoom evidence](05-06-SUMMARY.md); plan 05-07 has [verified automated evidence](05-07-SUMMARY.md); plans 05-08 and 05-09 remain pending. Whole-phase validation is incomplete.
 
 ## Test Infrastructure

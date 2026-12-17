@@ -1,0 +1,292 @@
+project	file	title	result	evidence_run
+[access]	accessibility-access.spec.ts	rendered contrast, 44px targets and fifty long library/sharing rows fit both viewports @03-12-ui	passed	final
+[access]	board-access.spec.ts	@03-03-01 BOARD-01 empty creates server-confirmed default and named cards without local authority	passed	final
+[access]	board-access.spec.ts	@03-06-01 loading blank board gates mutations and native history publishes acknowledged preview	passed	final
+[access]	board-access.spec.ts	native source authorization rejection	@03-06-01 image loading missing retry and lost authorization clear protected pixels	passed	final
+[access]	board-actions.spec.ts	@03-08-02 inline loading guards repeated commits and uncertain failure retains a correctable draft	passed	final
+[access]	board-actions.spec.ts	@03-08-02 inline naming is acknowledged composition-safe and responsive with account role and sharing	passed	final
+[access]	board-library.spec.ts	@library-compact top-bar Import and account fit desktop and narrow screens	passed	final
+[access]	board-sharing.spec.ts	@03-07-02 UI-SHARE-zero-one-many 1 rows and long-text overflow at 490px	passed	final
+[access]	board-sharing.spec.ts	@03-07-02 UI-SHARE-zero-one-many 50 rows and long-text overflow at 490px	passed	final
+[dev]	collaboration-presence.spec.ts	@05-03-02 participant presence: roster-resize	passed	final
+[dev]	shape-text-lifecycle.spec.ts	@recovery-lifecycle deferred native shape measurement respects writable destination	passed	final
+[prod-firefox]	accessibility-access.spec.ts	rendered contrast, 44px targets and fifty long library/sharing rows fit both viewports @03-12-ui	passed	moz
+[prod-firefox]	backup-fence.spec.ts	@04-15-03 real backup freshness rejection preserves edits and images through simulated maintenance then exactly acknowledges recovery	passed	moz
+[prod-firefox]	board-access.spec.ts	@03-03-01 BOARD-01 empty creates server-confirmed default and named cards without local authority	passed	moz
+[prod-firefox]	board-access.spec.ts	@03-06-01 loading blank board gates mutations and native history publishes acknowledged preview	passed	moz
+[prod-firefox]	board-access.spec.ts	@03-06-02 two New commands create distinct private tabs and preserve the source board	passed	moz
+[prod-firefox]	board-access.spec.ts	blocked popup and interrupted creation	@03-06-02 blocked popup retry reconciles one committed destination without touching source	passed	moz
+[prod-firefox]	board-access.spec.ts	lost create response	@03-03-01 uncertain create response reconciles operation before any second create	passed	moz
+[prod-firefox]	board-access.spec.ts	native source authorization rejection	@03-06-01 image loading missing retry and lost authorization clear protected pixels	passed	moz
+[prod-firefox]	board-actions.spec.ts	@03-08-01 Unicode rename blank bounds acknowledgment and named safe-focus deletion	passed	moz
+[prod-firefox]	board-actions.spec.ts	@03-08-01 lost rename response reconciles one result and failure retains draft and source	passed	moz
+[prod-firefox]	board-actions.spec.ts	@03-08-02 inline loading guards repeated commits and uncertain failure retains a correctable draft	passed	moz
+[prod-firefox]	board-actions.spec.ts	@03-08-02 inline naming is acknowledged composition-safe and responsive with account role and sharing	passed	moz
+[prod-firefox]	board-actions.spec.ts	@03-08-02 long library rename labels and errors wrap within 490px without losing draft	passed	moz
+[prod-firefox]	board-actions.spec.ts	@CR-02 @CR-07 editor editable download restores a private copy through the file picker	passed	moz
+[prod-firefox]	board-actions.spec.ts	@CR-02 @CR-07 owner editable download restores a private copy through the file picker	passed	moz
+[prod-firefox]	board-actions.spec.ts	@CR-05 acknowledged rename follows authoritative recent order including ties	passed	moz
+[prod-firefox]	board-actions.spec.ts	@CR-10 @CR-11 delete retains one operation through interrupted bodies and dismissal attempts	passed	moz
+[prod-firefox]	board-actions.spec.ts	@CR-10 @CR-11 duplicate retains one operation through interrupted bodies and dismissal attempts	passed	moz
+[prod-firefox]	board-actions.spec.ts	@CR-10 @CR-11 duplicate retains one operation through truncated bodies and dismissal attempts	passed	moz
+[prod-firefox]	board-actions.spec.ts	@CR-10 @CR-11 rename retains one operation through interrupted bodies and dismissal attempts	passed	moz
+[prod-firefox]	board-actions.spec.ts	@CR-10 @CR-11 rename retains one operation through truncated bodies and dismissal attempts	passed	moz
+[prod-firefox]	board-actions.spec.ts	@CR-10 authoritative rename rejection permits a corrected new intent	passed	moz
+[prod-firefox]	board-library.spec.ts	@UI-X2 unknown creation keeps its receipt and opens the acknowledged private board	passed	moz
+[prod-firefox]	board-library.spec.ts	@library-compact top-bar Import and account fit desktop and narrow screens	passed	moz
+[prod-firefox]	board-library.spec.ts	preview lifecycle	@03-03-02 UI-HOME-partial denied preview keeps the authorized open action usable	passed	moz
+[prod-firefox]	board-roles.spec.ts	@03-09-01 editor native creation typing styling collection history and clipboard remain writable	passed	moz
+[prod-firefox]	board-roles.spec.ts	@03-09-01 owner native creation typing styling collection history and clipboard remain writable	passed	moz
+[prod-firefox]	board-roles.spec.ts	@CR-06 immediate rename updates all download names and decoded archive metadata	passed	moz
+[prod-firefox]	board-roles.spec.ts	system Viewer creator retains Owner controls and owns an independent copy	passed	moz
+[prod-firefox]	board-sharing.spec.ts	@03-07-01 existing members default Viewer and link copy preserves grants	passed	moz
+[prod-firefox]	board-sharing.spec.ts	@03-07-01 owner grants pending Viewer access and revokes with acknowledgment	passed	moz
+[prod-firefox]	board-sharing.spec.ts	@03-07-02 UI-SHARE-empty partial keyboard and IME do not submit invalid recipients	passed	moz
+[prod-firefox]	board-sharing.spec.ts	@03-07-02 UI-SHARE-error grant and revoke failures preserve state and reconcile before retry	passed	moz
+[prod-firefox]	board-sharing.spec.ts	@03-07-02 UI-SHARE-loading ignores stale search responses and recovers search failure	passed	moz
+[prod-firefox]	board-sharing.spec.ts	@03-07-02 UI-SHARE-loading row isolation and lost-response reconciliation preserve acknowledged roles	passed	moz
+[prod-firefox]	board-sharing.spec.ts	@03-07-02 UI-SHARE-zero-one-many 0 rows and long-text overflow at 490px	passed	moz
+[prod-firefox]	board-sharing.spec.ts	@03-07-02 UI-SHARE-zero-one-many 1 rows and long-text overflow at 490px	passed	moz
+[prod-firefox]	board-sharing.spec.ts	@03-07-02 UI-SHARE-zero-one-many 50 rows and long-text overflow at 490px	passed	moz
+[prod-firefox]	board-sharing.spec.ts	@03-07-02 owner control loss closes stale sharing and direct mutations preserve access	passed	moz
+[prod-firefox]	board-sharing.spec.ts	@UI-X1 DELETE retains its original sharing operation through busy and uncertain dismissal attempts	passed	interactions
+[prod-firefox]	board-sharing.spec.ts	@UI-X1 PATCH retains its original sharing operation through busy and uncertain dismissal attempts	passed	interactions
+[prod-firefox]	board-sharing.spec.ts	@UI-X1 POST retains its original sharing operation through busy and uncertain dismissal attempts	passed	interactions
+[prod-firefox]	board-sharing.spec.ts	@UI-X1 uncertain removed row remains reconcilable after another row saves	passed	moz
+[prod-firefox]	board-sharing.spec.ts	receipt authorization loss	@UI-X1 receipt deleted invalidates uncertain sharing without a second mutation	passed	moz
+[prod-firefox]	board-sharing.spec.ts	receipt authorization loss	@UI-X1 receipt expired invalidates uncertain sharing without a second mutation	passed	moz
+[prod-firefox]	board-sharing.spec.ts	receipt authorization loss	@UI-X1 receipt identity invalidates uncertain sharing without a second mutation	passed	moz
+[prod-firefox]	board-title.spec.ts	Saved waits for committed document revision before an immediate rename	passed	moz
+[prod-firefox]	board-title.spec.ts	inline title cancels on Escape, rejects blanks, and saves on blur	passed	moz
+[prod-firefox]	board-title.spec.ts	inline title saves with Enter and survives reload without replacing canvas	passed	moz
+[prod-firefox]	board-title.spec.ts	pending keyboard rename preserves focus moved into a new topic	passed	moz
+[prod-firefox]	board-title.spec.ts	rapid acknowledged title edits retain keyboard focus between commits	passed	moz
+[prod-firefox]	canvas-arrangement.spec.ts	canvas shortcuts preserve rich-text characters and deletion semantics	passed	moz
+[prod-firefox]	canvas-editing.spec.ts	formatted Unicode text and sticky notes preserve editing focus at 1280	passed	moz
+[prod-firefox]	canvas-editing.spec.ts	formatted Unicode text and sticky notes preserve editing focus at 900	passed	moz
+[prod-firefox]	canvas-editing.spec.ts	native drawing tools create editable shapes, frames, arrows and freehand	passed	interactions
+[prod-firefox]	canvas-interaction-refinements.spec.ts	live thickness, enabled icons and clear frame action at 1456px	passed	interactions
+[prod-firefox]	canvas-interaction-refinements.spec.ts	live thickness, enabled icons and clear frame action at 390px	passed	interactions
+[prod-firefox]	canvas-interaction-refinements.spec.ts	live thickness, enabled icons and clear frame action at 707px	passed	interactions
+[prod-firefox]	canvas-interaction-refinements.spec.ts	resize shows dimensions only for the active gesture	passed	moz
+[prod-firefox]	canvas-view.spec.ts	malformed or unavailable preference storage preserves working session controls	passed	moz
+[prod-firefox]	collaboration-access.spec.ts	@05-07-02 revoked access hides content and explicitly recovers changed	passed	moz
+[prod-firefox]	collaboration-access.spec.ts	@05-07-02 revoked access hides content and explicitly recovers check-error	passed	matrix
+[prod-firefox]	collaboration-access.spec.ts	@05-07-02 revoked access hides content and explicitly recovers revoked-again	passed	moz
+[prod-firefox]	collaboration-access.spec.ts	@05-07-02 revoked access hides content and explicitly recovers unchanged	passed	moz
+[prod-firefox]	collaboration-fork.spec.ts	@05-06-01 acknowledged creates a private local canvas and image copy without changing the shared source	passed	matrix
+[prod-firefox]	collaboration-fork.spec.ts	@05-06-01 lost-response creates a private local canvas and image copy without changing the shared source	passed	moz
+[prod-firefox]	collaboration-fork.spec.ts	@05-06-01 lost-response-after-reload creates a private local canvas and image copy without changing the shared source	passed	matrix
+[prod-firefox]	collaboration-fork.spec.ts	@05-06-02 E4 E5 keyboard focus and 320px reflow keep every decision reachable	passed	matrix
+[prod-firefox]	collaboration-fork.spec.ts	@05-06-02 latest offer cancels safely and retains the local version until the latest canvas opens	passed	matrix
+[prod-firefox]	collaboration-fork.spec.ts	@05-06-02 navigation cancels held download and fences duplicate and stale callbacks	passed	matrix
+[prod-firefox]	collaboration-fork.spec.ts	@05-06-02 navigation cancels held latest and fences duplicate and stale callbacks	passed	matrix
+[prod-firefox]	collaboration-formatting-race.spec.ts	@05-02-02 explicit consecutive typography at competing-owner	passed	moz
+[prod-firefox]	collaboration-formatting-race.spec.ts	@05-02-02 explicit consecutive typography at release	passed	moz
+[prod-firefox]	collaboration-formatting-race.spec.ts	@05-02-02 explicit consecutive typography at save	passed	moz
+[prod-firefox]	collaboration-history-reservation.spec.ts	@05-04-02 a denied history action never replays after another editor releases, and fresh input remains usable	passed	moz
+[prod-firefox]	collaboration-history.spec.ts	@05-04-01 a complete text session is one personal step across pauses and independent remote edits	passed	moz
+[prod-firefox]	collaboration-history.spec.ts	@05-04-02 native personal history preserves text-replacement	passed	moz
+[prod-firefox]	collaboration-mindmap.spec.ts	@05-08-01 native mind-map reparent preserves concurrent editing	passed	moz
+[prod-firefox]	collaboration-mindmap.spec.ts	@05-08-01 native mind-map reparent-overlay preserves concurrent editing	passed	moz
+[prod-firefox]	collaboration-mindmap.spec.ts	@05-08-01 native mind-map text preserves concurrent editing	passed	moz
+[prod-firefox]	collaboration-mindmap.spec.ts	@05-08-02 native hierarchy and PNG survive service restart and fresh identities	passed	bounds-check
+[prod-firefox]	collaboration-mindmap.spec.ts	@05-08-02 native mind-map child preserves concurrent editing	passed	moz
+[prod-firefox]	collaboration-mindmap.spec.ts	@05-08-02 native mind-map delete-conflict preserves concurrent editing	passed	moz
+[prod-firefox]	collaboration-mindmap.spec.ts	@05-08-02 native mind-map insert-conflict preserves concurrent editing	passed	moz
+[prod-firefox]	collaboration-mindmap.spec.ts	@05-08-02 native mind-map new-child-independent preserves concurrent editing	passed	moz
+[prod-firefox]	collaboration-mindmap.spec.ts	@05-08-02 native mind-map new-map preserves concurrent editing	passed	moz
+[prod-firefox]	collaboration-mindmap.spec.ts	@05-08-02 native mind-map new-map-layout preserves concurrent editing	passed	moz
+[prod-firefox]	collaboration-mindmap.spec.ts	@05-08-02 native mind-map paste preserves concurrent editing	passed	moz
+[prod-firefox]	collaboration-mindmap.spec.ts	@05-08-02 native mind-map undo-child preserves concurrent editing	passed	moz
+[prod-firefox]	collaboration-offline-editing.spec.ts	@05-05-02 new offline gestures remain private before lost-at-baseline reconnect	passed	moz
+[prod-firefox]	collaboration-offline-editing.spec.ts	@05-05-02 new offline gestures remain private before lost-at-commit reconnect	passed	moz
+[prod-firefox]	collaboration-offline-editing.spec.ts	@05-05-02 new offline gestures remain private before lost-at-reserve reconnect	passed	moz
+[prod-firefox]	collaboration-pointer-race.spec.ts	@05-02-02 second click during release can be cancelled	passed	moz
+[prod-firefox]	collaboration-pointer-race.spec.ts	@05-02-02 second click during release keeps native input timing	passed	moz
+[prod-firefox]	collaboration-presence.spec.ts	@05-03-01 participant presence: tracer	passed	matrix
+[prod-firefox]	collaboration-presence.spec.ts	@05-03-02 participant presence: failure	passed	matrix
+[prod-firefox]	collaboration-presence.spec.ts	@05-03-02 participant presence: idle	passed	matrix
+[prod-firefox]	collaboration-presence.spec.ts	@05-03-02 participant presence: layout	passed	matrix
+[prod-firefox]	collaboration-presence.spec.ts	@05-03-02 participant presence: loading	passed	matrix
+[prod-firefox]	collaboration-presence.spec.ts	@05-03-02 participant presence: many	passed	matrix
+[prod-firefox]	collaboration-presence.spec.ts	@05-03-02 participant presence: partial	passed	matrix
+[prod-firefox]	collaboration-presence.spec.ts	@05-03-02 participant presence: roster-resize	passed	matrix
+[prod-firefox]	collaboration-presence.spec.ts	@05-03-02 participant presence: tabs	passed	matrix
+[prod-firefox]	collaboration-recovery-boundaries.spec.ts	@05-05-02 account-change cancels a held recovery response without consuming its candidate	passed	moz
+[prod-firefox]	collaboration-recovery-boundaries.spec.ts	@05-05-02 board-navigation cancels a held recovery response without consuming its candidate	passed	moz
+[prod-firefox]	collaboration-recovery-boundaries.spec.ts	@05-05-02 simultaneous recovery keeps two same-account tab candidates separate	passed	moz
+[prod-firefox]	collaboration-recovery.spec.ts	@05-05-01 own-receipt pending work opens an isolated version choice before server hydration or replay	passed	moz
+[prod-firefox]	collaboration-recovery.spec.ts	@05-05-02 acknowledged-title uses exact rename proof without adopting a later foreign name	passed	moz
+[prod-firefox]	collaboration-recovery.spec.ts	@05-05-02 active pending work opens an isolated version choice before server hydration or replay	passed	moz
+[prod-firefox]	collaboration-recovery.spec.ts	@05-05-02 active-check-race pending work opens an isolated version choice before server hydration or replay	passed	moz
+[prod-firefox]	collaboration-recovery.spec.ts	@05-05-02 active-commit-race pending work opens an isolated version choice before server hydration or replay	passed	moz
+[prod-firefox]	collaboration-recovery.spec.ts	@05-05-02 active-replay-quota pending work opens an isolated version choice before server hydration or replay	passed	repeat
+[prod-firefox]	collaboration-recovery.spec.ts	@05-05-02 active-replay-receipt pending work opens an isolated version choice before server hydration or replay	passed	moz
+[prod-firefox]	collaboration-recovery.spec.ts	@05-05-02 foreign-title uses exact rename proof without adopting a later foreign name	passed	moz
+[prod-firefox]	collaboration-recovery.spec.ts	@05-05-02 unchanged-title uses exact rename proof without adopting a later foreign name	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-01 a native text session fences competing movement	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences align after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences cancel-acquisition after release	passed	last12
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences connector after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences connector-quick-add after release	passed	last12
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences connector-retarget after release	passed	last12
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences cut after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences delete after release	passed	fences
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences disconnect-release after release	passed	last12
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences drawing after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences duplicate after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences eraser after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences footprint-revalidation after release	passed	last12
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences formatting after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences frame after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences frame-resize after release	passed	last12
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences frame-transform after release	passed	last12
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences freehand after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences group after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences history after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences image after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences image-edit after release	passed	last12
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences layer after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences lock after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences native-duplicate after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences native-frame after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences native-group after release	passed	last12
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences native-group-lock after release	passed	last12
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences note after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences note-size after release	passed	fences
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences paste after release	passed	fences
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences populated-frame after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences release-from-group after release	passed	last12
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences rename after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences rename-race after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences resize after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences rotate after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences text after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences thickness after release	passed	moz
+[prod-firefox]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences typography after release	passed	moz
+[prod-firefox]	collaboration-ui.spec.ts	@05-09-01 compact participant roster preserves keyboard focus with reduced motion	passed	narrow-check
+[prod-firefox]	collaboration-ui.spec.ts	@05-09-02 reservation progress and long conflict feedback remain readable at 320px	passed	narrow-check
+[prod-firefox]	collaboration.spec.ts	@05-01-02 a lost commit response retries the same receipt and reaches the native Viewer	passed	last12
+[prod-firefox]	community.spec.ts	creates, edits and reopens exactly one locally stored sticky note	passed	tail
+[prod-firefox]	community.spec.ts	interrupted mounting and rapid board switching keep the final board isolated	passed	tail
+[prod-firefox]	design-system.spec.ts	design system keeps library and editor controls readable at 1456px	passed	interactions
+[prod-firefox]	design-system.spec.ts	design system keeps library and editor controls readable at 390px	passed	interactions
+[prod-firefox]	durable-restart.spec.ts	@04-01-01 acknowledged native sticky and PNG survive SIGKILL and cold sign-in	passed	tail
+[prod-firefox]	editing-followups.spec.ts	blank note area focuses text and shape text has a visible editable caret	passed	tail
+[prod-firefox]	image-export.spec.ts	selection nested groups exclude overlapping landmarks and support padding at every scale	passed	tail
+[prod-firefox]	local-board-import.spec.ts	uncertain completed import preserves the file until reconciliation and never duplicates it	passed	tail
+[prod-firefox]	local-recovery.spec.ts	@04-03-01 @04-04-01 independent capture reconstructs the second edit after native sync failure and reload	passed	tail
+[prod-firefox]	menu-sharing-refinement.spec.ts	sharing controls align with icons at 1456	passed	tail
+[prod-firefox]	menu-sharing-refinement.spec.ts	sharing controls align with icons at 390	passed	tail
+[prod-firefox]	mindmap-accessibility.spec.ts	@02-05-03 responsive focus targets 1280px CSS zoom 1x with changed font size	passed	tail
+[prod-firefox]	mindmap-accessibility.spec.ts	@02-05-03 responsive focus targets 1280px CSS zoom 2x with changed font size	passed	tail
+[prod-firefox]	mindmap-accessibility.spec.ts	@02-05-03 responsive focus targets 390px CSS zoom 1x with changed font size	passed	tail
+[prod-firefox]	mindmap-accessibility.spec.ts	@02-05-03 responsive focus targets 390px CSS zoom 2x	passed	tail
+[prod-firefox]	mindmap-accessibility.spec.ts	@02-05-03 responsive focus targets 390px CSS zoom 2x with changed font size	passed	tail
+[prod-firefox]	mindmap-compatibility.spec.ts	@02-01-02 board transformer copy keeps document-scoped hierarchy independent	passed	tail
+[prod-firefox]	mindmap-copy.spec.ts	@02-02-01 board copy regenerates identities and retains independent typography	passed	tail
+[prod-firefox]	mindmap-edit-format.spec.ts	edited topic retains typography through Enter	passed	tail
+[prod-firefox]	mindmap-edit-format.spec.ts	edited topic retains typography through Escape	passed	tail
+[prod-firefox]	mindmap-edit-format.spec.ts	new topic inherits selected typography immediately on child Enter	passed	tail
+[prod-firefox]	mindmap-edit-format.spec.ts	new topic inherits selected typography immediately on root Enter	passed	tail
+[prod-firefox]	mindmap-edit-format.spec.ts	new topic inherits selected typography immediately on root Tab	passed	tail
+[prod-firefox]	mindmap-formatting.spec.ts	@02-05-02 exact native international and empty label <img src=x o	passed	tail
+[prod-firefox]	mindmap-formatting.spec.ts	@02-05-02 exact native international and empty label Café 👩🏽‍�	passed	repeat
+[prod-firefox]	mindmap-formatting.spec.ts	@02-05-02 exact native international and empty label empty	passed	tail
+[prod-firefox]	mindmap-formatting.spec.ts	@02-05-02 exact native international and empty label 界界界界界界界界界界界界	passed	tail
+[prod-firefox]	mindmap-formatting.spec.ts	@02-05-02 selected typography survives four branch presets collapse direction history copy reload	passed	tail
+[prod-firefox]	mindmap-keyboard.spec.ts	@02-03-01 Escape finishes inline editing and retains text and topic selection	passed	tail
+[prod-firefox]	mindmap-keyboard.spec.ts	@02-03-01 Shift+Enter retains multiline text and reload installs one handler	passed	tail
+[prod-firefox]	mindmap-keyboard.spec.ts	@02-03-01 composition and terminating Enter preserve inline text and create zero topics	passed	tail
+[prod-firefox]	mindmap-properties.spec.ts	@02-uat-properties Properties opens only from the context menu and stays closed during creation	passed	tail
+[prod-firefox]	mindmap-workflow.spec.ts	@02-06-03 daily workflow retains formatted collapsed independent maps beside ordinary content	passed	tail
+[prod-firefox]	recovery-archive.spec.ts	@04-06-01 access loss during delayed authorization prevents all downloads	passed	identity
+[prod-firefox]	recovery-navigation.spec.ts	@04-08-02 a late old title receipt cannot delete newer durable intent	passed	tail
+[prod-firefox]	recovery-navigation.spec.ts	@04-08-02 failed local title preservation keeps text and focus; narrow loss warning allows explicit Leave	passed	narrow-check
+[prod-firefox]	recovery-navigation.spec.ts	@04-08-02 independent server title revision retains pending intent without overwriting	passed	tail
+[prod-firefox]	recovery-navigation.spec.ts	@04-08-02 title outage survives cold reopen with one receipt and exact saved coverage	passed	tail
+[prod-firefox]	recovery-ui-matrix.spec.ts	@04-16 @04-ui-E1 @04-ui-E2 details cardinality full labels and responsive geometry	passed	narrow-check
+[prod-firefox]	recovery-ui-matrix.spec.ts	@04-16 @04-ui-E1 status transitions preserve age and open details deliberately	passed	tail
+[prod-firefox]	recovery-ui-matrix.spec.ts	@04-16 @04-ui-E2 individual image rows survive preview failure and acknowledged retry	passed	tail
+[prod-firefox]	recovery-ui-matrix.spec.ts	@04-16 @04-ui-E3 recovery preparation and missing bytes preserve exact pending content	passed	narrow-check
+[prod-firefox]	recovery-ui-matrix.spec.ts	@04-16 @04-ui-E4 paused quota recovery retains readable labels and reachable controls	passed	narrow-check
+[prod-firefox]	recovery-ui-matrix.spec.ts	@04-16 @04-ui-E4 recovery authorization and acknowledgment progress precede content and focus	passed	tail
+[prod-firefox]	recovery-ui-matrix.spec.ts	@04-16 @04-ui-E4 valid retained editing context restores after acknowledged recovery	passed	tail
+[prod-firefox]	recovery-ui-matrix.spec.ts	@04-16 @04-ui-E6 library matrix	fifty markers preserve metadata layout labels and exact acknowledgment	passed	contrast2
+[prod-firefox]	restored-board.spec.ts	@04-12-02 selected native restore reopens cold authorized content and quarantines old browser work	passed	tail
+[prod-firefox]	save-details.spec.ts	@04-07-01 image removal remains pending until reference removal is acknowledged	passed	tail
+[prod-firefox]	save-details.spec.ts	@04-07-01 pending details preserve age and focus through acknowledgement and light dismissal	passed	tail
+[prod-firefox]	save-status.spec.ts	@04-05-02 a valid empty board waits for its initial server document responses	passed	tail
+[prod-firefox]	save-status.spec.ts	@04-05-02 combined image and document failure retains newer edits until the matching upload is confirmed	passed	tail
+[prod-firefox]	save-status.spec.ts	@04-05-02 late old-board response cannot change the active board save state	passed	tail
+[prod-firefox]	save-status.spec.ts	@04-05-02 late previous-account acknowledgment cannot restore Saved after identity changes	passed	identity
+[prod-firefox]	save-status.spec.ts	@04-05-02 obsolete image failure clears only when its native reference removal is acknowledged	passed	tail
+[prod-firefox]	save-status.spec.ts	@04-05-02 older document acknowledgment cannot save newer native edits or change the last saved age	passed	tail
+[prod-firefox]	save-status.spec.ts	@04-05-02 real response stall becomes failed at fifteen seconds and retains age until receipt	passed	tail
+[prod-firefox]	save-status.spec.ts	@04-05-02 unrelated image success retains the failed image through coalesced automatic and manual retry	passed	tail
+[prod-firefox]	session-recovery.spec.ts	@03-10-01 interrupted acknowledgment replays idempotently against committed server bytes	passed	tail
+[prod-firefox]	session-recovery.spec.ts	@03-10-03 native topic focus returns only after replay acknowledgment and composition stays blocked while paused at end	passed	tail
+[prod-firefox]	session-recovery.spec.ts	@03-10-03 native topic focus returns only after replay acknowledgment and composition stays blocked while paused at start	passed	tail
+[prod-firefox]	session-recovery.spec.ts	@03-10-03 native topic focus returns only after replay acknowledgment and composition stays blocked while paused with selected text	passed	tail
+[prod-firefox]	session-recovery.spec.ts	delayed document	@03-10-02 delayed document from old cookie identity cannot render after account switch	passed	tail
+[prod-firefox]	session-recovery.spec.ts	delayed image	@03-10-02 delayed image from old cookie identity cannot render after account switch	passed	tail
+[prod-firefox]	session-recovery.spec.ts	delayed thumbnail	@03-10-02 delayed thumbnail from old cookie identity cannot render after account switch	passed	tail
+[prod-firefox]	shape-text-lifecycle.spec.ts	@recovery-lifecycle deferred native shape measurement respects writable destination	passed	tail
+[prod-firefox]	text-placement.spec.ts	reuses locally selected typography, color and alignment with the T shortcut	passed	tail
+[prod-firefox]	topic-focus-new-board.spec.ts	File New opens a blank independent board and both tabs survive reload	passed	tail
+[prod-firefox]	ui-refinements.spec.ts	font options, thickness, connector endpoint position and eraser are usable	passed	tail
+[prod-firefox]	ui-refinements.spec.ts	shape typography preserves geometry, accepts small fonts and persists	passed	tail
+[prod-webkit]	accessibility-access.spec.ts	rendered contrast, 44px targets and fifty long library/sharing rows fit both viewports @03-12-ui	passed	final
+[prod-webkit]	board-access.spec.ts	@03-03-01 BOARD-01 empty creates server-confirmed default and named cards without local authority	passed	final
+[prod-webkit]	board-access.spec.ts	@03-06-01 loading blank board gates mutations and native history publishes acknowledged preview	passed	final
+[prod-webkit]	board-access.spec.ts	native source authorization rejection	@03-06-01 image loading missing retry and lost authorization clear protected pixels	passed	final
+[prod-webkit]	board-actions.spec.ts	@03-08-02 inline loading guards repeated commits and uncertain failure retains a correctable draft	passed	final
+[prod-webkit]	board-actions.spec.ts	@03-08-02 inline naming is acknowledged composition-safe and responsive with account role and sharing	passed	final
+[prod-webkit]	board-library.spec.ts	@library-compact top-bar Import and account fit desktop and narrow screens	passed	final
+[prod-webkit]	board-sharing.spec.ts	@03-07-02 UI-SHARE-zero-one-many 1 rows and long-text overflow at 490px	passed	final
+[prod-webkit]	board-sharing.spec.ts	@03-07-02 UI-SHARE-zero-one-many 50 rows and long-text overflow at 490px	passed	final
+[prod-webkit]	classical-shapes.spec.ts	classical palette creates editable native shapes and restores all geometries	passed	final
+[prod-webkit]	collaboration-mindmap.spec.ts	@05-08-01 native mind-map reparent preserves concurrent editing	passed	final
+[prod-webkit]	collaboration-mindmap.spec.ts	@05-08-02 native hierarchy and PNG survive service restart and fresh identities	passed	bounds-check
+[prod-webkit]	collaboration-mindmap.spec.ts	@05-08-02 native mind-map delete-conflict preserves concurrent editing	passed	final
+[prod-webkit]	collaboration-presence.spec.ts	@05-03-02 participant presence: many	passed	matrix
+[prod-webkit]	collaboration-presence.spec.ts	@05-03-02 participant presence: roster-resize	passed	matrix
+[prod-webkit]	collaboration-recovery.spec.ts	@05-05-02 acknowledged-title uses exact rename proof without adopting a later foreign name	passed	final
+[prod-webkit]	collaboration-recovery.spec.ts	@05-05-02 active-replay-quota pending work opens an isolated version choice before server hydration or replay	passed	repeat
+[prod-webkit]	collaboration-recovery.spec.ts	@05-05-02 foreign-title uses exact rename proof without adopting a later foreign name	passed	final
+[prod-webkit]	collaboration-recovery.spec.ts	@05-05-02 restored pending work opens an isolated version choice before server hydration or replay	passed	final
+[prod-webkit]	collaboration-recovery.spec.ts	@05-05-02 unchanged-title uses exact rename proof without adopting a later foreign name	passed	final
+[prod-webkit]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences cut after release	passed	final
+[prod-webkit]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences note-size after release	passed	fences
+[prod-webkit]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences paste after release	passed	fences
+[prod-webkit]	collaboration.spec.ts	@05-01-02 a lost commit response retries the same receipt and reaches the native Viewer	passed	final
+[prod-webkit]	menu-sharing-refinement.spec.ts	sharing controls align with icons at 390	passed	final
+[prod-webkit]	recovery-archive.spec.ts	@04-06-01 access loss during delayed authorization prevents all downloads	passed	identity
+[prod-webkit]	recovery-ui-matrix.spec.ts	@04-16 @04-ui-E1 @04-ui-E2 details cardinality full labels and responsive geometry	passed	narrow-check
+[prod-webkit]	recovery-ui-matrix.spec.ts	@04-16 @04-ui-E3 recovery preparation and missing bytes preserve exact pending content	passed	narrow-check
+[prod-webkit]	recovery-ui-matrix.spec.ts	@04-16 @04-ui-E4 paused quota recovery retains readable labels and reachable controls	passed	narrow-check
+[prod-webkit]	save-status.spec.ts	@04-05-02 late previous-account acknowledgment cannot restore Saved after identity changes	passed	identity
+[prod-webkit]	shape-text-lifecycle.spec.ts	@recovery-lifecycle deferred native shape measurement respects writable destination	passed	final
+[prod]	accessibility-access.spec.ts	rendered contrast, 44px targets and fifty long library/sharing rows fit both viewports @03-12-ui	passed	final
+[prod]	board-access.spec.ts	@03-03-01 BOARD-01 empty creates server-confirmed default and named cards without local authority	passed	final
+[prod]	board-access.spec.ts	@03-06-01 loading blank board gates mutations and native history publishes acknowledged preview	passed	final
+[prod]	board-access.spec.ts	native source authorization rejection	@03-06-01 image loading missing retry and lost authorization clear protected pixels	passed	final
+[prod]	board-actions.spec.ts	@03-08-02 inline loading guards repeated commits and uncertain failure retains a correctable draft	passed	final
+[prod]	board-actions.spec.ts	@03-08-02 inline naming is acknowledged composition-safe and responsive with account role and sharing	passed	final
+[prod]	board-library.spec.ts	@library-compact top-bar Import and account fit desktop and narrow screens	passed	final
+[prod]	board-sharing.spec.ts	@03-07-02 UI-SHARE-zero-one-many 1 rows and long-text overflow at 490px	passed	final
+[prod]	board-sharing.spec.ts	@03-07-02 UI-SHARE-zero-one-many 50 rows and long-text overflow at 490px	passed	final
+[prod]	collaboration-fork.spec.ts	@05-06-02 offline authority requires Check access before another recovery action	passed	final
+[prod]	collaboration-fork.spec.ts	@05-06-02 unverified authority requires Check access before another recovery action	passed	final
+[prod]	collaboration-presence.spec.ts	@05-03-02 participant presence: many	passed	matrix
+[prod]	collaboration-presence.spec.ts	@05-03-02 participant presence: roster-resize	passed	matrix
+[prod]	collaboration-recovery.spec.ts	@05-05-02 acknowledged-title uses exact rename proof without adopting a later foreign name	passed	final
+[prod]	collaboration-recovery.spec.ts	@05-05-02 foreign-title uses exact rename proof without adopting a later foreign name	passed	final
+[prod]	collaboration-recovery.spec.ts	@05-05-02 unchanged-title uses exact rename proof without adopting a later foreign name	passed	final
+[prod]	collaboration-reservations.spec.ts	@05-02-02 a native text session fences note-size after release	passed	fences
+[prod]	menu-sharing-refinement.spec.ts	sharing controls align with icons at 390	passed	final
+[prod]	recovery-ui-matrix.spec.ts	@04-16 @04-ui-E1 @04-ui-E2 details cardinality full labels and responsive geometry	passed	narrow-check
+[prod]	recovery-ui-matrix.spec.ts	@04-16 @04-ui-E3 recovery preparation and missing bytes preserve exact pending content	passed	narrow-check
+[prod]	recovery-ui-matrix.spec.ts	@04-16 @04-ui-E4 paused quota recovery retains readable labels and reachable controls	passed	narrow-check
+[prod]	shape-text-lifecycle.spec.ts	@recovery-lifecycle deferred native shape measurement respects writable destination	passed	final
