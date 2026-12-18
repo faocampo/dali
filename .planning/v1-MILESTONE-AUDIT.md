@@ -188,7 +188,7 @@ The first three rows ran together in the production build on Chromium and WebKit
 
 - The validation files for Phases 1–3, 13 and 14 report validated and compliant. Phases 4 and 9 report partial compliance. Phases 5–8, 10, 11 and 15 use other statuses. Phases 12, 16 and 17 lack a separate validation file. This inventory is separate from the phase verification results.
 - The [backlog](ROADMAP.md) retains separate operator identity, physical accessibility, browser and storage follow-ups.
-- These scores describe recorded evidence on the accepted revisions. GSD separately reports stale verification for Phases 1–11 and 13–15. Only Phases 12, 16 and 17 currently pass that freshness check. All 122 plans have summaries.
+- These scores describe recorded evidence on the accepted revisions. GSD separately reports stale verification for Phases 1–4, 6–11 and 13–15 after the Phase 5 checkpoint. Phases 5, 12, 16 and 17 currently pass that freshness check. All 122 plans have summaries.
 - An explicit milestone override is required to archive with the recorded limitations and carry forward the open items below.
 
 ## Open artifact audit
