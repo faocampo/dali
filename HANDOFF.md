@@ -8,7 +8,7 @@ Repositorio: [faocampo/dali](https://github.com/faocampo/dali). Código consolid
 
 - `d83d990`: conserva los últimos arreglos existentes de feedback de permisos y foco de recuperación.
 - `6918823`: incorpora el checkpoint de revisión `c072cb9` y su documentación histórica.
-- `d7c12ab`: incorpora la ascendencia del checkpoint original `184b731`, conservando la implementación seleccionada en la [reconciliación documentada](.planning/phases/05-real-time-collaborative-editing/05-RECONCILIATION-2026-10-06.md). Sus variantes superpuestas no se mezclaron.
+- `d7c12ab`: incorpora la ascendencia del checkpoint original `184b731`, conservando la implementación seleccionada en la [reconciliación documentada](.planning/milestones/v1-phases/05-real-time-collaborative-editing/05-RECONCILIATION-2026-10-06.md). Sus variantes superpuestas no se mezclaron.
 
 **Cierre completado:** [PR #2](https://github.com/faocampo/dali/pull/2) fusionado mediante merge normal en `49d738031e76384a9566f67167ec73c35241b7b3`. GitHub queda con **una rama, `main`, y cero PR abiertos**. Este informe final añade únicamente documentación sobre ese commit de integración.
 
@@ -80,7 +80,7 @@ En 05-06 siguen pendientes límites combinados de almacenamiento/permisos, gener
 
 ## Continuación manual
 
-El [roadmap](.planning/ROADMAP.md), [estado](.planning/STATE.md) y [runbook de release](docs/internal-release.md) conservan los requisitos aprobados. Este traspaso sustituye instrucciones anteriores de continuar automáticamente; no elimina pendientes ni amplía su aceptación.
+El [roadmap](.planning/milestones/v1-ROADMAP.md), [estado](.planning/milestones/v1-STATE.md) y [runbook de release](docs/internal-release.md) conservan los requisitos aprobados. Este traspaso sustituye instrucciones anteriores de continuar automáticamente; no elimina pendientes ni amplía su aceptación.
 
 **No reutilizar la base de datos del checkpoint original con esta implementación.** Ambas variantes tienen migración 11, pero una usa `document_property_changes` y la consolidada `document_action_properties`. No se realizó conversión. Mantener el almacenamiento anterior intacto y elegir un directorio nuevo y vacío para una prueba local de `main`.
 

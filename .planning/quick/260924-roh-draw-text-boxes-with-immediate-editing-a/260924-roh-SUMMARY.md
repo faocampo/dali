@@ -27,7 +27,7 @@ UAT item 9 is **skipped by user scope decision** because the optional browser-lo
 
 - [text.ts](../../../src/canvas/text.ts) (native text placement tool, input sizing and local formatting memory).
 - [text-placement.spec.ts](../../../tests/text-placement.spec.ts) (direct interaction, persistence and access-loss regressions).
-- [03-UAT.md](../../phases/03-okta-and-board-access/03-UAT.md) (current checklist and item 9 waiver).
-- [03-UAT-REVIEW.md](../../phases/03-okta-and-board-access/03-UAT-REVIEW.md) (export analysis and optional-copy disposition).
+- [03-UAT.md](../../milestones/v1-phases/03-okta-and-board-access/03-UAT.md) (current checklist and item 9 waiver).
+- [03-UAT-REVIEW.md](../../milestones/v1-phases/03-okta-and-board-access/03-UAT-REVIEW.md) (export analysis and optional-copy disposition).
 
 Unrelated pre-existing files were excluded from the commits. No user board, screenshot, export, identity configuration or operational data was added to repository content.

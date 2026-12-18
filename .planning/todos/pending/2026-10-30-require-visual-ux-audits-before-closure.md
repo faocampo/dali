@@ -7,6 +7,9 @@ files:
   - AGENTS.md
   - .planning/ROADMAP.md
   - .planning/STATE.md
+audit_acknowledged:
+  milestone: v1
+  at: 2026-12-18
 ---
 
 ## Problem

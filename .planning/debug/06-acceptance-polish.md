@@ -2,6 +2,10 @@
 status: verified-with-native-platform-limits
 phase: 06-follow-me
 reported: 2026-10-20
+audit_acknowledged:
+  milestone: v1
+  at: 2026-12-18
+  status: verified-with-native-platform-limits
 ---
 
 # Native acceptance UI amendments

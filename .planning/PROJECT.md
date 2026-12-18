@@ -2,7 +2,11 @@
 
 ## What This Is
 
-Dali is an open-source collaborative canvas for product and engineering teams, extending DJAI Open Canvas. It aims to replace existing visual-planning tools for product ideation, visual planning, mind mapping, mockups, and technical solution design, using Miro Business as a capability reference for the defined product workflows. It will run on operator-managed infrastructure, authenticate internal members through Okta, and eventually connect with Plane.
+Dali is an open-source collaborative canvas for product and engineering teams, built on DJAI Open Canvas. Teams can plan products, build diagrams and mockups, facilitate decisions and recover shared work on operator-managed infrastructure.
+
+## Current state
+
+[v1](MILESTONES.md) was archived on 2026-12-18 with approved limitations. The [backlog](ROADMAP.md#backlog) retains outstanding work. Capacity and deployment readiness remain unverified.
 
 ## Core Value
 
@@ -10,7 +14,7 @@ Product and engineering teams can collaboratively turn ideas into clear product 
 
 ## Current prerequisite refresh
 
-Canonical prerequisite verification passed for Phases 01–04 on 2026-10-07. Phase 03 repairs preserve one operation and destination through unreadable responses and uncertain dialogs. Phase 04 independent review found and corrected volatile production SQLite configuration in c0da28a; production requires an absolute persistent database path. Fresh evidence includes 273 server tests, 135 client tests, 24 Chromium cases and 14 Firefox/WebKit cases, both static checks and a production build. [04-PREREQUISITE-REFRESH.md](phases/04-durable-boards-and-recovery/04-PREREQUISITE-REFRESH.md) (current bounded evidence and retained exceptions) records the scope. The independent verifier confirmed four requirements and 15 decisions within the existing acceptance. That historical refresh enabled Phase 5; the current phase is recorded in STATE.md. Independent storage/capacity 999.6, historical WebKit 999.7, actual-provider 999.4 and spoken assistive-technology 999.3 remain deferred.
+Canonical prerequisite verification passed for Phases 01–04 on 2026-10-07. Phase 03 repairs preserve one operation and destination through unreadable responses and uncertain dialogs. Phase 04 independent review found and corrected volatile production SQLite configuration in c0da28a; production requires an absolute persistent database path. Fresh evidence includes 273 server tests, 135 client tests, 24 Chromium cases and 14 Firefox/WebKit cases, both static checks and a production build. [04-PREREQUISITE-REFRESH.md](milestones/v1-phases/04-durable-boards-and-recovery/04-PREREQUISITE-REFRESH.md) (current bounded evidence and retained exceptions) records the scope. The independent verifier confirmed four requirements and 15 decisions within the existing acceptance. That historical refresh enabled Phase 5; the current phase is recorded in STATE.md. Independent storage/capacity 999.6, historical WebKit 999.7, actual-provider 999.4 and spoken assistive-technology 999.3 remain deferred.
 
 ## Requirements
 
@@ -31,65 +35,69 @@ Canonical prerequisite verification passed for Phases 01–04 on 2026-10-07. Pha
 - ✓ BOARD-03: Owners grant/revoke internal Editor/Viewer access, including clearly identified pending grants — Phase 3.
 - ✓ BOARD-04: Effective roles protect board content, images and actions — Phase 3. Existing creators retain Owner privileges; system Viewers remain read-only on shared boards and cannot create new boards or imports.
 
-Evidence: [Phase 3 verification](phases/03-okta-and-board-access/03-VERIFICATION.md) (fresh complete automated gate, user acceptance and explicit deferrals).
+Evidence: [Phase 3 verification](milestones/v1-phases/03-okta-and-board-access/03-VERIFICATION.md) (fresh complete automated gate, user acceptance and explicit deferrals).
 
-Evidence: [Phase 2 verification](phases/02-daily-mind-maps/02-VERIFICATION.md) (four requirements, corrective regressions and final user approval).
+Evidence: [Phase 2 verification](milestones/v1-phases/02-daily-mind-maps/02-VERIFICATION.md) (four requirements, corrective regressions and final user approval).
 
-Evidence: [Phase 1 verification](phases/01-editable-canvas-and-image-portability/01-VERIFICATION.md) (regression results and user acceptance).
+Evidence: [Phase 1 verification](milestones/v1-phases/01-editable-canvas-and-image-portability/01-VERIFICATION.md) (regression results and user acceptance).
 
 - ✓ SAVE-01 / SAVE-02: Durable reopening and acknowledged save-state behavior — Phase 4, user-validated with WebKit follow-up 999.7.
 - ✓ OPS-01 / OPS-02: Deployment, backup and restoration — Phase 4, within accepted local evidence; independent storage/capacity remains 999.6.
 
 - ✓ FOLLOW-01: Avatar-based following, explicit single-presenter fullscreen participation, independent exit/navigation and protected access lifecycle — Phase 6. Accepted prepared Chromium/macOS review and final automated follow-up; native browser/touch follow-up remains 999.13 and original early collection output remains unavailable.
 
-Evidence: [Phase 6 verification](phases/06-follow-me/06-VERIFICATION.md) (scoped passed verdict with two explicit user-accepted exceptions).
+Evidence: [Phase 6 verification](milestones/v1-phases/06-follow-me/06-VERIFICATION.md) (scoped passed verdict with two explicit user-accepted exceptions).
 
-- ✓ VOTE-01–VOTE-04: Selected-card invitations, individual allowances, private bounded ballots and shared aggregate results with continued editing — Phase 9, scoped acceptance on 2026-11-10. Native fullscreen Escape, timer/comments coexistence and unreviewed native browser/touch checks remain backlog 999.17. See [09-VERIFICATION.md](phases/09-voting/09-VERIFICATION.md) (independent scoped verification and accepted override).
+- ✓ VOTE-01–VOTE-04: Selected-card invitations, individual allowances, private bounded ballots and shared aggregate results with continued editing — Phase 9, scoped acceptance on 2026-11-10. Native fullscreen Escape, timer/comments coexistence and unreviewed native browser/touch checks remain backlog 999.17. See [09-VERIFICATION.md](milestones/v1-phases/09-voting/09-VERIFICATION.md) (independent scoped verification and accepted override).
 
-- ✓ ROAD-01 and ROAD-02: Users build roadmaps from ordinary canvas objects or insert an editable roadmap template. See [Phase 10 verification](phases/10-reusable-product-and-roadmap-templates/10-VERIFICATION.md) (template checks and accepted deferrals).
+- ✓ ROAD-01 and ROAD-02: Users build roadmaps from ordinary canvas objects or insert an editable roadmap template. See [Phase 10 verification](milestones/v1-phases/10-reusable-product-and-roadmap-templates/10-VERIFICATION.md) (template checks and accepted deferrals).
 
-- ✓ GANTT-01–GANTT-04: Users add a chart, create and edit tasks with calendar dates, navigate the timeline and move or resize labeled bars. Chart templates retain independent tasks across saves and reloads. See [Phase 13 verification](phases/13-manual-gantt-widget/13-VERIFICATION.md) (requirement evidence and browser matrix).
+- ✓ GANTT-01–GANTT-04: Users add a chart, create and edit tasks with calendar dates, navigate the timeline and move or resize labeled bars. Chart templates retain independent tasks across saves and reloads. See [Phase 13 verification](milestones/v1-phases/13-manual-gantt-widget/13-VERIFICATION.md) (requirement evidence and browser matrix).
 
-### Active
-
-These are the agreed capabilities to scope into requirements and phases, rather than a commitment to deliver all capabilities in the first development phase.
+#### Additional v1 outcomes
 
 #### Collaboration and facilitation
 
 - [x] Participants can edit a board together in real time with no product-enforced concurrent-user cap.
 - [x] Users can attach persistent comments to specific canvas entities, using Miro's entity-anchored comments as an interaction reference.
-- [x] Facilitators can run a shared timer. Phase 8 accepted on 2026-11-06; see [08-ACCEPTANCE.md](phases/08-shared-timer/08-ACCEPTANCE.md) (user approval and scoped verification).
+- [x] Facilitators can run a shared timer. Phase 8 accepted on 2026-11-06; see [08-ACCEPTANCE.md](milestones/v1-phases/08-shared-timer/08-ACCEPTANCE.md) (user approval and scoped verification).
 
 #### Canvas and product design
 
 - [x] Expand the icon palette for product and technical diagrams. Core primitives shipped in Phase 1 and the four technical palettes in Phase 12.
-- [x] Expanded diagram palettes support product flows, UML-style sequence diagrams, swimlanes, and C4-style system diagrams. See [Phase 12 verification](phases/12-technical-diagram-palettes/12-VERIFICATION.md) (editing and portability checks).
+- [x] Expanded diagram palettes support product flows, UML-style sequence diagrams, swimlanes, and C4-style system diagrams. See [Phase 12 verification](milestones/v1-phases/12-technical-diagram-palettes/12-VERIFICATION.md) (editing and portability checks).
 - [x] Users create mockups on the canvas and discuss imported screenshots alongside them.
-- [ ] Users create and reuse product-ideation and design-sprint templates with frames, notes, structured layouts, and images.
-- [ ] Templates support customer-role maps, product-market-fit discovery, pains/gains, and assumptions/findings layouts.
-- [ ] Users arrange reference diagrams, photos, and notes for presentation ideation on the canvas.
+- [x] Users create and reuse product-ideation and design-sprint templates with frames, notes, structured layouts, and images.
+- [x] Templates support customer-role maps, product-market-fit discovery, pains/gains, and assumptions/findings layouts.
+- [x] Users arrange reference diagrams, photos, and notes for presentation ideation on the canvas.
 
 #### Mind maps
 
 - [x] MIND-05: Retain mind-map hierarchy and content through durable saving, reopening and concurrent editing — Phase 5.
 
-#### Agent participation after the initial release
+#### Agent participation
 
-- [x] Phase 14 extends diagram and mind-map creation to board-scoped MCP editing. The user approved owner opt-in, individual consent, visible attribution and reviewed deletion. See [verification](phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-VERIFICATION.md) (local tests and limits).
+- [x] Phase 14 extends diagram and mind-map creation to board-scoped MCP editing. The user approved owner opt-in, individual consent, visible attribution and reviewed deletion. See [verification](milestones/v1-phases/14-ai-agent-canvas-editing-through-an-mcp-server/14-VERIFICATION.md) (local tests and limits).
 
+
+#### Studio and portability
+
+- [x] Astryx studio styling, local file imports and editable shape shadows are included in v1.
+
+### Active
+
+The next milestone will define its own requirements.
 
 ### Deferred to Later Iterations
 
 - Actual Okta-compatible provider configuration and acceptance: postponed on 2026-09-24 until operator access is available (backlog 999.4); generic OIDC support remains implemented.
 - Assistive-technology speech and interaction acceptance: moved to backlog 999.3 on 2026-09-24.
 
-- MCP services for creating diagrams and mind maps from natural-language instructions; generated content must remain editable by the team when delivered.
 - Plane integration for linking board cards/action items to tasks and sourcing task data for planning views.
 
 ### Out of Scope
 
 - ClickUp imports — explicitly removed from scope by the user during project research.
-- MCP creation in the initial release — explicitly deferred after project research.
 - Plane integration in the initial iteration — explicitly deferred; the eventual target is linking board cards/action items to tasks and bringing task data into planning views.
 - Editable migration of existing Miro boards in the initial iteration — users will start with new boards and exported reference images.
 - Video-conferencing integrations — meetings continue in a separate conferencing application.
@@ -151,7 +159,7 @@ Keep the repository and its entire publishable history organization-neutral. Nev
 | Creators retain Owner privileges on existing boards; system Viewers remain read-only on shared boards and cannot create boards/imports | Latest explicit user role decision | Accepted and verified in Phase 3 |
 | Copies are available to effective Owners/Editors and create private boards owned by the copier | Explicit user ownership and capability decision | Accepted and verified in Phase 3 |
 | Real-provider and spoken assistive-technology acceptance stay in backlog 999.4 and 999.3 | User-approved acceptance deferrals | Deferred; no actual-environment pass claimed |
-| Defer MCP creation of editable diagrams and mind maps | User placed AI-agent creation after the initial release | Confirmed direction |
+| Defer MCP creation of editable diagrams and mind maps | Originally deferred, then promoted to Phase 14 | Superseded by scoped MCP editing |
 | Include roadmap composition and the Gantt widget in the initial release | User confirmed both are needed at launch | Confirmed direction |
 | Store ordered tasks in a single chart with a chart-wide edit reservation | Keep concurrent edits and Undo consistent | Verified in Phase 13 |
 | Store calendar days and count both endpoints, including weekends | Collaborators share the same dates across time zones and can plan one-day tasks | Verified in Phase 13 |
@@ -200,12 +208,12 @@ Phase 6 accepted on 2026-10-21 within its recorded scope. Phase 7 Entity Comment
 
 ## Autonomous verification refresh — 2026-10-07
 
-The user resumed autonomous milestone execution. Phase 1 refresh fixes final export revision checks, stable PDF physical dimensions and bounded/cancellable authorization. Fresh verification passed 50 browser cases across Chromium, Firefox and WebKit, with 14 export-dispatch and 8 selected export-plan unit cases. Existing accepted scope and deferrals remain unchanged; see [01-VERIFICATION.md](phases/01-editable-canvas-and-image-portability/01-VERIFICATION.md) (current evidence and preserved history).
+The user resumed autonomous milestone execution. Phase 1 refresh fixes final export revision checks, stable PDF physical dimensions and bounded/cancellable authorization. Fresh verification passed 50 browser cases across Chromium, Firefox and WebKit, with 14 export-dispatch and 8 selected export-plan unit cases. Existing accepted scope and deferrals remain unchanged; see [01-VERIFICATION.md](milestones/v1-phases/01-editable-canvas-and-image-portability/01-VERIFICATION.md) (current evidence and preserved history).
 
 
 ## Phase 7 acceptance — 2026-11-02
 
-COMMENT-01 is accepted after final comments refinements and explicit draft/recovery-rule confirmation. Native review scope: Chrome on macOS. WebKit composer Undo remains deferred under 999.16. See [07-VERIFICATION.md](phases/07-entity-comments/07-VERIFICATION.md) (scoped verification and exceptions). Next: Phase 8 Shared Timer.
+COMMENT-01 is accepted after final comments refinements and explicit draft/recovery-rule confirmation. Native review scope: Chrome on macOS. WebKit composer Undo remains deferred under 999.16. See [07-VERIFICATION.md](milestones/v1-phases/07-entity-comments/07-VERIFICATION.md) (scoped verification and exceptions). Next: Phase 8 Shared Timer.
 
 
 ## Phase 9 acceptance — 2026-11-10

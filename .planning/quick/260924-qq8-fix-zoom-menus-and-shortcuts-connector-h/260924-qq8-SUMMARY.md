@@ -27,6 +27,6 @@ Implemented the nine reported interactions at `d071a44`:
 
 ## Related UAT update
 
-During this work the user supplied Phase 3 results. Commit `c381328` records five user-reported passes plus a scoped public-artifact privacy-review pass. Actual-provider work and assistive-technology testing are deferred to backlog 999.4 and 999.3. Pending-access wording (03-07) and selected local-copy acceptance (03-11) remain pending. The attached export and hash-matched image asset do not establish selected-copy behavior; the user confirmed performing export only. See [UAT review](../../phases/03-okta-and-board-access/03-UAT-REVIEW.md) (artifact analysis and remaining acceptance procedure).
+During this work the user supplied Phase 3 results. Commit `c381328` records five user-reported passes plus a scoped public-artifact privacy-review pass. Actual-provider work and assistive-technology testing are deferred to backlog 999.4 and 999.3. Pending-access wording (03-07) and selected local-copy acceptance (03-11) remain pending. The attached export and hash-matched image asset do not establish selected-copy behavior; the user confirmed performing export only. See [UAT review](../../milestones/v1-phases/03-okta-and-board-access/03-UAT-REVIEW.md) (artifact analysis and remaining acceptance procedure).
 
 This quick task does not accept Phase 3 or replace its historical full automated gate. Unrelated installer, README, package-script, logo-asset and milestone-lock changes were preserved outside these commits.

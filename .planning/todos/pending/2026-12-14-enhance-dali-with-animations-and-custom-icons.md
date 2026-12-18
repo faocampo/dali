@@ -5,6 +5,9 @@ area: ui
 severity: minor
 files:
   - .planning/ROADMAP.md:634
+audit_acknowledged:
+  milestone: v1
+  at: 2026-12-18
 ---
 
 ## Problem
@@ -13,7 +16,7 @@ Make Dali more visually appealing and help users recognize tool selections, pane
 
 ## Solution
 
-Evaluate the four animation references below and use the best-fitting tools for subtle transitions and interaction feedback. Consider Draw Icons for a consistent set of custom icons. Coordinate motion and icon styling with [Phase 15](../../ROADMAP.md#phase-15-apply-astryx-design-system) (Astryx Design System). Respect reduced-motion preferences and keep canvas interactions responsive.
+Evaluate the four animation references below and use the best-fitting tools for subtle transitions and interaction feedback. Consider Draw Icons for a consistent set of custom icons. Coordinate motion and icon styling with [Phase 15](../../milestones/v1-ROADMAP.md#phase-15-apply-astryx-design-system) (Astryx Design System). Respect reduced-motion preferences and keep canvas interactions responsive.
 
 ## References
 

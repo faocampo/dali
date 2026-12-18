@@ -7,7 +7,7 @@ Dali is developed in the open and is intended for teams planning together on a v
 
 The repository does not define a formal issue triage or pull request policy. The following steps are recommendations for contributors:
 
-1. Read the [README](../README.md) (project overview and local quick start), [SETUP](../SETUP.md) (local and private-cloud setup), and [roadmap](../.planning/ROADMAP.md) (human-readable completed work and future plans) before choosing work.
+1. Read the [README](../README.md) (project overview and local quick start), [SETUP](../SETUP.md) (local and private-cloud setup), and [roadmap](../.planning/milestones/v1-ROADMAP.md) (human-readable completed work and future plans) before choosing work.
 2. Search existing issues and discussions, or open one, to align on the problem and intended outcome before making a broad change. Include a concise goal, expected behavior, and any user-facing or compatibility impact.
 3. Work in a focused branch and keep changes scoped to one improvement. Use synthetic names, example domains, and fabricated board content in code, tests, logs, documentation and screenshots.
 4. Run the checks relevant to the change. The [README verification section](../README.md#verify) (repository checks for types, unit, browser and build) lists the available commands. State which checks ran and any environment-dependent checks that remain.
@@ -20,7 +20,7 @@ These are community-facing recommendations, not a claim that the repository has 
 
 Dali provides authenticated board access and durable account boards. A board owner can grant another eligible member **editor** or **viewer** access and can revoke a grant. Editors can change board content; viewers have read-only access, subject to the access rules implemented by the service. See the [user guide](../USER_GUIDE.md) (how to use the board library and canvas) and [setup guide](../SETUP.md) (how to run a local or privately operated instance).
 
-The codebase also contains live document synchronization and presence behavior. The complete real-time collaboration milestone remains in progress: the approved acceptance includes concurrent authenticated editing, presence, reconnect and personal undo behavior, mind-map collaboration, and a 20-participant validation. The 20-person scenario is a validation target, not a cap or a claim about production capacity. Check the [roadmap](../.planning/ROADMAP.md) (current delivery state and future work) for the current milestone status before relying on a particular behavior for a team session.
+The codebase also contains live document synchronization and presence behavior. The complete real-time collaboration milestone remains in progress: the approved acceptance includes concurrent authenticated editing, presence, reconnect and personal undo behavior, mind-map collaboration, and a 20-participant validation. The 20-person scenario is a validation target, not a cap or a claim about production capacity. Check the [roadmap](../.planning/milestones/v1-ROADMAP.md) (current delivery state and future work) for the current milestone status before relying on a particular behavior for a team session.
 
 ## Recommendations for a team session
 

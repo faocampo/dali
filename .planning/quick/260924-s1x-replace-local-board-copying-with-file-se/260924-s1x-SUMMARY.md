@@ -34,6 +34,6 @@ The user explicitly superseded the optional browser-local migration UI. Phase 3 
 - [BoardLibrary.tsx](../../../src/boards/BoardLibrary.tsx) (direct Import button and library refresh).
 - [import-local.ts](../../../src/boards/import-local.ts) (memory-only archive conversion and staged import service).
 - [local-board-import.spec.ts](../../../tests/local-board-import.spec.ts) (replacement file-import and source-preservation regressions; existing filename retained for the access-suite configuration).
-- [03-UAT.md](../../phases/03-okta-and-board-access/03-UAT.md) (current acceptance checklist).
+- [03-UAT.md](../../milestones/v1-phases/03-okta-and-board-access/03-UAT.md) (current acceptance checklist).
 
 Unrelated pre-existing edits were excluded. No user export, screenshot, board content, identity configuration or operational data was added to repository content.

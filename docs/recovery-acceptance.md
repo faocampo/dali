@@ -18,7 +18,7 @@ No error allowlist, test retry, skip or weakened oracle was introduced. No compl
 
 The next full run selected 2,036 cases and was stopped with **1,604 passed, two failed, one interrupted and 429 unrun**. WebKit reported unexpected fetch errors during classical-shape and connector-label reloads. The source remained fixed throughout the run. Phase 4 remains open.
 
-The preceding focused gate passed 32/32 after the cursor-focus and clock-fixture corrections. A subsequent fail-first test established that account-board requests were not cancelled on pagehide. The lifecycle correction passed 88/88 repeated cross-engine checks, both typechecks and 236 client tests; the complete gate is pending. See [04-17 diagnosis](../.planning/phases/04-durable-boards-and-recovery/04-17-DIAGNOSIS.md) (request evidence, fixture corrections and causal limits). User-accepted native checks and all seven scoped judgments remain accepted.
+The preceding focused gate passed 32/32 after the cursor-focus and clock-fixture corrections. A subsequent fail-first test established that account-board requests were not cancelled on pagehide. The lifecycle correction passed 88/88 repeated cross-engine checks, both typechecks and 236 client tests; the complete gate is pending. See [04-17 diagnosis](../.planning/milestones/v1-phases/04-durable-boards-and-recovery/04-17-DIAGNOSIS.md) (request evidence, fixture corrections and causal limits). User-accepted native checks and all seven scoped judgments remain accepted.
 
 ## Completed full-run result — e93b933
 
@@ -107,7 +107,7 @@ Plan 04-15 closed under the user's accepted local Kubernetes scope. Retained mea
 
 Final reconciliation still requires the complete post-fix regression, native 200% browser zoom and beforeunload observations, four requirements, fifteen decisions, the threat probes, four SAVE edge cases, two OPS assumptions and seven prohibition dispositions. No outstanding item is accepted by this in-progress report.
 
-Sources: [UI contract](../.planning/phases/04-durable-boards-and-recovery/04-UI-SPEC.md) (approved copy, layout and interaction predicates), [coverage](../.planning/phases/04-durable-boards-and-recovery/COVERAGE.md) (decision, threat and prohibition mappings), [local operational validation](../.planning/phases/04-durable-boards-and-recovery/04-LOCAL-KUBERNETES-VALIDATION.md) (measured local results and scope limits).
+Sources: [UI contract](../.planning/milestones/v1-phases/04-durable-boards-and-recovery/04-UI-SPEC.md) (approved copy, layout and interaction predicates), [coverage](../.planning/milestones/v1-phases/04-durable-boards-and-recovery/COVERAGE.md) (decision, threat and prohibition mappings), [local operational validation](../.planning/milestones/v1-phases/04-durable-boards-and-recovery/04-LOCAL-KUBERNETES-VALIDATION.md) (measured local results and scope limits).
 
 ## Decision reconciliation
 

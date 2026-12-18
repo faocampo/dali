@@ -1,98 +1,12 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": null,
-  "phases": [
-    {
-      "number": "1",
-      "name": "Editable Canvas and Image Portability",
-      "status": "complete"
-    },
-    {
-      "number": "2",
-      "name": "Daily Mind Maps",
-      "status": "complete"
-    },
-    {
-      "number": "3",
-      "name": "Okta and Board Access",
-      "status": "complete"
-    },
-    {
-      "number": "4",
-      "name": "Durable Boards and Recovery",
-      "status": "complete"
-    },
-    {
-      "number": "5",
-      "name": "Real-Time Collaborative Editing",
-      "status": "complete"
-    },
-    {
-      "number": "6",
-      "name": "Follow Me",
-      "status": "complete"
-    },
-    {
-      "number": "7",
-      "name": "Entity Comments",
-      "status": "complete"
-    },
-    {
-      "number": "8",
-      "name": "Shared Timer",
-      "status": "complete"
-    },
-    {
-      "number": "9",
-      "name": "Voting",
-      "status": "complete"
-    },
-    {
-      "number": "10",
-      "name": "Reusable Product and Roadmap Templates",
-      "status": "complete"
-    },
-    {
-      "number": "11",
-      "name": "Editable Mockups",
-      "status": "complete"
-    },
-    {
-      "number": "12",
-      "name": "Technical Diagram Palettes",
-      "status": "complete"
-    },
-    {
-      "number": "13",
-      "name": "Manual Gantt Widget",
-      "status": "complete"
-    },
-    {
-      "number": "14",
-      "name": "AI agent canvas editing through an MCP server",
-      "status": "complete"
-    },
-    {
-      "number": "15",
-      "name": "Apply Astryx Design System",
-      "status": "complete"
-    },
-    {
-      "number": "16",
-      "name": "Import exported Dali and Miro canvases",
-      "status": "complete"
-    },
-    {
-      "number": "17",
-      "name": "Shape shadow controls",
-      "status": "complete"
-    }
-  ],
+  "milestone": "v1",
+  "phases": [],
   "next": {
-    "command": "$gsd-complete-milestone v1",
-    "label": "Review milestone closure",
-    "reason": "All 122 plans have summaries. Open artifacts and stale verification require a decision."
+    "command": "$gsd-new-milestone",
+    "label": "Define the next milestone",
+    "reason": "v1 archived with approved limitations"
   },
-  "updated_at": "2026-12-18T18:24:44Z"
+  "updated_at": "2026-12-18T19:55:18.537Z"
 }

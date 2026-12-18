@@ -39,7 +39,8 @@ Templates and editable mockups are available. The collaboration implementation i
 - [Local and private-cloud setup](SETUP.md) — running Dali in development or operator-managed infrastructure.
 - [Technology stack](docs/TECH_STACK.md) — application components and core dependencies.
 - [Collaboration recommendations](docs/COLLABORATION.md) — ways to contribute and coordinate work.
-- [Roadmap](.planning/ROADMAP.md) — completed capabilities and planned work.
+- [Milestones](.planning/MILESTONES.md) — archived capabilities and verification limits.
+- [Roadmap](.planning/ROADMAP.md) — outstanding work and future plans.
 
 Account boards use the application backend. Earlier browser-local boards and images remain in IndexedDB and can be copied into an account. Clearing browser site data removes browser-local work.
 

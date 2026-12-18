@@ -1,0 +1,3 @@
+# Shape rendering and editing
+
+The installed BlockSuite shape model has a nullable native shadow record with blur, color and two offsets. The native canvas renderer gates blur and derives scale from a rotated coefficient. The [shape adapter](../../../../src/canvas/classical-shapes.ts) (native and custom geometry) can apply the effect to the silhouette at matrix scale before painting text. The [export planner](../../../../src/canvas/presentation-export.ts) (visual bounds) needs additional space. Both template capture and server validation already recognize the record. Use existing reservations and native history. No schema migration is needed.

@@ -46,7 +46,7 @@ These checks exercise signed synthetic OIDC. Actual operator identity-provider a
 - [oidc-provider.ts](../../../tests/oidc-provider.ts) (explicit synthetic internal/external claims).
 - [board-library.spec.ts](../../../tests/board-library.spec.ts) (responsive, keyboard and focus checks).
 - [authentication.spec.ts](../../../tests/authentication.spec.ts) (external denial and approved internal retry).
-- [UI contract](../../phases/03-okta-and-board-access/03-UI-SPEC.md) (updated approved presentation behavior).
+- [UI contract](../../milestones/v1-phases/03-okta-and-board-access/03-UI-SPEC.md) (updated approved presentation behavior).
 
 ## Commits
 

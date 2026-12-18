@@ -41,4 +41,4 @@ Two initial regression expectations referred to the removed full-name disclosure
 
 ## Provenance and scope
 
-The user comments amend [03-UI-SPEC.md](../../phases/03-okta-and-board-access/03-UI-SPEC.md) (header, menu and library presentation). Phase 3 remains pending the existing human acceptance checklist. Earlier full-matrix evidence retains its original revision; this task records focused follow-up validation only. Tests use synthetic identities and board content; real browser screenshots and operator settings are excluded from repository artifacts.
+The user comments amend [03-UI-SPEC.md](../../milestones/v1-phases/03-okta-and-board-access/03-UI-SPEC.md) (header, menu and library presentation). Phase 3 remains pending the existing human acceptance checklist. Earlier full-matrix evidence retains its original revision; this task records focused follow-up validation only. Tests use synthetic identities and board content; real browser screenshots and operator settings are excluded from repository artifacts.

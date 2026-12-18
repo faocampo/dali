@@ -1,3 +1,10 @@
+---
+audit_acknowledged:
+  milestone: v1
+  at: 2026-12-18
+  status: unknown
+---
+
 # Swimlane insertion, editing and UML
 
 ## Reported insertion failure

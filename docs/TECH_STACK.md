@@ -33,7 +33,7 @@ Server startup, configuration validation and route registration are in [`server/
 
 Account boards are stored by the application service rather than depending on a browser's local board cache. The browser uses Yjs documents for canvas content and sends authenticated requests to the board service. The service persists document updates in SQLite, checks board permissions, and includes a presence and live polling path. Local-browser boards and image data remain separately managed through IndexedDB until copied into an account board.
 
-The live collaboration implementation and its acceptance are still evolving. The [roadmap](../.planning/ROADMAP.md) (human-readable delivery status and planned work) tracks the remaining collaborative-editing validation; in particular, the 20-participant check is a target to validate, not a published capacity claim.
+The live collaboration implementation and its acceptance are still evolving. The [roadmap](../.planning/milestones/v1-ROADMAP.md) (human-readable delivery status and planned work) tracks the remaining collaborative-editing validation; in particular, the 20-participant check is a target to validate, not a published capacity claim.
 
 ## Build and verification tools
 

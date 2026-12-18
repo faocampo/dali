@@ -5,6 +5,10 @@ planted: 2026-09-12
 planted_during: Phase 2 — Daily Mind Maps, before planning
 trigger_when: When the UI/UX is considered complete
 scope: Dali brand assets and naming; effort to be estimated
+audit_acknowledged:
+  milestone: v1
+  at: 2026-12-18
+  status: dormant
 ---
 
 # SEED-003: Dali brand assets and naming
