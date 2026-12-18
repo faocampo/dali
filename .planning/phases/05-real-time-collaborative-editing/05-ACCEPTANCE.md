@@ -1,8 +1,14 @@
 # Phase 5 acceptance evidence
 
+On 2026-12-18 the user accepted Phase 5 with its documented limitations and discarded the 20-participant load test (999.9). Capacity remains unverified. See [verification](05-VERIFICATION.md) for the final scope.
+
+## Historical record
+
 [December 17 replay](05-09-REGRESSION-RETRY.md) (291 previously failing cases with passing evidence, 72 collaboration checks and remaining human review). Load remains deferred to 999.9.
 
 Status: in progress. Task 05-09-03 requires explicit human review. No whole-phase acceptance or requirement closure is recorded here.
+
+See the [December verification summary](05-09-SUMMARY.md) (current cross-browser results and open acceptance checks). The following sections preserve the October runs.
 
 ## Scope and provenance
 
@@ -21,7 +27,7 @@ These 28 rows map the approved contract to executable assertions. A mapped scena
 | E1 error | presence suite, failure: malformed publication, explicit Retry presence, successful poll cannot clear publication failure |
 | E1 populated | presence suite, tracer/idle: names, Viewer filtering, You/Idle markers |
 | E1 partial | presence suite, partial: blank display name becomes Participant without account/email disclosure |
-| E1 overflow | **Current full gate failed:** presence layout at 640px measured right edge 1074.5625px. Compact UI passed at 320px; many/layout historical evidence does not close this failure. |
+| E1 overflow | **October observation:** presence layout at 640px measured right edge 1074.5625px. Compact UI passed at 320px; many/layout historical evidence does not close this failure. |
 | E1 zero-one-many | presence suite, tabs/many: account deduplication, avatar overflow and complete roster |
 | E1 long-text | presence suite, layout: long synthetic display name and horizontal containment |
 | E2 loading | UI suite, reservation progress: held real reservation request and unchanged shape |
@@ -51,7 +57,7 @@ Additional functional evidence: reservations cover cancellation and held object 
 
 Review reservation clarity, recovery-choice comprehension, crowded overlay/formatting-menu visibility and the complete collaborative workflow. Native 200% browser zoom was explicitly user-accepted for Plan 05-06 on 2026-10-08; automated half-size viewports are CSS reflow evidence only. Presence-specific native zoom and final visual clarity remain part of phase review. Spoken assistive-technology and real-provider acceptance remain in their existing backlogs.
 
-## Current checks
+## October checks
 
 Fresh focused UI check: **9/9 passed**, three cases in each of Chromium, Firefox and WebKit, **1.2 minutes**, zero skips/retries. Command: `npm exec playwright test -- tests/collaboration-ui.spec.ts --project=prod --project=prod-firefox --project=prod-webkit`, using the existing pinned browser cache. Client suite: **310/310 passed** in 22.30 seconds. Serialized server suite: **443/443 passed** in 160.32 seconds. Both TypeScript checks and whitespace validation passed.
 
@@ -68,7 +74,7 @@ An initial compact roster run passed Chromium; Firefox/WebKit failed at launch b
 
 User moved the E1 roster viewport failure to backlog 999.10 and requested GSD Next. The repair checkpoint is dispositioned; no fix or passing rerun is claimed. Continue remaining ordinary verification with this exact known failure recorded as an approved exception. The 2,470 unrun cases and human Phase 5 acceptance remain pending. High-concurrency backlog 999.9 remains deferred.
 
-## Continuation results and current checkpoint
+## October continuation results
 
 After both approved exclusions, the active inventory is **2,687 cases**. Exact project/file/title lists preserve prior passing prefixes. The three resumed runs reported **184 passed / 1 failed / 2,282 unrun**, **213 passed / 1 failed / 2,069 unrun**, and **7 passed / 1 failed / 2,063 unrun**. With the original 220 passes and one deliberate repeated international-label case deduplicated, current ordinary evidence is **623 distinct passes, one unresolved observed failure and 2,063 unrun cases**. This is cumulative evidence, not a completed full-browser gate.
 

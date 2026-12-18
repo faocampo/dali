@@ -26,7 +26,7 @@
     {
       "number": "5",
       "name": "Real-Time Collaborative Editing",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "6",
@@ -71,28 +71,28 @@
     {
       "number": "14",
       "name": "AI agent canvas editing through an MCP server",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "15",
       "name": "Apply Astryx Design System",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "16",
       "name": "Import exported Dali and Miro canvases",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "17",
       "name": "Shape shadow controls",
-      "status": "pending"
+      "status": "complete"
     }
   ],
   "next": {
-    "command": "$gsd-discuss-phase 14",
-    "label": "Discuss agent participation",
-    "reason": "Phase 14 of 17 · 71% · agent authorization and editing scope"
+    "command": "$gsd-complete-milestone v1",
+    "label": "Review milestone closure",
+    "reason": "All 122 plans have summaries. Open artifacts and stale verification require a decision."
   },
-  "updated_at": "2026-12-15T14:30:23.484Z"
+  "updated_at": "2026-12-18T18:24:44Z"
 }

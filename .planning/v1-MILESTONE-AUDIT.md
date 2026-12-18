@@ -1,14 +1,14 @@
 ---
 milestone: v1
-audited: 2026-12-17T21:39:28.148274+00:00
+audited: 2026-12-18
 status: gaps_found
-revision: 09a5a2b
+revision: bc3fd7a
 scores:
-  requirements: 26/42
+  requirements: 32/42
   additional_requirements: 11/11
-  phases: 15/17
-  integration: 4/5
-  flows: 4/5
+  phases: 16/17
+  integration: 5/5
+  flows: 5/5
 gaps:
   requirements:
     - id: MIND-01
@@ -39,48 +39,6 @@ gaps:
       completed_by_plans: []
       verification_status: passed
       evidence: "Verified by the requirement table. Summary completion keys empty."
-    - id: CAN-03
-      status: unsatisfied
-      phase: "05"
-      claimed_by_plans: ["05-04", "05-08", "05-09"]
-      completed_by_plans: []
-      verification_status: missing
-      evidence: "Phase verification missing. Cross-browser failures and acceptance remain open."
-    - id: COL-01
-      status: partial
-      phase: "05"
-      claimed_by_plans: ["05-01", "05-02", "05-08", "05-09"]
-      completed_by_plans: ["05-01", "05-02"]
-      verification_status: missing
-      evidence: "Phase verification missing. Cross-browser failures and acceptance remain open."
-    - id: COL-02
-      status: unsatisfied
-      phase: "05"
-      claimed_by_plans: ["05-03", "05-09"]
-      completed_by_plans: []
-      verification_status: missing
-      evidence: "Phase verification missing. Cross-browser failures and acceptance remain open."
-    - id: COL-03
-      status: unsatisfied
-      phase: "05"
-      claimed_by_plans: ["05-05", "05-06", "05-07", "05-09"]
-      completed_by_plans: []
-      verification_status: missing
-      evidence: "Phase verification missing. Cross-browser failures and acceptance remain open."
-    - id: COL-04
-      status: partial
-      phase: "05"
-      claimed_by_plans: ["05-01", "05-07", "05-09"]
-      completed_by_plans: ["05-01"]
-      verification_status: missing
-      evidence: "Phase verification missing. Cross-browser failures and acceptance remain open."
-    - id: MIND-05
-      status: unsatisfied
-      phase: "05"
-      claimed_by_plans: ["05-08", "05-09"]
-      completed_by_plans: []
-      verification_status: missing
-      evidence: "Phase verification missing. Cross-browser failures and acceptance remain open."
     - id: TPL-01
       status: unsatisfied
       phase: "10"
@@ -123,10 +81,8 @@ gaps:
       completed_by_plans: []
       verification_status: passed
       evidence: "Phase verifier and integration summary cover these behaviors without a completion key."
-  integration:
-    - "Phase 5 concurrent editing, recovery and revocation acceptance remains open."
-  flows:
-    - "Twenty simultaneous authenticated editors through restart deferred to 999.9."
+  integration: []
+  flows: []
 tech_debt:
   - phase: "03-04"
     items: ["Operator identity, accessibility, storage and WebKit checks in 999.3–4 and 999.6–7"]
@@ -144,19 +100,19 @@ nyquist:
 
 # Dalí v1 milestone audit
 
-**Decision required before archiving.** The [roadmap](ROADMAP.md) (delivery status and deferrals) records 16 of 17 phases accepted within scope. The [requirements register](REQUIREMENTS.md) (42 original requirements and later additions) records 36 of 42 accepted. Six remain open in collaboration. The 11 additional requirements promoted into Phases 14–17 are counted separately. Plane remains outside this milestone.
+**Decision required before archiving.** The [roadmap](ROADMAP.md) (delivery status and deferrals) records 17 of 17 phases accepted within scope. The [requirements register](REQUIREMENTS.md) (42 original requirements and later additions) records 42 of 42 accepted within scope. The 11 additional requirements promoted into Phases 14–17 are counted separately. Plane remains outside this milestone.
 
 ## Why the counts differ
 
-The strict audit requires a passed verifier, a matching summary completion entry and a requirement assignment. Of the original 42, 26 meet all three. Six more have behavioral evidence but lack summary completion entries. Four have scoped acceptance over an earlier technical gap. Six have no phase-level verdict. These counts describe evidence coverage. They do not count product defects.
+The strict audit requires a passed verifier, a matching summary completion entry and a requirement assignment. Of the original 42, 32 meet all three. Six more have behavioral evidence but lack summary completion entries. Four have scoped acceptance over an earlier technical gap. These counts describe evidence coverage. They do not count product defects.
 
 - Mind maps and diagrams have six metadata gaps. The mind map verifier maps all four behaviors to plans, including creation, collapse, layout and formatting. The [diagram integration summary](phases/12-technical-diagram-palettes/12-04-SUMMARY.md) (peer editing, export and template reuse) uses a requirements list. Neither set records the corresponding completion keys.
 - The [template acceptance](phases/10-reusable-product-and-roadmap-templates/10-ACCEPTANCE.md#user-approved-scoped-closure--2026-11-14) (November 14 decision) supersedes the opening pending status for scope. The technical verifier retains 70/79 and its original gap status. WebKit recovery, Firefox fullscreen, physical input and the intermittent timer diagnostic remain deferred.
-- The [collaboration plan](phases/05-real-time-collaborative-editing/05-09-PLAN.md) (load, regression and explicit review) requires human acceptance. The December 2 working-tree review at base revision `999b9c8` recorded 1,778 passes, 250 failures and 35 timeouts among the 2,063 previously unrun cases. Those 285 outcomes include fixture and runtime issues. They are historical observations, with no claim that each reproduces today. The 20-participant workload remains deferred. Keep 999.9–999.12 open.
+- The user accepted [collaboration](phases/05-real-time-collaborative-editing/05-VERIFICATION.md) with limitations on December 18. The user discarded workload 999.9. All 291 prior nonpasses have passing replays across multiple runs.
 
 ## Requirement cross-check
 
-The summary column uses completion declarations only. Each phase link gives the relevant result and scope. Missing verification takes precedence over plan claims. Phase 5 has no final verifier, so its link points to the acceptance criteria.
+The summary column uses completion declarations only. Each phase link gives the relevant result and scope. Missing verification takes precedence over plan claims.
 
 | Requirement | Evidence | Summary plan IDs | Strict audit |
 | --- | --- | --- | --- |
@@ -178,12 +134,12 @@ The summary column uses completion declarations only. Each phase link gives the 
 | SAVE-02 | [Phase 4](phases/04-durable-boards-and-recovery/04-VERIFICATION.md) (verification) | 04-16, 04-17 | satisfied |
 | OPS-01 | [Phase 4](phases/04-durable-boards-and-recovery/04-VERIFICATION.md) (verification) | 04-16, 04-17 | satisfied |
 | OPS-02 | [Phase 4](phases/04-durable-boards-and-recovery/04-VERIFICATION.md) (verification) | 04-16, 04-17 | satisfied |
-| CAN-03 | [Phase 5](phases/05-real-time-collaborative-editing/05-09-PLAN.md) (acceptance criteria) | — | unsatisfied |
-| COL-01 | [Phase 5](phases/05-real-time-collaborative-editing/05-09-PLAN.md) (acceptance criteria) | 05-01, 05-02 | partial |
-| COL-02 | [Phase 5](phases/05-real-time-collaborative-editing/05-09-PLAN.md) (acceptance criteria) | — | unsatisfied |
-| COL-03 | [Phase 5](phases/05-real-time-collaborative-editing/05-09-PLAN.md) (acceptance criteria) | — | unsatisfied |
-| COL-04 | [Phase 5](phases/05-real-time-collaborative-editing/05-09-PLAN.md) (acceptance criteria) | 05-01 | partial |
-| MIND-05 | [Phase 5](phases/05-real-time-collaborative-editing/05-09-PLAN.md) (acceptance criteria) | — | unsatisfied |
+| CAN-03 | [Phase 5](phases/05-real-time-collaborative-editing/05-VERIFICATION.md) (scoped acceptance) | 05-09 | satisfied |
+| COL-01 | [Phase 5](phases/05-real-time-collaborative-editing/05-VERIFICATION.md) (scoped acceptance) | 05-01, 05-02, 05-09 | satisfied |
+| COL-02 | [Phase 5](phases/05-real-time-collaborative-editing/05-VERIFICATION.md) (scoped acceptance) | 05-09 | satisfied |
+| COL-03 | [Phase 5](phases/05-real-time-collaborative-editing/05-VERIFICATION.md) (scoped acceptance) | 05-09 | satisfied |
+| COL-04 | [Phase 5](phases/05-real-time-collaborative-editing/05-VERIFICATION.md) (scoped acceptance) | 05-01, 05-09 | satisfied |
+| MIND-05 | [Phase 5](phases/05-real-time-collaborative-editing/05-VERIFICATION.md) (scoped acceptance) | 05-09 | satisfied |
 | FOLLOW-01 | [Phase 6](phases/06-follow-me/06-VERIFICATION.md) (verification) | 06-07 | satisfied |
 | COMMENT-01 | [Phase 7](phases/07-entity-comments/07-VERIFICATION.md) (verification) | 07-10 | satisfied |
 | TIMER-01 | [Phase 8](phases/08-shared-timer/08-VERIFICATION.md) (verification) | 08-06 | satisfied |
@@ -224,12 +180,50 @@ The integration score counts the five paths below. Historical phase results reta
 | Board creation, templates, selection and access | [Entry checks](../tests/templates-entry.spec.ts) (create from Roadmap, insert, capture all or selection, cancel on navigation and access loss) | 10/10 |
 | Mockups, live editing, comments and facilitation | [Coexistence checks](../tests/mockups-coexistence.spec.ts) (note editing, two editors moving content, retained comment anchor, timer and voting controls, template gallery and reload) | 4/4 |
 | Native shapes, reservations, history and export | [Shape checks](../tests/classical-shapes.spec.ts) (competing editor and retry), [shadow checks](../tests/shape-shadow.spec.ts) (persistence, Undo and exported pixels) and [export refresh](../tests/export-refresh.spec.ts) (authorization, cancellation and scale) | 42/42 across Chromium and WebKit in the preceding Phase 17 run |
-| Collaboration, permissions and recovery under load | [Acceptance contract](phases/05-real-time-collaborative-editing/05-09-PLAN.md) (20 simultaneous editors, convergence and restart, review of Undo, recovery and revocation) | Deferred, 999.9–999.12 |
+| Collaboration, permissions and recovery | [Functional replays](phases/05-real-time-collaborative-editing/05-09-REGRESSION-RETRY.md) cover history, recovery and access. Capacity is outside the accepted scope. | 72/72 matrix cases |
 
 The first three rows ran together in the production build on Chromium and WebKit. The complete serialized server suite passed 787/787. Both TypeScript checks, 694 client tests, production compilation and 25 Astryx checks passed in the preceding Phase 17 run. Firefox startup remains under 999.24.
 
 ## Coverage and disposition
 
 - The validation files for Phases 1–3, 13 and 14 report validated and compliant. Phases 4 and 9 report partial compliance. Phases 5–8, 10, 11 and 15 use other statuses. Phases 12, 16 and 17 lack a separate validation file. This inventory is separate from the phase verification results.
-- The [backlog](ROADMAP.md#phase-9999-high-concurrency-collaboration-stability-and-cross-browser-load-validation-backlog) (load and related acceptance items) retains the approved deferrals. Operator identity, physical accessibility and independent storage validation remain scoped follow-ups.
-- Keep the milestone open pending an explicit decision to resume remediation or accept the outstanding gaps for archival. Archival would leave the missing checks unverified.
+- The [backlog](ROADMAP.md) retains separate operator identity, physical accessibility, browser and storage follow-ups.
+- These scores describe recorded evidence on the accepted revisions. GSD separately reports stale verification for Phases 1–11 and 13–15. Only Phases 12, 16 and 17 currently pass that freshness check. All 122 plans have summaries.
+- An explicit milestone override is required to archive with the recorded limitations and carry forward the open items below.
+
+## Open artifact audit
+
+🔴 Debug Sessions (1 open)
+   • 06-acceptance-polish [verified-with-native-platform-limits]
+
+🔴 UAT Gaps (1 phases with incomplete UAT)
+   • Phase 03: 03-UAT-REVIEW.md [unknown] — 0 pending scenarios
+
+🔴 Verification Gaps (1 unresolved)
+   • Phase 10: 10-VERIFICATION.md [gaps_found]
+
+🟡 Quick Tasks (6 incomplete)
+   • workshop-templates-and-mockup-controls (20261128) [unknown]
+   • 260915-canvas-interactions [unknown]
+   • 260915-topic-editing-new-board [unknown]
+   • 260928-local-board-lifecycle [unknown]
+   • 260928-save-status-and-font-controls [unknown]
+   • 261128-teo-swimlane-insertion-and-containment-and-u [unknown]
+
+🟡 Pending Todos (2 pending)
+   • 2026-10-30-require-visual-ux-audits-before-closure.md [planning]
+     ## Problem
+   • 2026-12-14-enhance-dali-with-animations-and-custom-icons.md [ui]
+     ## Problem
+
+🔵 Unimplemented Seeds (1 pending)
+   • SEED-003 [dormant] — SEED-003: Dali brand assets and naming
+
+🔵 Deferred Items (3 unresolved)
+   • Phase 01: Deferred observations  - **Inherited dependency advisory:** The maintained build's npm audit reports zero high/critical findings and eleven moderate affected dependency nodes propagated from BlockSuite data-view's nested Vitest 3.2.7 / mocker. The underlying advisory is GitHub Advisory Database [GHSA-82fw-gwwq-j7x9](https://github.com/advisories/GHSA-82fw-gwwq-j7x9) (redirect-mock path traversal). The direct runner is patched Vitest 4.1.11. BlockSuite remains pinned at the approved 0.22.4; a dependency override or editor migration needs a separate compatibility review. No assertion of universal non-applicability is made. - **Runtime engine declaration:** Inherited `@blocksuite/icons@2.2.17` declares Node `>=18.19.0 <23.0.0`; verification used Node 26.7.0 and npm 11.19.0. npm warns about the declaration despite passed local checks. Reconcile the supported runtime before CI/release infrastructure is selected. - **Build size:** The inherited editor and syntax-highlighting chunks exceed Vite's 500 kB warning threshold. Future performance work should measure user-facing load costs before changing chunk boundaries.
+   • Phase 02: Phase 2 Deferred Verification Items  - Resolved in 02-06 (`fb59597`): board-copy Redo waits for Saved locally before reload; all exact durable-copy assertions pass in the 604-case gate. - Resolved in 02-06 (`7e79f9f`): the ordinary shape failure came from a 66px stale native pointer/viewport origin after header layout. Both origins refresh before input; the regression asserts requested drawing position, measured editing position, exact Synthetic shape text and reload. All four projects pass. - Remaining native OS input and magnification evidence is recorded in WINDOWS.md and 02-06-SUMMARY.md for phase verification.
+   • Phase 03: Deferred Items  - Existing nested BlockSuite Vitest dependency has the moderate advisory [GHSA-82fw-gwwq-j7x9](https://github.com/advisories/GHSA-82fw-gwwq-j7x9), reported through eleven package entries. The new access dependency tree has no reported high/critical advisory. Preserve approved canvas pins; resolve the existing nested tool dependency in a separately scoped change. status: open - Existing BlockSuite icons engine range excludes the current verification runtime. Static checks, native SQL smoke, 79 unit cases and the production build pass; supported deployment-runtime acceptance remains later work. status: open
+
+---
+
+**15 items require decisions before close.**

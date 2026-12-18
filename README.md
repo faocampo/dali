@@ -31,7 +31,7 @@ The [catalog](docs/workshop-and-mockup-catalog.md) lists the workshop frameworks
 
 ## Project status
 
-Templates and editable mockups are available. The collaboration implementation includes per-user Undo and reconnect handling. Its 20-participant validation remains open. The Gantt widget has passed local Chromium and WebKit checks. See the [roadmap](.planning/ROADMAP.md) for phase verification, deferred checks and upcoming capabilities.
+Templates and editable mockups are available. The collaboration implementation includes per-user Undo and reconnect handling. Concurrent editing capacity remains unverified. The Gantt widget has passed local Chromium and WebKit checks. See the [roadmap](.planning/ROADMAP.md) for phase verification, deferred checks and upcoming capabilities.
 
 ## Explore and contribute
 

@@ -56,7 +56,7 @@ These are the agreed capabilities to scope into requirements and phases, rather 
 
 #### Collaboration and facilitation
 
-- [ ] Participants can edit a board together in real time with no product-enforced concurrent-user cap; validate with 20 simultaneous users on one canvas.
+- [x] Participants can edit a board together in real time with no product-enforced concurrent-user cap.
 - [x] Users can attach persistent comments to specific canvas entities, using Miro's entity-anchored comments as an interaction reference.
 - [x] Facilitators can run a shared timer. Phase 8 accepted on 2026-11-06; see [08-ACCEPTANCE.md](phases/08-shared-timer/08-ACCEPTANCE.md) (user approval and scoped verification).
 
@@ -71,7 +71,7 @@ These are the agreed capabilities to scope into requirements and phases, rather 
 
 #### Mind maps
 
-- [ ] MIND-05: Retain mind-map hierarchy and content through durable saving, reopening and concurrent editing — Phase 5.
+- [x] MIND-05: Retain mind-map hierarchy and content through durable saving, reopening and concurrent editing — Phase 5.
 
 #### Agent participation after the initial release
 
@@ -132,7 +132,7 @@ Keep the repository and its entire publishable history organization-neutral. Nev
 - **Access:** Internal members only initially; enforce per-board owner/editor/viewer permissions.
 - **Foundation:** Extend DJAI Open Canvas, preserving and validating useful existing capabilities.
 - **Open source:** Maintain an open-source project with applicable upstream license notices.
-- **Collaboration:** There is no product-enforced concurrent-user cap. Validate 20 concurrent users per canvas; this validation target is not an admission limit or evidence of unlimited infrastructure capacity. Representative board sizes and performance thresholds remain to be specified.
+- **Collaboration:** There is no product-enforced concurrent-user cap. On 2026-12-18 the user accepted Phase 5 with its documented limitations and discarded the 20-participant load test (999.9). Capacity remains unverified.
 - **Language:** Project discussion and planning documents are in English. Product localization requirements are undecided.
 - **Integration:** Plane is the future project-management target, deferred to a later iteration. ClickUp imports are excluded.
 - **Schedule and budget:** No delivery deadline or infrastructure budget has been specified.

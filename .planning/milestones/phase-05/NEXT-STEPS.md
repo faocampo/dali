@@ -16,4 +16,4 @@ Approved requirements: CAN-03, COL-01, COL-02, COL-03, COL-04 and MIND-05. The r
 
 Confirm starting **Phase 5 discussion** (`$gsd-discuss-phase 5`). This proposal is not a Phase 5 context, technical design, implementation plan, or approval of unresolved product decisions. Execution has not started.
 
-Sources: [ROADMAP.md](ROADMAP.md) (approved Phase 5 sequence and success criteria), [REQUIREMENTS.md](REQUIREMENTS.md) (collaboration acceptance requirements), [Phase 4 verification](phases/04-durable-boards-and-recovery/04-VERIFICATION.md) (accepted scope and preserved failed-test evidence).
+Sources: [ROADMAP.md](../../ROADMAP.md) (approved Phase 5 sequence and success criteria), [REQUIREMENTS.md](../../REQUIREMENTS.md) (collaboration acceptance requirements), [Phase 4 verification](../../phases/04-durable-boards-and-recovery/04-VERIFICATION.md) (accepted scope and preserved failed-test evidence).

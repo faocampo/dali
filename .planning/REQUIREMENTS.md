@@ -20,7 +20,7 @@ Initial release includes the capabilities below. Delivery proceeds through small
 
 - [x] **CAN-01**: Users can pan and zoom an infinite canvas and create editable frames, sticky notes, formatted text, shapes, arrows, connectors, and freehand drawings.
 - [x] **CAN-02**: Users can select, move, resize, group, align, duplicate, layer, and style canvas objects.
-- [ ] **CAN-03**: Users can undo and redo their own canvas edits without undoing another participant's independent edits.
+- [x] **CAN-03**: Users can undo and redo their own canvas edits without undoing another participant's independent edits.
 - [x] **IMG-01**: Users can import local images, including exported Miro boards and screen captures, and arrange them on the canvas.
 - [x] **IMG-02**: Users can export board content to an image that preserves the visible text, shapes, connectors, and uploaded images.
 - [x] **IMG-03**: Users can select a group of shapes and export only the selected shapes as an image, excluding unselected board content.
@@ -29,10 +29,10 @@ Initial release includes the capabilities below. Delivery proceeds through small
 
 - [x] **SAVE-01**: Users can reopen saved boards and their images from another authenticated browser after the service restarts.
 - [x] **SAVE-02**: Users can distinguish saved changes from pending changes or save failures.
-- [ ] **COL-01**: Authorized participants can edit the same canvas concurrently and see one another's changes without refreshing, with no product-enforced concurrent-user cap. Validate simultaneous editing with 20 users on one canvas; 20 is the validation target, not an admission limit or a claim of unlimited infrastructure capacity.
-- [ ] **COL-02**: Participants can see who is currently present on their board.
-- [ ] **COL-03**: After a temporary disconnection, participants can reconnect and converge on the same permitted board content without losing acknowledged saved changes.
-- [ ] **COL-04**: Access revocation prevents further unauthorized reads and writes through active or reconnected sessions.
+- [x] **COL-01**: Authorized participants can edit the same canvas concurrently and see one another's changes without refreshing, with no product-enforced concurrent-user cap.
+- [x] **COL-02**: Participants can see who is currently present on their board.
+- [x] **COL-03**: After a temporary disconnection, participants can reconnect and converge on the same permitted board content without losing acknowledged saved changes.
+- [x] **COL-04**: Access revocation prevents further unauthorized reads and writes through active or reconnected sessions.
 
 ### Mind maps
 
@@ -40,7 +40,7 @@ Initial release includes the capabilities below. Delivery proceeds through small
 - [x] **MIND-02**: Users can collapse and expand branches without deleting or changing their descendants.
 - [x] **MIND-03**: Mind-map layout automatically adapts when nodes change or branches expand and collapse.
 - [x] **MIND-04**: Users can format node text and style mind-map branches.
-- [ ] **MIND-05**: Mind maps retain their hierarchy and content after saving, reopening, and concurrent editing.
+- [x] **MIND-05**: Mind maps retain their hierarchy and content after saving, reopening, and concurrent editing.
 
 ### Facilitation
 
@@ -125,14 +125,14 @@ All deliverables must be organization-neutral. Keep real organizational informat
 
 - Verify all requirements using repeatable automated checks where feasible.
 - Collaboration and role checks use separate authenticated contexts, direct request tests, and reconnect/restart scenarios.
-- Validate one canvas with 20 concurrent authenticated users performing edits; verify convergence and preservation of acknowledged changes. Do not introduce a participant admission cap. Board size, workload, duration, and responsiveness thresholds are to be specified during phase planning; capacity beyond this test remains unmeasured.
+- Preserve acknowledged changes and verify convergence without a participant admission cap. Capacity remains unmeasured.
 - Verify image exports visually and verify persisted data after opening in a clean browser.
 - Validate generic identity and deployment behavior with synthetic fixtures in public artifacts. Real identity-provider setup and deployment verification occur in the operator-managed environment; keep all associated settings and evidence there.
 - Treat synthetic identity or infrastructure fixtures as development evidence, with actual-environment checks tracked separately.
 
 ## Traceability
 
-The phase allocation below is approved in [ROADMAP.md](ROADMAP.md) (sequential MVP capabilities and success criteria). Of the 42 initial requirements, 36 are complete within their recorded scopes. Six remain open in Phase 5. Actual-provider and spoken assistive-technology acceptance retain their separate approved backlog dispositions.
+The phase allocation below is approved in [ROADMAP.md](ROADMAP.md) (sequential MVP capabilities and success criteria). All 42 initial requirements are accepted within their recorded scopes. Actual-provider and spoken assistive-technology acceptance retain their separate approved backlog dispositions.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
@@ -143,21 +143,21 @@ The phase allocation below is approved in [ROADMAP.md](ROADMAP.md) (sequential M
 | BOARD-04 | Phase 3 | Complete |
 | CAN-01 | Phase 1 | Complete |
 | CAN-02 | Phase 1 | Complete |
-| CAN-03 | Phase 5 | Pending |
+| CAN-03 | Phase 5 | Accepted with limitations |
 | IMG-01 | Phase 1 | Complete |
 | IMG-02 | Phase 1 | Complete |
 | IMG-03 | Phase 1 | Complete |
 | SAVE-01 | Phase 4 | Accepted with recorded deferrals |
 | SAVE-02 | Phase 4 | Accepted with recorded deferrals |
-| COL-01 | Phase 5 | Pending |
-| COL-02 | Phase 5 | Pending |
-| COL-03 | Phase 5 | Pending |
-| COL-04 | Phase 5 | Pending |
+| COL-01 | Phase 5 | Accepted with limitations |
+| COL-02 | Phase 5 | Accepted with limitations |
+| COL-03 | Phase 5 | Accepted with limitations |
+| COL-04 | Phase 5 | Accepted with limitations |
 | MIND-01 | Phase 2 | Complete |
 | MIND-02 | Phase 2 | Complete |
 | MIND-03 | Phase 2 | Complete |
 | MIND-04 | Phase 2 | Complete |
-| MIND-05 | Phase 5 | Pending |
+| MIND-05 | Phase 5 | Accepted with limitations |
 | FOLLOW-01 | Phase 6 | Complete |
 | COMMENT-01 | Phase 7 | Complete; Undo deferred 999.16 |
 | TIMER-01 | Phase 8 | Complete |
@@ -200,6 +200,6 @@ User scope decisions supersede earlier research proposals, particularly the defe
 
 **Phase 4 acceptance (2026-09-29):** User accepted Phase 4 as validated on 2026-09-29 and explicitly deferred the remaining WebKit Save Details runtime-error fix to backlog 999.7. The observed full run remains 2,051/2,052 passed, one failed, zero skips/retries; this is acceptance with an explicit exception. Independent storage/capacity remains deferred to 999.6.
 
-**Approved load-validation deferral (2026-10-16):** The remaining high-concurrency collaboration stability and cross-browser load checks are parked in backlog 999.9 by user direction. Local resource contention is suspected, not established. Preserve existing failures and the earlier complete Chromium pass. Continue ordinary functional/UI acceptance; no full 20-user cross-browser or whole-phase validation is asserted by this disposition.
+**Phase 5 acceptance.** On 2026-12-18 the user accepted Phase 5 with its documented limitations and discarded the 20-participant load test (999.9). Capacity remains unverified.
 
 **Phase 6 scoped acceptance (2026-10-21):** The user accepted the prepared Chromium/macOS review and final automated follow-up for FOLLOW-01, accepted the missing original early test-discovery log as a historical limitation, and authorized advancing to Phase 7. Remaining native browser/touch checks are explicitly deferred to backlog 999.13. This scope does not imply native Firefox/Safari or physical-touch validation, or completion of deferred Phase 5 acceptance.

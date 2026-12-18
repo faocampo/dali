@@ -23,9 +23,9 @@ Dali is an open-source collaborative canvas built on DJAI Open Canvas. The proje
 
 These capabilities correspond to Phases 1–4 and 6–9. Their acceptance includes documented scope limits and deferred operator checks; it does not declare an internal pilot or production release.
 
-### Open: real-time collaboration
+### Accepted with limitations: real-time collaboration
 
-Phase 5 remains incomplete. Eight of its nine plans are complete; the remaining acceptance includes cross-browser checks, and the 20-participant load validation is deferred to backlog 999.9. Live editing, presence, personal undo and redo, reconnect and recovery flows, and access changes have implementation and test coverage, while the phase-level acceptance remains open.
+On 2026-12-18 the user accepted Phase 5 with its documented limitations and discarded the 20-participant load test (999.9). Capacity remains unverified.
 
 ### Completed: voting
 
@@ -35,11 +35,11 @@ Phase 9 voting was accepted on 2026-11-10 after all twelve plans and scoped veri
 
 Phase 10 is accepted within the user-approved scope as of 2026-11-14. Remaining native checks and timer-cleanup uncertainty are deferred to 999.21; earlier exceptions remain 999.18–999.19.
 
-### Planned work
+### Additional delivered capabilities
 
-Phase 11 editable mockups is complete. All 273 final browser scenarios passed. Backlog 999.22 holds the deferred native zoom and physical accessibility checks. Phase 12 delivers product flows, sequence diagrams, swimlanes and C4 diagrams. See [Phase 12 verification](phases/12-technical-diagram-palettes/12-VERIFICATION.md) (editing, durability and portability results). The manual task-and-date Gantt widget is next.
+Phase 11 editable mockups is complete. All 273 final browser scenarios passed. Backlog 999.22 holds the deferred native zoom and physical accessibility checks. Phase 12 delivers product flows, sequence diagrams, swimlanes and C4 diagrams. See [Phase 12 verification](phases/12-technical-diagram-palettes/12-VERIFICATION.md) (editing, durability and portability results). Phases 13–17 delivered the manual Gantt widget, MCP agent editing, Astryx design, local board imports and shape shadows.
 
-All 42 v1 requirements and the phase order are approved. The plan is to deliver phases sequentially, verifying each capability before moving on.
+All 42 v1 requirements and the phase order are approved. All 122 plans have summaries. Milestone archival awaits a verification decision.
 
 ## Phases
 
@@ -49,7 +49,7 @@ All 42 v1 requirements and the phase order are approved. The plan is to deliver 
 - [x] **Phase 2: Daily Mind Maps** - Create styled hierarchical mind maps with keyboard input, branch collapse, and automatic layout. (completed 2026-09-15)
 - [x] **Phase 3: Okta and Board Access** - Sign in, discover authorized boards, and manage owner/editor/viewer access. (completed 2026-09-25)
 - [x] **Phase 4: Durable Boards and Recovery** - Reopen saved work across browsers and service restarts, and deploy, back up, and restore it.
-- [ ] **Phase 5: Real-Time Collaborative Editing** - Coedit with presence, personal undo, safe reconnect, and active access revocation.
+- [x] **Phase 5: Real-Time Collaborative Editing** - Coedit with presence, personal undo, safe reconnect, and active access revocation.
 - [x] **Phase 6: Follow Me** - Follow a presenter's viewport and return to independent navigation. (completed 2026-10-21)
 - [x] **Phase 7: Entity Comments** - Keep persistent discussion attached to specific canvas entities. (completed 2026-11-02)
 - [x] **Phase 8: Shared Timer** - Run a timer that remains consistent across participants, refreshes, and late joins. (completed 2026-11-06)
@@ -290,13 +290,13 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 **Requirements**: CAN-03, COL-01, COL-02, COL-03, COL-04, MIND-05
 **Success Criteria** (what must be TRUE):
 
-  1. Twenty authenticated participants can edit one canvas simultaneously, see changes without refreshing, and see who is present; their board content converges and acknowledged changes remain intact. The product imposes no concurrent-participant admission cap. (COL-01, COL-02)
+  1. Authenticated participants can edit one canvas simultaneously, see changes without refreshing, and see who is present; their board content converges and acknowledged changes remain intact. The product imposes no concurrent-participant admission cap. (COL-01, COL-02)
   2. A participant can undo and redo their own canvas edits while another participant's independent edits remain intact. (CAN-03)
   3. After a temporary disconnection, participants reconnect to the same currently permitted content without losing acknowledged saved changes. (COL-03)
   4. When an owner revokes access, the affected member's active and reconnected sessions cannot continue unauthorized reads or writes, including direct synchronization and image requests and attempted queued writes. (COL-04)
   5. Participants can concurrently edit a mind map and later save and reopen it with its hierarchy and content intact. (MIND-05)
 
-**Plans**: 8/9 plans executed; Plan 05-09 continues with high-concurrency validation deferred to 999.9
+**Plans**: 9/9 accepted with limitations
 **Wave 1**
 - [x] 05-01-PLAN.md — Live native editing tracer
 
@@ -322,7 +322,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 - [x] 05-08-PLAN.md — Concurrent mind-map integrity
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 05-09-PLAN.md — Functional/UI acceptance; high-concurrency stability and load verification deferred by user to 999.9
+- [x] 05-09-PLAN.md — [Functional and UI acceptance](phases/05-real-time-collaborative-editing/05-VERIFICATION.md) with recorded limitations
 
 **Cross-cutting constraints:**
 - D-05: Implement the approved decision in 05-CONTEXT.md through this slice and its behavioral tests.
@@ -379,7 +379,7 @@ All three tasks are complete within the accepted local scope. The local Kubernet
 
 **Goal**: As a board participant, I want to follow another participant or join their presentation, so that I can navigate the canvas with them and return to independent navigation when I choose.
 **Mode:** mvp
-**Depends on**: Phase 5 implementation; user authorized progression with verification deferred to 999.12
+**Depends on**: Phase 5 implementation
 **Requirements**: FOLLOW-01
 **Success Criteria** (what must be TRUE):
 
@@ -690,7 +690,7 @@ All source, planning, examples, test fixtures, and commit messages must remain o
 - Research precedes phase planning; plan checks precede execution; requirement verification follows each phase. Preserve applicable upstream attribution when incorporating DJAI Open Canvas and verify its exact extension interfaces early, including mind-map compatibility in Phase 1 preparation for Phase 2.
 - Each requirement has one delivery phase. Subsequent features carry forward existing access, persistence, recovery, undo, concurrency, and image-export checks wherever their new content or state uses those capabilities. Rechecking an earlier requirement is regression coverage, not a second phase allocation.
 - Direct role checks use separate authenticated contexts and crafted requests to document, synchronization, and image paths. Exercise revocation during active sessions and reconnect, and verify save acknowledgement, service restart, and backup restoration against persisted documents and images.
-- Phase 5 planning must define the representative board/image sizes, edit workload, test duration, and responsiveness thresholds for 20 concurrent authenticated editors. Confirm that the product contains no participant admission cap. Twenty is the required measured workload; higher infrastructure capacity remains unmeasured until separately tested.
+- The user discarded the Phase 5 load test. Capacity is unverified.
 - Verify exported images visually, including mixed text/shapes/connectors/images and selected-shape exclusion. Open saved and restored content in a clean authenticated browser. Extend these checks to templates, diagrams, mind maps, and Gantt as they arrive.
 - Public acceptance uses synthetic OIDC fixtures and a generic reference deployment. Real identity-provider configuration and production deployment validation occur in the operator-managed environment; their settings and evidence stay outside the public repository.
 
@@ -700,7 +700,7 @@ These are implementation/design details within the approved scope, rather than a
 
 - **Phase 1:** Export image format, resolution, frame behavior, and selection boundaries; pinned upstream compatibility and notices.
 - **Phase 2:** Exact keyboard shortcuts, shared versus personal branch-collapse state, and collapsed-branch indicator behavior.
-- **Phases 3–5:** New-board sharing defaults, Okta registration/claims, operator-managed hosting and storage, save acknowledgement semantics, backup/recovery objectives, and the representative 20-user workload with measurable acceptance thresholds.
+- **Phases 3–5:** New-board sharing defaults, Okta registration/claims, operator-managed hosting and storage, save acknowledgement semantics and backup/recovery objectives.
 - **Phases 6–9:** Presenter disconnect behavior, entity anchor lifecycle on deletion/copy/undo, comment and facilitation permissions, timer controls, and voting rules for repeated votes, anonymity, late joins, ties, and session closure.
 - **Phases 10–12:** Bounded template/mockup/palette inventory from the generic examples and independent copying of content, connections, and image references.
 - **Phase 13** uses inclusive calendar dates, continuous scrolling with Today, date fields and direct bar editing. See [accepted choices](phases/13-manual-gantt-widget/13-CONTEXT.md) (date rules and interaction model).
@@ -719,7 +719,7 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 | 2. Daily Mind Maps | 9/9 | Complete    | 2026-09-15 |
 | 3. Okta and Board Access | 12/12 | Complete    | 2026-09-25 |
 | 4. Durable Boards and Recovery | 17/17 | Complete    | 2026-09-29 |
-| 5. Real-Time Collaborative Editing | 8/9 | Open; validation deferred | - |
+| 5. Real-Time Collaborative Editing | 9/9 | Accepted with limitations | 2026-12-18 |
 | 6. Follow Me | 7/7 | Complete    | 2026-10-21 |
 | 7. Entity Comments | 10/10 | Complete    | 2026-11-02 |
 | 8. Shared Timer | 6/6 | Complete    | 2026-11-06 |
@@ -735,14 +735,14 @@ The initial release includes ordinary-object roadmap compositions and reusable r
 
 ## Coverage and Sources
 
-**Coverage:** 42 of 42 approved v1 requirements assigned exactly once; 0 unmapped; 0 duplicated. 36 requirements are complete across Phases 1–4 and 6–13 within their recorded scope and deferrals. The six pending requirements belong to Phase 5. Phase allocation is approved.
+**Coverage:** All 42 original requirements have unique assignments and scoped acceptance. The [milestone audit](v1-MILESTONE-AUDIT.md) separately tracks 11 additional requirements and remaining verification limits.
 
 - [PROJECT.md](PROJECT.md) (core value, user workflows, constraints, and execution preferences).
 - [REQUIREMENTS.md](REQUIREMENTS.md) (42 approved v1 requirements, validation expectations, exclusions, and phase traceability).
 - [config.json](config.json) (fine granularity and enabled research, plan-check, and verification settings).
 - [research/SUMMARY.md](research/SUMMARY.md) (research findings and risks, including the final scope update that supersedes the earlier phase proposal).
 
-*Last updated: 2026-11-11 — Eight phases are accepted within their recorded scope. Phase 9 is complete; native follow-up remains 999.17. Phase 5 remains verification-deferred. Phase 10 has 11/12 plans dispositioned with recovery exceptions in 999.18; Plan 10-10 is current. See [Project State](STATE.md) (current position and acceptance evidence).*
+*Updated 2026-12-18 after Phase 5 acceptance.*
 
 ## Backlog
 
@@ -825,56 +825,7 @@ Plans:
 
 - [ ] TBD (promote with $gsd-review-backlog when ready)
 
-### Phase 999.9: High-concurrency collaboration stability and cross-browser load validation (BACKLOG)
-
-**Goal:** Diagnose and resolve intermittent connection expiry/server delays under the 20-account native-browser workload, and complete Firefox/WebKit load verification on a suitably provisioned runner.
-**Requirements:** Deferred load-validation portion of COL-01, COL-02, COL-03 and MIND-05; preserve authorization and recovery guarantees.
-**Plans:** 0 plans
-**Disposition:** User explicitly parked the remaining issue on 2026-10-16 and authorized moving on. Local resource contention is the user's suspected explanation; causation remains unconfirmed. This load gate no longer blocks remaining Phase 5 functional/UI work.
-**Evidence:** [05-09 execution record](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (historical Chromium success, failed repeats and browser limitations). Latest Chromium load failed after a 43.06-second server timer delay and connection expiry; compact UI passed. Firefox native editor focus remains unresolved and WebKit heavy load was interrupted. Earlier complete Chromium success includes 21 participants and cold restart. Fixes `6d4f853` and `53a5fb7` remain in place; server 443/443, client 310/310 and both typechecks passed.
-**Resume trigger:** Explicit stabilization work on an isolated or adequately provisioned runner with correlated server, storage, browser and inter-poll timing.
-**Acceptance:** Reproduce and distinguish host contention from application defects, resolve any remaining defects, and pass native 20-account editing plus account 21, convergence, acknowledged content/image persistence and cold reopen in all three engines. Retain strict error checks and failed evidence. Do not silently lengthen connection expiry or replay denied edits.
-**Scope:** The separate 28-state UI coverage, ordinary functional regression and human Phase 5 acceptance remain active; this deferral does not mark those checks passed.
-
-Plans:
-- [ ] TBD (promote with $gsd-review-backlog when ready)
-
-### Phase 999.10: Participant roster viewport overflow (BACKLOG)
-
-**Goal:** Keep the participant roster inside the viewport after resizing, including the 1280-to-640px transition.
-**Requirements:** Phase 5 E1 overflow UI contract.
-**Plans:** 0 plans
-**Disposition:** User explicitly parked this issue on 2026-10-16 and requested GSD Next. Defer diagnosis and repair; preserve the failing assertion and observed results. This issue no longer blocks continuing remaining verification.
-**Evidence:** Final ordinary regression at `05f6eba` reported 220 passes, one failure and 2,470 not run. `tests/collaboration-presence.spec.ts:128` measured roster right edge 1074.5625px at a 640px viewport. Earlier 390px checks passed. Persistent overflow versus positioning/render timing remains unconfirmed. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (test evidence and repair history).
-**Acceptance:** Capture viewport, trigger and roster bounds across the resize; establish the cause; fix positioning or synchronization as warranted; verify reachable roster content and controls across Chromium, Firefox and WebKit at narrow widths and after resizing.
-**Scope:** Only the known viewport failure is deferred. The unrun ordinary regression and explicit human Phase 5 acceptance remain pending.
-
-Plans:
-- [ ] TBD (promote with $gsd-review-backlog when ready)
-
-### Phase 999.11: Writable text-shape measurement update verification (BACKLOG)
-
-**Goal:** Determine why deferred writable shape measurement records CRUD writes without an observed document-update event; correct the product or test according to evidence.
-**Requirements:** Native text lifecycle and Phase 5 integration regression.
-**Plans:** 0 plans
-**Disposition:** User requested parking the pending issue and advancing to Phase 6. Preserve the failure; no repair or successful verification is claimed.
-**Evidence:** `tests/shape-text-lifecycle.spec.ts:83`, development Chromium: callbacks and CRUD writes observed, Yjs update count zero (expected greater than zero). Read-only and detached controls passed. Product versus assertion/timing cause remains unproven. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (retained attempts and evidence).
-**Acceptance:** Correlate queued measurement, model mutation and transaction notifications; verify writable synchronization and readonly/detached isolation across engines. Preserve original failure evidence.
-
-Plans:
-- [ ] TBD (promote with $gsd-review-backlog when ready)
-
-### Phase 999.12: Finish deferred Phase 5 acceptance (BACKLOG)
-
-**Goal:** Complete the unfinished ordinary regression and Phase 5 human acceptance after the approved advance to Phase 6.
-**Requirements:** CAN-03, COL-01, COL-02, COL-03, COL-04, MIND-05 verification follow-up.
-**Plans:** 0 plans
-**Disposition:** User explicitly requested moving to the next phase with the current failure parked. Phase 5 remains verification-deferred, without a full pass or human acceptance claim.
-**Evidence:** 623 distinct ordinary cases passed; one observed unresolved failure is tracked in 999.11; 2,063 selected cases were not run. High-concurrency and viewport follow-ups remain 999.9 and 999.10. Earlier unit/static and focused-browser passes retain their revision scopes.
-**Acceptance:** Reconcile exact test identities and current source, execute the remaining applicable cases, refresh changed coverage, resolve or explicitly disposition failures, and obtain human phase acceptance. Resume with `$gsd-execute-phase 5`; do not fabricate a completed 05-09 summary.
-
-Plans:
-- [ ] TBD (promote with $gsd-review-backlog when ready)
+**Retired Phase 5 items (2026-12-18).** The user discarded 999.9. Roster resize (999.10) and writable measurement (999.11) passed targeted replays. Scoped human acceptance closed 999.12. See [Phase 5 verification](phases/05-real-time-collaborative-editing/05-VERIFICATION.md) for evidence and limitations. These identifiers remain reserved.
 
 ### Phase 999.13: Follow Me native browser and touch validation (BACKLOG)
 

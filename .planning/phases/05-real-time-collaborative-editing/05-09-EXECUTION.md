@@ -1,5 +1,9 @@
 # Plan 05-09 execution evidence
 
+On 2026-12-18 the user accepted Phase 5 with its documented limitations and discarded the 20-participant load test (999.9). Capacity remains unverified. See [verification](05-VERIFICATION.md) for the final scope.
+
+## Historical record
+
 ## Status
 
 In progress. Plan 05-08 prerequisite is complete at `101bb77`, documented at `a201f88`. Phase 5 acceptance remains open. No production capacity claim follows from local synthetic tests.
@@ -157,3 +161,7 @@ WINDOWS entry 25 records the new unresolved measurement truth; entry 24 retains 
 ## User-authorized advance to Phase 6
 
 The user requested parking the text-shape measurement failure and continuing with the next phase. Backlog 999.11 tracks the failure; 999.12 tracks the remaining 2,063 ordinary cases and explicit human acceptance. Phase 5 is verification-deferred, not verified complete. Existing 623 distinct passing results and all failed evidence are preserved. No further Phase 5 tests or repairs are active; resume explicitly through `$gsd-execute-phase 5`. Begin Phase 6 Follow Me discussion.
+
+## December cross-browser verification
+
+The [Plan 05-09 summary](05-09-SUMMARY.md) (working-tree provenance, current browser outcomes and open acceptance criteria) continues the October record above. The user retained the 20-participant native editing workload in backlog 999.9.

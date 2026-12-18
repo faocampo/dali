@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 current_phase: 05 — Real-Time Collaborative Editing
 current_plan: "05-09"
-status: executing
-last_updated: "2026-12-17T23:17:00Z"
-last_activity: 2026-12-17
-last_activity_desc: Phase 5 regression replay complete. Human review pending. Load deferred to 999.9.
-state_head: b3b71cd
+status: milestone_audit
+last_updated: "2026-12-18"
+last_activity: 2026-12-18
+last_activity_desc: On 2026-12-18 the user accepted Phase 5 with its documented limitations and discarded the 20-participant load test (999.9). Capacity remains unverified.
+state_head: bc3fd7a
 progress:
   total_phases: 17
-  completed_phases: 16
+  completed_phases: 17
   total_plans: 122
-  completed_plans: 121
-  percent: 94
+  completed_plans: 122
+  percent: 100
 current_phase_name: Real-Time Collaborative Editing
-stopped_at: "05-09-03 human verification"
+stopped_at: "Milestone closeout audit"
 ---
 
 # Project State
@@ -24,9 +24,11 @@ stopped_at: "05-09-03 human verification"
 See: [PROJECT.md](PROJECT.md) (project scope and decisions; updated 2026-12-15).
 
 **Core value:** Product and engineering teams can collaboratively turn ideas into clear product and technical plans on a shared, editable canvas that supports their daily work well enough to replace Miro.
-**Current focus:** [Phase 5 regression results](phases/05-real-time-collaborative-editing/05-09-REGRESSION-RETRY.md) (291 cases with passing evidence and verification limits).
+**Current focus:** Milestone audit. On 2026-12-18 the user accepted Phase 5 with its documented limitations and discarded the 20-participant load test (999.9). Capacity remains unverified. See [Phase 5 verification](phases/05-real-time-collaborative-editing/05-VERIFICATION.md) for scope.
 
-**Prior Phase 5 evidence:** Eight of nine Phase 5 plans complete. Plan 05-09 task 02 remains incomplete: 623 distinct ordinary browser passes, one writable deferred-measurement failure and 2,063 unrun cases. Two renewed test repairs are committed as `32bc306` and `230fa24` with 12/12 and 15/15 focused browser passes and both typechecks. Product source retains 310/310 client and 443/443 server evidence. The checkpoint is explicitly deferred to backlogs 999.11–999.12; cause remains unproven. Load 999.9 and viewport 999.10 remain parked; task 03 human acceptance has not begun. See [05-09-EXECUTION.md](phases/05-real-time-collaborative-editing/05-09-EXECUTION.md) (commands, counts, provenance and failure).
+## Historical checkpoints
+
+**Prior Phase 5 evidence:** Eight of nine plans have completed verification. The [Plan 05-09 summary](phases/05-real-time-collaborative-editing/05-09-SUMMARY.md) (December cross-browser results and remaining acceptance checks) records outcomes for all 2,063 cases left by the October run. Backlog 999.9 retains the 20-participant load test. Backlogs 999.10–999.12 retain the roster and measurement issues, regression follow-up and explicit human acceptance.
 
 Plan 05-06 is complete with Chromium 20/20, Firefox/WebKit 40/40, client 304/304, targeted server 21/21 and both typechecks. User accepted native 200% zoom on 2026-10-08 and authorized Plan 05-07. See [05-06-SUMMARY.md](phases/05-real-time-collaborative-editing/05-06-SUMMARY.md) (implementation and acceptance evidence). Phase 5 remains open.
 
@@ -38,9 +40,7 @@ Plan 05-04 has verified automated acceptance. Complete native text/operation cap
 
 **2026-11-14 follow-up:** Product refinements are committed as `93e41e0`; verification record as `9d00c9b`. Current client 517/517, Chromium UI/interaction 48/48, cross-engine entry 15/15 and fullscreen 6/6 pass. Firefox/WebKit interaction remains 11/12 with the same authorized Firefox exception. Capture/access/responsive retry passes 14/14. Latest UI acceptance, physical-input dispositions and unexplained runtime limits remain pending in [10-ACCEPTANCE.md](phases/10-reusable-product-and-roadmap-templates/10-ACCEPTANCE.md) (current scoped handoff). Phase 11 has not started.
 
-## Current Position
-
-Current plan: 05-09-03, required human review.
+## Earlier review checkpoints
 
 Phase 4 is validated by the user on 2026-09-29 with the remaining WebKit fix deferred to 999.7. All 17 plans are dispositioned; acceptance explicitly retains the 2,051/2,052 full-run result and earlier approved deferrals.
 
@@ -286,6 +286,7 @@ Last activity: 2026-12-17 — Phase 17 verified
 | 20 | Add View menu full screen toggle with icon; six browser cases and both static checks passed | 2026-11-13 | f112179 | — | — |
 | 20261128-workshop | Workshop templates, mockup controls and shared-board side arrows | 2026-11-28 | 54c904b, 4a69359, 8cbe471 | Complete | [Verification](quick/20261128-workshop-templates-and-mockup-controls/SUMMARY.md) |
 | 261128-teo | Swimlane insertion, containment and UML figures | 2026-11-28 | 188b39c | Complete | [Verification](quick/261128-teo-swimlane-insertion-and-containment-and-u/261128-teo-SUMMARY.md) |
+| 20 | Move the Text tool directly below Hand in the canvas toolbar | 2026-12-02 | c23032b | — | — |
 | 261202-hat | Keep grouped mockup components together during canvas drags | 2026-12-02 | c60bd78 | Complete | [261202-hat-keep-inserted-mockup-components-together](./quick/261202-hat-keep-inserted-mockup-components-together/) |
 
 Phase 2 was tested and approved on 2026-09-15. Canonical phase verification records the acceptance revision; subsequent quick tasks retain separate validation provenance. Quick task 260915-s9s passed 79 unit tests and 51 distinct browser/project cases across focused runs, with TypeScript checks and production build passing.

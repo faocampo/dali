@@ -1,5 +1,9 @@
 # Phase 5 regression follow-up
 
+On 2026-12-18 the user accepted Phase 5 with its documented limitations and discarded the 20-participant load test (999.9). Capacity remains unverified. See [verification](05-VERIFICATION.md) for the final scope.
+
+## Historical record
+
 The user reopened ordinary regression on 2026-12-17. The separate 20-participant simultaneous editing test remains deferred to 999.9. The roster projection fixture exercises overflow with synthetic presence clients. It provides no concurrency or load acceptance.
 
 ## Scope and reproducibility

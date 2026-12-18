@@ -1,7 +1,7 @@
 ---
 phase: "05"
 slug: "real-time-collaborative-editing"
-status: in-progress
+status: accepted-with-limitations
 nyquist_compliant: false
 wave_0_complete: false
 created: "2026-10-02"
@@ -9,9 +9,13 @@ created: "2026-10-02"
 
 # Phase 5 — Validation Strategy
 
+On 2026-12-18 the user accepted Phase 5 with its documented limitations and discarded the 20-participant load test (999.9). Capacity remains unverified. See [verification](05-VERIFICATION.md) for the final scope.
+
+## Historical record
+
 [December 17 replay](05-09-REGRESSION-RETRY.md) (291 previously failing cases with passing evidence, 72 collaboration checks and remaining human review). Load remains deferred to 999.9.
 
-Strategy derived from research and approved UI contract, mapped to nine executable plans. Plans 05-01 and 05-02 have recorded execution evidence; verified 05-03 stabilization is documented in [the resumption report](05-RESUMPTION-2026-10-06.md). Plan 05-04 has [verified automated evidence](05-04-SUMMARY.md); plan 05-05 has [verified automated evidence](05-05-SUMMARY.md); plan 05-06 has [verified automated and accepted native-zoom evidence](05-06-SUMMARY.md); plan 05-07 has [verified automated evidence](05-07-SUMMARY.md); plans 05-08 and 05-09 remain pending. Whole-phase validation is incomplete.
+Strategy derived from research and approved UI contract, mapped to nine executable plans. Plans 05-01 and 05-02 have recorded execution evidence; verified 05-03 stabilization is documented in [the resumption report](05-RESUMPTION-2026-10-06.md). Plan 05-04 has [verified automated evidence](05-04-SUMMARY.md); plan 05-05 has [verified automated evidence](05-05-SUMMARY.md); plan 05-06 has [verified automated and accepted native-zoom evidence](05-06-SUMMARY.md); plan 05-07 has [verified automated evidence](05-07-SUMMARY.md); plan 05-08 has [verified concurrent mind-map checks](05-08-SUMMARY.md). The [Plan 05-09 summary](05-09-SUMMARY.md) records cross-browser results and open acceptance criteria. Whole-phase validation is incomplete.
 
 ## Test Infrastructure
 
@@ -91,6 +95,6 @@ All listed new suites are created by the owning task before its command runs. Wa
 | 05-08-01 | 8 | MIND-05, COL-01, CAN-03 | T-05-08 | `npm exec playwright test -- tests/collaboration-mindmap.spec.ts --project=prod --grep @05-08-01` | Pass; see [05-08 summary](05-08-SUMMARY.md); whole-phase acceptance remains open |
 | 05-08-02 | 8 | MIND-05, COL-01, CAN-03 | T-05-08 | `npm exec playwright test -- tests/collaboration-mindmap.spec.ts --project=prod --grep @05-08-02` | Pass; see [05-08 summary](05-08-SUMMARY.md); whole-phase acceptance remains open |
 | 05-09-01 | 9 | CAN-03, COL-01, COL-02, COL-03, COL-04, MIND-05 | T-05-09 | `npm exec playwright test -- tests/collaboration-load.spec.ts --project=prod --grep @05-09-01` | Deferred by user to 999.9; historical Chromium pass and later failed repeat retained, no current load acceptance |
-| 05-09-02 | 9 | CAN-03, COL-01, COL-02, COL-03, COL-04, MIND-05 | T-05-09 | Focused UI plus ordinary regression excluding user-parked load 999.9 and exact presence layout 999.10 | Incomplete: 623 distinct ordinary passes, one writable measurement failure, 2,063 unrun; renewed repairs pass 12/12 and 15/15 focused cases. Client 310/310, server 443/443 and both static checks remain passing. See 05-ACCEPTANCE.md and 05-09-EXECUTION.md |
+| 05-09-02 | 9 | CAN-03, COL-01, COL-02, COL-03, COL-04, MIND-05 | T-05-09 | Focused collaboration UI and ordinary regression, with the native editing load deferred to 999.9 | Open. See the [December verification summary](05-09-SUMMARY.md) for results by browser, current failures and the remaining acceptance scope. |
 
 Task 05-09-03 is the explicit human acceptance checkpoint after automated gates. All new native collaboration suites run on prod-firefox and prod-webkit in final acceptance as well as prod. New server/unit commands are specified in each task. No zero-test pass, mandatory skip, retry, or unexpected console/page error is acceptable. Known Phase 4 exception 999.7 is reported separately for disposition; it is not suppressed or counted as passing.
