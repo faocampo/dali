@@ -151,40 +151,41 @@ export function Header({
 
   return (
     <header className="djai-header djai-header--responsive" style={{ zIndex: saveHelpOpen || actionsOpen ? 40 : undefined }}>
-      <a
-        className="djai-brand"
-        href="/"
-        aria-label="Dalí"
-        onClick={(event) => {
-          if (!onOpenBoards) return;
-          event.preventDefault();
-          onOpenBoards();
-        }}
-      >
-        <img src={logo} alt="Dalí" height={34} />
-      </a>
+      <section className="canvas-document" aria-label="Board and save status">
+        <a
+          className="djai-brand"
+          href="/"
+          aria-label="Dalí"
+          onClick={(event) => {
+            if (!onOpenBoards) return;
+            event.preventDefault();
+            onOpenBoards();
+          }}
+        >
+          <img src={logo} alt="Dalí" height={34} />
+        </a>
 
-      <DaliMenu onOpenBoards={onOpenBoards} onExport={() => setExportOpen(true)} onNewBoard={newBoard} canCreate={member?.systemRole !== 'viewer' && scope?.phase === 'active'} role={scope?.canWrite ? board?.summary.role : 'viewer'} onBoardAction={board && scope?.canWrite ? kind => { if (kind === 'rename' && onRenameBoard) document.querySelector<HTMLButtonElement>('.board-title-label')?.click(); else setAction(kind); } : undefined} />
-      <div className="board-document-heading">
-      {!onRenameBoard && <h1 className="board-title-readable" title={boardTitle}>{boardTitle}</h1>}
-      {onOpenBoards && onRenameBoard && <BoardTitleMenu paused={!scope?.canWrite} title={boardTitle} onRename={onRenameBoard} />}
+        <DaliMenu onOpenBoards={onOpenBoards} onExport={() => setExportOpen(true)} onNewBoard={newBoard} canCreate={member?.systemRole !== 'viewer' && scope?.phase === 'active'} role={scope?.canWrite ? board?.summary.role : 'viewer'} onBoardAction={board && scope?.canWrite ? kind => { if (kind === 'rename' && onRenameBoard) document.querySelector<HTMLButtonElement>('.board-title-label')?.click(); else setAction(kind); } : undefined} />
+        <div className="board-document-heading">
+          {!onRenameBoard && <h1 className="board-title-readable" title={boardTitle}>{boardTitle}</h1>}
+          {onOpenBoards && onRenameBoard && <BoardTitleMenu paused={!scope?.canWrite} title={boardTitle} onRename={onRenameBoard} />}
 
-        <div className="djai-save">
-          <button ref={saveTrigger} type="button" className={`djai-save__status djai-save__status--${scope?.role === 'viewer' ? 'saved' : saveStatus.state}`}
-            aria-haspopup="dialog" aria-expanded={saveHelpOpen} aria-controls="save-details"
-            aria-label={`${saveCopy.label}, Open save details`}
-            aria-describedby={saveStatus.savedAt && scope?.role !== 'viewer' ? 'save-age' : undefined}
-            title={saveStatus.savedAt && scope?.role !== 'viewer' ? `Last saved ${new Date(saveStatus.savedAt).toLocaleTimeString()}` : undefined}
-            onClick={() => setSaveHelpOpen(open => !open)}>
-            <span aria-hidden="true" /><span className="header-save-label">{saveCopy.label}</span>
-            {saveStatus.savedAt && scope?.role !== 'viewer' && <small id="save-age" className="save-age">{formatSaveAge(saveStatus.savedAt, now)}</small>}
-          </button>
-          <span className="save-announcement" role={saveStatus.state === 'failed' && scope?.role !== 'viewer' ? 'alert' : 'status'}>{saveCopy.label}{downloadStatus && scope?.role !== 'viewer' && downloadStatus.phase !== 'error' && ` ${downloadStatus.label}`}</span>
-          {saveHelpOpen && <SaveDetails key={`${scope?.accountId}:${scope?.boardId}:${scope?.generation}`} status={saveStatus} snapshot={accountSave} scope={scope} downloadStatus={downloadStatus} trigger={saveTrigger} onClose={closeSaveDetails} onOpenRestored={onOpenRestored} />}
-          {board && <LiveConnectionStatus boardId={board.summary.id} />}
+          <div className="djai-save">
+            <button ref={saveTrigger} type="button" className={`djai-save__status djai-save__status--${scope?.role === 'viewer' ? 'saved' : saveStatus.state}`}
+              aria-haspopup="dialog" aria-expanded={saveHelpOpen} aria-controls="save-details"
+              aria-label={`${saveCopy.label}, Open save details`}
+              aria-describedby={saveStatus.savedAt && scope?.role !== 'viewer' ? 'save-age' : undefined}
+              title={saveStatus.savedAt && scope?.role !== 'viewer' ? `Last saved ${new Date(saveStatus.savedAt).toLocaleTimeString()}` : undefined}
+              onClick={() => setSaveHelpOpen(open => !open)}>
+              <span aria-hidden="true" /><span className="header-save-label">{saveCopy.label}</span>
+              {saveStatus.savedAt && scope?.role !== 'viewer' && <small id="save-age" className="save-age">{formatSaveAge(saveStatus.savedAt, now)}</small>}
+            </button>
+            <span className="save-announcement" role={saveStatus.state === 'failed' && scope?.role !== 'viewer' ? 'alert' : 'status'}>{saveCopy.label}{downloadStatus && scope?.role !== 'viewer' && downloadStatus.phase !== 'error' && ` ${downloadStatus.label}`}</span>
+            {saveHelpOpen && <SaveDetails key={`${scope?.accountId}:${scope?.boardId}:${scope?.generation}`} status={saveStatus} snapshot={accountSave} scope={scope} downloadStatus={downloadStatus} trigger={saveTrigger} onClose={closeSaveDetails} onOpenRestored={onOpenRestored} />}
+            {board && <LiveConnectionStatus boardId={board.summary.id} />}
+          </div>
         </div>
-      </div>
-
+      </section>
       <nav className="djai-header-actions">
         {board && <button ref={actionsTrigger} className="header-actions-trigger" aria-label="More board actions" aria-haspopup="dialog" aria-expanded={actionsOpen} aria-controls="header-board-actions"
           onClick={() => setActionsOpen(open => !open)} onKeyDown={event => {

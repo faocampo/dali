@@ -1,6 +1,8 @@
+import { ShapeProperties } from './ShapeProperties';
 import { ShapeShadowDialog } from './ShapeShadowDialog';
 import { boardAccept, boardFileError, boardFormats, importedTitle, isArchive } from '../boards/board-file';
 import { EditPropsStore } from '@blocksuite/affine/shared/services';
+import { bottomControlsInset } from './canvas-layout';
 import { installToolbarNavigation } from './toolbar-navigation';
 import { createPreviewScheduler } from './preview-scheduler';
 import { CommentsPanel } from './comments/CommentsPanel';
@@ -194,12 +196,11 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
         const root = ref.current;
         const area = root?.getBoundingClientRect();
         const rail = root?.querySelector('.board-action-panel')?.getBoundingClientRect();
-        const zoom = root?.querySelector('.canvas-viewport-controls')?.getBoundingClientRect();
         // BlockSuite already leaves 50px on each side. Reserve just the
         // additional space needed to clear the floating controls and a gap.
         const extra = (extent: number) => Math.max(0, extent + 12 - 50);
         const left = area && rail ? extra(rail.right - area.left) : 0;
-        const bottom = area && zoom ? extra(area.bottom - zoom.top) : 0;
+        const bottom = root ? extra(bottomControlsInset(root)) : 0;
         gfx.fitToScreen({ padding: [0, 0, bottom, left] });
       }
       if (action === 'reset-zoom') { beforeManualCanvasNavigation(); gfx.viewport.smoothZoom(1); }
@@ -274,9 +275,9 @@ export default function BlockSuiteCanvas({ runtime, templateDraft, mockupsBrowse
       {host && <GanttTool host={host} runtime={runtime} triggerContainer={ganttSlot} />}
       {host && <DiagramsTool host={host} runtime={runtime} triggerContainer={diagramsSlot} />}
       {host && <MockupsTool host={host} runtime={runtime} triggerContainer={mockupsSlot} browseMemory={mockupsBrowse} />}
-      {host && (writable ? <BoardControls host={host} runtime={runtime} mockupsSlot={setMockupsSlot} diagramsSlot={setDiagramsSlot} ganttSlot={setGanttSlot} onOpenLayers={() => setLayersOpen(true)} onOpenGallery={() => setGallery({ runtime })} onCapture={selection => setTemplateCapture({runtime,selection})} /> : <><ViewportControls host={host} />{!presentation?.suspended && <div className="mockups-readonly-slot">
-        <div ref={setMockupsSlot} /><div ref={setDiagramsSlot} /><div ref={setGanttSlot} />
-      </div>}</>)}
+      {host && (writable ? <BoardControls host={host} runtime={runtime} mockupsSlot={setMockupsSlot} diagramsSlot={setDiagramsSlot} ganttSlot={setGanttSlot} onOpenLayers={() => setLayersOpen(true)} onOpenGallery={() => setGallery({ runtime })} onCapture={selection => setTemplateCapture({runtime,selection})} /> : <><ViewportControls host={host} />{!presentation?.suspended && <InsertTools label="Browse board tools">
+        <div ref={setDiagramsSlot} /><div ref={setMockupsSlot} /><div ref={setGanttSlot} />
+      </InsertTools>}</>)}
       {host && <AccountImagesAndPreview host={host} runtime={runtime} />}
       {host && <Tooltips />}
       {host && writable && <ConnectorQuickAdd host={host} />}
@@ -349,7 +350,26 @@ function AccountImagesAndPreview({ host, runtime }: { host: EditorHost; runtime:
   </div>;
 }
 
-/** Accessible left rail backed by native drawing tools and board actions. */
+function InsertTools({ label, children, focusLayers }: {
+  label: string;
+  children: React.ReactNode;
+  focusLayers?: () => void;
+}) {
+  const inserts = useRef<HTMLElement>(null);
+  useEffect(() => installToolbarNavigation(inserts.current!), []);
+  return <section ref={inserts} className="canvas-insert-tools" role="toolbar"
+    aria-orientation="horizontal" aria-label={label}
+    onKeyDown={event => {
+      // Keep the previous vertical shortcut from Add mind map to Layers.
+      if (focusLayers && event.key === 'ArrowDown' && event.target === inserts.current?.lastElementChild) {
+        event.preventDefault();
+        event.stopPropagation();
+        focusLayers();
+      }
+    }}>{children}</section>;
+}
+
+/** Accessible left rail and insertion bar backed by native tools and board actions. */
 function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, onOpenLayers, onCapture, onOpenGallery }: { host: EditorHost; runtime: CanvasRuntime; ganttSlot(element: HTMLDivElement | null): void; mockupsSlot(element: HTMLDivElement | null): void; diagramsSlot(element: HTMLDivElement | null): void; onOpenLayers: () => void; onOpenGallery(): void; onCapture(selection:readonly string[]):void }) {
   const rail = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
@@ -504,24 +524,6 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, on
       role="toolbar"
       aria-label="Drawing and board tools"
       className="board-action-panel"
-      style={{
-        position: 'absolute',
-        left: '1rem',
-        top: '16px',
-        zIndex: 10,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: '4px',
-        padding: '8px',
-        maxHeight: 'calc(100% - 88px)',
-        boxSizing: 'border-box',
-        overflowY: 'auto',
-        borderRadius: 'var(--board-radius)',
-        border: '0',
-        background: 'var(--board-surface)',
-        boxShadow: 'var(--board-shadow)',
-      }}
     >
       <EdgelessToolbarDragHandle host={host} />
       <ControlButton label="Insert image" onClick={() => inputRef.current?.click()}>
@@ -537,9 +539,19 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, on
 
       <StickyNoteTool host={host} />
 
-      <div className="mockups-toolbar-slot" ref={mockupsSlot} />
-      <div className="mockups-toolbar-slot" ref={diagramsSlot} />
-      <div className="mockups-toolbar-slot" ref={ganttSlot} />
+      <ControlButton label="Layers" onClick={onOpenLayers}>
+        <path d="m12 4 8 4-8 4-8-4 8-4Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="m4 12 8 4 8-4M4 16l8 4 8-4" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      </ControlButton>
+
+      {more && <button type="button" tabIndex={-1} className="rail-more" aria-label="More tools" onClick={() => {
+        const panel = rail.current!;
+        panel.scrollTop = panel.scrollHeight;
+        panel.querySelector<HTMLButtonElement>('button[aria-label="Layers"]')?.focus({preventScroll:true});
+      }}>More ↓</button>}
+    </div>
+    <InsertTools label="Insert into board" focusLayers={() =>
+      rail.current?.querySelector<HTMLButtonElement>('button[aria-label="Layers"]')?.focus()}>
       <TemplateTool>
       <ControlButton label="Save as template" disabled={templateChecking || store.readonly || !accessScopeCurrent(runtime.scope,true)} onClick={() => {
         openTemplates(host.std.get(GfxControllerIdentifier).selection.selectedElements.map(model => model.id));
@@ -565,6 +577,9 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, on
       </ControlButton>
       </TemplateTool>
 
+      <div className="mockups-toolbar-slot" ref={diagramsSlot} />
+      <div className="mockups-toolbar-slot" ref={mockupsSlot} />
+      <div className="mockups-toolbar-slot" ref={ganttSlot} />
       <ControlButton label="Add mind map" disabled={store.readonly || !host.isConnected} onClick={() => {
         void withCanvasReservation(host, [], true, () => insertMindmap(host))
           .then(() => setActionError(null)).catch((cause: Error) => setActionError(cause.message));
@@ -572,17 +587,8 @@ function BoardControls({ host, runtime, mockupsSlot, diagramsSlot, ganttSlot, on
         <path d="M3 9h6v6H3zM16 3h5v5h-5zM16 16h5v5h-5zM9 12h4V5.5h3M13 12v6.5h3" stroke="currentColor" strokeWidth="1.6" />
       </ControlButton>
 
-      <ControlButton label="Layers" onClick={onOpenLayers}>
-        <path d="m12 4 8 4-8 4-8-4 8-4Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-        <path d="m4 12 8 4 8-4M4 16l8 4 8-4" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-      </ControlButton>
-
-      {more && <button type="button" tabIndex={-1} className="rail-more" aria-label="More tools" onClick={() => {
-        const panel = rail.current!;
-        panel.scrollTop = panel.scrollHeight;
-        panel.querySelector<HTMLButtonElement>('.mockups-toolbar-slot button:enabled')?.focus({preventScroll:true});
-      }}>More ↓</button>}
-    </div>
+    </InsertTools>
+    <ShapeProperties host={host} />
     <ShapeShadowDialog host={host} />
     <ViewportControls host={host} />
       <input
@@ -628,19 +634,6 @@ function ControlButton({
       disabled={disabled}
       onClick={onClick}
       className="board-control"
-      style={{
-        display: 'grid',
-        placeContent: 'center',
-        width: '40px',
-        height: '40px',
-        flexShrink: 0,
-        borderRadius: '8px',
-        border: 'none',
-        background: pressed ? 'var(--dali-accent-soft)' : 'transparent',
-        color: disabled ? 'var(--board-ink-disabled)' : pressed ? 'var(--dali-accent)' : 'var(--board-ink)',
-        cursor: disabled ? 'default' : 'pointer',
-        transition: 'background 120ms ease',
-      }}
     >
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         {children}

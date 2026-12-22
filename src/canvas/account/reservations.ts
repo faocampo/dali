@@ -1,3 +1,4 @@
+import { bottomControlsInset } from '../canvas-layout';
 import { nativeReservationTargets } from '../../../server/boards/change-footprint';
 import { ClipboardEventState, UIEventStateContext, type EditorHost } from '@blocksuite/affine/std';
 import { EdgelessClipboardController } from '@blocksuite/affine/blocks/root';
@@ -123,9 +124,9 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
     const parent = status.parentElement.getBoundingClientRect();
     const shell = host.closest('.affine-edgeless-viewport')?.parentElement ?? status.parentElement;
     const rail = shell.querySelector('.board-action-panel')?.getBoundingClientRect();
-    const controls = shell.querySelector('.canvas-viewport-controls')?.getBoundingClientRect();
+    const controls = bottomControlsInset(shell);
     const left = Math.max(8, rail?.width ? rail.right - parent.left + 8 : 8);
-    const bottom = Math.min(parent.height - 16, controls?.height ? controls.top - parent.top - 8 : parent.height - 16);
+    const bottom = parent.height - Math.max(16, controls + 8);
     Object.assign(status.style, { top: '', left: '', bottom: `${parent.height - bottom}px`, right: '16px',
       maxWidth: `${Math.max(0, Math.min(320, parent.width - left - 16))}px` });
     const model = statusTarget ? gfx.getElementById(statusTarget) : undefined;
@@ -312,8 +313,8 @@ export function installLiveShapeGesture(host: EditorHost, runtime: CanvasRuntime
     if (event instanceof KeyboardEvent && !path.includes(host) && path.some(node => node instanceof Element && node.matches('dialog, .voting-tool, .mockups-tool, .diagrams-tool, .diagram-placement, .diagram-properties-shortcut, .diagram-add-lane, .diagram-canvas-status, .comment-entry, .comment-marker'))) return;
     const nativeButton = path.find(node => node instanceof HTMLElement && node.matches('editor-menu-action[data-testid],editor-icon-button[data-testid]')) as HTMLElement | undefined;
     const nativeAction = nativeButton?.dataset.testid;
-    // Shadow preview is local. Apply and Remove acquire their own reservation.
-    if (nativeAction === 'shadow') return;
+    // Opening these panels reads the selection. The edits acquire their own reservation.
+    if (nativeAction === 'shadow' || nativeAction === 'shape-properties') return;
     // Opening a conversation only reads; its mutations acquire their own scoped lease.
     if (event.type === 'click' && (nativeAction === 'copy' || nativeAction === 'comment')) return;
     // Native icon buttons activate on keypress. Cancelling their preceding

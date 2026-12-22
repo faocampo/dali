@@ -13,6 +13,21 @@ function fixture() {
   const events: string[] = []; const dependencies = { authorize: vi.fn(async () => authority), inspect: vi.fn(async () => true), drain: vi.fn(async () => {}), preserve: vi.fn(async () => {}), current: vi.fn(() => true), changed: (state: string, stalled: boolean) => events.push(state + (stalled ? ':stalled' : '')), now: () => 1000, random: () => 0.5 };
   return { events, dependencies, coordinator: new RecoveryCoordinator(dependencies) };
 }
+it('normal edits share one save and only use recovery after an actual interruption', async () => {
+  vi.useFakeTimers();
+  const f = fixture();
+  const first = f.coordinator.saveChanges();
+  expect(f.coordinator.saveChanges()).toBe(first);
+  await first;
+  expect(f.events).toEqual(['saving', 'saved']);
+  expect(f.dependencies.drain).toHaveBeenCalledOnce();
+  f.dependencies.drain.mockRejectedValueOnce(new Error('503'));
+  await f.coordinator.saveChanges();
+  expect(f.events.slice(-2)).toEqual(['saving', 'pending']);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(f.events.slice(-3)).toEqual(['retrying', 'recovering', 'saved']);
+  f.coordinator.dispose();
+});
 it('@04-04-01 explicit expiry and denied authority never inspect local data', async () => {
   for (const status of [401, 403, 404, 409]) {
     const f = fixture(); f.dependencies.authorize.mockRejectedValue(Object.assign(new Error('Access'), { status }));

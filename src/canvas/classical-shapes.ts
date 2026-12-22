@@ -1,3 +1,4 @@
+import { propertiesToolbar } from './ShapeProperties';
 import { shadowToolbar } from './ShapeShadowDialog';
 import { usableShadow } from './shape-shadow';
 /** BlockSuite 0.22.4 integration: native shape records with extra polygon types.
@@ -239,7 +240,8 @@ export class ClassicalShapeTool extends ShapeTool {
 // create an invisible empty text record and a separate history step.
 class CanvasShapeView extends ShapeElementView {
   override dispatch<K extends keyof EventsHandlerMap>(event: K, state: EventsHandlerMap[K]) {
-    if (event === 'dblclick' && isChart(this.model.yMap.get('daliGantt'))) return true;
+    // Connector labels share this view but use local hit targets with no Y.Map.
+    if (event === 'dblclick' && isChart(this.model.yMap?.get('daliGantt'))) return true;
     return super.dispatch(event, state);
   }
 }
@@ -254,7 +256,7 @@ export class ClassicalShapesViewExtension extends ViewExtensionProvider {
       const toolbar = ToolbarModuleIdentifier('affine:surface:shape');
       const base = di.provider().get(toolbar);
       di.override(toolbar, () => ({ ...base, config: { ...base.config,
-        actions: [...base.config.actions, ...shadowToolbar.actions] } }));
+        actions: [...base.config.actions, ...propertiesToolbar.actions, ...shadowToolbar.actions] } }));
       const views = createIdentifier<typeof ShapeElementView>('GfxElementModelView');
       di.override(views('shape'), () => CanvasShapeView);
       di.override(ShapeElementRendererExtension.identifier, () => renderShape);

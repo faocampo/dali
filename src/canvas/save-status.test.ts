@@ -61,6 +61,20 @@ describe('@04-05-01 immutable current-scope coverage', () => {
     expect(Object.isFrozen(updated)).toBe(true); expect(Object.isFrozen(updated.images.a)).toBe(true);
     expect(reduceSaveStatus(updated, { type: 'image', scope: 'another-account', id: 'a', outcome: 'acknowledged', attempt: 'a', at: 10000 })).toBe(updated);
   });
+  it('keeps a normal save in progress until both the latest receipt and final verification', () => {
+    let state = coverage(createSaveSnapshot(scope), true, 0, []);
+    state = coverage(state, false, 1, []);
+    state = reduceSaveStatus(state, {type:'recovery', scope, state:'saving'});
+    state = reduceSaveStatus(state, {type:'preserved', scope});
+    expect(state.label).toBe('Saving…');
+    state = coverage(state, true, 1, [], 2000);
+    expect(state).toMatchObject({state:'saving', savedAt:1000, retrying:false});
+    state = coverage(state, false, 2, []);
+    state = reduceSaveStatus(state, {type:'recovery', scope, state:'saved', at:2100});
+    expect(state).toMatchObject({state:'saving', savedAt:1000});
+    state = coverage(state, true, 2, [], 3000);
+    expect(state).toMatchObject({state:'saved', savedAt:3000});
+  });
   it('keeps stalled documents failed until exact current acknowledgment and retains prior age', () => {
     let state = coverage(createSaveSnapshot(scope), true, 0, []);
     state = coverage(state, false, 1, []); state = reduceSaveStatus(state, { type: 'recovery', scope, state: 'retrying', stalled: true });

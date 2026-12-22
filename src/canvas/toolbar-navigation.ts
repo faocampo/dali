@@ -1,17 +1,22 @@
-/** One tab stop per toolbar, including asynchronously mounted tool triggers. */
+/** Tab moves between groups. Arrow keys traverse all tools, including async triggers. */
 export function installToolbarNavigation(root: HTMLElement) {
-  let current: HTMLButtonElement | undefined;
+  const current = new WeakMap<Element, HTMLButtonElement>();
+  const groupOf = (button: HTMLButtonElement) => button.closest('[role="group"]') ?? root;
   const vertical = root.classList.contains('board-action-panel');
   const buttons = () => Array.from(root.querySelectorAll('button')).filter(button =>
     !button.closest('.rail-more,[role="menu"],[role="dialog"],dialog') && button.getClientRects().length);
   const sync = () => {
     const items = buttons();
-    if (!current || !items.includes(current) || current.disabled) current = items.find(item => !item.disabled);
-    for (const item of items) item.tabIndex = item === current ? 0 : -1;
+    for (const item of items) {
+      const group = groupOf(item);
+      const active = current.get(group);
+      if (!item.disabled && (!active || active.disabled || !items.includes(active))) current.set(group, item);
+      item.tabIndex = !item.disabled && current.get(group) === item ? 0 : -1;
+    }
   };
   const focus = (event: FocusEvent) => {
     if (event.target instanceof HTMLButtonElement && buttons().includes(event.target)) {
-      current = event.target;
+      current.set(groupOf(event.target), event.target);
       sync();
     }
   };

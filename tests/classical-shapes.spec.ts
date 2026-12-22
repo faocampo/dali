@@ -112,6 +112,30 @@ test('dragging a selected square side arrow connects two existing shapes', async
 
 test.describe('a reserved source shape', () => {
   test.use({ expectErrors: ['409 (Conflict)'] });
+  test('Shape properties wait for editing access and never apply a denied change', async ({ page }) => {
+    const { live, headers, connectionId } = await openLiveBoard(page);
+    const released = () => page.waitForResponse(r => r.url().endsWith('/live/release') && r.ok());
+    await Promise.all([released(), draw(page, 'Rounded rectangle', 550, 340)]);
+    const [source] = await shapes(page);
+    await page.mouse.click(1100, 700);
+    await Promise.all([released(), page.mouse.click(620, 395)]);
+    await page.getByRole('button', {name:'Shape properties', exact:true}).click();
+    const panel = page.getByRole('dialog', {name:'Shape properties'});
+    const mint = panel.getByRole('button', {name:'Mint'});
+    const rose = panel.getByRole('button', {name:'Rose'});
+    const reserve = await page.request.post(live + '/reserve', { headers, data: { connectionId, objectIds: [source!.id] } });
+    expect(reserve.status(), await reserve.text()).toBe(200);
+    const { token } = await reserve.json();
+    await rose.click();
+    await expect(panel.getByRole('alert')).toBeVisible();
+    await expect(mint).toHaveAttribute('aria-pressed', 'true');
+    expect((await page.request.post(live + '/release', { headers, data: { connectionId, token } })).status()).toBe(200);
+    await expect(mint).toHaveAttribute('aria-pressed', 'true');
+    await Promise.all([released(), rose.click()]);
+    await expect(rose).toHaveAttribute('aria-pressed', 'true');
+    await expect(panel.getByRole('alert')).toBeHidden();
+  });
+
   test('Shadow respects a competing live reservation and applies after release', async ({ page }) => {
     const { live, headers, connectionId } = await openLiveBoard(page);
     const released = () => page.waitForResponse(r => r.url().endsWith('/live/release') && r.ok());

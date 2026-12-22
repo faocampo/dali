@@ -1,6 +1,6 @@
 import { SourceAccessError } from './doc-source';
 import type { BoardDescriptor } from '../../boards/BoardLibrary';
-export type RecoveryOutcome = 'checking-access' | 'recovering' | 'pending' | 'retrying' | 'choice' | 'saved' | 'expired' | 'denied' | 'storage-paused' | 'corrupt' | 'epoch-mismatch';
+export type RecoveryOutcome = 'checking-access' | 'saving' | 'recovering' | 'pending' | 'retrying' | 'choice' | 'saved' | 'expired' | 'denied' | 'storage-paused' | 'corrupt' | 'epoch-mismatch';
 export type RecoveryStorageFailure = 'quota' | 'unavailable';
 /** Preserve typed storage failures through coordinator wrappers; never infer from copy. */
 export function recoveryStorageFailure(error: unknown): RecoveryStorageFailure {
@@ -30,22 +30,23 @@ export class RecoveryCoordinator {
   constructor(private dependencies: RecoveryDependencies) {}
   private emit(state: RecoveryOutcome, stalled = false, error?: unknown) { if (!this.disposed && this.dependencies.current()) this.dependencies.changed(state, stalled, error); }
   private assertCurrent(signal: AbortSignal) { if (this.disposed || signal.aborted || !this.dependencies.current()) throw new Error('Recovery interrupted'); }
-  open() { return this.run(false); }
-  retryRecovery() { return this.run(true); }
-  retryIfIdle() { if (!this.flight && !this.timer && !this.disposed && !this.awaitingChoice) void this.run(true); }
+  open() { return this.run('checking-access'); }
+  saveChanges() { return this.run('saving'); }
+  retryRecovery() { return this.run('retrying'); }
+  retryIfIdle() { if (!this.flight && !this.timer && !this.disposed && !this.awaitingChoice) void this.retryRecovery(); }
   dispose() { this.disposed = true; clearTimeout(this.timer); this.controller?.abort(); }
-  private run(retry: boolean): Promise<RecoveryAuthority | undefined> {
+  private run(mode: 'checking-access' | 'saving' | 'retrying'): Promise<RecoveryAuthority | undefined> {
     if (this.disposed || !this.dependencies.current()) return Promise.resolve(undefined);
     if (this.flight) return this.flight;
     clearTimeout(this.timer); this.timer = undefined;
     const controller = this.controller = new AbortController();
-    this.flight = this.execute(controller, retry).finally(() => { this.flight = undefined; });
+    this.flight = this.execute(controller, mode).finally(() => { this.flight = undefined; });
     return this.flight;
   }
-  private async execute(controller: AbortController, retry: boolean) {
+  private async execute(controller: AbortController, mode: 'checking-access' | 'saving' | 'retrying') {
     const d = this.dependencies; const signal = controller.signal;
-    this.emit(retry ? 'retrying' : 'checking-access');
-    const stalled = setTimeout(() => this.emit(retry ? 'retrying' : 'recovering', true), 15000);
+    this.emit(mode);
+    const stalled = setTimeout(() => this.emit(mode === 'checking-access' ? 'recovering' : mode, true), 15000);
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       const result = await Promise.race([
@@ -62,7 +63,7 @@ export class RecoveryCoordinator {
           await d.title?.(authority, signal); this.assertCurrent(signal);
           const pending = await d.inspect(authority); this.assertCurrent(signal);
           if (pending) {
-            this.emit('recovering');
+            if (mode !== 'saving') this.emit('recovering');
             await d.drain(authority, signal); this.assertCurrent(signal);
           }
           await d.verify?.(authority, signal); this.assertCurrent(signal);

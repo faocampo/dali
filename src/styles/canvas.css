@@ -1,0 +1,319 @@
+/* Shared surfaces for the editor. The document retains its own swatches. */
+[data-astryx-theme="dali-studio"], .djai-app {
+  --color-canvas-ink: color-mix(in srgb, var(--dali-ink) 78%, var(--dali-muted));
+  --color-canvas-selection: color-mix(in srgb, royalblue 85%, var(--dali-accent));
+  --canvas-shadow: 0 0 0 .0625rem color-mix(in srgb, var(--dali-ink) 5%, transparent),
+    0 .1rem .22rem color-mix(in srgb, var(--dali-ink) 6%, transparent),
+    0 .35rem 1rem color-mix(in srgb, var(--dali-ink) 7%, transparent);
+  --canvas-grid-line: color-mix(in srgb, var(--djai-canvas-grid) 29%, transparent);
+  --canvas-control: 2.25rem;
+  --canvas-pad: calc(var(--spacing-1) * 1.5);
+  --canvas-edge: var(--spacing-3);
+  --canvas-gap: calc(var(--spacing-1) / 2);
+  --canvas-bar: calc(var(--canvas-control) + 2 * var(--canvas-pad));
+  --canvas-clearance: calc(var(--canvas-bar) + 2 * var(--canvas-edge));
+}
+.djai-app {
+  --board-ink: var(--color-canvas-ink);
+  --board-shadow: var(--canvas-shadow);
+}
+.djai-app .djai-header.djai-header--responsive {
+  position: relative;
+  border: 0;
+  background-color: var(--djai-canvas-paper);
+  background-image: var(--dali-grid-image, none);
+  background-position: var(--dali-grid-position);
+  background-size: var(--dali-grid-size);
+  padding-inline: var(--canvas-edge);
+  font-family: var(--dali-font);
+}
+.djai-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--dali-grid-major, none);
+  background-position: var(--dali-major-position);
+  background-size: var(--dali-major-size);
+  pointer-events: none;
+}
+.canvas-document, .djai-header.djai-header--responsive .djai-header-actions,
+.board-action-panel, .canvas-insert-tools, .canvas-history, .canvas-zoom, .canvas-grid-toggle {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: var(--canvas-gap);
+  background: var(--dali-surface);
+  border-radius: var(--dali-radius-panel);
+  box-shadow: var(--canvas-shadow);
+  color: var(--board-ink);
+  padding: var(--canvas-pad);
+  font-family: var(--dali-font);
+}
+.canvas-document, .djai-header.djai-header--responsive .djai-header-actions {
+  padding: var(--spacing-1) var(--spacing-2);
+  gap: var(--spacing-1);
+  height: calc(var(--size-element-md) + var(--spacing-2));
+}
+.canvas-document { min-width: 0; }
+.djai-header .canvas-document .board-document-heading { flex: 0 1 auto; }
+.djai-header .canvas-document .djai-brand img { width: 2rem; height: 2rem; }
+.djai-header .canvas-document .dali-menu-trigger,
+.djai-header .djai-header-actions .board-tools,
+.djai-header.djai-header--responsive .header-actions-trigger { border: 0; background: transparent; }
+.djai-header .canvas-document .dali-menu-trigger:hover,
+.djai-header.djai-header--responsive .header-actions-trigger:hover { background: var(--dali-hover); }
+.djai-header .canvas-document .dali-menu-trigger { padding-inline: var(--spacing-2); font-size: var(--dali-text-sm); }
+.djai-header .board-account .board-account__avatar { border-color: transparent; background: var(--dali-accent-soft); color: var(--dali-accent-ink); }
+.djai-header .canvas-document .board-title-label { font-size: var(--dali-text-md); }
+.djai-header .canvas-document .djai-save__status { font-size: var(--dali-text-xs); }
+.djai-header .djai-header-actions .board-tools { padding: 0; gap: var(--canvas-gap); }
+@media (max-width: 37.5rem) {
+  .djai-app { --canvas-edge: var(--spacing-2); }
+  .djai-app .djai-header.djai-header--responsive { padding-inline: var(--spacing-1); }
+  .djai-header .canvas-document .dali-menu-trigger { font-size: 0; padding: 0; }
+  .canvas-document, .djai-header.djai-header--responsive .djai-header-actions { padding-inline: var(--spacing-1); gap: 0; }
+  .djai-header .canvas-document .djai-brand img { width: 1.625rem; height: 1.625rem; }
+  .djai-header .canvas-document .djai-save__status { font-size: var(--dali-text-xs); min-width: 0; }
+}
+
+/* Each toolbar owns its focus order. The space between them stays clickable. */
+.board-action-panel, .canvas-insert-tools, .canvas-grid-toggle {
+  position: absolute;
+  z-index: 10;
+}
+.board-action-panel {
+  left: var(--canvas-edge);
+  top: calc((100% - var(--canvas-clearance) + var(--canvas-edge)) / 2);
+  transform: translateY(-50%);
+  max-height: calc(100% - var(--canvas-clearance) - var(--canvas-edge));
+  flex-direction: column;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.canvas-navigation { display: grid; gap: var(--canvas-gap); }
+.board-action-panel > :is(.canvas-navigation, .sticky-note-tool) { margin-bottom: var(--spacing-2); position: relative; }
+.board-action-panel > :is(.canvas-navigation, .sticky-note-tool)::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + var(--spacing-1));
+  width: 72%;
+  left: 14%;
+  border-bottom: thin solid var(--dali-line);
+}
+.canvas-insert-tools {
+  left: 50%;
+  bottom: var(--canvas-edge);
+  transform: translateX(-50%);
+  gap: var(--spacing-1);
+  padding-inline: var(--spacing-2);
+}
+.board-control, .board-action-panel .canvas-tool-button,
+.canvas-insert-tools .mockups-toolbar-slot, .canvas-insert-tools .board-control {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: none;
+  width: var(--canvas-control);
+  height: var(--canvas-control);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: var(--dali-radius-control);
+  color: inherit;
+}
+.board-control { cursor: pointer; }
+.board-control:disabled { cursor: default; color: var(--dali-disabled); }
+.canvas-insert-tools .board-control svg, .board-action-panel button svg { width: 1.3rem; height: 1.3rem; }
+.canvas-insert-tools .board-control:hover:not(:disabled), .board-action-panel button:not(.rail-more):hover,
+.canvas-grid-toggle:hover { background: var(--dali-hover); }
+.board-action-panel .canvas-tool-button[aria-pressed=true],
+.board-action-panel .canvas-tool-button[aria-pressed=true]:hover {
+  background: var(--dali-accent);
+  color: var(--dali-surface);
+}
+.board-action-panel .canvas-tool-button[aria-label="Select"][aria-pressed=true] svg { fill: currentColor; }
+.canvas-insert-tools .board-control[aria-expanded=true], .board-action-panel button[aria-expanded=true] {
+  background: var(--dali-accent-soft);
+  color: var(--dali-accent-ink);
+}
+.canvas-insert-tools button:focus-visible, .canvas-grid-toggle:focus-visible {
+  outline: .125rem solid var(--dali-accent);
+  outline-offset: .0625rem;
+}
+.canvas-viewport-controls {
+  bottom: var(--canvas-edge);
+  inset-inline: var(--canvas-edge);
+  justify-content: space-between;
+  background: transparent;
+  pointer-events: none;
+  padding: 0;
+  box-shadow: none;
+}
+.canvas-history, .canvas-zoom { pointer-events: auto; }
+.canvas-viewport-controls :is(.canvas-history,.canvas-zoom) button:not([role=menuitemradio]) {
+  min-width: var(--canvas-control);
+  min-height: var(--canvas-control);
+  padding: var(--spacing-1);
+}
+.canvas-grid-toggle {
+  z-index: 13;
+  bottom: var(--canvas-edge);
+  left: calc(var(--canvas-edge) + var(--canvas-bar) + var(--canvas-control) + var(--canvas-gap) + var(--spacing-2));
+  width: var(--canvas-bar);
+  height: var(--canvas-bar);
+  border: 0;
+  justify-content: center;
+  cursor: pointer;
+}
+:root[data-viewport-controls="hidden"] .canvas-grid-toggle { display: none; }
+.canvas-zoom .zoom-presets-menu { left: auto; right: calc(-1 * var(--canvas-control)); transform: none; }
+@media (pointer: coarse) {
+  .djai-app { --canvas-control: var(--size-element-md); }
+}
+@media (max-width: 46rem) {
+  .djai-app:has(.canvas-insert-tools) { --canvas-clearance: calc(2 * var(--canvas-bar) + 3 * var(--canvas-edge)); }
+  .canvas-insert-tools { bottom: calc(var(--canvas-bar) + 2 * var(--canvas-edge)); }
+}
+@media (max-width: 23rem), (max-width: 26rem) and (pointer: coarse) {
+  .canvas-grid-toggle { display: none; }
+}
+@media (max-height: 34rem) and (pointer: fine) {
+  .djai-app { --canvas-control: 2rem; }
+}
+.drawing-palette, .sticky-note-palette, .template-tool-menu, .selection-inspector,
+.zoom-presets-menu, .presentation-fullscreen {
+  box-shadow: var(--canvas-shadow);
+  border-color: transparent;
+  border-radius: var(--dali-radius-panel);
+  font-family: var(--dali-font);
+}
+.drawing-palette .drawing-palette-options button {
+  min-height: var(--size-element-md);
+  gap: var(--spacing-1);
+  border-radius: var(--dali-radius-control);
+  padding: var(--spacing-2);
+}
+.drawing-palette .drawing-palette-options button:hover { color: var(--dali-accent-ink); background: var(--dali-accent-soft); }
+.drawing-palette .drawing-palette-options svg { width: 1.4rem; height: 1.4rem; }
+.sticky-note-palette .sticky-note-palette__colors button { font-size: var(--dali-text-xs); }
+.sticky-note-palette .sticky-note-palette__colors button > :first-child { border-radius: var(--spacing-1); box-shadow: var(--canvas-shadow); }
+
+/* Native selection toolbar companion. Float beside the drawing, clear of the docks. */
+.shape-properties[open] {
+  position: absolute;
+  inset: var(--canvas-edge) var(--canvas-edge) auto auto;
+  z-index: 20;
+  display: grid;
+  gap: var(--spacing-2);
+  margin: 0;
+  max-height: calc(100% - var(--canvas-clearance) - var(--canvas-edge));
+  width: min(13.5rem, calc(100% - var(--canvas-bar) - 3 * var(--canvas-edge)));
+  padding: var(--spacing-3) var(--spacing-4) var(--spacing-4);
+  border: 0;
+  border-radius: var(--dali-radius-panel);
+  background: var(--dali-surface);
+  color: var(--board-ink);
+  box-shadow: var(--canvas-shadow);
+  font: 500 var(--dali-text-sm)/1.4 var(--dali-font);
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.shape-properties.is-left { inset-inline: calc(var(--canvas-bar) + 2 * var(--canvas-edge)) auto; }
+.shape-properties :is(header, label, section) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-1);
+}
+.shape-properties fieldset {
+  display: grid;
+  min-width: 0;
+  gap: var(--spacing-2);
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.shape-properties button {
+  flex: 1;
+  min-height: 2rem;
+  display: grid;
+  place-items: center;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: var(--dali-radius-control);
+  background: transparent;
+  cursor: pointer;
+}
+.shape-properties header button:last-child { flex: 0 0 2rem; font-size: var(--dali-title); color: var(--dali-muted); }
+.shape-properties .shape-property-section { display: none; }
+.shape-properties button:hover { background: var(--dali-hover); }
+.shape-properties button:is([aria-pressed=true], [aria-expanded=true]) {
+  background: var(--dali-accent-soft);
+  color: var(--dali-accent-ink);
+}
+.shape-properties button:focus-visible { outline: .125rem solid var(--dali-accent); outline-offset: .125rem; }
+.shape-properties .shape-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  justify-items: center;
+  row-gap: var(--spacing-2);
+}
+.shape-swatches button {
+  border-radius: 50%;
+  width: 2rem;
+  box-shadow: inset 0 0 0 .0625rem color-mix(in srgb, var(--dali-ink) 9%, transparent);
+}
+.shape-swatches button:hover { outline: thin solid var(--dali-field-line); }
+.shape-swatches button[aria-pressed=true]::after { content: '✓'; font-size: var(--dali-text-lg); color: var(--board-ink); }
+.shape-properties label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin-block: var(--spacing-2) var(--spacing-1);
+  border-bottom: thin solid var(--dali-line);
+  padding-bottom: var(--spacing-2);
+}
+.shape-properties output { font-variant-numeric: tabular-nums; color: var(--dali-muted); }
+.shape-properties input { grid-column: 1 / -1; min-width: 0; width: 100%; margin: 0; min-height: 1.5rem; accent-color: var(--dali-accent); }
+.shape-properties p { margin: 0; color: var(--dali-danger); }
+
+@media (max-width: 32rem) {
+  /* The panel takes the place of the formatting bar while it is open. */
+  body:has(.shape-properties[open]) { --shape-properties-tip: hidden; }
+  .djai-app:has(.shape-properties[open]) affine-toolbar-widget { visibility: hidden; }
+  .board-action-panel .rail-more {
+    width: var(--canvas-control);
+    padding-inline: 0;
+    line-height: 1.15;
+  }
+  .shape-properties[open] {
+    width: min(16rem, calc(100% - var(--canvas-bar) - 3 * var(--canvas-edge)));
+    padding: var(--canvas-pad);
+    gap: var(--spacing-1);
+  }
+  .shape-properties .shape-swatches {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .shape-properties fieldset { gap: var(--spacing-1); }
+  .shape-properties .shape-property-section { display: grid; padding: 0; }
+  .shape-properties strong,
+  .shape-properties[data-section=""] fieldset,
+  .shape-properties:not([data-section="Fill"]) .shape-swatches,
+  .shape-properties:not([data-section="Opacity"]) label,
+  .shape-properties:not([data-section="Outline"]) section:not(.shape-swatches) { display: none; }
+  .shape-properties label {
+    grid-template-columns: 1fr 3rem;
+    font-size: 0;
+    margin: 0;
+    padding: 0 var(--spacing-2);
+    border: 0;
+  }
+  .shape-properties input { grid-column: 1; grid-row: 1; min-height: 2rem; }
+  .shape-properties output { grid-column: 2; grid-row: 1; text-align: right; font-size: var(--dali-text-sm); }
+  .shape-properties.is-below { top: auto; bottom: var(--canvas-clearance); }
+}
+
+.template-tool-menu { max-height: calc(100dvh - 10rem); overflow-y: auto; box-sizing: border-box; }

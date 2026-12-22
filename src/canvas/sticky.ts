@@ -96,7 +96,7 @@ export function insertSticky(std: BlockStdScope, background: Color = DefaultThem
         collapse: true,
         collapsedHeight: STICKY_SIZE,
         style: {
-          borderRadius: 8,
+          borderRadius: 4,
           borderSize: 4,
           borderStyle: 'none',
           // Reads as paper on the board rather than a document panel.

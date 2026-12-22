@@ -1,7 +1,7 @@
 import { withCanvasReservation } from './account/reservations';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ColorScheme, DefaultTheme, resolveColor } from '@blocksuite/affine/model';
+import { papers } from './drawing-colors';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { insertSticky, installStickyNoteLineBreak } from './sticky';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
@@ -66,8 +66,8 @@ export function StickyNoteTool({ host }: { host: EditorHost }) {
         if (host.store.readonly || !host.isConnected) { close(); return; }
         if (inserting) return;
         setInserting(true);
-        void withCanvasReservation(host, [], true, () => insertSticky(host.std, DefaultTheme.NoteBackgroundColorMap[color]!)).then(() => { setLastColor(color); close(); }).catch(() => { /* The scoped action presents its failure beside the canvas. */ }).finally(() => setInserting(false));
-      }}><span aria-hidden="true" style={{ background: resolveColor(DefaultTheme.NoteBackgroundColorMap[color]!, ColorScheme.Light) }} /><span>{color}</span></button>)}</div>
-    </div>, document.body)}
+        void withCanvasReservation(host, [], true, () => insertSticky(host.std, papers[color])).then(() => { setLastColor(color); close(); }).catch(() => { /* The scoped action presents its failure beside the canvas. */ }).finally(() => setInserting(false));
+      }}><span aria-hidden="true" style={{ background: papers[color] }} /><span>{color}</span></button>)}</div>
+    </div>, document.fullscreenElement ?? document.body)}
   </>;
 }

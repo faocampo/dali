@@ -1,3 +1,4 @@
+import { bottomControlsInset } from './canvas-layout';
 import type { BlockStdScope } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier, isPrimitiveModel } from '@blocksuite/affine/std/gfx';
 import { canvasModelVisible } from './selection-summary';
@@ -10,7 +11,9 @@ export function canvasInsertionRect(std: BlockStdScope, w: number, h: number, ex
   const gfx = std.get(GfxControllerIdentifier);
   const { viewport } = gfx;
   const [x, y] = viewport.toModelCoord(88, 60);
-  const view = { x, y, w: Math.max(1, viewport.width - 112) / viewport.zoom, h: Math.max(1, viewport.height - 140) / viewport.zoom };
+  const root = std.host.closest('[data-presentation-root]');
+  const bottom = root ? Math.max(80, bottomControlsInset(root) + 12) : 80;
+  const view = { x, y, w: Math.max(1, viewport.width - 112) / viewport.zoom, h: Math.max(1, viewport.height - 60 - bottom) / viewport.zoom };
   const excluded = new Set(exclude);
   const occupied = gfx.gfxElements.filter(model => !excluded.has(model.id) && canvasModelVisible(model)
     && !(isPrimitiveModel(model) && ['group', 'mindmap'].includes(model.type))).map(model => model.elementBound);

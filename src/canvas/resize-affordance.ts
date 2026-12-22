@@ -18,6 +18,7 @@ const HANDLE_HIT = 14;
 const OFFSET = HANDLE_HIT / 2;
 
 const CSS = `
+  :host { --affine-blue: var(--color-canvas-selection); }
   /* A separate outer grip keeps the corner circle available for resizing. */
   .affine-edgeless-selected-rect .handle[aria-label='bottom-right'] .rotate {
     width: 26px;

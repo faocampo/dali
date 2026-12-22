@@ -11,8 +11,8 @@ The [Dalí eye](imgs/png/dali-app-icon-master.svg) (brand artwork) anchors the l
 | Logo plum | `#171126` | Original artwork |
 | Logo violet | `#7248FF` | Source accent |
 | Studio ink | `#291E3B` | Text, tools and outlines |
-| Lilac | `#E6DCFB` | Persistent headers |
-| Lavender | `#CBB4FA` | Active tool and filter |
+| Lilac | `#E6DCFB` | Library header |
+| Lavender | `#CBB4FA` | Active library filter |
 | Rose | `#F1CBEA` | Account avatar and library mark |
 | Action violet | `#693BB8` | Primary actions and focus |
 | Violet hover | `#5530CA` | Primary action hover |
@@ -27,7 +27,7 @@ The [Dalí eye](imgs/png/dali-app-icon-master.svg) (brand artwork) anchors the l
 | Warning | `#865900` | Caution, on `#FFF4DA` |
 | Danger | `#B12D52` | Errors and destructive actions, on `#FFF0F4` |
 
-Bright pink and gold remain in the logo artwork. Meaningful controls use contrast-tested violet and plum. Status colors keep their semantic meaning. The drawing surface retains warm paper, grid dots, and existing document swatches so board content remains visually stable.
+Bright pink and gold remain in the logo artwork. Meaningful controls use contrast-tested violet and plum. Status colors keep their semantic meaning. The drawing surface uses near-white paper with fine dots or a square grid. A blank background is also available. Saved objects retain their document colors.
 
 ## Implementation
 
@@ -35,6 +35,7 @@ Bright pink and gold remain in the logo artwork. Meaningful controls use contras
 - [Semantic tokens](src/styles/tokens.css) (application variables and native BlockSuite aliases) map the theme to existing controls. Keep fallback values for isolated tools.
 - [Shared controls](src/styles/controls.css) define low-specificity application primitives, focus, browser selection, input defaults, and disabled states.
 - [Component styles](src/index.css) define layout and surface-specific composition.
+- [Canvas surfaces](src/styles/canvas.css) (editor layout, elevation and control states) share a compact radius, soft shadow and consistent edge insets. [Drawing colors](src/canvas/drawing-colors.ts) (document swatches) supply stable values for new notes and shape fills.
 - [Menu icons](src/header/MenuIcon.tsx) provide consistent decorative SVGs. Actions retain visible text or accessible names.
 
 Use semantic tokens in new UI. Keep application styling scoped to chrome rather than editable board content. Theme variables inherit into native editor shadow roots. Retain native control semantics and focus behavior.
@@ -50,10 +51,14 @@ Control radius is 10px, floating surfaces and board cards 14px, dialogs 16px. Fl
 ## Surface patterns
 
 - **Library:** App icon at left. Import, Create from template and account at right. The creation form sits beside the heading on wide screens. The selected filter has lavender fill, an outline and a pressed state. Cards contain a preview, title, edit date, quiet access metadata, and one actions menu.
-- **Editor:** symbol, main menu, borderless editable title and save age; sharing and account actions on the right. Account roles stay inside the account menu.
+- **Editor** — Float the symbol, menu, board title and save status at the upper left. Group collaboration, sharing and account controls on the right. Continue the canvas grid behind both groups.
+- **Toolbars** — Keep selection, panning, drawing, images, notes and layers on the left. Center Templates, Diagrams, Mockups, Gantt and Mind maps along the bottom. Put history and the grid switch at the lower left, with zoom at the lower right. Keep the space between bars available for drawing.
+- **Shape editing** — Use blue selection handles and a horizontal formatting bar. For a single editable shape, the sliders icon opens a floating panel with twelve fills, opacity, outline style and weight. Escape returns focus to the trigger.
+- **Narrow shape controls** — At 32rem or below, replace the formatting bar with one expandable section at a time. Tap Fill, Opacity or Outline again to fold the section. Keep the selected shape draggable and move the panel to the opposite edge as the shape crosses the board.
+- **Save feedback** — Show “Saving…” during an ordinary write, including edits made while a previous confirmation is in flight. Show “Saved” after the server confirms all current changes. Reserve recovery feedback for retries and restored work.
 - **Menus:** 18px icon column, text, optional trailing shortcut/state. Group related actions with a subtle divider. Selected categories use violet tint and ink.
 - **Dialogs:** consistent title/action alignment, scrollable body, persistent footer where needed. Destructive actions are explicitly labeled and use danger ink.
-- **Inspectors and palettes:** white floating surface; compact labeled fields; lime marks the active drawing tool. Violet identifies expanded categories.
+- **Inspectors and palettes** — Use white floating surfaces, compact fields and soft dividers. Violet fill marks the active tool. A pale lilac tint marks expanded categories.
 - **Canvas feedback:** dimensions and distances appear during moving and resizing, including arrow-key movement, when enabled in View. Formatting menus stay above canvas guides. Enabled native icons use plum ink; thickness combines a live numeric stepper with a line sample.
 - **Object placement:** automatic additions seek nearby free space within the visible canvas, clear of the tool rail and viewport controls. When space is full, new objects stay visible on the front layer. Drawing and dropping use the user's chosen coordinates.
 - **Object menus:** native More actions appear once, with topic properties directly available for mind maps. Right-click and Shift+F10 retain the arrangement menu. “Frame selection” creates a frame around selected objects.
@@ -67,4 +72,4 @@ Menus enter with one 160ms vertical settling animation; reduced motion removes i
 
 ## Responsive behavior
 
-Check 320px, 390px, 768px, and 1456px widths. Library header actions switch to labeled icons at 32rem or below. The library creation form stacks below the heading below 900px. Account names collapse to initials on narrow screens. Dialog bodies scroll while actions stay reachable. Share role controls stack into two columns on narrow screens. Menus remain inside the viewport. The canvas remains the primary workspace.
+On narrow boards stack the insertion bar above history and zoom. The grid remains available under View when the shortcut cannot fit. Allow the drawing rail to scroll on short screens. Check 320px, 390px, 768px, and 1456px widths. Library header actions switch to labeled icons at 32rem or below. The library creation form stacks below the heading below 900px. Account names collapse to initials on narrow screens. Dialog bodies scroll while actions stay reachable. Share role controls stack into two columns on narrow screens. Menus remain inside the viewport. The canvas remains the primary workspace.

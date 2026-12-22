@@ -522,19 +522,22 @@ export function getCanvasRuntime(options?: AccountWorkspaceOptions): Promise<Can
       } finally { source.dispose(); }
     },
     drain: async (authority, signal) => {
-      await replayJournal(authority.descriptor, initial.accountId, signal, false, options.openRestored, observeReplay, documentCommit);
-      const remaining = await pendingRecords(initial.accountId, initial.boardId);
-      if (remaining.some(row => !options.openRestored || row.epoch === authority.descriptor.recoveryEpoch)) throw new Error('New changes are waiting to save');
-      // Document commits advance the board revision. Keep the next rename's
-      // conflict baseline aligned with that committed state before Saved.
-      const fresh = await authorize(signal);
-      if (fresh.descriptor.summary.role === 'viewer' || !fresh.descriptor.capabilities.includes('write')) throw new SourceAccessError(403);
-      const arrived = await pendingRecords(initial.accountId, initial.boardId);
-      if (!isCurrent() || signal.aborted) throw new Error('Stale recovery');
-      if (arrived.some(row => !options.openRestored || row.epoch === fresh.descriptor.recoveryEpoch)) throw new Error('New changes are waiting to save');
-      Object.assign(authority, fresh);
-      authorizedDescriptor = fresh.descriptor;
-      if (current) current.descriptor = fresh.descriptor;
+      // A successful batch may be followed by newer local edits. Keep them in
+      // the same bounded save, rechecking authority before every next batch.
+      // Only the exact rows in the acknowledged batch have been retired.
+      for (;;) {
+        await replayJournal(authority.descriptor, initial.accountId, signal, false, options.openRestored, observeReplay, documentCommit);
+        const fresh = await authorize(signal);
+        if (fresh.descriptor.summary.role === 'viewer' || !fresh.descriptor.capabilities.includes('write')) throw new SourceAccessError(403);
+        const arrived = await pendingRecords(initial.accountId, initial.boardId);
+        if (!isCurrent() || signal.aborted) throw new Error('Stale recovery');
+        Object.assign(authority, fresh);
+        if (!arrived.some(row => !options.openRestored || row.epoch === fresh.descriptor.recoveryEpoch)) break;
+        // A switch to live collaboration requires the shared version gate.
+        if (fresh.descriptor.liveEnabled) throw new Error('Live recovery required');
+      }
+      authorizedDescriptor = authority.descriptor;
+      if (current) current.descriptor = authority.descriptor;
     },
     changed: (recoveryState, stalled, error) => {
       if (!isCurrent()) return;
@@ -718,7 +721,7 @@ export function getCanvasRuntime(options?: AccountWorkspaceOptions): Promise<Can
       // its exact bytes. Complete that no-op before starting another request.
       if (isCurrent() && scope?.canWrite && scope.role !== 'viewer' &&
           epoch === options.descriptor.recoveryEpoch && acknowledgedUpdateCovered(confirmed.get(docId), data)) return 'acknowledged';
-      const authority = await coordinator.retryRecovery();
+      const authority = await (scope?.recoveryState === 'saved' ? coordinator.saveChanges() : coordinator.retryRecovery());
       if (!isCurrent() || scope?.recoveryState !== 'saved' || !scope.canWrite || scope.role === 'viewer' ||
           !authority || authority.accountId !== initial.accountId || authority.descriptor.summary.id !== initial.boardId)
         throw new Error('Recovery is pending');

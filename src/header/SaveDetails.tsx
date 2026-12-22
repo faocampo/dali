@@ -50,6 +50,7 @@ export function saveDetailsCopy(status: LocalSaveStatus, snapshot?: SaveSnapshot
   if (status.state === 'failed') return { label: status.label, message: status.label === 'Save failed' && !snapshot?.title?.failed && !Object.values(snapshot?.images ?? {}).some(row => row.state === 'failed') ? "We couldn't confirm that all board changes are saved. We'll retry automatically. You can retry now or download a recovery copy." : status.message };
   if (snapshot?.recovery === 'checking-access') return { label: 'Checking access…', message: 'Checking your access before recovering changes.' };
   if (snapshot?.retrying) return { label: 'Recovering changes…', message: 'Restoring changes kept in this browser and checking their save status.' };
+  if (snapshot?.recovery === 'saving') return { label: status.label, message: status.message };
   if (snapshot?.preserved || snapshot?.recovery === 'pending') return { label: 'Changes waiting to save', message: snapshot.preserved ? "Changes are kept in this browser. We'll retry automatically when the service is available." : 'Some changes have not reached the server. Keep this tab open while we check local recovery.' };
   return { label: status.label, message: 'Sending your latest changes and images to the server.' };
 }

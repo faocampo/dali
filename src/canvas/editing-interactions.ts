@@ -1,3 +1,4 @@
+import { fills } from './drawing-colors';
 import type { EditorHost } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { OverlayIdentifier } from '@blocksuite/affine/blocks/surface';
@@ -9,6 +10,15 @@ import type { EdgelessNoteBlockComponent } from '@blocksuite/affine/blocks/note'
 
 export function installEditingInteractions(host: EditorHost) {
   const gfx = host.std.get(GfxControllerIdentifier);
+  // Seed the drawing tools once. Never rewrite saved models or a subsequent fill choice.
+  const props = host.std.get(EditPropsStore);
+  for (const key of ['shape:rect', 'shape:roundedRect', 'shape:ellipse', 'shape:triangle', 'shape:diamond'] as const) {
+    props.recordLastProps(key, {
+      fillColor: key === 'shape:roundedRect' ? fills.Mint : fills.Lilac,
+      filled: true, strokeColor: '#68677f', strokeWidth: 1.5, color: '#343344',
+    });
+  }
+  props.recordLastProps('connector', { stroke: '#78778c' });
   const overlay = host.std.get(OverlayIdentifier('connection')) as ConnectionOverlay;
   let hovering = false;
   const clear = () => { if (hovering) { overlay.clear(); hovering = false; } };
@@ -23,7 +33,6 @@ export function installEditingInteractions(host: EditorHost) {
   const rememberFill = (event: Event) => {
     const change = (event as CustomEvent<PickColorEvent>).detail;
     if (host.store.readonly || change?.type !== 'pick') return;
-    const props = host.std.get(EditPropsStore);
     for (const key of Object.keys(props.lastProps$.peek()) as (keyof ReturnType<typeof props.lastProps$['peek']>)[]) {
       if (key.startsWith('shape:')) props.recordLastProps(key, { fillColor: change.detail.value });
     }

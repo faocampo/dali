@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 export function Tooltips() {
-  const [tip, setTip] = useState<{ label: string; x: number; y: number } | null>(null);
+  const [tip, setTip] = useState<{ label: string; x: number; y: number; above: boolean } | null>(null);
   useEffect(() => {
     let current: HTMLElement | null = null;
     let title = '';
@@ -11,10 +11,14 @@ export function Tooltips() {
       const button = (event.target as HTMLElement)?.closest<HTMLElement>('.canvas-tool-button,.board-control');
       if (button === current) return;
       hide();
-      if (!button) return;
+      if (!button || button.closest('.template-tool-menu')) return;
       current = button; title = button.title;
       const bounds = button.getBoundingClientRect();
-      setTip({ label: title || button.getAttribute('aria-label') || '', x: bounds.right + 10, y: bounds.top + bounds.height / 2 });
+      const above = !!button.closest('.canvas-insert-tools');
+      setTip({ label: title || button.getAttribute('aria-label') || '', above,
+        x: above ? Math.max(68, Math.min(innerWidth - 68, bounds.left + bounds.width / 2)) : bounds.right + 10,
+        y: above ? bounds.top - 12 : bounds.top + bounds.height / 2 });
+
       button.removeAttribute('title');
     };
     const leave = (event: Event) => { if (current && !current.contains((event as MouseEvent).relatedTarget as Node)) hide(); };
@@ -27,5 +31,5 @@ export function Tooltips() {
     document.addEventListener('keydown', key);
     return () => { hide(); document.removeEventListener('pointerover', show); document.removeEventListener('focusin', show); document.removeEventListener('pointerout', leave); document.removeEventListener('focusout', hide); document.removeEventListener('pointerdown', hide); document.removeEventListener('keydown', key); };
   }, []);
-  return tip && createPortal(<div role="tooltip" className="canvas-tooltip" style={{ left: tip.x, top: tip.y }}>{tip.label}</div>, document.body);
+  return tip && createPortal(<div role="tooltip" className="canvas-tooltip" style={{ left: tip.x, top: tip.y, transform: tip.above ? 'translate(-50%, -100%)' : undefined }}>{tip.label}</div>, document.fullscreenElement ?? document.body);
 }

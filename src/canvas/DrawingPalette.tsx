@@ -96,7 +96,7 @@ export function DrawingPalette({ host, kind, active, icon }: { host: EditorHost;
         <p>Choose a width, then select Pen to draw. Eraser removes whole objects.</p>
       </div>}
       {kind !== 'Freehand' && <p>{kind === 'Shapes' ? 'Choose a shape, then click or drag on the canvas. Hold Shift while dragging for equal sides.' : 'Choose a line, then drag between points or objects. Endpoints attach when drawn onto objects.'}</p>}
-    </div>, document.body)}
+    </div>, document.fullscreenElement ?? document.body)}
   </>;
 }
 function Glyph({ path }: { path: string }) {

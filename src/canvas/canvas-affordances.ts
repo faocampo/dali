@@ -96,7 +96,7 @@ export function installCanvasAffordances(host: EditorHost) {
   return () => { stopSnapping(); disposed = true; cancelAnimationFrame(frame); clearInterval(timer); updated.unsubscribe(); selected.unsubscribe(); };
 }
 
-function colorPixels(color: string, element: HTMLElement): number[] {
+export function colorPixels(color: string, element: HTMLElement): number[] {
   if (color.startsWith('--')) color = getComputedStyle(element).getPropertyValue(color).trim();
   if (color.startsWith('var(')) color = getComputedStyle(element).getPropertyValue(color.slice(4, -1)).trim();
   if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(color)) return [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16), color.length === 9 ? parseInt(color.slice(7, 9), 16) : 255];

@@ -60,8 +60,8 @@
 
   /* Public aliases also theme the native editor's shadow DOM. Keep the
      artboard and document color swatches independent of application chrome. */
-  --djai-canvas-paper: #f1f0ed;
-  --djai-canvas-grid: #d4d0c7;
+  --djai-canvas-paper: color-mix(in srgb, var(--dali-surface) 55%, var(--dali-workspace));
+  --djai-canvas-grid: color-mix(in srgb, var(--dali-muted) 24%, var(--dali-surface));
   --board-surface: var(--dali-surface);
   --board-line: var(--dali-line);
   --board-ink: var(--dali-ink);

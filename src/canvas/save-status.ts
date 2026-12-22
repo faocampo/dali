@@ -79,6 +79,9 @@ export function reduceSaveStatus(state: SaveSnapshot, event: SaveEvent): SaveSna
     next.state = 'failed'; next.label = covered && failed.length ? 'Image not saved' : 'Save failed';
     next.message = failed.length ? `${covered ? 'Board changes are saved, but' : 'Board changes and'} ${failed.length === 1 ? failed[0]!.label : `${failed.length} images`} ${covered && failed.length === 1 ? 'has' : 'have'} not reached the server. Retry now or download a recovery copy.` : 'Board changes have not reached the server. Retry now or download a recovery copy.';
   } else if (next.retrying || ['checking-access', 'pending'].includes(next.recovery ?? '')) { next.state = 'saving'; next.label = 'Recovering changes…'; next.message = 'Retrying your pending changes and images.'; }
+  else if (next.recovery === 'saving') {
+    next.state = 'saving'; next.label = 'Saving…'; next.message = 'Sending your latest changes and images to the server.';
+  }
   else if (!allSaved) { next.state = 'saving'; next.label = next.preserved ? 'Changes pending' : 'Saving…'; next.message = next.preserved ? 'Changes are preserved in this browser and waiting to reach the server.' : 'Sending your latest changes and images to the server.'; }
   else {
     next.state = 'saved'; next.label = 'Saved'; next.message = 'All changes and images are saved to the server.'; next.retrying = false;

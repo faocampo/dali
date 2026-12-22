@@ -6,9 +6,21 @@ import { gridMetrics, intersects, measurementLabel, nearbyDistances, selectionBo
 import { useViewPreferences } from './view-preferences';
 
 const GRID_CSS = `.edgeless-background {
+  isolation: isolate;
+  background-color: var(--djai-canvas-paper) !important;
   background-image: var(--dali-grid-image) !important;
   background-size: var(--dali-grid-size) !important;
   background-position: var(--dali-grid-position) !important;
+}
+.edgeless-background::before {
+  z-index: -1;
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--dali-grid-major, none);
+  background-size: var(--dali-major-size);
+  background-position: var(--dali-major-position);
 }`;
 type OverlayState = { bounds: Rect | null; world: Rect | null; guides: DistanceGuide[]; width: number; height: number };
 const EMPTY: OverlayState = { bounds: null, world: null, guides: [], width: 0, height: 0 };
@@ -21,6 +33,7 @@ export function CanvasMeasurements({ host }: { host: EditorHost }) {
   useEffect(() => {
     const root = host.querySelector<HTMLElement>('affine-edgeless-root');
     if (!root) return;
+    const header = host.closest('.djai-app')?.querySelector<HTMLElement>('.djai-header');
     const style = document.createElement('style');
     style.dataset.daliViewGrid = '';
     style.textContent = GRID_CSS;
@@ -28,16 +41,34 @@ export function CanvasMeasurements({ host }: { host: EditorHost }) {
     const interaction = host.std.get(InteractivityIdentifier);
     let keyboardMoving = false;
     let frame = 0;
+    // Only the spacing and origin change during pan and zoom. Paint the
+    // heavier fifth lines behind the scene, including native note blocks.
+    const lines = 'linear-gradient(to right, var(--canvas-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--canvas-grid-line) 1px, transparent 1px)';
+    const image = prefs.grid === 'off' ? 'none' : prefs.grid === 'dots'
+      ? 'radial-gradient(circle at 1px 1px, var(--djai-canvas-grid) 0.8px, transparent 1px)'
+      : lines;
+    root.dataset.gridStyle = prefs.grid;
+    for (const surface of [root, header]) {
+      surface?.style.setProperty('--dali-grid-image', image);
+      surface?.style.setProperty('--dali-grid-major', prefs.grid === 'lines' ? lines : 'none');
+    }
     const sync = () => {
       frame = 0;
       const viewport = gfx.viewport;
-      const grid = gridMetrics(prefs.spacing, viewport.zoom, viewport.toViewCoord(0, 0));
-      root.style.setProperty('--dali-grid-image', prefs.grid === 'off' ? 'none' : prefs.grid === 'dots'
-        ? 'radial-gradient(circle at 1px 1px, var(--affine-edgeless-grid-color) 1px, transparent 1px)'
-        : 'linear-gradient(to right, var(--affine-edgeless-grid-color) 1px, transparent 1px), linear-gradient(to bottom, var(--affine-edgeless-grid-color) 1px, transparent 1px)');
-      root.style.setProperty('--dali-grid-size', `${grid.step}px ${grid.step}px`);
-      root.style.setProperty('--dali-grid-position', `${grid.x}px ${grid.y}px`);
-      root.dataset.gridStyle = prefs.grid;
+      const origin = viewport.toViewCoord(0, 0);
+      const grid = gridMetrics(prefs.spacing, viewport.zoom, origin);
+      // Start the fifth-line grid at the same world origin at every zoom.
+      const major = prefs.grid === 'lines' ? gridMetrics(grid.step * 5, 1, origin) : null;
+      for (const surface of [root, header]) {
+        if (!surface) continue;
+        const y = (value: number) => surface === header ? `calc(100% + ${value}px)` : `${value}px`;
+        surface.style.setProperty('--dali-grid-size', `${grid.step}px ${grid.step}px`);
+        surface.style.setProperty('--dali-grid-position', `${grid.x}px ${y(grid.y)}`);
+        if (major) {
+          surface.style.setProperty('--dali-major-size', `${major.step}px ${major.step}px`);
+          surface.style.setProperty('--dali-major-position', `${major.x}px ${y(major.y)}`);
+        }
+      }
       const gesture = interaction.activeInteraction$.peek()?.type;
       if ((!keyboardMoving && gesture !== 'move' && gesture !== 'resize') || (!prefs.dimensions && !prefs.distances) || gfx.selection.editing) { setState(EMPTY); return; }
       const selected = gfx.selection.selectedElements.filter(canvasModelVisible);
@@ -93,7 +124,10 @@ export function CanvasMeasurements({ host }: { host: EditorHost }) {
       window.removeEventListener('blur', stopKeyboard);
       style.remove();
       delete root.dataset.gridStyle;
-      ['--dali-grid-image', '--dali-grid-size', '--dali-grid-position'].forEach(key => root.style.removeProperty(key));
+      for (const key of ['--dali-grid-image', '--dali-grid-size', '--dali-grid-position', '--dali-grid-major', '--dali-major-size', '--dali-major-position']) {
+        root.style.removeProperty(key);
+        header?.style.removeProperty(key);
+      }
     };
   }, [gfx, host, prefs]);
 
